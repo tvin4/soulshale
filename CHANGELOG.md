@@ -3,7 +3,7 @@
 The changes of each Soulshale release for players and server owners; the GitHub release of a
 version shows its section.
 
-## Unreleased
+## 0.1.0-beta.36
 
 ### Plugins
 
@@ -15,6 +15,22 @@ version shows its section.
   refuses it the same way. Worlds still tick in parallel.
 - After the server stops, plugins get "not found" for worlds and players and empty lists,
   like on Paper.
+- Plugins can read other worlds, network-thread data such as which players see an entity, and
+  players travelling through a portal from inside events, where Paper answers too.
+- Plugins can read which players see an entity from network threads, so emote plugins
+  reach the other players again.
+- Plugins can change entities while they load, and read villager trades when a villager dies.
+- Age lock and breeding answer for every ageable entity as on Paper.
+- Sit plugins seat players by right-click as on Paper; anti-cheat plugins no longer set
+  players back on every move after joining; login plugins see one address per connection.
+- Command blocks, trade results and portals fire their Bukkit events, and stuck arrows fire
+  ArrowBodyCountChangeEvent.
+- Plugins can open container entity and mount menus, also across worlds; mount chest slots
+  are numbered from 500 as in `/item`.
+- Damage events report the armor, resistance and absorption reductions they apply, and event
+  subscriptions without a Bukkit listener cost nothing.
+- `plugins.wasm.auto-setup` installs the WebAssembly plugin layer 0.1.0, like the Open Bukkit
+  Layer.
 - World generators can wrap the server's own density functions instead of replacing them:
   a plugin density function gets the values of the function it replaces and can carve, fill
   or scale the built-in caves without recomputing them (plugin ABI 1.13).
@@ -28,6 +44,26 @@ version shows its section.
 - Plugins can answer HTTP requests on the game port, as Paper plugins do that serve their
   resource pack there (`soulshale.network` 1.5). Without such a plugin the game port behaves as
   before and does not wait for a connection's first bytes.
+- Containers keep the items stored next to a loot table, as on Paper.
+
+### Gameplay
+
+- Thrown items falling onto powder snow land on it as in Vanilla, and items land and touch
+  blocks before they merge or age out.
+- Blocks that slow players down also slow a client-moved player's motion on the server, and
+  ender pearls spawn endermites only while `spawn_mobs` is on, as in Vanilla.
+
+### Bedrock and older clients
+
+- Bedrock players see sitting, variant and collar of tamed pets, and consoles list the server
+  under LAN games.
+- Older clients get data-pack and plugin registry entries translated to their version.
+
+### Downloads
+
+- Each release adds `soulshale-builder-<os>-<arch>.zip`: a window app for Windows, Linux and
+  macOS that builds any Soulshale version, branch or commit into a server folder, optionally
+  with the Open Bukkit Layer.
 
 ### Fixes
 
