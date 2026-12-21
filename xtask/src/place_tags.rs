@@ -74,7 +74,21 @@ pub fn regen(root: &Path, inner_jar: &Path, registries: &Path) -> Result<Vec<Str
             + tail[open..]
                 .find(']')
                 .ok_or_else(|| format!("{TAGS_RS}: {name}: no `]`"))?;
-        let ids = resolver.resolve(name)?;
+        // Back-porting to an older version can meet tags of the source file that the older data
+        // pack does not define (e.g. `minecraft:bars` in 1.21.1). Keep such a list as it is and
+        // report it instead of failing the whole step; forward switches never hit this.
+        let ids = match resolver.resolve(name) {
+            Ok(ids) => ids,
+            Err(error) if error == format!("block tag {name} is not in the data pack") => {
+                println!(
+                    "place-tags: block tag {name} is not in this version's data pack; its list is kept as it is"
+                );
+                out.push_str(&tail[..=close]);
+                rest = &tail[close + 1..];
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
         let new = ids
             .iter()
             .map(u16::to_string)
