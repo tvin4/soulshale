@@ -1,0 +1,22 @@
+[package]
+name = "soulshale-fabric"
+description = "The JVM side of the Soulshale Fabric layer: pinned Fabric Loader runtime, the bridge protocol and the host process, and the build of the Java bridge sources."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+soulshale-mods.workspace = true
+soulshale-platform.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+toml.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

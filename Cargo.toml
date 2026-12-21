@@ -27,6 +27,9 @@ homepage = "https://soulshale.org"
 # Internal crates.
 microbench = { path = "tools/microbench" }
 soulshale-abi = { path = "crates/soulshale-abi", version = "0.1.0-beta.35" }
+soulshale-fabric = { path = "crates/soulshale-fabric", version = "0.1.0-beta.35" }
+soulshale-fabric-layer = { path = "crates/soulshale-fabric-layer", version = "0.1.0-beta.35" }
+soulshale-mods = { path = "crates/soulshale-mods", version = "0.1.0-beta.35" }
 soulshale-base = { path = "crates/soulshale-base", version = "0.1.0-beta.35" }
 soulshale-bedrock = { path = "crates/soulshale-bedrock", version = "0.1.0-beta.35" }
 soulshale-block = { path = "crates/soulshale-block", version = "0.1.0-beta.35" }

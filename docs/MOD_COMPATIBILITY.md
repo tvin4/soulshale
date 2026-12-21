@@ -160,7 +160,12 @@ classes and Fabric API modules incrementally.
 
 - `soulshale-mods` classifies every jar (`JarKind::{Fabric, NeoForge, Forge, Bukkit, Unknown}`)
   and refuses non-Fabric jars in `mods/` with an ecosystem-specific message. No NeoForge or Forge
-  mod is ever treated as a Fabric mod.
+  mod is ever treated as a Fabric mod. For NeoForge and Forge jars `soulshale-mods::neoforge`
+  parses the TOML descriptor (`[[mods]]`, `[[dependencies.<mod>]]`): the refusal names the mod
+  ids, versions and the required `neoforge`/`forge` and `minecraft` ranges (e.g.
+  `NeoForge mod \`examplemod\` 1.2.3 is not supported yet ... (requires examplemod -> neoforge
+  [21.1.0,), examplemod -> minecraft [1.21.1,1.21.2))`). That is inspection only: no NeoForge
+  class loading, ModLauncher or event bus runs.
 - A future loader integration should add one module per loader behind a small internal interface
   (metadata scanner + dependency rules + Java host launcher + capability list) rather than
   branching inside the resolver. The resolver's version predicates and load-order logic are
@@ -175,8 +180,8 @@ classes and Fabric API modules incrementally.
 | Jar kind | Detection | Behaviour in this fork |
 |---|---|---|
 | Fabric (`fabric.mod.json`) | works | loaded through Fabric Loader when the bridge API is sufficient |
-| NeoForge (`META-INF/neoforge.mods.toml`) | works | refused in `mods/` with a message pointing here |
-| Forge (`META-INF/mods.toml`) | works | refused in `mods/` |
+| `META-INF/neoforge.mods.toml` | works | the descriptor is parsed (`soulshale-mods::neoforge`): mods, versions and required `neoforge`/`minecraft` ranges are named in the refusal message; the jar is refused in `mods/` |
+| `META-INF/mods.toml` | works | same descriptor parser, refused in `mods/` |
 | Bukkit/Spigot/Paper (`plugin.yml`, `paper-plugin.yml`) | works | refused in `mods/`; belongs in `plugins/` where the Open Bukkit Layer loads it unchanged |
 | Native/WASM Soulshale plugins | unchanged | `plugins/<id>/`, not affected by the mod layer |
 

@@ -4,6 +4,7 @@
 //! machine's kernel and disk more than on the code: compare them only on the same machine.
 
 use std::fs::File;
+#[cfg(unix)]
 use std::os::unix::fs::FileExt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -97,6 +98,7 @@ impl Drop for TempFile {
 const FILE_BLOCKS: u64 = 64;
 const BLOCK: u64 = 4096;
 
+#[cfg(unix)]
 fn files(c: &mut Bench) {
     let mut group = c.benchmark_group("platform/file");
     let path = std::env::temp_dir().join(format!("microbench-{}.bin", std::process::id()));
@@ -141,6 +143,12 @@ fn files(c: &mut Bench) {
     group.finish();
 }
 
+/// Positioned file I/O uses `FileExt`, which std offers on Unix only; elsewhere the group is
+/// empty.
+#[cfg(not(unix))]
+fn files(_c: &mut Bench) {}
+
+#[cfg(unix)]
 fn write_block(temp: &TempFile, block: &[u8], offset: u64) {
     temp.1
         .write_all_at(block, offset)

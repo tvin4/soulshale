@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "dev.soulshale.testmod.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["PlayerJoinEventMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -24,15 +24,8 @@ name: Release
 # from the tagged source and the pinned downloads. A push to dev that changes this workflow or
 # the release scripts (also an action bump) runs it as a dry run too, so a broken release path
 # shows before the next release.
+# Fork: upstream's release pipeline is kept for manual dispatch only.
 on:
-  push:
-    tags: ["v*"]
-    branches: [dev]
-    paths:
-      - .github/workflows/release.yml
-      - .github/workflows/plugin-build.yml
-      - .github/actions/setup-buildx/**
-      - scripts/release/**
   workflow_dispatch:
 
 # Every job reads only; the jobs that publish, attest or sign widen it.
