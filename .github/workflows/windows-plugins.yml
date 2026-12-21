@@ -9,18 +9,8 @@ name: Windows plugins
 # console, the logs and the analysed crash dump; a hang keeps the native stacks of all threads. Runs when a push to dev changes the JVM's
 # host, the server's threads or the pinned Open Bukkit Layer, every night and on demand (also
 # against a published release).
+# Fork: only started manually (upstream runs it on dev pushes and nightly).
 on:
-  push:
-    branches: [dev]
-    paths:
-      - crates/soulshale-plugin-host/src/**
-      - crates/soulshale-platform/src/**
-      - crates/soulshale/build.rs
-      - crates/soulshale-plugin-bridge/openbukkit.txt
-      - scripts/windows-plugins/**
-      - .github/workflows/windows-plugins.yml
-  schedule:
-    - cron: "30 3 * * *"
   workflow_dispatch:
     inputs:
       runs:

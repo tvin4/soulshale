@@ -5,9 +5,8 @@ name: Nightly
 # fuzzing, random parity scenarios against Vanilla, the Minecraft version check and cargo-deny
 # (new RustSec advisories also between pushes). Runs on dev
 # once a night and on demand; started on a release branch, it checks that branch's head.
+# Fork: the upstream nightly schedule is disabled; start it manually when needed.
 on:
-  schedule:
-    - cron: "0 2 * * *"
   workflow_dispatch:
     inputs:
       fuzz_seconds:

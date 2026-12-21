@@ -1,0 +1,130 @@
+name: Fork CI
+
+# CI for the soulshale-1.21.1 fork: build, lint, provenance, the Java bridge/Fabric tests and the
+# whole-server Fabric end-to-end test. Upstream's own large ci.yml stays available for manual
+# dispatch (it targets upstream's release flow and runners).
+on:
+  push:
+    branches: [main, develop, "feature/**", "port/**"]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUST_BACKTRACE: "1"
+  CARGO_NET_RETRY: "10"
+  RUSTUP_MAX_RETRIES: "10"
+  # The 1.21.1 data generator and the bridge build use the JDK 21 installed below (step "Point
+  # JAVA_HOME at the installed JDK 21"); the 26.4.1 generator downloads or finds JDK 25 itself.
+  SOULSHALE_CACHE_DIR: ${{ github.workspace }}/.cache/soulshale
+
+jobs:
+  build-and-test:
+    name: Build, lint, test (Linux, JDK 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (pinned by rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99.0"
+          components: rustfmt, clippy
+
+      - name: Install JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          architecture: x64
+
+      - name: Point JAVA_HOME at the installed JDK 21
+        run: |
+          jdk_path="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
+          echo "JAVA_HOME=$jdk_path" >> "$GITHUB_ENV"
+          echo "SOULSHALE_JAVA_HOME=$jdk_path" >> "$GITHUB_ENV"
+
+      - name: Cache cargo registry and build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          key: fork-ci
+
+      - name: Cache Vanilla data and Fabric runtime
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/soulshale
+            target/fabric-bridge/runtime
+          key: vanilla-${{ runner.os }}-${{ hashFiles('data/**/version.toml', 'tools/extractor/**', 'crates/soulshale-datagen/src/**', 'java/fabric-bridge/runtime/fabric-runtime.toml') }}
+          restore-keys: |
+            vanilla-${{ runner.os }}-
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Provenance scan
+        run: python3 scripts/provenance.py headers
+
+      - name: Required documentation
+        run: |
+          for doc in docs/PORTING_1.21.1.md docs/MOD_SUPPORT.md docs/ARCHITECTURE_JAVA_BRIDGE.md docs/MOD_COMPATIBILITY.md CHANGELOG.md; do
+            test -s "$doc" || { echo "missing or empty: $doc"; exit 1; }
+          done
+          grep -q "MOD_SUPPORT.md" README.md
+
+      - name: Lints (clippy clean-code rules, platform layer, crate layers, crate table, unsafe count)
+        run: cargo xtask lints
+
+      - name: Rust tests (mods, Java bridge/Fabric Loader integration, layer plugin)
+        run: cargo test -p soulshale-mods -p soulshale-fabric -p soulshale-fabric-layer
+
+      - name: Build server and Fabric layer plugin
+        run: cargo build -p soulshale -p soulshale-fabric-layer
+
+      - name: Whole-server Fabric end-to-end test
+        run: cargo test -p soulshale-fabric-layer --test server_e2e -- --ignored --nocapture
+
+      - name: Check the xtask tooling builds
+        run: cargo build -p xtask
+
+  docs-and-config:
+    name: Docs and configuration check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check markdown links in fork docs (relative files exist)
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          docs = ["README.md", "docs/PORTING_1.21.1.md", "docs/MOD_SUPPORT.md",
+                  "docs/ARCHITECTURE_JAVA_BRIDGE.md", "docs/MOD_COMPATIBILITY.md"]
+          missing = []
+          for doc in docs:
+              if not os.path.isfile(doc):
+                  missing.append(doc)
+                  continue
+              text = open(doc, encoding="utf-8").read()
+              for target in re.findall(r"\]\(([^)#]+?)(?:#[^)]*)?\)", text):
+                  if "://" in target or target.startswith("mailto:"):
+                      continue
+                  path = os.path.normpath(os.path.join(os.path.dirname(doc), target))
+                  if not os.path.exists(path):
+                      missing.append(f"{doc} -> {target}")
+          if missing:
+              print("missing link targets:")
+              print("\n".join(missing))
+              sys.exit(1)
+          print("all relative documentation links resolve")
+          PY
