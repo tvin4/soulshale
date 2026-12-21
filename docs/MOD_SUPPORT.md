@@ -194,3 +194,26 @@ committed (provenance rules).
 - Java mods are not sandboxed (see [ARCHITECTURE_JAVA_BRIDGE.md](ARCHITECTURE_JAVA_BRIDGE.md#9-security-model)).
 
 The planned order for closing these gaps is in [MOD_COMPATIBILITY.md](MOD_COMPATIBILITY.md).
+
+## Performance and resource use (measured)
+
+Release-fast build on Windows 11 (12 logical cores, 32 GB RAM), JDK 21, `-Xmx256m`, existing
+world, idle for 5 s after `Done`:
+
+| Scenario | Start to `Done` | Server WS | Java WS | Total WS | Total private | Idle CPU |
+|---|---:|---:|---:|---:|---:|---:|
+| Upstream server, no Fabric plugin | 13.7 s | 75 MiB | — | 75 MiB | 58 MiB | ~0 % |
+| Fabric plugin, `mods/` empty | 18.0 s | 72 MiB | — (no JVM) | 72 MiB | 55 MiB | ~0 % |
+| Fabric plugin + 2 test mods | 12.8 s | 79 MiB | 74 MiB | 153 MiB | 182 MiB | ~0 % |
+
+- Without server-side mods the JVM is not started (`Fabric: no server-side Fabric mods in
+  .\mods; the JVM is not started`) and memory stays at server-only levels; the 3–4 s start
+  difference between the first two rows is run-to-run noise (startup is dominated by world and
+  data loading).
+- With two tiny mods the JVM adds ~74 MiB working set (120 MiB private) at `-Xmx256m`; raising
+  `SOULSHALE_FABRIC_HEAP_MB` raises the cap, real usage depends on the mods.
+- Bridge round trip (debug test binary, Windows pipes): `ping` 163 µs average, a full mod
+  command 199 µs average. The tick thread only waits on the bridge when a mod command runs or a
+  registered player event fires.
+- Not yet measured: tick time with many mods, large mod packs, Linux numbers, native 1.21.1
+  engine (not finished). Treat the table as order-of-magnitude evidence from one machine.

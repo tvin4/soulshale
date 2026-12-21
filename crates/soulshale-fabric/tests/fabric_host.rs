@@ -259,6 +259,21 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
         "{leave}"
     );
 
+    // Latency of the bridge itself: an empty ping round trip and a full mod command round trip.
+    let started = std::time::Instant::now();
+    for _ in 0..200 {
+        host.call("ping", json!({}));
+    }
+    let ping_us = started.elapsed().as_micros() / 200;
+    let started = std::time::Instant::now();
+    for _ in 0..100 {
+        host.command("bridge-greet", &["Bench"]);
+    }
+    let command_us = started.elapsed().as_micros() / 100;
+    eprintln!(
+        "bridge latency: ping round trip avg {ping_us} us, mod command round trip avg {command_us} us"
+    );
+
     // A clean shutdown closes the JVM.
     host.bridge.shutdown(Duration::from_secs(10));
     let logs = host.logs.lock().unwrap().join("\n");
