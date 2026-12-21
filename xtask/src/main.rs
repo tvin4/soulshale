@@ -763,6 +763,8 @@ fn main() -> ExitCode {
         ["lints", rest @ ..] => lints::run(&repo_root(), rest),
         ["affected", rest @ ..] => affected::run(&repo_root(), rest),
         ["unsafe-count"] => unsafe_count::check(&repo_root()),
+        ["layer-check"] => layer_check::check(&repo_root()),
+        ["crate-map"] => crate_map::check(&repo_root()),
         ["platform-check"] => platform_check::check(&repo_root()),
         ["platform-check", "--where", dir] => platform_check::show(&repo_root(), dir),
         ["size", rest @ ..] => size::run(&repo_root(), rest),

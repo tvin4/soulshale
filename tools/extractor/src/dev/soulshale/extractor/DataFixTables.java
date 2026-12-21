@@ -102,12 +102,13 @@ final class DataFixTables {
       throw new IllegalStateException("block state is not a compound: " + state.getValue());
     }
     JsonObject o = new JsonObject();
-    for (String key : tag.keySet()) {
+    for (String key : keys(tag)) {
       if (!key.equals("Name") && !key.equals("Properties")) {
         throw new IllegalStateException("unexpected key " + key + " in " + tag);
       }
     }
-    if (!(tag.get("Name") instanceof StringTag(String name))) {
+    String name = stringValue(tag.get("Name"));
+    if (name == null) {
       throw new IllegalStateException("block state without a string name: " + tag);
     }
     o.addProperty("name", name);
@@ -117,8 +118,9 @@ final class DataFixTables {
         throw new IllegalStateException("unexpected properties in " + tag);
       }
       JsonObject p = new JsonObject();
-      for (String key : new TreeSet<>(compound.keySet())) {
-        if (!(compound.get(key) instanceof StringTag(String value))) {
+      for (String key : new TreeSet<>(keys(compound))) {
+        String value = stringValue(compound.get(key));
+        if (value == null) {
           throw new IllegalStateException("property " + key + " is not a string in " + tag);
         }
         p.addProperty(key, value);
@@ -126,6 +128,51 @@ final class DataFixTables {
       o.add("properties", p);
     }
     return o;
+  }
+
+  /**
+   * The keys of a compound: `keySet()` in 26.x, `getAllKeys()` in 1.21.1. Reflection keeps the
+   * extractor compiling against both (the 1.21.1 back-port).
+   */
+  private static Set<String> keys(CompoundTag tag) {
+    for (String name : new String[] {"keySet", "getAllKeys"}) {
+      try {
+        Object result = CompoundTag.class.getMethod(name).invoke(tag);
+        if (result instanceof Set<?> set) {
+          @SuppressWarnings("unchecked")
+          Set<String> keys = (Set<String>) set;
+          return keys;
+        }
+      } catch (NoSuchMethodException e) {
+        // Try the older name.
+      } catch (ReflectiveOperationException e) {
+        throw new IllegalStateException("CompoundTag." + name, e);
+      }
+    }
+    throw new IllegalStateException("CompoundTag has neither keySet() nor getAllKeys()");
+  }
+
+  /**
+   * The text of a string tag: a record accessor in 26.x (`value()` or `name()`),
+   * `getAsString()` in 1.21.1. Null for any other tag.
+   */
+  private static String stringValue(Tag tag) {
+    if (!(tag instanceof StringTag)) {
+      return null;
+    }
+    for (String name : new String[] {"value", "name", "getAsString", "asString"}) {
+      try {
+        Object result = StringTag.class.getMethod(name).invoke(tag);
+        if (result instanceof String text) {
+          return text;
+        }
+      } catch (NoSuchMethodException e) {
+        // Try the older name.
+      } catch (ReflectiveOperationException e) {
+        throw new IllegalStateException("StringTag." + name, e);
+      }
+    }
+    throw new IllegalStateException("StringTag has no accessor for its text");
   }
 
   private static JsonObject strings(Map<String, String> map) {

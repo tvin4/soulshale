@@ -19,8 +19,12 @@
 //! Linux only. Server folders and logs: `target/idle-cpu/<server>/`.
 
 use std::collections::BTreeMap;
+#[cfg(not(unix))]
+use std::io::Write as _;
+#[cfg(unix)]
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::net::{Shutdown, TcpStream, UdpSocket};
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -205,6 +209,7 @@ impl Instance {
 
     /// Control socket clients: one idle, one that half-closed its side after a request, one
     /// that went away in the middle of a line.
+    #[cfg(unix)]
     fn control_clients(&mut self) -> Result<()> {
         let path = self.dir.join("control.sock");
         let connect = || UnixStream::connect(&path).map_err(|e| format!("{}: {e}", path.display()));
@@ -223,10 +228,15 @@ impl Instance {
         self.held.push(Box::new(half));
         Ok(())
     }
+    #[cfg(not(unix))]
+    fn control_clients(&mut self) -> Result<()> {
+        Err("the idle-cpu check measures Linux processes and runs on Linux only".into())
+    }
 }
 
 /// Sends a control socket request (with an `id`) and waits for its answer; events that come
 /// first are skipped.
+#[cfg(unix)]
 fn request(stream: &UnixStream, line: &str) -> Result<String> {
     let mut s = stream;
     writeln!(s, "{line}").map_err(|e| format!("control socket: {e}"))?;

@@ -1,0 +1,25 @@
+[package]
+name = "soulshale-fabric-layer"
+description = "The Soulshale plugin that runs Fabric mods from mods/ in a Fabric Loader JVM and bridges their commands, events and host calls to the Soulshale plugin API."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[lib]
+name = "soulshale_fabric_layer"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde_json.workspace = true
+soulshale-fabric.workspace = true
+soulshale-mods.workspace = true
+soulshale-platform.workspace = true
+soulshale-plugin.workspace = true
+
+[lints]
+workspace = true

@@ -90,9 +90,79 @@ final class Blocks {
 
   private static Object soundSets() {
     if (soundSets == null) {
-      soundSets = net.minecraft.data.registries.VanillaRegistries.createWorldLookup();
+      // `VanillaRegistries.createWorldLookup()` exists from 26.4 on only; reflection keeps the
+      // extractor compiling against older jars, where the legacy sound path is taken instead.
+      try {
+        Class<?> registries = Class.forName("net.minecraft.data.registries.VanillaRegistries");
+        soundSets = registries.getMethod("createWorldLookup").invoke(null);
+      } catch (ReflectiveOperationException e) {
+        throw new IllegalStateException("VanillaRegistries.createWorldLookup", e);
+      }
     }
     return soundSets;
+  }
+
+  /**
+   * Calls a public block state method whose signature changed between versions: without
+   * arguments up to 26.3, with the level and position from 26.4 on (`isSolidRender`,
+   * `propagatesSkylightDown`, `getOcclusionShape`, `getOffset`).
+   */
+  private static Object stateCall(BlockState s, String name) {
+    try {
+      return s.getClass().getMethod(name).invoke(s);
+    } catch (NoSuchMethodException e) {
+      try {
+        return s.getClass()
+            .getMethod(name, net.minecraft.world.level.BlockGetter.class, BlockPos.class)
+            .invoke(s, LEVEL, ORIGIN);
+      } catch (ReflectiveOperationException e2) {
+        throw new IllegalStateException("BlockState." + name, e2);
+      }
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("BlockState." + name, e);
+    }
+  }
+
+  /**
+   * Calls the first of `names` a block state method has: without arguments or with the level and
+   * position (`getLightDampening()` in 26.4, `getLightBlock(BlockGetter, BlockPos)` in 1.21.1).
+   */
+  private static Object stateCall(BlockState s, String... names) {
+    for (String name : names) {
+      try {
+        return s.getClass().getMethod(name).invoke(s);
+      } catch (NoSuchMethodException e) {
+        try {
+          return s.getClass()
+              .getMethod(name, net.minecraft.world.level.BlockGetter.class, BlockPos.class)
+              .invoke(s, LEVEL, ORIGIN);
+        } catch (NoSuchMethodException e2) {
+          // Try the next version's name.
+        } catch (ReflectiveOperationException e2) {
+          throw new IllegalStateException("BlockState." + name, e2);
+        }
+      } catch (ReflectiveOperationException e) {
+        throw new IllegalStateException("BlockState." + name, e);
+      }
+    }
+    throw new IllegalStateException("BlockState has none of " + String.join(", ", names));
+  }
+
+  private static Vec3 offset(BlockState s, BlockPos pos) {
+    try {
+      return (Vec3) s.getClass().getMethod("getOffset", BlockPos.class).invoke(s, pos);
+    } catch (NoSuchMethodException e) {
+      try {
+        return (Vec3)
+            s.getClass()
+                .getMethod("getOffset", net.minecraft.world.level.BlockGetter.class, BlockPos.class)
+                .invoke(s, LEVEL, pos);
+      } catch (ReflectiveOperationException e2) {
+        throw new IllegalStateException("BlockState.getOffset", e2);
+      }
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("BlockState.getOffset", e);
+    }
   }
 
   private static String soundId(Object event) {
@@ -197,8 +267,8 @@ final class Blocks {
     o.addProperty("solid", s.isSolid());
     o.addProperty("liquid", s.liquid());
     o.addProperty("can_occlude", s.canOcclude());
-    o.addProperty("solid_render", s.isSolidRender());
-    o.addProperty("propagates_skylight_down", s.propagatesSkylightDown());
+    o.addProperty("solid_render", (Boolean) stateCall(s, "isSolidRender"));
+    o.addProperty("propagates_skylight_down", (Boolean) stateCall(s, "propagatesSkylightDown"));
     o.addProperty("use_shape_for_light_occlusion", s.useShapeForLightOcclusion());
     o.addProperty("large_collision_shape", s.hasLargeCollisionShape());
     o.addProperty("random_ticks", s.isRandomlyTicking());
@@ -212,7 +282,8 @@ final class Blocks {
     safe(o, "redstone_conductor", () -> s.isRedstoneConductor(LEVEL, ORIGIN));
     safe(o, "collision_full_block", () -> s.isCollisionShapeFullBlock(LEVEL, ORIGIN));
     o.addProperty("light_emission", s.getLightEmission());
-    o.addProperty("light_dampening", s.getLightDampening());
+    // `getLightDampening` from 26.4 on, `getLightBlock` before.
+    o.addProperty("light_dampening", (Integer) stateCall(s, "getLightDampening", "getLightBlock"));
     safe(o, "destroy_speed", () -> s.getDestroySpeed(LEVEL, ORIGIN));
     o.addProperty("push_reaction", s.getPistonPushReaction().name().toLowerCase());
     safe(o, "map_color", () -> s.getMapColor(LEVEL, ORIGIN).id);
@@ -229,7 +300,7 @@ final class Blocks {
     shape(o, "interaction", s, p -> s.getInteractionShape(LEVEL, p));
     shape(o, "support", s, p -> s.getBlockSupportShape(LEVEL, p));
     shape(o, "visual", s, p -> s.getVisualShape(LEVEL, p, ctx));
-    o.addProperty("occlusion", shapeId(s.getOcclusionShape()));
+    o.addProperty("occlusion", shapeId((VoxelShape) stateCall(s, "getOcclusionShape")));
     return o;
   }
 
@@ -265,11 +336,13 @@ final class Blocks {
       return null;
     }
     if (s.hasOffsetFunction() && !atOrigin.isEmpty()) {
-      Vec3 o0 = s.getOffset(ORIGIN);
-      Vec3 o1 = s.getOffset(PROBE);
+      Vec3 o0 = offset(s, ORIGIN);
+      Vec3 o1 = offset(s, PROBE);
+      Vec3 d = o1.subtract(o0);
       VoxelShape atProbe = f.at(PROBE);
-      if (!sameBoxes(atOrigin, atProbe) && sameBoxes(atOrigin.move(o1.subtract(o0)), atProbe)) {
-        VoxelShape unmoved = atOrigin.move(o0.reverse());
+      // `move(Vec3)` was replaced by `move(double, double, double)` in 26.x.
+      if (!sameBoxes(atOrigin, atProbe) && sameBoxes(atOrigin.move(d.x, d.y, d.z), atProbe)) {
+        VoxelShape unmoved = atOrigin.move(-o0.x, -o0.y, -o0.z);
         o.addProperty(kind, shapeId(unmoved));
         o.addProperty(kind + "_offset", true);
         return unmoved;

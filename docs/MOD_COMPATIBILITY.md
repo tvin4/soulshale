@@ -1,0 +1,190 @@
+# Mod compatibility
+
+What works with Java mods in this fork, what does not, and what integrating Fabric API,
+Forge and NeoForge would take. The support matrix reflects what the automated tests actually
+exercise; nothing in it is aspirational.
+
+## 1. Support matrix
+
+Legend: **works** = implemented and covered by an automated test; **partial** = implemented with
+the stated limit; **not implemented** = absent or refused with a clear message.
+
+### Fabric mods (Minecraft 1.21.1, Fabric Loader 0.20.1)
+
+| Capability | Status | Evidence / limit |
+|---|---|---|
+| Discovery of `mods/*.jar` | works | `soulshale-mods` tests; server E2E |
+| `fabric.mod.json` schema 1 parsing and validation (id, version, environment, entry points, mixins, jars, dependencies, provides) | works | unit tests in `soulshale-mods` |
+| Version numbers and Fabric version predicates (`>=`, `<`, `~`, `^`, `x`, `*`, AND, `||`) | works | unit tests in `soulshale-mods/src/version.rs` |
+| Dependency resolution against `minecraft` 1.21.1, `fabricloader` 0.20.1, `java` 21 | works | resolver tests, E2E mod |
+| Missing dependency, version mismatch, duplicate id, circular dependency errors | works | resolver tests |
+| `breaks` / `conflicts` / `provides` / `recommends` | works | resolver tests |
+| Nested jars (Jar-in-Jar), recursive up to 4 levels | works | resolver tests; real Fabric Loader loads the nested test mod |
+| Client-only mods (`environment: "client"`) skipped on the server | works | resolver tests |
+| Jars of other ecosystems in `mods/` refused with a message (NeoForge, Forge, Bukkit/Paper, unknown) | works | resolver tests |
+| SHA-256 pins for `mods/` jars | works | resolver tests |
+| Fabric Loader 0.20.1 boot with an unmodified Loader and Mixin stack | works | `soulshale-fabric` integration test; server E2E log |
+| `preLaunch`, `main`, `server` entry points | works | test mod has all three; assertions on logs/commands |
+| SpongePowered Mixin 0.8.7 transformations | works on bridge classes | test mod's `@Inject` on `PlayerJoinEvent#getJoinMessage` changes the join/leave message through the JVM |
+| MixinExtras | boots | initialized by Fabric Loader in the test run; not exercised by a test mod |
+| Access wideners | partial (wired, untested) | the game provider requests `CLASS_TWEAKS`; no test mod uses an access widener |
+| Mod commands (literal + greedy arguments, reply, broadcast, failure) | works | E2E: `bridge-greet`, `bridge-broadcast`, `bridge-server`, `nested-ping` |
+| Player join / leave events with message change and cancellation | works | integration test (bridge) and server E2E; cancel flag covered by unit test of the response handling only (no client join in E2E) |
+| Host calls from mods (`Soulshale.broadcast`, `sendToPlayer`) | works | `bridge-upcall` E2E: mod broadcasts from inside a command handler |
+| Runtime pinned with SHA-256, verified download, offline reuse | works | `soulshale-fabric` test |
+| No JVM without server-side mods | works | layer returns before starting a host; plugin E2E without mods not separately timed (code path) |
+| `net.minecraft.*` classes (named or intermediary) | **not implemented** | mods referencing them fail to link |
+| Fabric API modules (`net.fabricmc.fabric.api.*`) | **not implemented** | see section 3 |
+| Mixins targeting Minecraft classes | **not implemented** | nothing to target yet |
+| Blocks, items, entities, block entities, inventories, world access, registries | **not implemented** | no bridge API or Rust-side registration path |
+| Custom packets, plugin channels, resource/data packs from mods | **not implemented** | — |
+| Client mod handshake (required mods / protocol check) | partial | `SOULSHALE_FABRIC_CLIENT_REQUIRED` fails startup if a required mod is not installed server-side; no network handshake yet |
+| Fabric API's client entry points | not applicable on a server | client-only mods and client entry points are not run |
+| Automatic restart of a crashed JVM | **not implemented** | pending calls fail with an error; plugin stays failed until server restart |
+| Line-size limit on JVM output | **not implemented** | documented robustness gap |
+
+**Bottom line:** real Fabric Loader, real Mixin engine, real metadata/dependency rules, real
+nested jars — but only mods written against `dev.soulshale.fabric.api` work. A published mod
+built for `net.minecraft` / Fabric API will be detected, validated and refused or fail at class
+loading; it will not run yet.
+
+## 2. What was tested
+
+Test mods in `java/fabric-bridge/testmods` (built from source, never committed as jars):
+
+- `soulshale-bridge-test`: `preLaunch` (prints loader version), `main` (registers
+  `/bridge-greet`, `/bridge-broadcast`, `/bridge-upcall`, join handler), `server` (registers
+  `/bridge-server`, leave handler), a Mixin on `PlayerJoinEvent`, and a nested jar.
+- `soulshale-nested-test`: nested at `META-INF/jars/soulshale-nested-test-1.0.0.jar`, registers
+  `/nested-ping`; the outer mod declares a dependency on it.
+
+Automated checks (all passing in this fork's runs):
+
+- 21 tests in `soulshale-mods` (metadata, versions, predicates, jar classification, nested jars,
+  resolution, conflicts, cycles, pins, ecosystem refusals).
+- 4 unit tests and the `fabric_host` integration test in `soulshale-fabric`: real Fabric Loader
+  0.20.1 boot, nested mod, commands, events, Mixin-modified message, host upcall, preLaunch log,
+  clean shutdown.
+- 6 unit tests in `soulshale-fabric-layer`.
+- `server_e2e` (`#[ignore]`, run explicitly): real `soulshale` server, plugin in
+  `plugins/fabric/`, mod in `mods/`, five console commands through the bridge, clean stop.
+
+Resolver-only error cases tested with generated jars: missing dependency, version mismatch,
+duplicate ids, circular and diamond dependencies, `provides`/`recommends`, client-only skip,
+Bukkit/NeoForge/Forge/plain/invalid/nested-missing jars, pins, reserved built-in ids.
+
+## 3. Fabric API: what full support needs
+
+Fabric API `0.116.19+1.21.1` (the current build for 1.21.1) is an umbrella jar with **49 nested
+module jars**. Two modules inspected directly:
+
+- `fabric-command-api-v2`: depends on `fabric-api-base`, mixes into
+  `CommandManager`, `EntitySelectorReader` and provides accessors for Brigadier argument types;
+- `fabric-lifecycle-events-v1`: mixes into `MinecraftServer`, `PlayerManager`, `ServerWorld`,
+  `World`, `LivingEntity`, `ChunkHolder` and others, and has a `main` entry point.
+
+Every module is compiled against **intermediary** names (`net.minecraft.class_XXXX`) and relies
+on Mixin injection into real Minecraft classes. Supporting Fabric API therefore requires, in
+this order:
+
+1. **A Java-side Minecraft API layer** with the class and method names mods link against. Two
+   options:
+   - *Intermediary-named bridge classes* (production-like): expose the subset under
+     `net.minecraft.class_*` with intermediary method names, generated or authored from the
+     pinned intermediary mappings. Published mods and Fabric API then need no recompilation.
+   - *Named bridge classes* (development-like): only mods compiled against the same named
+     classes work; not enough for published mods.
+2. **A growing `net.minecraft` subset**, driven by what modules actually touch: text components
+   (`Component`), identifiers (`ResourceLocation`), command source stack and command dispatcher,
+   server and player handles, world/level and block positions, registries and holders, item
+   stacks, events.
+3. **Module-by-module Fabric API enablement**, starting with `fabric-api-base`,
+   `fabric-command-api-v2` (real `CommandRegistrationCallback`) and
+   `fabric-lifecycle-events-v1` (`ServerLifecycleEvents`, `ServerPlayerEvents`), then
+   `fabric-networking-api-v1`, `fabric-object-builder-api-v1`, `fabric-item-group-api-v1`, ...
+   Each module needs its Mixin target classes and methods to exist with the expected shapes.
+4. **Bridge depth**: every API call has to map to a Rust operation (commands, events, world and
+   entity reads/writes, registries, packets). Today the bridge exposes commands, two player
+   events and two host calls.
+5. **Client compatibility**: registries and packets mods add must be synchronized; the server
+   must know which mods clients need (`SOULSHALE_FABRIC_CLIENT_REQUIRED` is the first step; a
+   login/config-phase channel query is not built).
+
+This is the main remaining engineering effort; it is a compatibility-layer project of its own,
+not a configuration change. The current architecture (real Loader + Mixin + sidecar JVM +
+bridge) is the right foundation: nothing in the design prevents adding intermediary-named
+classes and Fabric API modules incrementally.
+
+## 4. Forge and NeoForge
+
+### Architecture comparison
+
+| | Fabric | NeoForge (1.21.1: 21.1.x, latest 21.1.268) | Forge |
+|---|---|---|---|
+| Licence of the loader | Apache-2.0 (Loader), MIT (Mixin), Apache-2.0 (Fabric API) | LGPL-2.1 (NeoForge, ModLauncher, SecureJarHandler, EventBus) | LGPL-2.1 |
+| Launch stack | Knot (`KnotClassLoader`) + SpongePowered Mixin; pluggable `GameProvider` interface | `BootstrapLauncher` → ModLauncher (`cpw.mods.modlauncher.Launcher`) with `ITransformationService`s, SecureJarHandler module layer, EventBus, Mixin integration, access transformers, coremods | ModLauncher + Forge's own transformation services (older code base) |
+| Mod descriptor | `fabric.mod.json` | `META-INF/neoforge.mods.toml` (`modLoader="javafml"`, `[[mods]]`, `[[dependencies]]`, `[[mixins]]`, `features`) | `META-INF/mods.toml` |
+| Entry model | `ModInitializer.onInitialize`, `DedicatedServerModInitializer` | `@Mod` class with constructor injected with `IEventBus`/`ModContainer`; `DeferredRegister` for registries; `RegisterEvent` | `@Mod` class, `DeferredRegister` |
+| Events | Fabric API callbacks (Mixin hooks) | `NeoForge.EVENT_BUS` / mod bus, `@SubscribeEvent`, `RegisterEvent`; heavily tied to Minecraft classes in event signatures | MinecraftForge event bus |
+| Game coupling | `GameProvider` is designed to be replaced (the prototype proves it) | Loader assumes the real Minecraft class hierarchy, Forge's patches and its own classes compile against Minecraft/`com.mojang` types | Same |
+| Our status | detection only | detection only | detection only |
+
+### Can NeoForge run on Soulshale?
+
+- **Not with the Fabric provider model.** Fabric Loader has an explicit game-provider extension
+  point; NeoForge's ModLauncher stack has no equivalent single seam. NeoForge's transformation
+  services locate the game layer, patch classes (access transformers, coremods, Mixin) and build
+  the mod list expecting `net.minecraft.*` and `com.mojang.*` classes on the module path.
+- **What would be needed:**
+  1. the same Java-side Minecraft API layer as for Fabric, but against **Mojang (named)** or
+     SRG/NeoForge's runtime names, covering a much larger surface (NeoForge's own classes used by
+     mods — `net.neoforged.neoforge.*`, `net.neoforged.bus.*` — reference Minecraft types in
+     method signatures, so they cannot be loaded without them);
+  2. a launcher that boots ModLauncher/BootstrapLauncher in a sidecar JVM with a custom
+     transformation service or launch target that treats the bridge classes as the game layer
+     and invokes mod constructors/event buses instead of `net.minecraft.server.Main`;
+  3. a Rust-side counterpart of `DeferredRegister`/`RegisterEvent` (blocks, items, entities,
+     menus, ...) and of NeoForge's event bus categories;
+  4. a second sidecar JVM or sharing the loader JVM with Fabric — sharing is not possible without
+     a unified launch layer; a separate JVM per loader is the realistic isolation boundary.
+- **Licence constraints.** NeoForge, ModLauncher, SecureJarHandler and EventBus are LGPL-2.1.
+  Soulshale's provenance rules forbid copying LGPL code into this Apache-2.0 repository. Using
+  the upstream jars unmodified as pinned, hash-verified downloads (as this fork already does for
+  Fabric Loader, Mixin and ASM) is the only acceptable path; any patches to them would have to
+  live outside this repository and follow LGPL obligations. They must also be recorded in NOTICE
+  if shipped.
+- **Forge** is in the same family as NeoForge with an older code base and is even further away
+  (the 1.21.1 Forge line also uses `META-INF/mods.toml` and ModLauncher); it is out of scope.
+
+### Loader abstraction in this fork
+
+- `soulshale-mods` classifies every jar (`JarKind::{Fabric, NeoForge, Forge, Bukkit, Unknown}`)
+  and refuses non-Fabric jars in `mods/` with an ecosystem-specific message. No NeoForge or Forge
+  mod is ever treated as a Fabric mod. For NeoForge and Forge jars `soulshale-mods::neoforge`
+  parses the TOML descriptor (`[[mods]]`, `[[dependencies.<mod>]]`): the refusal names the mod
+  ids, versions and the required `neoforge`/`forge` and `minecraft` ranges (e.g.
+  `NeoForge mod \`examplemod\` 1.2.3 is not supported yet ... (requires examplemod -> neoforge
+  [21.1.0,), examplemod -> minecraft [1.21.1,1.21.2))`). That is inspection only: no NeoForge
+  class loading, ModLauncher or event bus runs.
+- A future loader integration should add one module per loader behind a small internal interface
+  (metadata scanner + dependency rules + Java host launcher + capability list) rather than
+  branching inside the resolver. The resolver's version predicates and load-order logic are
+  reusable; the metadata format, entry model and event bridge are not.
+- Recommended order: finish the Fabric `net.minecraft` subset and Fabric API first; only then
+  evaluate a NeoForge `ModLauncher` prototype against that API layer. Until then NeoForge mods
+  are detected and rejected with a clear message and the limitation is documented here rather
+  than faked.
+
+## 5. Other ecosystems
+
+| Jar kind | Detection | Behaviour in this fork |
+|---|---|---|
+| Fabric (`fabric.mod.json`) | works | loaded through Fabric Loader when the bridge API is sufficient |
+| `META-INF/neoforge.mods.toml` | works | the descriptor is parsed (`soulshale-mods::neoforge`): mods, versions and required `neoforge`/`minecraft` ranges are named in the refusal message; the jar is refused in `mods/` |
+| `META-INF/mods.toml` | works | same descriptor parser, refused in `mods/` |
+| Bukkit/Spigot/Paper (`plugin.yml`, `paper-plugin.yml`) | works | refused in `mods/`; belongs in `plugins/` where the Open Bukkit Layer loads it unchanged |
+| Native/WASM Soulshale plugins | unchanged | `plugins/<id>/`, not affected by the mod layer |
+
+The separation is deliberate: Paper jars and Fabric mods can both be installed at the same time
+(Paper jars in `plugins/`, Fabric mods in `mods/`, each with its own mechanism), and native or
+WASM plugins keep working through the existing plugin host.

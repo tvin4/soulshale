@@ -766,10 +766,13 @@ pub(crate) fn link(target: &Path, at: &Path) -> Result<()> {
     #[cfg(unix)]
     return std::os::unix::fs::symlink(target, at).map_err(|e| format!("{}: {e}", at.display()));
     #[cfg(not(unix))]
-    return Err(format!(
-        "{}: symbolic links need a Unix system",
-        at.display()
-    ));
+    {
+        let _ = target;
+        return Err(format!(
+            "{}: symbolic links need a Unix system",
+            at.display()
+        ));
+    }
 }
 
 /// The Soulshale run folder: the shared Vanilla data cache and the rule profile (unless the

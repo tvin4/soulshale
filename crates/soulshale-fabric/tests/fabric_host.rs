@@ -1,0 +1,289 @@
+//! End-to-end test of the Fabric JVM side against a real Fabric Loader 0.20.1 for 1.21.1:
+//! runtime download with SHA-256 checks, building the Java bridge, starting the JVM with the
+//! test mods (one with a Mixin and a nested jar), entry points, commands, events, Mixins, calls
+//! in both directions and shutdown. Needs network on the first run (Maven) and a JDK 21+.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a test: a failed step fails it"
+)]
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use soulshale_fabric::build::{build_layer, build_test_mods, find_java, repo_root};
+use soulshale_fabric::host::{FabricHost, HostConfig};
+use soulshale_fabric::runtime::{ensure_runtime_in, manifest};
+
+fn work_dir() -> PathBuf {
+    repo_root().join("target").join("fabric-bridge")
+}
+
+fn runtime_dir() -> PathBuf {
+    work_dir().join("runtime")
+}
+
+struct RunningHost {
+    bridge: FabricHost,
+    calls: Arc<Mutex<Vec<String>>>,
+    logs: Arc<Mutex<Vec<String>>>,
+}
+
+fn start_host(server_root: &Path) -> RunningHost {
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let logs = Arc::new(Mutex::new(Vec::new()));
+    let calls_for_requests = Arc::clone(&calls);
+    let logs_for_requests = Arc::clone(&logs);
+    let requests: soulshale_fabric::RequestHandler = Arc::new(move |method, params| {
+        let message = params
+            .get("message")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned();
+        calls_for_requests
+            .lock()
+            .unwrap()
+            .push(format!("{method}:{message}"));
+        logs_for_requests
+            .lock()
+            .unwrap()
+            .push(format!("request {method} {params}"));
+        match method {
+            "host.broadcast" | "host.send_player" => Ok(json!({"ok": true})),
+            other => Err(format!("unsupported host method {other}")),
+        }
+    });
+    let logs_for_log = Arc::clone(&logs);
+    let logs_handler: soulshale_fabric::LogHandler = Arc::new(move |stream, line| {
+        logs_for_log
+            .lock()
+            .unwrap()
+            .push(format!("[{stream}] {line}"));
+    });
+    let runtime_jars = ensure_runtime_in(&runtime_dir(), &manifest().unwrap(), &mut |line| {
+        eprintln!("{line}");
+    })
+    .unwrap();
+    let config = HostConfig {
+        server_root: server_root.to_path_buf(),
+        mods_dir: server_root.join("mods"),
+        runtime_jars,
+        launcher_jar: work_dir().join("soulshale-fabric-launcher.jar"),
+        bridge_jar: work_dir().join("soulshale-fabric-bridge.jar"),
+        java: find_java(),
+        minecraft_version: "1.21.1".into(),
+        java_feature_version: "21".into(),
+        heap_mb: 256,
+        extra_jvm_args: Vec::new(),
+    };
+    let host = FabricHost::start(&config, requests, logs_handler).unwrap_or_else(|e| panic!("{e}"));
+    RunningHost {
+        bridge: host,
+        calls,
+        logs,
+    }
+}
+
+impl RunningHost {
+    fn call(&self, method: &str, params: &Value) -> Value {
+        self.bridge
+            .call(method, params, Duration::from_secs(20))
+            .unwrap_or_else(|e| {
+                panic!(
+                    "{method}: {e}\nlogs:\n{}",
+                    self.logs.lock().unwrap().join("\n")
+                )
+            })
+    }
+
+    fn command(&self, name: &str, args: &[&str]) -> Value {
+        self.call(
+            "commands.execute",
+            &json!({
+                "name": name,
+                "args": args,
+                "senderName": "Tester",
+                "senderUuid": "",
+                "player": false
+            }),
+        )
+    }
+}
+
+fn prepare_server() -> PathBuf {
+    let server = work_dir().join("test-server");
+    let _ = std::fs::remove_dir_all(&server);
+    std::fs::create_dir_all(server.join("mods")).unwrap();
+    server
+}
+
+#[test]
+fn fabric_loader_runs_test_mods_through_the_bridge() {
+    let out = work_dir();
+    std::fs::create_dir_all(&out).unwrap();
+    let runtime = ensure_runtime_in(&runtime_dir(), &manifest().unwrap(), &mut |line| {
+        eprintln!("{line}");
+    })
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(runtime.len(), manifest().unwrap().artifacts.len());
+    for jar in &runtime {
+        assert!(jar.is_file(), "{}", jar.display());
+    }
+    // A second call must find every jar valid and download nothing.
+    let again = ensure_runtime_in(&runtime_dir(), &manifest().unwrap(), &mut |line| {
+        panic!("unexpected download on the second call: {line}");
+    })
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(again, runtime);
+
+    let layer = build_layer(&out, &runtime).unwrap_or_else(|e| panic!("{e}"));
+    assert!(layer.launcher_jar.is_file());
+    assert!(layer.bridge_jar.is_file());
+    let mods = build_test_mods(&out, &runtime, &layer).unwrap_or_else(|e| panic!("{e}"));
+    assert!(mods.outer_jar.is_file());
+    assert!(mods.nested_jar.is_file());
+
+    let server = prepare_server();
+    let mods_dir = server.join("mods");
+    std::fs::copy(
+        &mods.outer_jar,
+        mods_dir.join("soulshale-bridge-test-1.0.0.jar"),
+    )
+    .unwrap();
+
+    let host = start_host(&server);
+    host.bridge
+        .wait_ready(Duration::from_secs(120))
+        .unwrap_or_else(|e| panic!("{e}"));
+
+    // Real Fabric Loader resolved the built-in mods and both test mods.
+    let info = host.call("runtime.info", &json!({}));
+    assert_eq!(info["minecraft"], "1.21.1", "{info}");
+    assert_eq!(info["fabricLoader"], "0.20.1", "{info}");
+    let mod_ids: Vec<&str> = info["mods"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|m| m["id"].as_str())
+        .collect();
+    for expected in [
+        "minecraft",
+        "fabricloader",
+        "java",
+        "soulshale-bridge-test",
+        "soulshale-nested-test",
+    ] {
+        assert!(
+            mod_ids.contains(&expected),
+            "{expected} missing from {mod_ids:?}"
+        );
+    }
+
+    // Commands registered from `main` and `server` entry points and from the nested jar.
+    let list = host.call("commands.list", &json!({}));
+    let commands: Vec<(&str, &str)> = list["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| (c["name"].as_str().unwrap(), c["mod"].as_str().unwrap()))
+        .collect();
+    for (name, owner) in [
+        ("bridge-greet", "soulshale-bridge-test"),
+        ("bridge-server", "soulshale-bridge-test"),
+        ("bridge-broadcast", "soulshale-bridge-test"),
+        ("bridge-upcall", "soulshale-bridge-test"),
+        ("nested-ping", "soulshale-nested-test"),
+    ] {
+        assert!(
+            commands.contains(&(name, owner)),
+            "{name}/{owner} missing from {commands:?}"
+        );
+    }
+
+    let reply = host.command("bridge-greet", &["Fabric"]);
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(
+        reply["message"],
+        "Hello from Fabric, Fabric! (sender=Tester)"
+    );
+    let reply = host.command("bridge-greet", &[]);
+    assert_eq!(
+        reply["message"],
+        "Hello from Fabric, world! (sender=Tester)"
+    );
+    let reply = host.command("nested-ping", &[]);
+    assert_eq!(reply["message"], "pong from the nested mod");
+    let reply = host.command("bridge-server", &[]);
+    assert_eq!(
+        reply["message"],
+        "Server entrypoint of soulshale-bridge-test ran"
+    );
+    let reply = host.command("bridge-broadcast", &["hello", "all"]);
+    assert_eq!(reply["message"], "Broadcast sent");
+    assert_eq!(reply["broadcast"], "[Fabric] hello all");
+    let reply = host.command("no-such-command", &[]);
+    assert_eq!(reply["ok"], false);
+
+    // A command handler calls back into the host while the host is waiting for the command.
+    let reply = host.command("bridge-upcall", &[]);
+    assert_eq!(reply["message"], "upcall done", "{reply}");
+    assert!(
+        host.calls
+            .lock()
+            .unwrap()
+            .contains(&"host.broadcast:upcall from the Fabric mod to Tester".to_owned()),
+        "{:?}",
+        host.calls.lock().unwrap()
+    );
+
+    // Player events run the mod handlers; the Mixin on PlayerJoinEvent#getJoinMessage decorates
+    // the result.
+    let join = host.call(
+        "events.player_join",
+        &json!({"name": "Alex", "uuid": "00000000-0000-0000-0000-000000000001"}),
+    );
+    assert_eq!(join["cancelled"], false, "{join}");
+    assert_eq!(
+        join["message"], "Alex joined the game (Fabric) [mixin]",
+        "{join}"
+    );
+    let leave = host.call(
+        "events.player_leave",
+        &json!({"name": "Alex", "uuid": "00000000-0000-0000-0000-000000000001"}),
+    );
+    assert_eq!(
+        leave["message"], "Alex left the game (Fabric) [mixin]",
+        "{leave}"
+    );
+
+    // Latency of the bridge itself: an empty ping round trip and a full mod command round trip.
+    let started = std::time::Instant::now();
+    for _ in 0..200 {
+        host.call("ping", &json!({}));
+    }
+    let ping_us = started.elapsed().as_micros() / 200;
+    let started = std::time::Instant::now();
+    for _ in 0..100 {
+        host.command("bridge-greet", &["Bench"]);
+    }
+    let command_us = started.elapsed().as_micros() / 100;
+    eprintln!(
+        "bridge latency: ping round trip avg {ping_us} us, mod command round trip avg {command_us} us"
+    );
+
+    // A clean shutdown closes the JVM.
+    host.bridge.shutdown(Duration::from_secs(10));
+    let logs = host.logs.lock().unwrap().join("\n");
+    assert!(
+        logs.contains("Loading Minecraft 1.21.1 with Fabric Loader 0.20.1"),
+        "{logs}"
+    );
+    assert!(
+        logs.contains("PRELAUNCH_OK soulshale-bridge-test on Fabric Loader 0.20.1"),
+        "{logs}"
+    );
+    assert!(logs.contains("soulshale-bridge-test"), "{logs}");
+}

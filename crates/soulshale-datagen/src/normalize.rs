@@ -491,14 +491,23 @@ fn items(reports: &Path, extracted: &Value, registries: &Value, out: &Path) -> R
             ));
         }
         let (ns, path) = name.split_once(':').ok_or("item name")?;
-        let comp = read_json(&reports.join(format!("{ns}/components/item/{path}.json")))?;
+        // Newer data generators report each item's default components; 1.21.1 has no such
+        // report, so the extractor encodes them from `Item.components()` instead.
+        let report = reports.join(format!("{ns}/components/item/{path}.json"));
+        let components = if report.exists() {
+            read_json(&report)?["components"].clone()
+        } else {
+            e.get("components").cloned().ok_or_else(|| {
+                format!("item {name}: no data generator report and no extracted components")
+            })?
+        };
         let mut m = Map::new();
         m.insert("name".into(), name.into());
         m.insert("id".into(), id.into());
         if let Some(b) = e.get("block") {
             m.insert("block".into(), b.clone());
         }
-        m.insert("components".into(), comp["components"].clone());
+        m.insert("components".into(), components);
         item_lines.push(Value::Object(m));
     }
     write(&out.join("items.json"), &lines(&item_lines))

@@ -248,7 +248,11 @@ pub fn run(root: &Path, args: &[&str]) -> Result<()> {
     // The Vanilla data pack is downloaded once and shared by all runs.
     let cache = base.join("cache");
     std::fs::create_dir_all(&cache).map_err(|e| format!("{}: {e}", cache.display()))?;
+    #[cfg(unix)]
     std::os::unix::fs::symlink(&cache, dir.join("cache")).map_err(|e| format!("cache: {e}"))?;
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_dir(&cache, dir.join("cache"))
+        .map_err(|e| format!("cache: {e}"))?;
     crate::write(&dir.join("eula.txt"), "eula=true\n")?;
     crate::write(&dir.join("server.properties"), &properties(o.port))?;
 

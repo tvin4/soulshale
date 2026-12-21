@@ -37,8 +37,22 @@ final class Registries {
   private static JsonArray keys(List<RegistryDataLoader.RegistryData<?>> list) {
     JsonArray a = new JsonArray();
     for (RegistryDataLoader.RegistryData<?> d : list) {
-      a.add(d.key().identifier().toString());
+      a.add(keyName(d.key()).toString());
     }
     return a;
+  }
+
+  /** `ResourceKey.identifier()` from 26.x on, `ResourceKey.location()` before (1.21.1). */
+  private static Object keyName(Object key) {
+    for (String name : new String[] {"identifier", "location"}) {
+      try {
+        return key.getClass().getMethod(name).invoke(key);
+      } catch (NoSuchMethodException e) {
+        // Try the older name.
+      } catch (ReflectiveOperationException e) {
+        throw new IllegalStateException("ResourceKey." + name, e);
+      }
+    }
+    throw new IllegalStateException("ResourceKey has neither identifier() nor location()");
   }
 }

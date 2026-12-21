@@ -1,163 +1,159 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" width="112" alt="Soulshale logo">
+  <b>Soulshale 1.21.1 fork — Minecraft Java Edition server in Rust with Fabric mod support</b><br>
+  A fork of <a href="https://github.com/hthoene/soulshale">hthoene/soulshale</a> that targets Minecraft 1.21.1
+  and adds a Java mod layer (Fabric Loader) on top of the Rust core.
 </p>
 
-<h1 align="center">Soulshale</h1>
+> **Project status (honest):** this fork is work in progress.
+> - **Java mods (Fabric Loader 0.20.1 for 1.21.1)** — working prototype: real Fabric Loader, dependency
+>   resolution, nested jars, entry points, Mixin, commands, player join/leave events and host calls run
+>   through a bridge API. Published mods built against `net.minecraft` / Fabric API do **not** run yet.
+> - **Native Minecraft 1.21.1 game engine** — **not complete.** The Rust engine inherited from upstream
+>   still runs Minecraft 26.4.1 on `main`/`develop`. The 1.21.1 data extractor, item components, switch
+>   pipeline and change report are done; the Rust code port is in progress on `port/minecraft-1.21.1`.
+> - **NeoForge / Forge** — detected and refused; architecture researched and documented, not implemented.
 
-<p align="center">
-  <b>Vanilla Minecraft. Written in Rust.</b><br>
-  A Minecraft: Java Edition server that aims to play exactly like Vanilla, while being fast and light on memory.
-</p>
+## What this fork is
 
-<p align="center">
-  <a href="https://github.com/hthoene/soulshale/actions/workflows/ci.yml?query=branch%3Adev"><img src="https://img.shields.io/github/actions/workflow/status/hthoene/soulshale/ci.yml?branch=dev&label=CI&logo=github" alt="CI status on dev"></a>
-  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/github/v/release/hthoene/soulshale?include_prereleases&sort=semver&label=release" alt="Latest release"></a>
-  <a href="https://hub.docker.com/r/thoenehannes/soulshale"><img src="https://img.shields.io/docker/v/thoenehannes/soulshale/beta?label=docker&logo=docker&logoColor=white" alt="Docker image"></a>
-  <img src="https://img.shields.io/badge/Minecraft-26.4.1-62b47a" alt="Minecraft 26.4.1">
-  <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fhthoene%2Fsoulshale%2Fdev%2FCargo.toml&query=%24.workspace.package%5B%22rust-version%22%5D&label=rust&logo=rust&color=dea584" alt="Rust version"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/hthoene/soulshale?color=blue" alt="License: Apache 2.0"></a>
-  <a href="https://github.com/hthoene/soulshale/stargazers"><img src="https://img.shields.io/github/stars/hthoene/soulshale?style=flat&logo=github" alt="GitHub stars"></a>
-</p>
+[Upstream Soulshale](https://github.com/hthoene/soulshale) is a Minecraft: Java Edition server written in
+Rust that aims to play exactly like Vanilla, fast and low on RAM. This fork keeps that Rust core and its
+architecture (native/WASM plugins, the Open Bukkit Layer for Paper/Spigot plugins, generation from Mojang's
+official data, Vanilla parity test harness) and adds, in stages:
 
-<p align="center">
-  <a href="https://soulshale.org"><img src="https://img.shields.io/badge/website-soulshale.org-e2ac3f" alt="Website"></a>
-  <a href="https://docs.soulshale.org"><img src="https://img.shields.io/badge/docs-docs.soulshale.org-e2ac3f" alt="Documentation"></a>
-  <a href="https://discord.soulshale.org"><img src="https://img.shields.io/badge/Discord-join-5865f2?logo=discord&logoColor=white" alt="Discord"></a>
-</p>
+1. **Minecraft 1.21.1** (protocol 767, data version 3955) as the native game version.
+2. **Fabric 1.21.1 mod support** for jars in `mods/`, with real Fabric Loader and Mixin, without turning
+   Soulshale into a Java server: the Rust server keeps the tick loop, worlds, entities, networking and
+   saving; Fabric runs in a separate JVM process and talks to the core over a versioned bridge.
+3. **A path for other loaders** (NeoForge, Forge): separate detection, common loader boundaries and
+   documented constraints, without mixing them with Bukkit/Paper plugins.
 
-<p align="center">
-  <a href="#try-it">Try it</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#how-light-is-it">Benchmarks</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="https://github.com/hthoene/soulshale/releases">Downloads</a>
-</p>
+## Status
 
-> **Beta.** Soulshale `0.1.0-beta.35` is a beta. Back up your worlds and report problems in the
-> [issues](https://github.com/hthoene/soulshale/issues) or on [Discord](https://discord.soulshale.org).
+| Capability | Status |
+|---|---|
+| Minecraft 1.21.1 (native engine) | In progress — data pipeline done, change report 2,607 lines, 29 affected code areas; engine still 26.4.1 |
+| Vanilla parity (1.21.1) | Not verified — needs the engine port and regenerated goldens |
+| Java Bridge (sidecar JVM, JSON protocol) | Working prototype — tested end to end |
+| Fabric Loader 0.20.1 (1.21.1) | Working prototype — real Loader, entry points, nested jars, Mixin, dependency resolution |
+| Fabric API | Not working — needs the `net.minecraft` class layer (49 modules in 0.116.19+1.21.1) |
+| Mods written against `net.minecraft` | Not supported yet |
+| Mods written against the bridge API (`dev.soulshale.fabric.api`) | Supported: commands, join/leave events, broadcast/send, Mixin on bridge classes |
+| Forge | Not implemented (detected and refused) |
+| NeoForge | Not implemented (detected and refused, architecture researched) |
+| Rust/WASM plugins | Preserved (untouched) |
+| Paper/Spigot plugins (Open Bukkit Layer) | Preserved (untouched; kept in `plugins/`, never mixed with `mods/`) |
 
-> **Built with AI.** Soulshale is developed with AI. How we use it and how we keep the quality up:
-> [Transparency regarding the use of AI](https://docs.soulshale.org/use-of-ai).
+Details, evidence and limits:
 
-## Why I'm building this
+- [docs/PORTING_1.21.1.md](docs/PORTING_1.21.1.md) — audit of upstream and git history, pipeline results,
+  compile map, what was implemented for 1.21.1, the plan and the blockers.
+- [docs/MOD_SUPPORT.md](docs/MOD_SUPPORT.md) — how to install and run Fabric mods, configuration, how to
+  write a mod for the bridge API, tests and limits.
+- [docs/ARCHITECTURE_JAVA_BRIDGE.md](docs/ARCHITECTURE_JAVA_BRIDGE.md) — alternatives evaluated, chosen
+  architecture, protocol, threading, lifecycle, security model.
+- [docs/MOD_COMPATIBILITY.md](docs/MOD_COMPATIBILITY.md) — support matrix, Fabric API analysis, Forge and
+  NeoForge comparison and constraints, ecosystem separation.
 
-My goal with Soulshale has been, from the very beginning of development, to create a clean, high-performance, and customizable structure that can be easily expanded upon with AI models. I don’t want the project to end up as AI slop, which is why I place a great deal of importance on its architecture. I want to keep Soulshale up to date, fix bugs, and maintain a strong foundation. Major changes can be made easily in plugins or forks—the code is built for that.
+## Features (current build)
 
-— Hannes (Translated with DeepL)
+- Upstream Soulshale's Rust server (Minecraft 26.4.1 engine, Vanilla world generation, mobs, redstone,
+  commands, survival, multi-version clients, Bedrock, world formats, plugins) — unchanged.
+- **Fabric mod layer** (`plugins/fabric/` + `mods/`):
+  - reads and validates `fabric.mod.json`, resolves dependencies against `minecraft 1.21.1`,
+    `fabricloader 0.20.1`, `java 21`, reports conflicts and cycles, follows nested jars (Jar-in-Jar),
+    enforces SHA-256 pins;
+  - starts a real **Fabric Loader 0.20.1** JVM (pinned, SHA-256 verified downloads) only when server-side
+    mods exist; without mods no Java starts;
+  - invokes `preLaunch`, `main` and `server` entry points, applies **Mixin** transformations to bridge
+    classes, loads nested mods;
+  - registers mod commands into the Soulshale command tree, forwards player join/leave events (with
+    message change/cancel), and serves mod calls back into the server (`broadcast`, `send_to_player`);
+  - refuses Bukkit/Paper, NeoForge and Forge jars in `mods/` with clear messages (paper plugins belong
+    in `plugins/`).
 
-## Try it
+## Building from source
 
-Join the public test server with Minecraft: Java Edition 26.4.1 (or any version from 1.20):
-
-```
-soulshale.org
-```
-
-The test server runs the newest development build, and its world is reset every Monday.
-
-Or get your own free Soulshale test server at [megapanel.cloud](https://megapanel.cloud).
-
-## Features
-
-- **Plays like Vanilla.** Minecraft 26.4.1 with Vanilla world generation, mobs, redstone, commands and survival.
-- **Every player joins.** Java clients from 1.20 to 26.4.1, and Bedrock players (built in).
-- **Native and WebAssembly (WASM) plugins.** Native plugins in Rust or C load directly with a
-  stable API; WASM plugins in Rust or C use the same API, each sandboxed, through the optional
-  [WASM plugin layer](https://github.com/hthoene/soulshale-wasm).
-- **Paper and Spigot plugins (beta).** Put the jars into `plugins/`.
-  The [Open Bukkit Layer](https://github.com/hthoene/open-bukkit-layer) can also be used by other
-  servers.
-- **Your worlds.** Vanilla, Paper and Spigot worlds open as they are.
-- **Profiles.** `balanced` (default: faster than Vanilla without changes players notice) or
-  `vanilla` for the most exact Vanilla behaviour.
-- **Runs anywhere.** Windows, Linux, macOS, Docker and Pterodactyl. No Java needed.
-
-**Publish a plugin:** put your native or WASM plugin in a public GitHub repository with the topic
-`soulshale-plugin` and a short description. Nothing else is needed: after review it appears on
-[soulshale.org/plugins](https://soulshale.org/plugins) within 48 hours
-([details](docs/plugins.md#publishing-your-plugin)).
-
-## How light is it?
-
-| | Soulshale | Paper 26.3 |
-|---|---:|---:|
-| RAM at idle | **47 MiB** | 1366 MiB |
-| RAM with 100 players | **304 MiB** | 3003 MiB |
-| Start (existing world) | **0.5 s** | 13.6 s |
-
-All numbers, charts and how they were measured:
-[soulshale.org/benchmarks](https://soulshale.org/benchmarks).
-
-### Even on a Raspberry Pi Zero 2 W
-
-[![Soulshale on a Raspberry Pi Zero 2 W](https://img.youtube.com/vi/9KON9IM9CcQ/maxresdefault.jpg)](https://youtu.be/9KON9IM9CcQ)
-
-A test with Soulshale `0.1.0-beta.13` on a Raspberry Pi Zero 2 W (four 1 GHz cores, 512 MB RAM),
-Raspberry Pi OS Lite 64-bit, a SanDisk Ultra microSD card and the built-in WiFi. Friends joined
-from outside over the internet.
-
-- Started in about **5 seconds** with a new world, limited to 3 of the 4 cores.
-- About **155 MiB RAM** with one player.
-- **8–11 ms per tick** while playing (50 ms is the limit for 20 ticks per second).
-
-## Quick start
-
-### Download
-
-Get the program for your system from the
-[releases](https://github.com/hthoene/soulshale/releases), put it into its own folder and start it.
-On Linux take the `.tar.xz` archive (`tar -xf <file>`): it also holds `soulshale-gnu`, which loads
-the plugins. The single Linux program loads plugins only together with it; it downloads it from its
-own release on the first start with plugins.
-On the first start, accept the [Minecraft EULA](https://aka.ms/MinecraftEULA).
-
-### Linux and Raspberry Pi (64-bit, systemd), with autostart
+Prerequisites: Rust (pinned by `rust-toolchain.toml`), JDK 21+ for the Fabric bridge and as `JAVA_HOME`
+(the 26.4.1 data generator downloads JDK 25 automatically when needed or finds it via `JAVA_HOME_25_X64`),
+network on the first build, `curl`.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/hthoene/soulshale/main/scripts/install.sh | sudo sh
+git clone https://github.com/tvin4/soulshale.git
+cd soulshale
+git checkout develop
+
+cargo build -p soulshale -p soulshale-fabric-layer        # server + Fabric layer plugin
+cargo test -p soulshale-mods -p soulshale-fabric -p soulshale-fabric-layer
+# whole-server end-to-end test of the Fabric layer (after the build above):
+cargo test -p soulshale-fabric-layer --test server_e2e -- --ignored --nocapture
 ```
 
-It installs the newest release into `/opt/soulshale` as a service; run it again to update. Read
-[the script](scripts/install.sh) first if you like; `sh install.sh --help` lists its options.
+The first build extracts Vanilla data from Mojang's server jar into a local cache (see
+[docs/development.md](docs/development.md)). The Fabric runtime (Fabric Loader, Mixin, ASM, intermediary)
+is downloaded on the first Fabric test or server start and verified by SHA-256.
 
-### Docker
+### Running Fabric mods
 
 ```sh
-docker run -d -p 25565:25565 -v soulshale-data:/data -e SOULSHALE_EULA=true thoenehannes/soulshale
+# 1. install the plugin package (until release archives include it)
+mkdir -p server/plugins/fabric
+cp target/debug/soulshale server/                              # soulshale.exe on Windows
+cp crates/soulshale-fabric-layer/plugin.toml server/plugins/fabric/
+cp target/debug/libsoulshale_fabric_layer.so server/plugins/fabric/   # .dll / .dylib elsewhere
+cp target/fabric-bridge/soulshale-fabric-launcher.jar target/fabric-bridge/soulshale-fabric-bridge.jar \
+   server/plugins/fabric/
+# 2. put Fabric mod jars into server/mods/ and start the server
+#    (with SOULSHALE_JAVA pointing to a Java 21+ runtime, or java on PATH)
 ```
 
-### Hosts that only start a jar
+Full instructions, environment variables and the mod API are in [docs/MOD_SUPPORT.md](docs/MOD_SUPPORT.md).
 
-Upload `soulshale-<version>-mc<minecraft>-<os>-<arch>.jar` for the host's system (or `soulshale-<version>-mc<minecraft>.jar` for every system) from the release as the server jar ([details](docs/server-jar.md)).
+### Running the 1.21.1 port preview
 
-### Next steps
+```sh
+cargo xtask version update 1.21.1 --no-test    # writes target/version/1.21.1/change-report.md
+```
 
-- [Documentation](https://docs.soulshale.org): installation, Pterodactyl, configuration and everything else
-- [Configuration](docs/configuration.md) · [Commands](docs/commands.md) · [Worlds](docs/worlds.md) · [Updating](docs/updating.md)
+This does not change the pinned version; see [docs/PORTING_1.21.1.md](docs/PORTING_1.21.1.md).
+
+## Branches and workflow
+
+| Branch | Purpose |
+|---|---|
+| `main` | Stable state of the fork (docs, releases); never receives unfinished code |
+| `develop` | Integration branch of the fork |
+| `port/minecraft-1.21.1` | Native Minecraft 1.21.1 port: extractor/pipeline fixes, tag handling, report |
+| `feature/java-bridge` | Java bridge crates, Java host, protocol, mod API, tests, docs |
+| `feature/fabric-loader` | Fabric Loader integration (included in `feature/java-bridge` until split/landing) |
+
+Remotes: `origin` = `https://github.com/tvin4/soulshale` (this fork), `upstream` =
+`https://github.com/hthoene/soulshale`. Changes land through pull requests into `develop`; `upstream/dev`
+can be fetched and merged at any time.
+
+CI for the fork: [`.github/workflows/fork-ci.yml`](.github/workflows/fork-ci.yml) runs formatting, the
+repository's own lint suite (`cargo xtask lints`: clippy with clean-code rules, platform layer, crate
+layers, crate table, unsafe count), the provenance scan, Java bridge tests (real Fabric Loader) and the
+whole-server Fabric end-to-end test on Linux with JDK 21. Upstream's own large `ci.yml` is kept for manual
+dispatch only (it is written for upstream's release process and runners).
+
+## Upstream Soulshale
+
+- Repository: https://github.com/hthoene/soulshale — author: Hannes Thöne and contributors.
+- Website: https://soulshale.org · Docs: https://docs.soulshale.org · Discord: https://discord.soulshale.org
+- Upstream README highlights: Vanilla parity, Rust core, low memory, native/WASM plugins, Open Bukkit Layer
+  for Paper/Spigot plugins, world compatibility, profiles (`balanced` / `vanilla`), runs on Windows, Linux,
+  macOS, Docker and Pterodactyl.
+- This fork is not affiliated with Mojang, Microsoft, the Fabric project, NeoForge or the Bukkit project.
+  "Minecraft" is a trademark of Mojang AB.
 
 ## Contributing
 
-The project owner ([@hthoene](https://github.com/hthoene)) decides what goes into Soulshale and
-how it changes. Bug fixes are always welcome as pull requests. For features and other changes,
-open an issue and agree on them first; pull requests without that may be closed. Base pull
-requests on `dev`. See [CONTRIBUTING.md](CONTRIBUTING.md) and the
-[architecture guide](docs/architecture/README.md). Report security problems privately, see
-[SECURITY.md](SECURITY.md).
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=hthoene%2Fsoulshale&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=hthoene/soulshale&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=hthoene/soulshale&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=hthoene/soulshale&type=date&legend=top-left" width="520" />
- </picture>
-</a>
+Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) of the upstream project: code, comments
+and documentation are in English, no crash points on input paths, operating-system access only through
+`soulshale-platform`, no Mojang code or extracted data in the repository, and provenance rules for
+third-party material. For this fork, keep `docs/` in sync with behaviour and state limits honestly.
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](LICENSE); see
-[NOTICE](NOTICE).
-
-Soulshale is not an official Minecraft product and is not approved by or associated with Mojang
-or Microsoft. It contains no Minecraft code or assets.
+[Apache License 2.0](LICENSE), as upstream. Original copyright: Hannes Thöne. Fork changes are contributed
+under the same license (inbound = outbound). Third-party material notices are in [NOTICE](NOTICE).

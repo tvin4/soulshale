@@ -1,0 +1,182 @@
+# Porting Soulshale to Minecraft 1.21.1
+
+This fork targets **Minecraft Java Edition 1.21.1** (protocol 767, data version 3955). This
+document records the audit of the upstream project, what was built to make the port feasible,
+the measured blockers, and the plan. It is deliberately explicit about what is **not** done:
+the Rust game engine in this fork still runs Minecraft 26.4.1 on `main`/`develop`; the native
+1.21.1 switch has **not** been completed and is not claimed.
+
+## 1. Audit of the upstream project
+
+- Upstream `hthoene/soulshale` is a Rust workspace of 30+ crates: `soulshale-server` (tick loop,
+  worlds, slots), `soulshale-game` (gameplay simulation), `soulshale-gamedata`,
+  `soulshale-worldgen`, `soulshale-protocol`, `soulshale-data` (generated tables), `soulshale-chunk`,
+  `soulshale-light`, `soulshale-datapack`, `soulshale-datafix`, `soulshale-storage`,
+  `soulshale-multiversion`, `soulshale-bedrock`, `soulshale-net`, `soulshale-plugin*` (native,
+  WASM via an external layer, Open Bukkit Layer for Paper/Spigot jars).
+- Vanilla data is never committed. `data/vanilla/version.toml` pins the version; build scripts of
+  `soulshale-data` and `soulshale-multiversion` download the pinned server jar, run Mojang's data
+  generator and `tools/extractor` (Java, compiled against the jar), normalise the JSON into a
+  cache and generate Rust tables into `OUT_DIR`.
+- `cargo xtask version update <id>` automates a **forward** switch: extract old and new jars,
+  normalise, codegen, record packet vectors and goldens, run tests, write a change report.
+- **Git history:** the project's first commits (2026-11-24) already target Minecraft 26.3; the
+  pins moved 26.3 → 26.4-rc-1 → 26.4 → 26.4.1 (2026-12-18). `git log --follow data/vanilla/version.toml`
+  and `git log --all --grep=1.21` show no commit where the native version was 1.21.1. There is no
+  earlier native 1.21.1 implementation to restore. The only 1.21.1 assets upstream has are for
+  the **multi-version client layer** (`data/multiversion/1.21.1/version.toml` plus generated
+  translation tables): those describe 1.21.1 packet ids, registries and block states as a
+  *client* connecting to a newer server, not the game simulation.
+- Consequence: a native 1.21.1 port is a multi-version **back-port** across roughly ten Minecraft
+  releases (1.21.2 … 1.21.11, 26.1 … 26.4.1), not a version bump.
+
+## 2. What the automated switch to 1.21.1 reports
+
+All numbers below come from `cargo xtask version update 1.21.1 --no-test` run in this fork on the
+upstream code and from `cargo check --workspace` in the generated worktree
+(`target/version/1.21.1/tree`). The report itself is 2,607 lines
+(`target/version/1.21.1/change-report.md`).
+
+### Pipeline steps
+
+| Step | Result | Notes |
+|---|---|---|
+| extract pinned 26.4.1 and 1.21.1, normalise, codegen | **ok** | only after the extractor/normaliser fixes in section 3 |
+| eggs and Minecraft versions | ok | |
+| built-in block tags | **ok** (after the fix below) | tags that 1.21.1 does not define (e.g. `minecraft:bars`) keep their list and are reported instead of failing the step |
+| plugin SDK names | ok | `crates/soulshale-keys/names.txt` regenerated |
+| version strings | ok | README, workflows, deploy files rewritten in the worktree |
+| packet test vectors | **failed** | `soulshale-protocol` does not compile against 1.21.1 data (166 errors) |
+| benchmark Paper pin | ok | Paper 1.21.1 build 133 pinned |
+| record goldens | **failed** | the Java golden harness does not compile against 1.21.1 (`javac: no source files` after filtering) |
+
+### Data and protocol differences
+
+- Protocol **779 → 767**; 10 packet types added, 46 removed, **37 packet entries with changed
+  fields** (e.g. `add_entity` gained `xa/ya/za` and lost `movement`, `explode` was reshaped,
+  `login` changed, command tree packets changed).
+- Registrar differences: e.g. `minecraft:block` 1 added (`chain`) and **252 removed** (all
+  1.21.2+ blocks such as pale oak / poplar families, etc.); item components, attributes,
+  game rules, menu types, recipe serializers, particle types, data-driven registries
+  (`block_sound_set`, cat/chicken/cow/wolf variants, ...) all differ.
+- Data pack (built-in): hundreds of changed/removed advancements, recipes, tags, structures,
+  worldgen definitions and 1,332 changed items (1.21.1 has no 26.x components such as
+  `break_sound`, `item_model`, `tooltip_display`, `use_effects`, ...).
+- Storage: data version 5141 → 3955; world upgrades of existing files would need the fixers in
+  the other direction (this server targets 1.21.1, so 1.21.1 worlds must load as the *native*
+  format and the repository's 26.x-oriented datafix tables must be revisited).
+- **29 affected code areas** are listed in the report (protocol, chunk, block, datapack, game
+  items/entities/fluids/menus, worldgen biomes/structures, command, storage, bedrock tables,
+  proxy/loadbot protocol numbers, ...).
+
+### Compile check against the 1.21.1 data (worktree)
+
+`cargo check --workspace` stopped at the first failing dependencies:
+
+| Crate | Result |
+|---|---|
+| `soulshale-data` (generated tables for 1.21.1) | compiles (1 warning) |
+| `soulshale-protocol` | **166 errors** (renamed registries such as `command_argument_type` vs `command_suggestion_type`, changed packet structs, ...) |
+| `soulshale-chunk` | 2 errors (`chunk_status` names `NOISE_BIOMES`, `TERRAIN` no longer exist) |
+| `soulshale-block` | 11 errors |
+| `soulshale-worldgen` | build script fails (1.21.1 worldgen data vs generated kernels/tables) |
+| `soulshale-multiversion` | build script fails (the kept-versions list now contains 1.21.1 as current; steps for 1.21.x→1.21.1 are missing) |
+| downstream crates (`soulshale-datapack`, `gamedata`, `game`, `storage`, `server`, ...) | not reached in this check; expect further errors |
+
+Upstream commits that ported the code from 26.3 to 26.4 (early December 2026: protocol, worldgen
+density functions, material rules, block/entity data, commands, ...) show the kind of work each
+release step needed; doing that in reverse across ten releases is the bulk of the remaining
+effort.
+
+## 3. What was implemented for 1.21.1 in this fork
+
+Branch `port/minecraft-1.21.1` and the commits already on `develop`:
+
+1. **Windows/CI tooling fixes** (`xtask` did not build on Windows at all: Unix-only `std::os::unix`
+   imports, `nice`/process groups, symlinks; `cargo metadata` path prefix handling in
+   `affected`/`crate-map`).
+2. **Extractor runs against 1.21.1** (`tools/extractor`, `crates/soulshale-datagen/src/vanilla.rs`):
+   obfuscated pre-26.1 jars are now remapped to Mojang names for the *full* extractor too (it was
+   only done for the multiversion extractor). Five extractor sources were made version-adaptive
+   with reflection adapters:
+   - `Blocks.java`: `isSolidRender`, `propagatesSkylightDown`, `getOcclusionShape`, `getOffset`
+     (no-arg vs `(BlockGetter, BlockPos)`), `getLightDampening`/`getLightBlock`,
+     `VoxelShape.move` double overloads, `VanillaRegistries.createWorldLookup` fallback;
+   - `Fluids.java`: `isFalling()` vs the `falling` property, `getValues()` map vs stream;
+   - `Registries.java`: `ResourceKey.identifier()` vs `location()`;
+   - `Entities.java`: `EntityTypes` class (26.x) vs `EntityType` constants (1.21.1);
+   - `DataFixTables.java`: `CompoundTag.keySet()` vs `getAllKeys()`, `StringTag` record
+     accessors vs `getAsString()`.
+   The extractor output for 26.4.1 was verified byte-identical to the pre-change output (except
+   for a set-order difference in `datafix.json`, which the normaliser sorts).
+3. **1.21.1 item components**: the 1.21.1 data generator has no
+   `reports/minecraft/components/item/*.json`. `Items.java` now encodes each item's default
+   components with the game's own `DataComponentMap.CODEC` using registry-aware `JsonOps`
+   (1.21.1) and the normaliser falls back to the extractor's components when the report file is
+   absent. Result: all 1,333 items of 1.21.1 have components (e.g. `wooden_sword` has the 1.21.1
+   tool rules, without the 26.x `sword_instantly_mines` / creative fields).
+4. **Worktree junctions on Windows** for `cargo xtask version update` (directory junction instead
+   of an elevated symlink) so the preview pipeline runs on Windows.
+5. **`place-tags` for older data packs**: block tags named by the 26.x tag source but absent from
+   the 1.21.1 data pack (e.g. `minecraft:bars`) keep their list and are reported instead of
+   failing the step; with this the preview reaches "built-in block tags: ok" and only the two
+   steps in section 2 (packet test vectors, golden harness) still fail.
+6. **Full change report and compile map** for 1.21.1 as summarised in section 2.
+
+With these changes, `cargo xtask version update 1.21.1 --no-test` extracts 1.21.1, normalises
+and generates the 1.21.1 data tables, regenerates plugin SDK names, keeps absent block tags,
+records the Paper pin and writes the report; only package test vectors and golden recording
+still fail (both because Rust/Java code does not compile against 1.21.1 yet).
+
+## 4. What already supports 1.21.1
+
+- `data/multiversion/1.21.1/version.toml` and its extracted data (packet ids, packet field
+  shapes, registries, block states, entity metadata, tags) — usable as cross-checks for the
+  native tables.
+- The data pipeline itself (jar download + SHA-1 pin, datagen, extractor, normalisation,
+  codegen), now working for 1.21.1.
+- The Java bridge's Fabric runtime is pinned to **Fabric Loader 0.20.1 / Minecraft 1.21.1**
+  independently of the engine port, so the mod layer already speaks 1.21.1 to mods.
+- All extension systems (native plugins, WASM layer, Open Bukkit Layer) are untouched.
+
+## 5. Plan to finish the native port
+
+Ordered by dependency, each step ending in a buildable/tested state:
+
+1. **Pipeline tail**: make `place_tags` tolerate tags absent from 1.21.1 (or source them from the
+   1.21.1 data), port the Java golden harness to compile against 1.21.1, regenerate packet
+   vectors. (Data already generates.)
+2. **Protocol and registries**: adapt `soulshale-protocol` to the 1.21.1 packet set (166 errors
+   listed), including command tree packet shape, `add_entity`, `explode`, `login` and the
+   removed/added packets; regenerate protocol ids from the 1.21.1 data.
+3. **Chunk, block and light layers**: fix `chunk_status` names and the block state/behaviour
+   tables (252 removed blocks, 1 added; 1,332 changed item component sets).
+4. **World generation**: port density functions, material rules, carvers and features back to
+   1.21.1 (the 26.4 forward port touched many of these files); regenerate and compare goldens.
+5. **Game data**: data pack loading (recipes, loot tables, advancements, tags, worldgen
+   settings), dynamic registries, command tree, item components.
+6. **Gameplay**: items, entities/attributes, fluids, menus, blocks, mobs — the largest manual
+   area; parity scenarios against a Vanilla 1.21.1 server (`cargo xtask parity ...`).
+7. **Storage and datafix**: native 1.21.1 world loading/saving, data version 3955; keep 26.x
+   worlds upgradable or document the supported direction.
+8. **Multi-version and Bedrock**: keep older/newer clients working if required (the upstream
+   chain targets the current version; for 1.21.1 the kept-version data must be adjusted) and
+   regenerate Bedrock tables for 1.21.1.
+9. **Open Bukkit Layer pin**: upstream pins a layer built for 26.4.1; a 1.21.1 pin (or building
+   the layer against 1.21.1) is required; the layer's README states NMS-reaching plugins need
+   the newest release, Bukkit-API-only plugins work on older versions.
+10. **Vanilla verification**: connect a real 1.21.1 client, parity tests, world round trips,
+    performance comparison against upstream.
+
+Until step 10 passes, releases of this fork must not claim a working native 1.21.1 engine. The
+GitHub release notes and README status table state the engine version truthfully.
+
+## 6. Reproducing the current results
+
+```sh
+cargo xtask version update 1.21.1 --no-test     # writes target/version/1.21.1/change-report.md
+cd target/version/1.21.1/tree && cargo check --workspace
+```
+
+Prerequisites: JDK 21+ (1.21.1 datagen), JDK 25 (26.4.1 datagen), network on the first run,
+`SOULSHALE_CACHE_DIR` for the data cache if the default location is not wanted.
