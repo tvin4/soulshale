@@ -266,5 +266,9 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
         logs.contains("Loading Minecraft 1.21.1 with Fabric Loader 0.20.1"),
         "{logs}"
     );
+    assert!(
+        logs.contains("PRELAUNCH_OK soulshale-bridge-test on Fabric Loader 0.20.1"),
+        "{logs}"
+    );
     assert!(logs.contains("soulshale-bridge-test"), "{logs}");
 }

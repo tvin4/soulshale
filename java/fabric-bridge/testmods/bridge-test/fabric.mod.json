@@ -6,6 +6,7 @@
   "description": "Exercises the Soulshale Fabric layer: commands, events, Mixin and a nested jar.",
   "environment": "*",
   "entrypoints": {
+    "preLaunch": ["dev.soulshale.testmod.BridgePreLaunch"],
     "main": ["dev.soulshale.testmod.BridgeTestMod"],
     "server": ["dev.soulshale.testmod.BridgeServerMod"]
   },
