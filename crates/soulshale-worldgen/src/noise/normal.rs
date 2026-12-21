@@ -200,6 +200,39 @@ impl NormalNoise {
         let map = json
             .as_object()
             .ok_or_else(|| Error::new("noise: not an object"))?;
+        // Minecraft 1.21.1 noise parameters: `{"firstOctave": -10, "amplitudes": [...]}`. The
+        // `base_octave` / `octave_count` / `base_amplitude` form is the 26.x codec.
+        if !map.contains_key("base_octave") && map.contains_key("firstOctave") {
+            let first_octave = match map.get("firstOctave") {
+                Some(value) => {
+                    as_int(value).ok_or_else(|| Error::new("noise: firstOctave is not an int"))?
+                }
+                None => return Err(Error::new("noise: missing firstOctave")),
+            };
+            let base_octave = check_range("firstOctave", first_octave, -32, 32)?;
+            let list = map
+                .get("amplitudes")
+                .and_then(Value::as_array)
+                .ok_or_else(|| Error::new("noise: amplitudes is missing or not a list"))?;
+            if list.is_empty() || list.len() > MAX_OCTAVE_COUNT {
+                return Err(Error::new("noise: invalid amplitudes length"));
+            }
+            let mut amplitudes = Vec::with_capacity(list.len());
+            for value in list {
+                let amplitude = value
+                    .as_f64()
+                    .ok_or_else(|| Error::new("noise: amplitude is not a number"))?;
+                amplitudes.push(check_range("amplitude", amplitude, 0.0, MAX_AMPLITUDE)?);
+            }
+            let octave_count = jcast::len(list.len());
+            return Ok(Self::new(
+                1.0,
+                base_octave,
+                octave_count,
+                Normalization::Enabled,
+                amplitudes,
+            ));
+        }
         let base_amplitude = check_range(
             "base_amplitude",
             field_f64(map, "base_amplitude", 1.0)?,

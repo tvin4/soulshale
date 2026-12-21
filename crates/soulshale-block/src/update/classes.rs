@@ -4,7 +4,7 @@
 use soulshale_base::{BlockPos, Direction};
 use soulshale_data::block::property::{
     AGE, BOTTOM, CHEST_TYPE, DISTANCE, FACING, IN_WALL, LOCKED, POWERED, SIGNAL_FIRE, SNOWY,
-    STAIRS_SHAPE, TIP,
+    STAIRS_SHAPE,
 };
 use soulshale_data::block::values::{ChestType, WallSide};
 use soulshale_data::block::{BlockState, ids};
@@ -26,10 +26,9 @@ use super::{
     AIR, bed, bell, break_if, break_unless_survives, bubble_column_can_occupy, chest,
     chest_can_connect_to, concrete_of, door, double_plant, fence_connects_to, fire_state_with_age,
     growing_plant_body, growing_plant_head, is_exception_for_connection, leaves_distance_at,
-    mossy_carpet_updated_state, note_block_instrument, potent_sulfur_state, redstone_wire,
-    repeater_alternate_signal, schedule_coral_die_tick, speleothem, stairs_shape,
-    tick_unless_survives, touches_liquid, try_schedule_coral_die_tick, vine_updated_state, wall,
-    water_tick, water_tick_if_waterlogged,
+    mossy_carpet_updated_state, note_block_instrument, redstone_wire, repeater_alternate_signal,
+    schedule_coral_die_tick, speleothem, stairs_shape, tick_unless_survives, touches_liquid,
+    try_schedule_coral_die_tick, vine_updated_state, wall, water_tick, water_tick_if_waterlogged,
 };
 
 /// `update_shape` of the blocks that need their support or schedule a tick: signs, hanging and
@@ -457,11 +456,12 @@ pub(super) fn other_shape(
         | Class::WeepingVinesPlant
         | Class::TwistingVinesPlant => growing_plant_body(level, class, state, pos, dir, neighbour),
         Class::HangingMoss => {
+            // 1.21.1 has no pale hanging moss (the only hanging moss block) and no `tip`
+            // property on hanging moss; the class stays for completeness.
             if !hanging_moss_can_stay(level, pos) {
                 level.schedule_block_tick(pos, state.block(), 1);
             }
-            let below = level.block(pos.below());
-            state.set(TIP, !below.is(state.block()))
+            state
         }
         Class::HugeMushroom => {
             if neighbour.block() == state.block() {
@@ -484,7 +484,7 @@ pub(super) fn other_shape(
                 level.schedule_fluid_tick(pos, fluid.info().fluid);
             }
             if dir == Direction::Down
-                && tags().fluids.bubble_column_can_occupy.contains(fluid)
+                && tags().fluids.water.contains(fluid)
                 && fluid.info().source
                 && fluid.info().amount == 8
             {
@@ -548,7 +548,8 @@ pub(super) fn face_shape(
                 state
             }
         }
-        Class::PotentSulfur => potent_sulfur_state(level, state, pos),
+        // 1.21.1 has no potent sulfur blocks (26.x); the class stays for completeness.
+        Class::PotentSulfur => state,
         Class::RedstoneWire => redstone_wire(level, state, pos, dir, neighbour),
         Class::Snowy => {
             if dir == Direction::Up {

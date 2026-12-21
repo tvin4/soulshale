@@ -7,11 +7,11 @@
 use soulshale_base::{BlockPos, Direction};
 use soulshale_data::block::property::{
     AGE, ATTACHMENT, BERRIES, BOTTOM, CHEST_TYPE, DISTANCE, DOUBLE_BLOCK_HALF, FACING, HALF,
-    INSTRUMENT, OCCUPIED, PART, POTENT_SULFUR_STATE, POWERED, THICKNESS, UP, VERTICAL_DIRECTION,
+    INSTRUMENT, OCCUPIED, PART, POWERED, THICKNESS, UP, VERTICAL_DIRECTION,
 };
 use soulshale_data::block::values::{
     BedPart, BellAttachType, ChestType, DoubleBlockHalf, DripstoneThickness, NoteBlockInstrument,
-    PotentSulfurState, RedstoneSide, StairsShape, WallSide,
+    RedstoneSide, StairsShape, WallSide,
 };
 use soulshale_data::block::{BlockId, BlockState, INSTRUMENTS, flags, ids};
 
@@ -24,7 +24,7 @@ use super::props::{
 };
 use super::survive::{
     bell_connected_direction, can_survive, chest_connected_direction, face_connected_direction,
-    growing_plant, is_speleothem_with_direction, is_water_source, redstone_wire_can_survive_on,
+    growing_plant, is_speleothem_with_direction, redstone_wire_can_survive_on,
 };
 use super::tables::{can_burn, tags};
 use super::{SupportType, can_attach_multiface, face_sturdy_at, is_face_sturdy};
@@ -509,9 +509,12 @@ fn stairs_shape(level: &impl BlockLevel, state: BlockState, pos: BlockPos) -> St
 }
 
 /// `BubbleColumnBlock.canOccupy(bubbleColumn, state)` for a state other than a bubble column.
+/// `BubbleColumnBlock.canExistIn` of 1.21.1: the block is a bubble column or a water source of
+/// full amount (26.x replaced the water test by the `bubble_column_can_occupy` fluid tag, which
+/// 1.21.1 does not have).
 fn bubble_column_can_occupy(state: BlockState) -> bool {
     let fluid = state.fluid_state();
-    tags().fluids.bubble_column_can_occupy.contains(fluid)
+    tags().fluids.water.contains(fluid)
         && class_of(state) == Class::Liquid
         && fluid.info().source
         && fluid.info().amount >= 8
@@ -647,21 +650,21 @@ fn leaves_distance_at(state: BlockState) -> i32 {
     }
 }
 
-/// `MossyCarpetBlock.getUpdatedState(state, level, pos, false)`.
+/// `MossyCarpetBlock.getUpdatedState(state, level, pos, false)` of 26.x. Minecraft 1.21.1 has
+/// no mossy carpet block (pale moss carpet arrived in 1.21.4), so no 1.21.1 block reaches this
+/// path; the per-side support logic stays for the class table.
 fn mossy_carpet_updated_state(
     level: &impl BlockLevel,
     state: BlockState,
     pos: BlockPos,
 ) -> BlockState {
     let base = state.flag(BOTTOM);
-    let mut above: Option<BlockState> = None;
-    let mut below: Option<BlockState> = None;
     let mut result = state;
     for direction in HORIZONTAL {
         let property = wall_side_property(direction);
         // `canSupportAtFace`: never up (only horizontal directions are asked here).
         let supported = can_attach_multiface(level.block(pos.relative(direction)), direction);
-        let mut side = if supported {
+        let side = if supported {
             if base {
                 WallSide::Low
             } else {
@@ -670,23 +673,6 @@ fn mossy_carpet_updated_state(
         } else {
             WallSide::None
         };
-        if side == WallSide::Low {
-            let above_state = *above.get_or_insert_with(|| level.block(pos.above()));
-            if above_state.is(ids::PALE_MOSS_CARPET)
-                && above_state.get(property) != Some(WallSide::None)
-                && !above_state.flag(BOTTOM)
-            {
-                side = WallSide::Tall;
-            }
-            if !base {
-                let below_state = *below.get_or_insert_with(|| level.block(pos.below()));
-                if below_state.is(ids::PALE_MOSS_CARPET)
-                    && below_state.get(property) == Some(WallSide::None)
-                {
-                    side = WallSide::None;
-                }
-            }
-        }
         result = result.set(property, side);
     }
     result
@@ -753,29 +739,6 @@ fn note_block_instrument(level: &impl BlockLevel, state: BlockState, pos: BlockP
             value(below)
         },
     )
-}
-
-/// `PotentSulfurBlock.validBlockState` (without the geyser countdown reset of its block
-/// entity).
-fn potent_sulfur_state(level: &impl BlockLevel, state: BlockState, pos: BlockPos) -> BlockState {
-    if !is_water_source(level.fluid(pos.above())) {
-        return state.set(POTENT_SULFUR_STATE, PotentSulfurState::Dry);
-    }
-    let below = level.block(pos.below());
-    let fluid = below.fluid_state();
-    let source_if_fluid = fluid.is_empty() || fluid.info().source;
-    let t = &tags().blocks;
-    if t.causes_continuous_geyser_eruptions.contains(below) && source_if_fluid {
-        state.set(POTENT_SULFUR_STATE, PotentSulfurState::Continuous)
-    } else if t.causes_periodic_geyser_eruptions.contains(below) && source_if_fluid {
-        if state.get(POTENT_SULFUR_STATE) == Some(PotentSulfurState::Erupting) {
-            state
-        } else {
-            state.set(POTENT_SULFUR_STATE, PotentSulfurState::Dormant)
-        }
-    } else {
-        state.set(POTENT_SULFUR_STATE, PotentSulfurState::Wet)
-    }
 }
 
 /// `DiodeBlock.getAlternateSignal` of a repeater (`sideInputDiodesOnly`): the strongest

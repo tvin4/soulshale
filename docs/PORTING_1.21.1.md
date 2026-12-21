@@ -171,7 +171,33 @@ Ordered by dependency, each step ending in a buildable/tested state:
 Until step 10 passes, releases of this fork must not claim a working native 1.21.1 engine. The
 GitHub release notes and README status table state the engine version truthfully.
 
-## 6. Reproducing the current results
+## 7. Progress log on `port/minecraft-1.21.1`
+
+This branch now **pins `data/vanilla/version.toml` to 1.21.1** (protocol 767, data version
+3955, server jar SHA-1 `59353fb4…`). The workspace is mid-port: `cargo check -p <crate>` per
+crate shows the state below; the whole-workspace build (and therefore Fork CI on this branch)
+stays red until the remaining crates are ported. Nothing of this is merged into `develop`/`main`.
+
+| Step | State on the port branch | Evidence |
+|---|---|---|
+| `data/vanilla/version.toml` switched to 1.21.1 | done | build scripts extract/use the cached 1.21.1 data |
+| `soulshale-data`, `soulshale-datapack` | compile with 1.21.1 data | `cargo check` |
+| `soulshale-block` | compiles; unit tests pass (4/4) | 229 blocks that only exist after 1.21.1 removed from `class/blocks.rs`; `INHERITING_KINDS` regenerated for the 1.21.1 block classes (119 kinds); fluid tags absent from 1.21.1 (`bubble_column_can_occupy`, `supports_frogspawn`, `supports_lily_pad`, `supports_sugar_cane_adjacently`) replaced by the 1.21.1 Vanilla rules checked against the 1.21.1 jar bytecode (water source; water and `IceBlock`; water and `FROSTED_ICE`), 26.x-only code paths (potent sulfur state, pale moss carpet/hanging moss, `tip` property) removed/gated |
+| `soulshale-chunk` | compiles; unit tests pass (20/20) | `ChunkStatus` is the 1.21.1 set of 12 statuses (`empty … biomes, noise, surface, carvers, features, initialize_light, light, spawn, full`), names `biomes`/`noise`/`surface`/`carvers`, `ChunkPyramid` requirements (structure_starts 8, biomes 1, carvers 1, initialize_light 1) and the resulting `reach()` distances; `pyramid_matches_vanilla` asserts the 1.21.1 pyramid |
+| `soulshale-worldgen` build script | runs on 1.21.1 data | `NormalNoise::from_json` accepts 1.21.1 `firstOctave`/`amplitudes`; the noise router of 1.21.1 (inline aquifer and vein functions, `initial_density_without_jaggedness`) is compiled; settings whose density functions are not yet supported (`shifted_noise`, `cache_2d`, …) get a cargo warning and fall back to the interpreter |
+| `soulshale-worldgen` library | **next: does not compile yet** | first errors: registry renames — 1.21.1 has `minecraft:worldgen/feature`, `worldgen/material_rule`, `worldgen/material_condition` (26.x code asks for `feature_type`, `material_rule_type`, `material_condition_type`), `names::loot_table` does not exist in 1.21.1, 26.x-only block properties (`CREAKING_HEART_STATE`, `NATURAL`, …) in `feature/kinds/tree/decorator.rs`; then the `ChunkStatus::Terrain` usages in `src/slot.rs` must be split into the 1.21.1 `Noise`/`Surface`/`Carvers` steps (the terrain generator currently builds all parts in one call and has to be split so the three statuses can run separately) |
+| `soulshale-storage`, `soulshale-world`, `soulshale-plugin-bridge` | not yet adapted | they still name `ChunkStatus::Terrain` / `Biomes` in chunk status thresholds and saved chunk status strings |
+| `soulshale-protocol` / `soulshale-command` / `soulshale-item` | not yet adapted (166 + errors) | 1.21.1 command argument registry entries are `brigadier:*`/`minecraft:*` instead of 26.x `minecraft:word`/`quoted_string`/`greedy_string`, no `command_suggestion_type`/`context_key_set`/`consume_effect_type` registries; packet field changes from the change report |
+| `soulshale-game`, `soulshale-server`, `soulshale-storage`, `soulshale-multiversion`, … | not yet reached | depend on the crates above; the multi-version kept list must drop versions newer than 1.21.1 and keep only older clients (1.20.1–1.20.6) |
+
+Order of work from here: (1) finish `soulshale-worldgen` registry renames and split the terrain
+step per status; (2) adapt `soulshale-world`, `soulshale-storage`, `soulshale-plugin-bridge` to the
+12 statuses; (3) port `soulshale-protocol`/`soulshale-command`/`soulshale-item` registries and
+packets; (4) continue down the dependency graph (`soulshale-gamedata`, `soulshale-game`,
+`soulshale-storage`, `soulshale-multiversion`, `soulshale-server`, `soulshale`); (5) regenerate
+vectors and goldens and run the Vanilla parity harness against a 1.21.1 server.
+
+## 8. Reproducing the current results
 
 ```sh
 cargo xtask version update 1.21.1 --no-test     # writes target/version/1.21.1/change-report.md

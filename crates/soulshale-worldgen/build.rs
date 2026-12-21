@@ -240,52 +240,90 @@ fn shapes(root: &Path) -> Vec<String> {
     };
     let mut shapes = Vec::new();
     for id in pack.ids(NOISE_SETTINGS) {
-        let settings = pack.json(NOISE_SETTINGS, id);
-        let mut parser = DensityParser::new(&pack);
-        let mut compiler = DensityCompiler::new(&context);
-        let mut compile =
-            |json: &Value| compiler.compile(&parser.parse(json).expect("density function"));
-        let router = &settings["noise_router"];
-        // The order of `TerrainGenerator::build`.
-        for name in [
-            "temperature",
-            "vegetation",
-            "continents",
-            "erosion",
-            "depth",
-            "ridges",
-        ] {
-            compile(&router[name]);
+        // Worldgen formulas differ between Minecraft versions (1.21.1 has density function
+        // types such as `shifted_noise` that 26.x removed). A setting that does not parse yet
+        // gets no compiled kernel; the interpreter in the crate runs it instead.
+        match setting_shapes(&pack, &context, id) {
+            Ok(mut setting) => shapes.append(&mut setting),
+            Err(error) => println!("cargo::warning=worldgen: no density kernel for {id}: {error}"),
         }
-        let final_density: FnId = compile(&router["final_density"]);
-        if let Some(aquifers) = settings.get("aquifers") {
-            for name in [
-                "barrier",
-                "fluid_level_floodedness",
-                "fluid_level_spread",
-                "lava",
-                "exclusion",
-                "surface_level",
-            ] {
-                compile(&aquifers[name]);
-            }
-        }
-        let mut veins = Vec::new();
-        let mut seen = Vec::new();
-        ore_veins(&pack, &settings["material_rule"], &mut seen, &mut veins);
-        for vein in veins {
-            for name in ["density", "richness", "filler_gap"] {
-                compile(&vein[name]);
-            }
-        }
-        compile(&router["chunk_surface_level"]);
-        let mut program = compiler.finish();
-        program.set_masked_cache_root(final_density);
-        shapes.extend(program.kernel_shapes());
     }
     shapes.sort();
     shapes.dedup();
     shapes
+}
+
+/// The kernel shapes of one `noise_settings` entry.
+fn setting_shapes(pack: &Pack, context: &Context, id: &str) -> Result<Vec<String>, Error> {
+    let settings = pack.json(NOISE_SETTINGS, id);
+    let mut parser = DensityParser::new(pack);
+    let mut compiler = DensityCompiler::new(context);
+    let mut compile = |json: &Value| -> Result<FnId, Error> {
+        let function = parser.parse(json)?;
+        Ok(compiler.compile(&function))
+    };
+    let router = &settings["noise_router"];
+    // The order of `TerrainGenerator::build`.
+    let mut names = vec![
+        "temperature",
+        "vegetation",
+        "continents",
+        "erosion",
+        "depth",
+        "ridges",
+    ];
+    // 1.21.1 keeps the aquifer functions and the ore vein functions directly in the noise
+    // router; 26.x moved them into `aquifers` and material rule ore veins.
+    let legacy = !router
+        .as_object()
+        .is_some_and(|r| r.contains_key("chunk_surface_level"));
+    if legacy {
+        names.extend([
+            "barrier",
+            "fluid_level_floodedness",
+            "fluid_level_spread",
+            "lava",
+            "vein_toggle",
+            "vein_ridged",
+            "vein_gap",
+        ]);
+    }
+    for name in names {
+        if !router[name].is_null() {
+            compile(&router[name])?;
+        }
+    }
+    let final_density = compile(&router["final_density"])?;
+    if !legacy && let Some(aquifers) = settings.get("aquifers") {
+        for name in [
+            "barrier",
+            "fluid_level_floodedness",
+            "fluid_level_spread",
+            "lava",
+            "exclusion",
+            "surface_level",
+        ] {
+            compile(&aquifers[name])?;
+        }
+    }
+    if legacy {
+        if !router["initial_density_without_jaggedness"].is_null() {
+            compile(&router["initial_density_without_jaggedness"])?;
+        }
+    } else {
+        let mut veins = Vec::new();
+        let mut seen = Vec::new();
+        ore_veins(pack, &settings["material_rule"], &mut seen, &mut veins);
+        for vein in veins {
+            for name in ["density", "richness", "filler_gap"] {
+                compile(&vein[name])?;
+            }
+        }
+        compile(&router["chunk_surface_level"])?;
+    }
+    let mut program = compiler.finish();
+    program.set_masked_cache_root(final_density);
+    Ok(program.kernel_shapes())
 }
 
 /// The `ore_vein` rules of a material rule, through referenced `material_rule` entries.

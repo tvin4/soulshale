@@ -218,9 +218,11 @@ fn other_can_survive(
         }
         Class::SoulFire => t.soul_fire_base_blocks.contains(level.block(pos.below())),
         Class::Frogspawn => {
+            // 1.21.1 `FrogspawnBlock.mayPlaceOn`: the fluid below is water and the fluid above
+            // is empty (the `supports_frogspawn` fluid tag is a 26.x generalisation).
             let below = pos.below();
             let fluid = level.fluid(below);
-            (tags().fluids.supports_frogspawn.contains(fluid)
+            (tags().fluids.water.contains(fluid)
                 || t.supports_frogspawn.contains(level.block(below)))
                 && level.fluid(below.above()).is_empty()
         }
@@ -239,12 +241,9 @@ fn other_can_survive(
             can_support_center(level, pos.relative(direction), direction.opposite())
         }
         Class::MossyCarpet => {
+            // No 1.21.1 block has the mossy carpet class (pale moss carpet arrived in 1.21.4).
             let below = level.block(pos.below());
-            if state.flag(BOTTOM) {
-                !below.is_air()
-            } else {
-                below.is(ids::PALE_MOSS_CARPET) && below.flag(BOTTOM)
-            }
+            state.flag(BOTTOM) && !below.is_air()
         }
         Class::Multiface => multiface_can_survive(level, state, pos),
         Class::Path => {
@@ -334,10 +333,10 @@ pub(crate) fn may_place_on(
         Class::Crop | Class::PitcherCrop => t.supports_crops.contains(below),
         Class::DryVegetation => t.supports_dry_vegetation.contains(below),
         Class::LilyPad => {
-            (tags()
-                .fluids
-                .supports_lily_pad
-                .contains(level.fluid(below_pos))
+            // 1.21.1 `WaterlilyBlock.mayPlaceOn`: water (or any `IceBlock`) below and no fluid
+            // above; the `supports_lily_pad` fluid tag is a later generalisation.
+            (tags().fluids.water.contains(level.fluid(below_pos))
+                || is_ice_block(below)
                 || t.supports_lily_pad.contains(below))
                 && level.fluid(below_pos.above()).is_empty()
         }
@@ -542,10 +541,18 @@ fn growing_plant_can_survive(level: &impl BlockLevel, class: Class, pos: BlockPo
             || face_sturdy_at(level, attached_pos, attached, growth, SupportType::Full))
 }
 
-/// `HangingMossBlock.canStayAtPosition`.
+/// `HangingMossBlock.canStayAtPosition` (1.21.1 has no pale hanging moss, the only hanging
+/// moss block; the `PALE_HANGING_MOSS` check of 26.x is dropped).
 pub(crate) fn hanging_moss_can_stay(level: &impl BlockLevel, pos: BlockPos) -> bool {
     let above = level.block(pos.above());
-    can_attach_multiface(above, Direction::Up) || above.is(ids::PALE_HANGING_MOSS)
+    can_attach_multiface(above, Direction::Up)
+}
+
+/// Whether `state` is an `IceBlock` of 1.21.1: ice, packed ice, blue ice or frosted ice.
+fn is_ice_block(state: BlockState) -> bool {
+    [ids::ICE, ids::PACKED_ICE, ids::BLUE_ICE, ids::FROSTED_ICE]
+        .into_iter()
+        .any(|id| state.is(id))
 }
 
 /// The face properties of `MultifaceBlock` (`PipeBlock.PROPERTY_BY_DIRECTION` names).
@@ -645,10 +652,10 @@ fn sugar_cane_can_survive(level: &impl BlockLevel, pos: BlockPos) -> bool {
         let below_pos = pos.below();
         for direction in HORIZONTAL {
             let side = below_pos.relative(direction);
-            if tags()
-                .fluids
-                .supports_sugar_cane_adjacently
-                .contains(level.fluid(side))
+            // 1.21.1 `SugarCaneBlock.canSurvive`: water or frosted ice beside the block below
+            // (the `supports_sugar_cane_adjacently` fluid tag is a later generalisation).
+            if tags().fluids.water.contains(level.fluid(side))
+                || level.block(side).is(ids::FROSTED_ICE)
                 || t.supports_sugar_cane_adjacently.contains(level.block(side))
             {
                 return true;

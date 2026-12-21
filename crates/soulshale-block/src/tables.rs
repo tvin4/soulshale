@@ -174,15 +174,14 @@ impl FluidSet {
     }
 }
 
-/// The fluid tags behaviour reads.
+/// The fluid tags behaviour reads. Minecraft 1.21.1 only has `#minecraft:water` and
+/// `#minecraft:lava`; the `bubble_column_can_occupy`, `supports_frogspawn`, `supports_lily_pad`
+/// and `supports_sugar_cane_adjacently` fluid tags arrived in later versions and are replaced by
+/// the 1.21.1 block rules at their use sites.
 #[derive(Debug, Default)]
 pub struct FluidTags {
     pub water: FluidSet,
     pub lava: FluidSet,
-    pub bubble_column_can_occupy: FluidSet,
-    pub supports_frogspawn: FluidSet,
-    pub supports_lily_pad: FluidSet,
-    pub supports_sugar_cane_adjacently: FluidSet,
 }
 
 impl FluidTags {
@@ -191,14 +190,6 @@ impl FluidTags {
         Self {
             water: tag(names::fluid::WATER),
             lava: tag(names::fluid::LAVA),
-            bubble_column_can_occupy: tag(
-                soulshale_data::tags::fluid::BUBBLE_COLUMN_CAN_OCCUPY.name()
-            ),
-            supports_frogspawn: tag(soulshale_data::tags::fluid::SUPPORTS_FROGSPAWN.name()),
-            supports_lily_pad: tag(soulshale_data::tags::fluid::SUPPORTS_LILY_PAD.name()),
-            supports_sugar_cane_adjacently: tag(
-                soulshale_data::tags::fluid::SUPPORTS_SUGAR_CANE_ADJACENTLY.name(),
-            ),
         }
     }
 }

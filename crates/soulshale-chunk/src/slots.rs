@@ -34,11 +34,15 @@ pub enum ChunkStatus {
     StructureStarts,
     /// Structure references collected.
     StructureReferences,
-    /// Noise biomes filled (Vanilla 26.4 `noise_biomes`; the biomes per block follow at the
-    /// start of the terrain step, Vanilla's `biomes` step).
+    /// Noise biomes filled (Vanilla 1.21.1 `biomes`; the biomes per block follow in the noise
+    /// step, Vanilla's `noise` step).
     Biomes,
-    /// Noise, aquifers, ore veins, surface rules and carvers (one step since 26.x).
-    Terrain,
+    /// Noise terrain, aquifers, ore veins and the biomes per block (Vanilla 1.21.1 `noise`).
+    Noise,
+    /// Surface rules, bedrock, ore veins and underground bands (Vanilla 1.21.1 `surface`).
+    Surface,
+    /// Carvers (Vanilla 1.21.1 `carvers`).
+    Carvers,
     /// Features and structure pieces.
     Features,
     /// Light sources prepared.
@@ -57,12 +61,14 @@ pub const RADIUS_AROUND_FULL: u32 = 11;
 
 impl ChunkStatus {
     /// All statuses in order.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 12] = [
         Self::Empty,
         Self::StructureStarts,
         Self::StructureReferences,
         Self::Biomes,
-        Self::Terrain,
+        Self::Noise,
+        Self::Surface,
+        Self::Carvers,
         Self::Features,
         Self::InitializeLight,
         Self::Light,
@@ -76,14 +82,16 @@ impl ChunkStatus {
         self as usize
     }
 
-    /// The registry name, e.g. `minecraft:terrain`.
+    /// The registry name, e.g. `minecraft:surface`.
     pub const fn name(self) -> &'static str {
         match self {
             Self::Empty => names::chunk_status::EMPTY,
             Self::StructureStarts => names::chunk_status::STRUCTURE_STARTS,
             Self::StructureReferences => names::chunk_status::STRUCTURE_REFERENCES,
-            Self::Biomes => names::chunk_status::NOISE_BIOMES,
-            Self::Terrain => names::chunk_status::TERRAIN,
+            Self::Biomes => names::chunk_status::BIOMES,
+            Self::Noise => names::chunk_status::NOISE,
+            Self::Surface => names::chunk_status::SURFACE,
+            Self::Carvers => names::chunk_status::CARVERS,
             Self::Features => names::chunk_status::FEATURES,
             Self::InitializeLight => names::chunk_status::INITIALIZE_LIGHT,
             Self::Light => names::chunk_status::LIGHT,
@@ -92,13 +100,9 @@ impl ChunkStatus {
         }
     }
 
-    /// The status of a registry name, with or without the `minecraft:` namespace. Vanilla's
-    /// `biomes` (noise biomes zoomed to blocks) is [`Self::Biomes`]: the terrain step zooms again.
+    /// The status of a registry name, with or without the `minecraft:` namespace.
     pub fn by_name(name: &str) -> Option<Self> {
         let path = name.strip_prefix("minecraft:").unwrap_or(name);
-        if path == "biomes" {
-            return Some(Self::Biomes);
-        }
         Self::ALL
             .into_iter()
             .find(|status| &status.name()["minecraft:".len()..] == path)
@@ -111,8 +115,10 @@ impl ChunkStatus {
             Self::Empty | Self::StructureStarts => Self::Empty,
             Self::StructureReferences => Self::StructureStarts,
             Self::Biomes => Self::StructureReferences,
-            Self::Terrain => Self::Biomes,
-            Self::Features => Self::Terrain,
+            Self::Noise => Self::Biomes,
+            Self::Surface => Self::Noise,
+            Self::Carvers => Self::Surface,
+            Self::Features => Self::Carvers,
             Self::InitializeLight => Self::Features,
             Self::Light => Self::InitializeLight,
             Self::Spawn => Self::Light,
@@ -126,8 +132,10 @@ impl ChunkStatus {
             Self::Empty => Some(Self::StructureStarts),
             Self::StructureStarts => Some(Self::StructureReferences),
             Self::StructureReferences => Some(Self::Biomes),
-            Self::Biomes => Some(Self::Terrain),
-            Self::Terrain => Some(Self::Features),
+            Self::Biomes => Some(Self::Noise),
+            Self::Noise => Some(Self::Surface),
+            Self::Surface => Some(Self::Carvers),
+            Self::Carvers => Some(Self::Features),
             Self::Features => Some(Self::InitializeLight),
             Self::InitializeLight => Some(Self::Light),
             Self::Light => Some(Self::Spawn),
@@ -137,13 +145,14 @@ impl ChunkStatus {
     }
 
     /// What the step to this status needs besides the chunk itself at the parent status:
-    /// `(status, radius)` pairs of Vanilla's `GENERATION_PYRAMID`.
+    /// `(status, radius)` pairs of Vanilla 1.21.1's `ChunkPyramid` (`ChunkStep.Builder.addRequirement`).
     pub const fn requirements(self) -> &'static [(Self, u32)] {
         match self {
             Self::StructureReferences | Self::Biomes => &[(Self::StructureStarts, 8)],
-            Self::Terrain => &[(Self::StructureStarts, 8), (Self::Biomes, 1)],
-            Self::Features => &[(Self::StructureStarts, 8), (Self::Terrain, 1)],
-            Self::Light => &[(Self::InitializeLight, 1)],
+            Self::Noise | Self::Surface => &[(Self::StructureStarts, 8), (Self::Biomes, 1)],
+            Self::Carvers => &[(Self::StructureStarts, 8)],
+            Self::Features => &[(Self::StructureStarts, 8), (Self::Carvers, 1)],
+            Self::Light | Self::Full => &[(Self::InitializeLight, 1)],
             Self::Spawn => &[(Self::Biomes, 1)],
             _ => &[],
         }
@@ -183,9 +192,9 @@ impl ChunkStatus {
     /// `ChunkStep.accumulatedDependencies`): what every chunk at that distance must reach before
     /// the whole chain up to this status can finish.
     pub fn accumulated(self) -> &'static [Self] {
-        static TABLE: OnceLock<[Vec<ChunkStatus>; 10]> = OnceLock::new();
+        static TABLE: OnceLock<[Vec<ChunkStatus>; ChunkStatus::ALL.len()]> = OnceLock::new();
         &TABLE.get_or_init(|| {
-            let mut table: [Vec<ChunkStatus>; 10] = Default::default();
+            let mut table: [Vec<ChunkStatus>; Self::ALL.len()] = Default::default();
             for status in Self::ALL {
                 let direct: Vec<Self> = (0..=status.requirement_radius())
                     .map_while(|d| status.direct_requirement_at(d))
@@ -229,7 +238,7 @@ impl ChunkStatus {
         match self {
             Self::Empty | Self::StructureStarts => RADIUS_AROUND_FULL as u8,
             Self::StructureReferences | Self::Biomes => 3,
-            Self::Terrain => 2,
+            Self::Noise | Self::Surface | Self::Carvers => 2,
             Self::Features | Self::InitializeLight => 1,
             Self::Light | Self::Spawn | Self::Full => 0,
         }
@@ -499,7 +508,7 @@ impl<'a> Neighbours<'a> {
     }
 }
 
-/// The three parts of [`ChunkStatus::Terrain`], in order.
+/// The three terrain statuses (`Noise`, `Surface`, `Carvers`), in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TerrainStep {
     /// `doFill`: final density and aquifers.
@@ -510,7 +519,7 @@ pub enum TerrainStep {
     Carvers,
 }
 
-/// Which parts of [`ChunkStatus::Terrain`] a generator runs (all of them for Vanilla).
+/// Which parts of the terrain statuses a generator runs (all of them for Vanilla).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TerrainSteps {
     /// The terrain shape.
@@ -713,7 +722,13 @@ pub trait ChunkGenerator: Send + Sync {
         hook: TerrainHook<'_>,
     ) {
         if steps.any() {
-            self.generate(ChunkStatus::Terrain, targets, neighbours);
+            for status in [
+                ChunkStatus::Noise,
+                ChunkStatus::Surface,
+                ChunkStatus::Carvers,
+            ] {
+                self.generate(status, &mut *targets, &mut *neighbours);
+            }
         }
         for target in targets {
             for step in [
@@ -1036,10 +1051,10 @@ mod tests {
     #[test]
     fn pyramid_matches_vanilla() {
         use ChunkStatus::*;
-        // `GENERATION_PYRAMID.getStepTo(FULL).accumulatedDependencies()`.
+        // Minecraft 1.21.1 `ChunkPyramid.GENERATION_PYRAMID.getStepTo(FULL).accumulatedDependencies()`.
         let full = Full.accumulated();
         assert_eq!(full.len(), RADIUS_AROUND_FULL as usize + 1);
-        assert_eq!(&full[..4], [Spawn, InitializeLight, Terrain, Biomes]);
+        assert_eq!(&full[..4], [Spawn, InitializeLight, Carvers, Biomes]);
         assert!(full[4..].iter().all(|&s| s == StructureStarts));
         assert_eq!(ChunkStatus::around_full(1), Some(InitializeLight));
         assert_eq!(ChunkStatus::around_full(12), None);
@@ -1049,6 +1064,9 @@ mod tests {
                 .find(|&d| ChunkStatus::around_full(d).is_some_and(|s| s >= status));
             assert_eq!(reach, Some(u32::from(status.reach())), "{status:?}");
         }
-        assert_eq!(ChunkStatus::by_name("terrain"), Some(Terrain));
+        assert_eq!(ChunkStatus::by_name("noise"), Some(Noise));
+        assert_eq!(ChunkStatus::by_name("surface"), Some(Surface));
+        assert_eq!(ChunkStatus::by_name("carvers"), Some(Carvers));
+        assert_eq!(ChunkStatus::by_name("terrain"), None);
     }
 }
