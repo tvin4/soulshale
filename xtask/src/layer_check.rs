@@ -32,6 +32,8 @@ const CRATE_LAYERS: [(&str, &[&str]); 7] = [
     (
         "data",
         &[
+            "soulshale-fabric",
+            "soulshale-mods",
             "soulshale-chunk",
             "soulshale-command",
             "soulshale-config",
@@ -66,6 +68,7 @@ const CRATE_LAYERS: [(&str, &[&str]); 7] = [
             "soulshale",
             "soulshale-command-exec",
             "soulshale-embed",
+            "soulshale-fabric-layer",
             "soulshale-plugin-bridge",
             "soulshale-server",
             "soulshale-server-state",

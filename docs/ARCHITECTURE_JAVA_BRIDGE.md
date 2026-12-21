@@ -243,16 +243,39 @@ Fabric API / NeoForge analysis.
 
 ## 10. Measured behaviour
 
-Filled in from the measurements in this repository's test runs (Windows 11, 12 logical cores,
-32 GB RAM, debug build, JDK 21, Fabric Loader 0.20.1, two test mods):
+Measured in this fork on Windows 11 (12 logical cores, 32 GB RAM, NTFS) with the `release-fast`
+server profile (optimised, debug symbols, no LTO), JDK 21 (Temurin 21.0.10), Fabric Loader
+0.20.1, `-Xmx256m`, the two test mods, an existing world, 5-second idle window. Script:
+`E:\projects\mineJAR\perf\measure.mjs` (outside the repository, a local measurement driver).
 
-- JVM reaches `runtime.ready` in about 1.2 s (Fabric Loader log timestamps in the server E2E run).
-- The whole server E2E test (start server, world creation, 5 console commands through the bridge,
-  stop) takes about 19 s; most of it is world startup/recipe loading, not the bridge.
-- Hot path cost: a mod command or join event performs one synchronous pipe round trip plus the
-  JVM handler; with no listener registered for an event, Rust never calls the JVM. Micro
-  benchmarks of bridge latency are listed in MOD_SUPPORT.md (they are prototype measurements,
-  not production benchmarks).
+| Scenario | Start to `Done` (existing world) | Server working set | Java working set | Total working set | Total private | Idle CPU |
+|---|---:|---:|---:|---:|---:|---:|
+| Upstream server, no Fabric plugin | 13.7 s | 75 MiB | — | 75 MiB | 58 MiB | ~0.0 % of a core |
+| Fabric plugin installed, `mods/` empty | 18.0 s | 72 MiB | — (no JVM) | 72 MiB | 55 MiB | ~0.0 % |
+| Fabric plugin + 2 test mods | 12.8 s | 79 MiB | 74 MiB | 153 MiB | 182 MiB | ~0.0 % |
+
+Observations, not extrapolations:
+
+- **No mods, no JVM.** With the plugin installed and no server-side mod in `mods/`, the log
+  prints `Fabric: no server-side Fabric mods in .\mods; the JVM is not started`, no `java`
+  child process exists, and memory stays at the server-only level (the 75 vs 72 MiB and
+  13.7 vs 18.0 s differences are run-to-run noise: startup time is dominated by world and data
+  loading and varied by several seconds between runs).
+- **With mods**, the Fabric JVM adds about **74 MiB working set (120 MiB private)** at
+  `-Xmx256m` for two tiny mods, and the server process itself stays around 79 MiB. The JVM
+  reached `runtime.ready` about 1.2 s after process start (Fabric Loader log timestamps), well
+  before the server prints `Done`.
+- **Idle CPU** of server + JVM was below measurement resolution (under 0.05 CPU-seconds in a
+  5 s window). Tick cost with mods loaded was not benchmarked separately; a tick only calls the
+  bridge when a mod registered a handler for that event or a mod command runs.
+- **Bridge latency** (`soulshale-fabric` test, debug build of the Rust test binary, Windows
+  pipes): empty `ping` round trip **163 µs** average over 200 calls; full mod command round trip
+  (`commands.execute` → mod handler → host broadcast? no, reply only) **199 µs** average over
+  100 calls. This is the blocking time a tick thread spends when a mod command or a join/leave
+  event calls into the JVM; no listener registered → no call.
+- These are prototype numbers from one machine and two tiny mods; large mod packs will grow
+  the JVM heap and startup time, and the 26.4.1 upstream engine is what was measured (the
+  native 1.21.1 port is not finished). They show the order of magnitude, not a guarantee.
 
 ## 11. Work not done yet
 

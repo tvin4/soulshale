@@ -1989,6 +1989,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "soulshale-fabric"
+version = "0.1.0-beta.35"
+dependencies = [
+ "serde_json",
+ "sha2",
+ "soulshale-mods",
+ "soulshale-platform",
+ "toml",
+ "zip",
+]
+
+[[package]]
+name = "soulshale-fabric-layer"
+version = "0.1.0-beta.35"
+dependencies = [
+ "serde_json",
+ "soulshale-fabric",
+ "soulshale-mods",
+ "soulshale-platform",
+ "soulshale-plugin",
+]
+
+[[package]]
 name = "soulshale-game"
 version = "0.1.0-beta.35"
 dependencies = [
@@ -2078,6 +2101,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "soulshale-mods"
+version = "0.1.0-beta.35"
+dependencies = [
+ "serde_json",
+ "sha2",
+ "soulshale-platform",
+ "toml",
+ "zip",
 ]
 
 [[package]]

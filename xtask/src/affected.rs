@@ -88,11 +88,13 @@ pub fn packages(root: &Path, since: &str) -> Result<Option<Vec<String>>> {
     }
     let meta: Value =
         serde_json::from_slice(&meta.stdout).map_err(|e| format!("cargo metadata: {e}"))?;
+    // Paths of cargo metadata use `/` on every platform; the workspace root may use `\` on Windows.
     let prefix = format!(
         "{}/",
         meta["workspace_root"]
             .as_str()
             .ok_or("cargo metadata: no workspace_root")?
+            .replace('\\', "/")
     );
     // Package directory (relative, ending in `/`) -> name; and name -> its path dependencies.
     let mut dirs = BTreeMap::new();
@@ -101,6 +103,7 @@ pub fn packages(root: &Path, since: &str) -> Result<Option<Vec<String>>> {
         let (Some(name), Some(manifest)) = (p["name"].as_str(), p["manifest_path"].as_str()) else {
             continue;
         };
+        let manifest = manifest.replace('\\', "/");
         let dir = manifest
             .strip_prefix(&prefix)
             .and_then(|m| m.strip_suffix("Cargo.toml"))

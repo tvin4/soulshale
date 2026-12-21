@@ -156,11 +156,15 @@ fn scan(root: &Path) -> Result<BTreeMap<String, Found>> {
     }
     let metadata: Value =
         serde_json::from_slice(&out.stdout).map_err(|e| format!("cargo metadata: {e}"))?;
-    let root_prefix = format!("{}/", root.display());
+    // cargo metadata reports `/` paths on every platform; the workspace root may use `\` here.
+    let root_prefix = format!("{}/", root.display().to_string().replace('\\', "/"));
     let mut found = BTreeMap::new();
     for package in metadata["packages"].as_array().into_iter().flatten() {
         let name = package["name"].as_str().unwrap_or_default();
-        let manifest = package["manifest_path"].as_str().unwrap_or_default();
+        let manifest = package["manifest_path"]
+            .as_str()
+            .unwrap_or_default()
+            .replace('\\', "/");
         let Some(dir) = manifest
             .strip_prefix(&root_prefix)
             .and_then(|m| m.strip_suffix("/Cargo.toml"))
