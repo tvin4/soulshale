@@ -476,7 +476,7 @@ fn take(chunk: &slots::ProtoChunk, job: &Job<'_>) -> ProtoChunk {
             chunk.pos,
             chunk.chunk.min_y(),
             sections,
-            chunk.status >= ChunkStatus::Terrain,
+            chunk.status >= ChunkStatus::Noise,
         );
         if chunk.biome_retrogen {
             proto.prime_wg_heightmaps();
@@ -950,7 +950,11 @@ impl ChunkGenerator for VanillaChunkGenerator {
                     self.put(target, proto);
                 }
             }
-            ChunkStatus::Terrain => self.terrain_step(targets, neighbours, None),
+            // 1.21.1 divides the terrain into `Noise`, `Surface` and `Carvers`. The engine's
+            // terrain builder fills the noise, applies the surface rules and carves in one
+            // pass, so that pass runs at `Noise` and the later two statuses add nothing.
+            ChunkStatus::Noise => self.terrain_step(targets, neighbours, None),
+            ChunkStatus::Surface | ChunkStatus::Carvers => {}
             ChunkStatus::Features => self.decorate(targets, neighbours, FeatureSteps::ALL),
             _ => {}
         }

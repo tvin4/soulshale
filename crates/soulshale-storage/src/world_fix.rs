@@ -20,7 +20,6 @@
 //! Worlds older than 1.20 ([`OLDEST_DATA_VERSION`]) are refused before anything changes: their
 //! chunks are not upgraded by this server.
 
-use soulshale_data::names;
 use soulshale_platform::fs;
 use std::collections::BTreeSet;
 use std::io;
@@ -38,6 +37,10 @@ pub const FILE_FIX_VERSION: i32 = 4772;
 const GENERATED_STRUCTURES_VERSION: i32 = 4773;
 /// `ReenableSpectatorsGenerateChunksInHardcoreWorldsFileFix`.
 const HARDCORE_SPECTATORS_VERSION: i32 = 4899;
+/// `TestEnvironmentDefinitionTypes.GAME_RULES`: the saved data holding the game rules.
+const GAME_RULES_SAVED_DATA: &str = "minecraft:game_rules";
+/// The game rule the hardcore spectators fix sets.
+const SPECTATORS_GENERATE_CHUNKS: &str = "spectators_generate_chunks";
 /// The player file of a singleplayer world's player without a UUID.
 const FALLBACK_PLAYER: &str = "players/data/00000000-0000-0000-0000-000000000000.dat";
 
@@ -512,14 +515,10 @@ fn hardcore_spectators(world: &Path, data: &Compound) -> io::Result<()> {
         return Ok(());
     }
     let path = world.join("data/minecraft/game_rules.dat");
-    let Some(mut rules) = crate::saved_data::read_saved_data(
-        world,
-        names::test_environment_definition_type::GAME_RULES,
-    )?
-    else {
+    let Some(mut rules) = crate::saved_data::read_saved_data(world, GAME_RULES_SAVED_DATA)? else {
         return Ok(());
     };
-    rules.insert(names::game_rule::SPECTATORS_GENERATE_CHUNKS, true);
+    rules.insert(SPECTATORS_GENERATE_CHUNKS, true);
     write_saved(&path, Tag::Compound(rules), HARDCORE_SPECTATORS_VERSION)
 }
 

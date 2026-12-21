@@ -1,10 +1,10 @@
 //! Features stage parity with Vanilla, against the goldens recorded by `FeatureGoldens.java`.
 //!
 //! - [`placed_features_match_vanilla`]: every placed feature of the Vanilla pack, run once (as
-//!   `FeaturePlacer` runs it) on the 3×3 terrain chunks of its area. Set `SOULSHALE_FEATURE`
+//!   `FeaturePlacer` runs it) on the 3Г—3 terrain chunks of its area. Set `SOULSHALE_FEATURE`
 //!   (e.g. `minecraft:ore_iron_upper`) to run one feature. Prints how many match and what
 //!   differs for the others.
-//! - [`decoration_matches_vanilla`]: `applyBiomeDecoration` for the 3×3 chunks around a centre in
+//! - [`decoration_matches_vanilla`]: `applyBiomeDecoration` for the 3Г—3 chunks around a centre in
 //!   row-major order, so writes across chunk borders and their order are covered.
 //!
 //! Compared per chunk: block hashes per section, the four final heightmaps, post-processing
@@ -634,7 +634,7 @@ fn slot_decoration_matches_vanilla() {
         }
     };
     step(ChunkStatus::Biomes, 3);
-    step(ChunkStatus::Terrain, 2);
+    step(ChunkStatus::Noise, 2);
     step(ChunkStatus::Features, 1);
 
     let mut diffs = Vec::new();

@@ -178,7 +178,31 @@ pub fn run(
     }
     // The multi-version layer compares the newest step's tags with these.
     write(&out.join("tags.json"), &crate::keep::tags(inner_jar)?)?;
+    loot_tables(inner_jar, &out)?;
     worldgen_pack(inner_jar, &out.join(WORLDGEN_PACK))
+}
+
+/// The loot table names of the built-in data pack (`data/<namespace>/loot_table/<path>.json`)
+/// as `namespace:path` entries. Minecraft 1.21.1 has no `minecraft:loot_table` registry, so the
+/// generated name constants (`names::loot_table`, `BuiltInLootTables`) come from these files.
+fn loot_tables(inner_jar: &Path, out: &Path) -> Result<()> {
+    let file =
+        std::fs::File::open(inner_jar).map_err(|e| format!("{}: {e}", inner_jar.display()))?;
+    let zip = zip::ZipArchive::new(file).map_err(|e| format!("{}: {e}", inner_jar.display()))?;
+    let mut names: Vec<String> = zip
+        .file_names()
+        .filter_map(std::result::Result::ok)
+        .filter_map(|name| {
+            let rest = name.strip_prefix("data/")?;
+            let (namespace, rest) = rest.split_once('/')?;
+            let path = rest.strip_prefix("loot_table/")?.strip_suffix(".json")?;
+            Some(format!("{namespace}:{path}"))
+        })
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    let list: Vec<Value> = names.into_iter().map(Value::from).collect();
+    write(&out.join("loot_tables.json"), &pretty(&Value::Array(list)))
 }
 
 /// The directory of a cache entry holding the built-in data pack's files of

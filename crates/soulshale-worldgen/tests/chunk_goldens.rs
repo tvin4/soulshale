@@ -201,7 +201,7 @@ fn chunks_match_vanilla() {
     );
 }
 
-/// The `chunk-generator` slot, driven like the chunk runtime drives it (biomes for the 3×3
+/// The `chunk-generator` slot, driven like the chunk runtime drives it (biomes for the 3Г—3
 /// area, then terrain with the neighbours as snapshots), yields Vanilla's chunk.
 #[test]
 fn slot_chunk_matches_vanilla() {
@@ -292,14 +292,14 @@ fn slot_chunk(neighbours_first: bool) {
                 .chain(std::iter::once(Arc::new(target[0].clone())))
                 .collect();
             generator.generate(
-                ChunkStatus::Terrain,
+                ChunkStatus::Noise,
                 &mut neighbour,
                 &mut Neighbours::new(&mut around),
             );
         }
     }
     generator.generate(
-        ChunkStatus::Terrain,
+        ChunkStatus::Noise,
         &mut target,
         &mut Neighbours::new(&mut snapshots),
     );

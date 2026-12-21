@@ -25,14 +25,13 @@ use crate::template::{BoundingBox, Mirror, Rotation};
 
 /// `StructurePiece.SHAPE_CHECK_BLOCKS`: blocks whose position `placeBlock` marks for
 /// post-processing.
-const SHAPE_CHECK_BLOCKS: [soulshale_data::block::BlockId; 12] = [
+const SHAPE_CHECK_BLOCKS: [soulshale_data::block::BlockId; 11] = [
     ids::NETHER_BRICK_FENCE,
     ids::TORCH,
     ids::WALL_TORCH,
     ids::OAK_FENCE,
     ids::SPRUCE_FENCE,
     ids::DARK_OAK_FENCE,
-    ids::PALE_OAK_FENCE,
     ids::ACACIA_FENCE,
     ids::BIRCH_FENCE,
     ids::JUNGLE_FENCE,

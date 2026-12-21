@@ -466,7 +466,7 @@ fn blackstone_replace(info: StructureBlockInfo) -> StructureBlockInfo {
         b if b == ids::COBBLESTONE_WALL || b == ids::MOSSY_COBBLESTONE_WALL => ids::BLACKSTONE_WALL,
         b if b == ids::CHISELED_STONE_BRICKS => ids::CHISELED_POLISHED_BLACKSTONE,
         b if b == ids::CRACKED_STONE_BRICKS => ids::CRACKED_POLISHED_BLACKSTONE_BRICKS,
-        b if b == ids::IRON_BARS => ids::IRON_CHAIN,
+        b if b == ids::IRON_BARS => ids::CHAIN,
         _ => return info,
     };
     let old = info.state;

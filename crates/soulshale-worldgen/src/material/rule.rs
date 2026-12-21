@@ -26,7 +26,12 @@ pub(crate) enum Rule {
     Sequence(Box<[RuleId]>),
     /// `ConditionRule`.
     Condition { if_true: CondId, then_run: RuleId },
-    /// `OreVeinRule`: index into `MaterialRules::ore_veins`.
+    /// `OreVeinRule`: index into `MaterialRules::ore_veins`. 1.21.1 surface rules have no ore
+    /// vein rule (ore veins are generated separately); the evaluator is kept for parity tests.
+    #[allow(
+        dead_code,
+        reason = "1.21.1 surface rules never construct an ore vein rule"
+    )]
     OreVein(u32),
 }
 

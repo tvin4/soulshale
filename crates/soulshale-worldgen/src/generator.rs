@@ -464,7 +464,15 @@ impl TerrainGenerator {
             verify_count: AtomicU32::new(0),
             biome_carvers,
             carver_climates: ClimateCache::new(),
-            uncarvable: BlockSet::from_tag(packs, soulshale_data::tags::block::UNCARVABLE.name()),
+            // 1.21.1 carvers replace only blocks of their configured `replaceable` set, the
+            // overworld or nether carver tag; every other block stays (formerly `#uncarvable`).
+            uncarvable: BlockSet::all_except_tags(
+                packs,
+                &[
+                    "minecraft:overworld_carver_replaceables",
+                    "minecraft:nether_carver_replaceables",
+                ],
+            ),
             blend_blocks: crate::blending::BlendBlocks::new(packs),
             old_chunks: crate::blending::OldChunkCache::default(),
             features,

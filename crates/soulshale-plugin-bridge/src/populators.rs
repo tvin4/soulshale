@@ -76,7 +76,8 @@ impl ChunkGenerator for Populating {
     ) {
         self.inner.generate(status, targets, neighbours);
         let stage = match status {
-            ChunkStatus::Terrain => gen_stage::AFTER_SURFACE,
+            // Terrain (noise, surface, carvers) is completed by the `Noise` status in 1.21.1.
+            ChunkStatus::Noise => gen_stage::AFTER_SURFACE,
             ChunkStatus::Features => gen_stage::AFTER_FEATURES,
             _ => return,
         };

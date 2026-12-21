@@ -132,24 +132,6 @@ impl Parser<'_> {
                 let then_run = self.rule(field(json, "then_run")?)?;
                 Rule::Condition { if_true, then_run }
             }
-            names::worldgen::material_rule_type::ORE_VEIN => {
-                let raw_ore_chance = float(json, "raw_ore_chance")?;
-                if !(0.0..=1.0).contains(&raw_ore_chance) {
-                    return Err(Error::new(format!(
-                        "ore_vein: raw_ore_chance {raw_ore_chance} outside of [0, 1]"
-                    )));
-                }
-                self.out.ore_veins.push(OreVein {
-                    ore_block: parse_block_state(field(json, "ore_block")?)?,
-                    raw_ore_block: parse_block_state(field(json, "raw_ore_block")?)?,
-                    filler_block: parse_block_state(field(json, "filler_block")?)?,
-                    raw_ore_chance,
-                    density: field(json, "density")?.clone(),
-                    richness: field(json, "richness")?.clone(),
-                    filler_gap: field(json, "filler_gap")?.clone(),
-                });
-                Rule::OreVein(self.out.ore_veins.len() as u32 - 1)
-            }
             other => return Err(Error::new(format!("unknown material rule type {other}"))),
         };
         self.out.rules.push(rule);
@@ -350,17 +332,6 @@ fn double(json: &Value, name: &str) -> Result<f64, Error> {
         .ok_or_else(|| Error::new(format!("{name} is not a number")))
 }
 
-/// `Codec.FLOAT`: Gson parses the number's text as a float directly (`Float.parseFloat`).
-fn float(json: &Value, name: &str) -> Result<f32, Error> {
-    match field(json, name)? {
-        Value::Number(n) => n
-            .to_string()
-            .parse()
-            .map_err(|_| Error::new(format!("{name} is not a float"))),
-        _ => Err(Error::new(format!("{name} is not a number"))),
-    }
-}
-
 /// `Codec.intRange(-20, 20).fieldOf("surface_depth_multiplier")`.
 fn surface_depth_multiplier(json: &Value) -> Result<i32, Error> {
     let value = int(json, "surface_depth_multiplier")?;
@@ -459,7 +430,7 @@ mod tests {
         ] {
             let settings: Value =
                 serde_json::from_str(registry.get(id).unwrap().json.get()).unwrap();
-            let rules = parse(&settings["material_rule"]).unwrap_or_else(|e| panic!("{id}: {e}"));
+            let rules = parse(&settings["surface_rule"]).unwrap_or_else(|e| panic!("{id}: {e}"));
             assert_eq!(
                 rules.root as usize,
                 rules.rules.len() - 1,
@@ -481,7 +452,6 @@ mod tests {
                 "hole",
                 "noise_threshold",
                 "not",
-                "ore_vein",
                 "sequence",
                 "steep",
                 "stone_depth",
@@ -495,17 +465,8 @@ mod tests {
     #[test]
     fn overworld_tree() {
         let rules = parse(&json!("minecraft:overworld")).unwrap();
-        // Copper before iron: ore veins are prefilled in compile order.
-        assert_eq!(rules.ore_veins.len(), 2);
-        assert_eq!(
-            rules.ore_veins[0].ore_block,
-            crate::blocks::default_state("minecraft:copper_ore")
-        );
-        assert_eq!(
-            rules.ore_veins[1].ore_block,
-            crate::blocks::default_state("minecraft:deepslate_iron_ore")
-        );
-        assert_eq!(rules.ore_veins[1].raw_ore_chance, 0.02_f32);
+        // 1.21.1 surface rules have no ore vein rules (ore veins are a separate generator step).
+        assert!(rules.ore_veins.is_empty());
         assert_eq!(
             rules.random_names,
             ["minecraft:bedrock_floor", "minecraft:deepslate"]

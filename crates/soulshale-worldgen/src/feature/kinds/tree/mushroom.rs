@@ -11,7 +11,7 @@ use crate::Error;
 use crate::blocks::BlockSet;
 use crate::feature::region::WorldGenRegion;
 use crate::feature::{
-    BlockPredicate, BlockStateProvider, FeatureContext, FeatureParser, FeatureType, field, int_or,
+    BlockStateProvider, FeatureContext, FeatureParser, FeatureType, field, int_or,
 };
 
 /// The configuration shared by both huge mushrooms (`AbstractHugeMushroomFeature`).
@@ -20,11 +20,12 @@ struct HugeMushroom {
     cap_provider: BlockStateProvider,
     stem_provider: BlockStateProvider,
     foliage_radius: i32,
-    can_place_on: BlockPredicate,
     /// `#minecraft:leaves`.
     leaves: BlockSet,
-    /// `#minecraft:replaceable_by_mushrooms`.
-    replaceable_by_mushrooms: BlockSet,
+    /// `#minecraft:dirt` (`Feature.isDirt`, 1.21.1 `isValidPosition`).
+    dirt: BlockSet,
+    /// `#minecraft:mushroom_grow_block`.
+    mushroom_grow: BlockSet,
 }
 
 /// What differs between the two mushrooms.
@@ -77,7 +78,11 @@ trait MushroomShape {
         if y < level.min_y() + 1 || y + tree_height + 1 > level.max_y() {
             return false;
         }
-        if !config.can_place_on.test(level, origin.offset(0, -1, 0)) {
+        if !(config.dirt.contains(level.block(origin.offset(0, -1, 0)))
+            || config
+                .mushroom_grow
+                .contains(level.block(origin.offset(0, -1, 0))))
+        {
             return false;
         }
         for dy in 0..=tree_height {
@@ -101,23 +106,21 @@ impl HugeMushroom {
             cap_provider: parser.state_provider(field(json, "cap_provider")?)?,
             stem_provider: parser.state_provider(field(json, "stem_provider")?)?,
             foliage_radius: int_or(json, "foliage_radius", 2),
-            can_place_on: parser.block_predicate(field(json, "can_place_on")?)?,
             leaves: parser.block_tag(soulshale_data::tags::block::LEAVES.name()),
-            replaceable_by_mushrooms: parser
-                .block_tag(soulshale_data::tags::block::REPLACEABLE_BY_MUSHROOMS.name()),
+            dirt: parser.block_tag(soulshale_data::tags::block::DIRT.name()),
+            mushroom_grow: parser
+                .block_tag(soulshale_data::tags::block::MUSHROOM_GROW_BLOCK.name()),
         })
     }
 
-    /// `placeMushroomBlock`: replaces air and blocks replaceable by mushrooms
-    /// (`setBlockAndUpdate`).
+    /// `Feature.setBlock` (1.21.1): places the block unless the current one is solid render.
     fn place_mushroom_block(
         &self,
         level: &mut WorldGenRegion<'_>,
         pos: BlockPos,
         state: BlockState,
     ) {
-        let current = level.block(pos);
-        if current.is_air() || self.replaceable_by_mushrooms.contains(current) {
+        if !soulshale_block::is_solid_render(level.block(pos)) {
             level.set_block_and_update(pos, state);
         }
     }

@@ -102,7 +102,7 @@ impl OwnCodec {
 
     /// The uncompressed record of a chunk and its metadata.
     pub fn encode_raw(&self, chunk: &ProtoChunk) -> (RecordMeta, Vec<u8>) {
-        let capacity = if chunk.status < ChunkStatus::Terrain {
+        let capacity = if chunk.status < ChunkStatus::Noise {
             1024
         } else {
             48 * 1024
@@ -871,13 +871,13 @@ impl ChunkCodec for OwnCodec {
             static RAW: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
         }
         RAW.with_borrow_mut(|buffer| {
-            let (meta, raw) = if chunk.status < ChunkStatus::Terrain || buffer.capacity() == 0 {
+            let (meta, raw) = if chunk.status < ChunkStatus::Noise || buffer.capacity() == 0 {
                 self.encode_raw(chunk)
             } else {
                 self.encode_into(chunk, std::mem::take(buffer))
             };
             let compressed = zstd_compress(&raw, self.level)?;
-            if chunk.status >= ChunkStatus::Terrain && raw.capacity() <= 128 * 1024 {
+            if chunk.status >= ChunkStatus::Noise && raw.capacity() <= 128 * 1024 {
                 *buffer = raw;
             }
             Ok((meta, Arc::from(compressed)))

@@ -41,8 +41,6 @@ struct Tags {
     replaceable_world_gen: BlockSet,
     /// `#sculk_replaceable` (`SculkVeinBlock.hasSubstrateAccess`).
     replaceable: BlockSet,
-    /// `#sculk_growth_inhibitors`.
-    growth_inhibitors: BlockSet,
     /// `#fire`.
     fire: BlockSet,
 }
@@ -82,8 +80,6 @@ impl FeatureType for SculkPatchFeature {
                     .block_tag(soulshale_data::tags::block::SCULK_REPLACEABLE_WORLD_GEN.name()),
                 replaceable: parser
                     .block_tag(soulshale_data::tags::block::SCULK_REPLACEABLE.name()),
-                growth_inhibitors: parser
-                    .block_tag(soulshale_data::tags::block::SCULK_GROWTH_INHIBITORS.name()),
                 fire: parser.block_tag(names::block::FIRE),
             },
         })
@@ -409,7 +405,8 @@ impl Spreader<'_> {
         if !(above.is_air() || is(above, ids::WATER) && is_still_water(above.fluid_state())) {
             return false;
         }
-        // `findBlocksIn(pos - (4, 0, 4), pos + (4, 2, 4)).filterState(inhibitor).atMostMatched(2)`
+        // `findBlocksIn(pos - (4, 0, 4), pos + (4, 2, 4)).filterState(sculk sensor or
+        // shrieker).atMostMatched(2)` (`SculkBlock.canPlaceGrowth`).
         let mut matched = 0;
         for y in pos.y..=pos.y + 2 {
             if level.is_outside_build_height(y) {
@@ -417,11 +414,8 @@ impl Spreader<'_> {
             }
             for z in pos.z - 4..=pos.z + 4 {
                 for x in pos.x - 4..=pos.x + 4 {
-                    if self
-                        .tags
-                        .growth_inhibitors
-                        .contains(level.block(BlockPos::new(x, y, z)))
-                    {
+                    let state = level.block(BlockPos::new(x, y, z));
+                    if is(state, ids::SCULK_SENSOR) || is(state, ids::SCULK_SHRIEKER) {
                         matched += 1;
                         if matched > 2 {
                             return false;

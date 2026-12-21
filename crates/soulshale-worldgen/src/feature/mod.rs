@@ -439,12 +439,12 @@ impl<'a> FeatureParser<'a> {
             }
             let exists = self
                 .packs
-                .registry(names::registry::WORLDGEN_BLOCK_STATE_PROVIDER)
+                .registry(names::registry::WORLDGEN_BLOCK_STATE_PROVIDER_TYPE)
                 .and_then(|r| r.get(&name))
                 .is_some();
             if exists {
                 let definition =
-                    self.registry_json(names::registry::WORLDGEN_BLOCK_STATE_PROVIDER, &name)?;
+                    self.registry_json(names::registry::WORLDGEN_BLOCK_STATE_PROVIDER_TYPE, &name)?;
                 let provider = BlockStateProvider::parse(&definition, self)
                     .map_err(|e| Error::new(format!("block state provider {name}: {e}")))?;
                 self.providers.insert(name, provider.clone());

@@ -1096,7 +1096,7 @@ impl MineshaftPiece {
                     level.set_block(at(world_y + 1), self.mineshaft_type.fence(), 2);
                     fill_column_between(
                         level,
-                        ids::IRON_CHAIN.default_state(),
+                        ids::CHAIN.default_state(),
                         origin,
                         world_y + 2,
                         world_y + distance,
@@ -1307,7 +1307,7 @@ impl StructurePiece for MineshaftPiece {
         block != t.planks().block()
             && block != t.wood().block()
             && block != t.fence().block()
-            && block != ids::IRON_CHAIN
+            && block != ids::CHAIN
     }
 
     /// `MineShaftCorridor.fillColumnDown`: the column is only filled on sturdy ground.

@@ -49,12 +49,38 @@ impl BlockSet {
         self.bits[index / 64] |= 1 << (index % 64);
     }
 
-    /// `state.is(tag)`.
+    /// Whether the block is in the set.
     #[inline]
-    pub fn contains(&self, state: BlockState) -> bool {
-        let index = usize::from(state.block().0);
+    pub fn contains_block(&self, block: BlockId) -> bool {
+        let index = usize::from(block.0);
         self.bits
             .get(index / 64)
             .is_some_and(|word| word & (1 << (index % 64)) != 0)
+    }
+
+    /// `state.is(tag)`.
+    #[inline]
+    pub fn contains(&self, state: BlockState) -> bool {
+        self.contains_block(state.block())
+    }
+
+    /// The blocks that are in none of the tags `tags` (the complement of their union), e.g.
+    /// the blocks a carver cannot replace.
+    pub fn all_except_tags(packs: &LoadedPacks, tags: &[&str]) -> Self {
+        let mut excluded = Self::default();
+        for tag in tags {
+            excluded.extend(&Self::from_tag(packs, tag));
+        }
+        let mut set = Self::default();
+        if let Some(registry) = packs.registry(names::registry::BLOCK) {
+            for entry in registry.entries() {
+                if let Some(block) = BlockId::by_name(&entry.id)
+                    && !excluded.contains_block(block)
+                {
+                    set.insert(block);
+                }
+            }
+        }
+        set
     }
 }

@@ -149,13 +149,7 @@ impl VoxelShape {
 }
 
 /// `LeavesBlock.getOptionalDistanceAt(state)`.
-fn optional_distance(
-    blocks: &TreeBlocks,
-    state: soulshale_data::block::BlockState,
-) -> Option<usize> {
-    if blocks.prevents_nearby_leaf_decay.contains(state) {
-        return Some(0);
-    }
+fn optional_distance(state: soulshale_data::block::BlockState) -> Option<usize> {
     state
         .get(DISTANCE)
         .and_then(|distance| usize::try_from(distance).ok())
@@ -166,7 +160,7 @@ fn optional_distance(
 /// tree consists of.
 pub fn update_leaves(
     level: &mut WorldGenRegion<'_>,
-    blocks: &TreeBlocks,
+    _blocks: &TreeBlocks,
     bounds: &BoundingBox,
     logs: &JavaHashSet,
     decorations: &JavaHashSet,
@@ -202,7 +196,7 @@ pub fn update_leaves(
                 continue;
             }
             let state = level.block(neighbour);
-            if optional_distance(blocks, state).is_some_and(|d| d >= neighbour_distance) {
+            if optional_distance(state).is_some_and(|d| d >= neighbour_distance) {
                 level.set_block(
                     neighbour,
                     state.set(DISTANCE, jcast::len(neighbour_distance)),

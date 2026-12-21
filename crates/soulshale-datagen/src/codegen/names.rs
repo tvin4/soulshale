@@ -25,7 +25,29 @@ pub struct Names {
     pub registries: BTreeMap<String, Vec<String>>,
     /// The built-in tags by registry name (`tags.json`), without `#`.
     pub tags: BTreeMap<String, Vec<String>>,
+    /// Modules for registry names that only newer versions have, filled from the version's
+    /// equivalent (`worldgen/feature_type` from `worldgen/feature`, `loot_table` from the pack's
+    /// loot table files: 1.21.1 has neither registry). Generated as name modules only; they are
+    /// not registry names and not part of the plugin SDK's `names.txt`.
+    pub aliases: BTreeMap<String, Vec<String>>,
 }
+
+/// Newer registry name -> the registry of an older version with the same entries.
+const REGISTRY_ALIASES: &[(&str, &str)] = &[
+    (
+        "minecraft:worldgen/feature_type",
+        "minecraft:worldgen/feature",
+    ),
+    (
+        "minecraft:worldgen/material_rule_type",
+        "minecraft:worldgen/material_rule",
+    ),
+    (
+        "minecraft:worldgen/material_condition_type",
+        "minecraft:worldgen/material_condition",
+    ),
+    ("minecraft:rule_test_type", "minecraft:rule_test"),
+];
 
 impl Names {
     /// The names of the normalised data in `data`.
@@ -54,7 +76,26 @@ impl Names {
                 (registry.clone(), names)
             })
             .collect();
-        Ok(Names { registries, tags })
+        let mut aliases = BTreeMap::new();
+        for (alias, source) in REGISTRY_ALIASES {
+            if !registries.contains_key(*alias)
+                && let Some(entries) = registries.get(*source)
+            {
+                aliases.insert((*alias).to_owned(), entries.clone());
+            }
+        }
+        let loot = data.join("loot_tables.json");
+        if !registries.contains_key("minecraft:loot_table") && loot.exists() {
+            let entries = strings(&read_json(&loot)?);
+            if !entries.is_empty() {
+                aliases.insert("minecraft:loot_table".to_owned(), entries);
+            }
+        }
+        Ok(Names {
+            registries,
+            tags,
+            aliases,
+        })
     }
 }
 
@@ -155,7 +196,13 @@ pub fn nested(
 /// names in `registry`.
 pub(super) fn generate(names: &Names) -> Result<String> {
     let mut o = String::from(HEADER);
-    nested(&mut o, &names.registries, |o, registry, entries, indent| {
+    // Aliases share top-level modules with real registries (`worldgen::...`), so both are walked
+    // in one pass: a module must be opened once.
+    let mut all = names.registries.clone();
+    for (alias, entries) in &names.aliases {
+        all.entry(alias.clone()).or_insert_with(|| entries.clone());
+    }
+    nested(&mut o, &all, |o, registry, entries, indent| {
         for (c, name) in constants(registry, entries)? {
             let _ = writeln!(
                 o,

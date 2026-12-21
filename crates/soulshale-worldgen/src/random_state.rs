@@ -14,12 +14,13 @@ use crate::density::{CompileContext, DensityRegistries};
 use crate::noise::{Noise, NormalNoise};
 use crate::random::{AnyPositional, AnyRandom};
 
-/// `Noises.TEMPERATURE_NETHER`: created from a legacy random for the old nether biome layout.
-const TEMPERATURE_NETHER: &str = names::worldgen::noise::NETHER_TEMPERATURE;
-/// `Noises.VEGETATION_NETHER`.
-const VEGETATION_NETHER: &str = names::worldgen::noise::NETHER_VEGETATION;
-/// `BlendedNoise.NOISE_SEED`.
-const BLENDED_NOISE_SEED: &str = names::chunk_status::TERRAIN;
+/// `Noises.TEMPERATURE`: in 1.21.1 the nether reuses the overworld noise ids; with
+/// `legacy_random_source` the old nether biome noise is built for it.
+const TEMPERATURE_NETHER: &str = names::worldgen::noise::TEMPERATURE;
+/// `Noises.VEGETATION`.
+const VEGETATION_NETHER: &str = names::worldgen::noise::VEGETATION;
+/// `BlendedNoise`'s seed in `RandomState`'s wiring helper (`ResourceLocation("terrain")`).
+const BLENDED_NOISE_SEED: &str = "minecraft:terrain";
 
 /// Seed-derived state of one world's generator (`RandomState`).
 ///
@@ -62,12 +63,13 @@ impl RandomState {
         let mut noises = FxHashMap::default();
         for (id, params) in &parameters {
             let noise = match id.as_str() {
-                TEMPERATURE_NETHER => params.create_for_legacy_nether_biome(
-                    &mut AnyRandom::Legacy(LegacyRandom::new(seed)),
+                TEMPERATURE_NETHER if legacy_random_source => params
+                    .create_for_legacy_nether_biome(&mut AnyRandom::Legacy(LegacyRandom::new(
+                        seed,
+                    ))),
+                VEGETATION_NETHER if legacy_random_source => params.create_for_legacy_nether_biome(
+                    &mut AnyRandom::Legacy(LegacyRandom::new(seed.wrapping_add(1))),
                 ),
-                VEGETATION_NETHER => params.create_for_legacy_nether_biome(&mut AnyRandom::Legacy(
-                    LegacyRandom::new(seed.wrapping_add(1)),
-                )),
                 _ => params.create(&mut random.with_hash_of(id)),
             };
             noises.insert(id.clone(), Arc::new(noise));

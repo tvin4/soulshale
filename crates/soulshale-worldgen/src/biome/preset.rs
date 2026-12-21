@@ -43,7 +43,8 @@ impl Preset {
     /// The preset id.
     pub fn id(self) -> &'static str {
         match self {
-            Self::Nether => names::worldgen::material_rule::NETHER,
+            // `MultiNoiseBiomeSourceParameterList.Preset` uses the dimension ids in 1.21.1.
+            Self::Nether => "minecraft:nether",
             Self::Overworld => names::dimension::OVERWORLD,
         }
     }

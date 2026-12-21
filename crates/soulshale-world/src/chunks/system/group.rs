@@ -131,7 +131,7 @@ impl ChunkSystem {
             ChunkStatus::StructureStarts
                 | ChunkStatus::StructureReferences
                 | ChunkStatus::Biomes
-                | ChunkStatus::Terrain
+                | ChunkStatus::Noise
                 | ChunkStatus::Features
         ) {
             return false;

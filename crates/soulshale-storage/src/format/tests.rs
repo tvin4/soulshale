@@ -440,7 +440,7 @@ fn generated_world_converts_both_ways() {
         ChunkStatus::Full,
         ChunkStatus::InitializeLight,
         ChunkStatus::Features,
-        ChunkStatus::Terrain,
+        ChunkStatus::Noise,
     ];
     let positions = [(-1, -1), (-2, -1), (0, -1), (-1, 0), (0, 0), (1, 0)];
     let mut originals = Vec::new();

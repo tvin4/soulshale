@@ -7,19 +7,17 @@ use soulshale_base::jcast;
 use soulshale_base::random::{DecorationRandom, RandomSource};
 use soulshale_base::{BlockPos, Direction};
 use soulshale_chunk::HeightmapKind;
-use soulshale_data::block::property::{AGE, CREAKING_HEART_STATE, FACING, NATURAL, TIP};
-use soulshale_data::block::values::CreakingHeartState;
+use soulshale_data::block::property::{AGE, FACING};
 use soulshale_data::block::{BlockState, ids};
 use soulshale_data::names;
 use soulshale_nbt::{Compound, List, Tag};
 
 use super::{
-    HORIZONTAL, JavaHashSet, TREE_UPDATE_FLAGS, TreeBlocks, clockwise, parse_direction,
-    random_horizontal, relative, shuffle,
+    HORIZONTAL, JavaHashSet, TREE_UPDATE_FLAGS, TreeBlocks, parse_direction, relative, shuffle,
 };
 use crate::Error;
 use crate::feature::{
-    BlockStateProvider, FeatureContext, FeatureId, FeatureParser, field, float_field, int_or,
+    BlockStateProvider, FeatureContext, FeatureParser, field, float_field, int_or,
 };
 
 /// `TreeDecorator.Context`: the region and random of the placing feature, the tree's logs,
@@ -87,21 +85,6 @@ impl<'d, 'r, 'a> DecoratorContext<'d, 'r, 'a> {
         self.block(pos).is_air()
     }
 
-    /// `isReplaceable(pos)`.
-    fn is_replaceable(&self, pos: BlockPos) -> bool {
-        soulshale_block::can_be_replaced(self.block(pos))
-    }
-
-    /// `isWaterOrWaterNearby(pos)`.
-    fn is_water_or_water_nearby(&self, pos: BlockPos) -> bool {
-        let water = |p: BlockPos| self.block(p).block() == ids::WATER;
-        water(pos)
-            || water(pos.offset(1, 0, 0))
-            || water(pos.offset(-1, 0, 0))
-            || water(pos.offset(0, 0, -1))
-            || water(pos.offset(0, 0, 1))
-    }
-
     /// `TreeFeature.getLowestTrunkOrRootOfTree(context)`.
     fn lowest_trunk_or_root(&self) -> Vec<BlockPos> {
         if self.roots.is_empty() {
@@ -123,19 +106,8 @@ pub enum TreeDecorator {
     TrunkVine,
     /// `LeaveVineDecorator`.
     LeaveVine { probability: f32 },
-    /// `PaleMossDecorator`; `feature` is `minecraft:pale_moss_patch` if registered.
-    PaleMoss {
-        leaves_probability: f32,
-        trunk_probability: f32,
-        ground_probability: f32,
-        feature: Option<FeatureId>,
-    },
-    /// `CreakingHeartDecorator`.
-    CreakingHeart { probability: f32 },
     /// `CocoaDecorator`.
     Cocoa { probability: f32 },
-    /// `ShelfMushroomDecorator`.
-    ShelfMushroom { probability: f32 },
     /// `BeehiveDecorator`.
     Beehive { probability: f32 },
     /// `AlterGroundDecorator`.
@@ -225,31 +197,7 @@ impl TreeDecorator {
             "leave_vine" => Self::LeaveVine {
                 probability: probability(json, "probability")?,
             },
-            "pale_moss" => {
-                let name = names::worldgen::feature::PALE_MOSS_PATCH;
-                let registered = parser
-                    .packs()
-                    .registry(names::registry::WORLDGEN_FEATURE)
-                    .and_then(|r| r.get(name))
-                    .is_some();
-                Self::PaleMoss {
-                    leaves_probability: probability(json, "leaves_probability")?,
-                    trunk_probability: probability(json, "trunk_probability")?,
-                    ground_probability: probability(json, "ground_probability")?,
-                    feature: if registered {
-                        Some(parser.feature(&Value::String(name.to_owned()))?)
-                    } else {
-                        None
-                    },
-                }
-            }
-            "creaking_heart" => Self::CreakingHeart {
-                probability: probability(json, "probability")?,
-            },
             "cocoa" => Self::Cocoa {
-                probability: probability(json, "probability")?,
-            },
-            "shelf_mushroom" => Self::ShelfMushroom {
                 probability: probability(json, "probability")?,
             },
             "beehive" => Self::Beehive {
@@ -287,21 +235,7 @@ impl TreeDecorator {
         match self {
             Self::TrunkVine => trunk_vine(c),
             Self::LeaveVine { probability } => leave_vine(c, *probability),
-            Self::PaleMoss {
-                leaves_probability,
-                trunk_probability,
-                ground_probability,
-                feature,
-            } => pale_moss(
-                c,
-                *leaves_probability,
-                *trunk_probability,
-                *ground_probability,
-                *feature,
-            ),
-            Self::CreakingHeart { probability } => creaking_heart(c, *probability),
             Self::Cocoa { probability } => cocoa(c, *probability),
-            Self::ShelfMushroom { probability } => shelf_mushroom(c, *probability),
             Self::Beehive { probability } => beehive(c, *probability),
             Self::AlterGround { provider } => alter_ground(c, provider),
             Self::AttachedToLeaves {
@@ -388,80 +322,6 @@ fn add_hanging_vine(c: &mut DecoratorContext<'_, '_, '_>, pos: BlockPos, side: D
     }
 }
 
-/// `PaleMossDecorator.place`.
-fn pale_moss(
-    c: &mut DecoratorContext<'_, '_, '_>,
-    leaves_probability: f32,
-    trunk_probability: f32,
-    ground_probability: f32,
-    feature: Option<FeatureId>,
-) {
-    let mut logs = c.logs.clone();
-    shuffle(&mut logs, c.random());
-    // `Collections.min(logs, comparingInt(getY))`: the first lowest in shuffled order.
-    let Some(origin) = logs
-        .iter()
-        .copied()
-        .reduce(|min, p| if p.y < min.y { p } else { min })
-    else {
-        return;
-    };
-    if c.random().next_float() < ground_probability
-        && let Some(feature) = feature
-    {
-        c.ctx.place_feature(feature, origin.offset(0, 1, 0));
-    }
-    for i in 0..c.logs.len() {
-        if c.random().next_float() < trunk_probability {
-            let down = c.logs[i].offset(0, -1, 0);
-            if c.is_air(down) {
-                add_moss_hanger(c, down);
-            }
-        }
-    }
-    for i in 0..c.leaves.len() {
-        if c.random().next_float() < leaves_probability {
-            let down = c.leaves[i].offset(0, -1, 0);
-            if c.is_air(down) {
-                add_moss_hanger(c, down);
-            }
-        }
-    }
-}
-
-/// `PaleMossDecorator.addMossHanger`.
-fn add_moss_hanger(c: &mut DecoratorContext<'_, '_, '_>, pos: BlockPos) {
-    let moss = ids::PALE_HANGING_MOSS.default_state();
-    let mut pos = pos;
-    while c.is_air(pos.offset(0, -1, 0)) && f64::from(c.random().next_float()) >= 0.5 {
-        c.set_block(pos, moss.set(TIP, false));
-        pos = pos.offset(0, -1, 0);
-    }
-    c.set_block(pos, moss.set(TIP, true));
-}
-
-/// `CreakingHeartDecorator.place`.
-fn creaking_heart(c: &mut DecoratorContext<'_, '_, '_>, probability: f32) {
-    if c.logs.is_empty() || c.random().next_float() >= probability {
-        return;
-    }
-    let mut placements = c.logs.clone();
-    shuffle(&mut placements, c.random());
-    let logs = &c.blocks.logs;
-    let target = placements.iter().copied().find(|&pos| {
-        Direction::ALL
-            .iter()
-            .all(|&dir| logs.contains(c.ctx.level.block(pos.relative(dir))))
-    });
-    if let Some(target) = target {
-        let heart = ids::CREAKING_HEART
-            .default_state()
-            .set(CREAKING_HEART_STATE, CreakingHeartState::Dormant)
-            .set(NATURAL, true);
-        c.set_block(target, heart);
-    }
-}
-
 /// `CocoaDecorator.place`.
 fn cocoa(c: &mut DecoratorContext<'_, '_, '_>, probability: f32) {
     if c.random().next_float() >= probability || c.logs.is_empty() {
@@ -488,88 +348,6 @@ fn cocoa(c: &mut DecoratorContext<'_, '_, '_>, probability: f32) {
             }
         }
     }
-}
-
-/// `ShelfMushroomDecorator.place`.
-fn shelf_mushroom(c: &mut DecoratorContext<'_, '_, '_>, probability: f32) {
-    if c.random().next_float() >= probability || c.logs.is_empty() {
-        return;
-    }
-    let first = c.logs[0];
-    let last = c.logs[c.logs.len() - 1];
-    if first.y == last.y {
-        // `placeOnFallenLog`.
-        let directions = if first.x == last.x {
-            [Direction::East, Direction::West]
-        } else {
-            [Direction::North, Direction::South]
-        };
-        for i in 0..c.logs.len() {
-            let log = c.logs[i];
-            for facing in directions {
-                if c.random().next_float() <= 0.25 {
-                    let pos = shelf_mushroom_pos(log, facing);
-                    if shelf_replaceable(c, pos)
-                        && !has_adjacent_shelf_mushroom(c, pos)
-                        && !has_adjacent_shelf_mushroom(c, log)
-                    {
-                        place_shelf_mushroom(c, pos, facing);
-                    }
-                }
-            }
-        }
-    } else {
-        // `placeOnStandingTree`.
-        let first_direction = random_horizontal(c.random());
-        let directions = [first_direction, clockwise(first_direction)];
-        let base_y = first.y;
-        for i in 0..c.logs.len() {
-            let log = c.logs[i];
-            let dy = log.y - base_y;
-            if !(1..=4).contains(&dy) {
-                continue;
-            }
-            for facing in directions {
-                if c.random().next_float() <= 0.25 {
-                    let pos = shelf_mushroom_pos(log, facing);
-                    if shelf_replaceable(c, pos)
-                        && c.block(pos.offset(0, -1, 0)).block() != ids::SHELF_MUSHROOM
-                    {
-                        place_shelf_mushroom(c, pos, facing);
-                        break;
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// `ShelfMushroomDecorator.mushroomPosFor`.
-fn shelf_mushroom_pos(log: BlockPos, facing: Direction) -> BlockPos {
-    let [x, _, z] = facing.normal();
-    log.offset(x, 0, z)
-}
-
-/// `ShelfMushroomDecorator.isBlockReplaceableWithShelfMushroom`.
-fn shelf_replaceable(c: &DecoratorContext<'_, '_, '_>, pos: BlockPos) -> bool {
-    c.is_replaceable(pos) && !c.is_water_or_water_nearby(pos)
-}
-
-/// `ShelfMushroomDecorator.hasHorizontallyAdjacentShelfMushroom`.
-fn has_adjacent_shelf_mushroom(c: &DecoratorContext<'_, '_, '_>, pos: BlockPos) -> bool {
-    HORIZONTAL
-        .iter()
-        .any(|&dir| c.block(pos.relative(dir)).block() == ids::SHELF_MUSHROOM)
-}
-
-/// `ShelfMushroomDecorator.placeMushroom`.
-fn place_shelf_mushroom(c: &mut DecoratorContext<'_, '_, '_>, pos: BlockPos, facing: Direction) {
-    let age = c.random().next_int_bounded(2);
-    let state = ids::SHELF_MUSHROOM
-        .default_state()
-        .set(AGE, age)
-        .set(FACING, facing);
-    c.set_block(pos, state);
 }
 
 /// `BeehiveDecorator.SPAWN_DIRECTIONS`: horizontal directions except north.

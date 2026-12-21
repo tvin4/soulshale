@@ -731,7 +731,10 @@ impl ChunkGenerator for PluginGenerator {
                     self.biomes(targets);
                 }
             }
-            ChunkStatus::Terrain => self.terrain_step(targets, neighbours),
+            // 1.21.1 splits terrain into `Noise`, `Surface` and `Carvers`; the built-in pass
+            // runs all three (with the plugin's hooks after each part) at `Noise`.
+            ChunkStatus::Noise => self.terrain_step(targets, neighbours),
+            ChunkStatus::Surface | ChunkStatus::Carvers => {}
             ChunkStatus::Features => {
                 if let Some(steps) = feature_steps(self.built_in_steps())
                     && let Some(built_in) = &self.built_in

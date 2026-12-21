@@ -413,12 +413,7 @@ impl Codec {
             return Err(invalid(format!("chunk {pos:?} is stored at {stored:?}")).into());
         }
         let status = match status.as_deref() {
-            // Before 26.1, terrain was three statuses; their result is regenerated.
-            Some(
-                names::worldgen::chunk_generator::NOISE
-                | names::worldgen::noise::SURFACE
-                | "minecraft:carvers",
-            ) => ChunkStatus::Biomes,
+            // 1.21.1 stores `biomes`, `noise`, `surface`, `carvers`, … as chunk statuses.
             Some(name) => ChunkStatus::by_name(name)
                 .ok_or_else(|| invalid(format!("chunk {pos:?}: unknown status {name}")))?,
             None => ChunkStatus::Empty,

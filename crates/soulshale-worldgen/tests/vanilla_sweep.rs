@@ -418,8 +418,8 @@ fn generate(
     step(&mut chunks, ChunkStatus::StructureStarts, 0);
     step(&mut chunks, ChunkStatus::StructureReferences, MARGIN - 3);
     step(&mut chunks, ChunkStatus::Biomes, MARGIN - 3);
-    step(&mut chunks, ChunkStatus::Terrain, MARGIN - 2);
-    // Features one chunk at a time (they write into the 3×3 area), row by row.
+    step(&mut chunks, ChunkStatus::Noise, MARGIN - 2);
+    // Features one chunk at a time (they write into the 3Г—3 area), row by row.
     let mut trig_inputs = HashMap::new();
     for z in z0 - 1..=z0 + size {
         for x in x0 - 1..=x0 + size {
@@ -1065,7 +1065,7 @@ fn write_area_details(details: &mut String, area: Area) {
         let _ = writeln!(details, "- {line}");
     }
     if area.lines.len() > max_lines() {
-        let _ = writeln!(details, "- … {} more", area.lines.len() - max_lines());
+        let _ = writeln!(details, "- вЂ¦ {} more", area.lines.len() - max_lines());
     }
 }
 

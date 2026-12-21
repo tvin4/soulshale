@@ -5,7 +5,7 @@ use soulshale_data::names;
 use std::sync::Arc;
 
 use serde_json::Value;
-use soulshale_base::random::{LegacyRandom, PositionalRandomFactory, RandomSource};
+use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, ChunkPos, Direction};
 use soulshale_data::block::ids;
 
@@ -20,7 +20,6 @@ use crate::structure::{
     StructureType, TemplatePiece,
 };
 use crate::template::TemplateRef;
-use crate::template::transform::rotate_state;
 use crate::template::{BoundingBox, Rotation, StructureProcessor, StructureTemplate};
 use soulshale_block::SupportType;
 
@@ -176,23 +175,7 @@ impl StructurePiece for NetherFossilPiece {
         chunk_bb.encapsulate(&fossil_bb);
         self.template
             .place(ctx, chunk_bb, reference, |_, _, _, _| {});
-        // `placeDriedGhast`.
-        let center = fossil_bb.center();
-        let mut random = LegacyRandom::new(ctx.level.seed())
-            .fork_positional()
-            .at(center.x, center.y, center.z);
-        if random.next_float() < 0.5 {
-            let x = fossil_bb.min_x() + random.next_int_bounded(fossil_bb.x_span());
-            let y = fossil_bb.min_y();
-            let z = fossil_bb.min_z() + random.next_int_bounded(fossil_bb.z_span());
-            let pos = BlockPos::new(x, y, z);
-            if ctx.level.block(pos).is_air() && chunk_bb.is_inside(pos) {
-                let state = rotate_state(
-                    ids::DRIED_GHAST.default_state(),
-                    Rotation::random(&mut random),
-                );
-                ctx.level.set_block(pos, state, 2);
-            }
-        }
+        // 1.21.1 `NetherFossilPiece.postProcess` only places the template (`placeDriedGhast`
+        // was added in a later version).
     }
 }

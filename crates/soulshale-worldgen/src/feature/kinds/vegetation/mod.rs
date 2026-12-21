@@ -66,7 +66,7 @@ static BAMBOO: LazyLock<BambooStates> = LazyLock::new(|| {
 #[derive(Debug)]
 pub struct BambooFeature {
     probability: f32,
-    /// `#minecraft:beneath_bamboo_podzol_replaceable`.
+    /// `#minecraft:dirt` (`Feature.isDirt`; 1.21.1 `BambooFeature` turns dirt to podzol).
     podzol_replaceable: BlockSet,
 }
 
@@ -74,8 +74,7 @@ impl FeatureType for BambooFeature {
     fn parse(json: &Value, parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
         Ok(Self {
             probability: unit_float(float_field(json, "probability")?, "probability")?,
-            podzol_replaceable: parser
-                .block_tag(soulshale_data::tags::block::BENEATH_BAMBOO_PODZOL_REPLACEABLE.name()),
+            podzol_replaceable: parser.block_tag(soulshale_data::tags::block::DIRT.name()),
         })
     }
 

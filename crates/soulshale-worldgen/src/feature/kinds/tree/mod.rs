@@ -53,8 +53,6 @@ pub struct TreeBlocks {
     pub logs: BlockSet,
     /// `#minecraft:replaceable_by_trees`.
     pub replaceable_by_trees: BlockSet,
-    /// `#minecraft:prevents_nearby_leaf_decay`.
-    pub prevents_nearby_leaf_decay: BlockSet,
 }
 
 impl TreeBlocks {
@@ -65,8 +63,6 @@ impl TreeBlocks {
             logs: parser.block_tag(soulshale_data::tags::block::LOGS.name()),
             replaceable_by_trees: parser
                 .block_tag(soulshale_data::tags::block::REPLACEABLE_BY_TREES.name()),
-            prevents_nearby_leaf_decay: parser
-                .block_tag(soulshale_data::tags::block::PREVENTS_NEARBY_LEAF_DECAY.name()),
         }
     }
 

@@ -11,7 +11,6 @@ use soulshale_base::{BlockPos, Direction};
 use soulshale_data::block::{BlockState, ids};
 
 use crate::Error;
-use crate::blocks::BlockSet;
 use crate::feature::kinds::vegetation::util::HORIZONTAL;
 use crate::feature::region::WorldGenRegion;
 use crate::feature::{FeatureContext, FeatureParser, FeatureType};
@@ -37,25 +36,19 @@ static PLANT_STATES: LazyLock<[BlockState; 64]> = LazyLock::new(|| {
 static DEAD_FLOWER: LazyLock<BlockState> =
     LazyLock::new(|| ids::CHORUS_FLOWER.default_state().set(AGE, 5));
 
-/// `chorus_plant`: a chorus tree on a block that supports chorus plants.
+/// `chorus_plant`: a chorus tree on end stone.
 #[derive(Debug)]
-pub struct ChorusPlantFeature {
-    /// `#minecraft:supports_chorus_plant`.
-    supports: BlockSet,
-}
+pub struct ChorusPlantFeature;
 
 impl FeatureType for ChorusPlantFeature {
-    fn parse(_json: &Value, parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
-        Ok(Self {
-            supports: parser.block_tag(soulshale_data::tags::block::SUPPORTS_CHORUS_PLANT.name()),
-        })
+    fn parse(_json: &Value, _parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
+        // 1.21.1 `ChorusPlantFeature` checks `Blocks.END_STONE` directly (no block tag).
+        Ok(Self)
     }
 
     fn place(&self, ctx: &mut FeatureContext<'_, '_>, origin: BlockPos) -> bool {
         if ctx.level.is_empty_block(origin)
-            && self
-                .supports
-                .contains(ctx.level.block(origin.offset(0, -1, 0)))
+            && ctx.level.block(origin.offset(0, -1, 0)).block() == ids::END_STONE
         {
             self.generate_plant(ctx.level, origin, ctx.random);
             true
@@ -76,7 +69,7 @@ impl ChorusPlantFeature {
         for direction in Direction::ALL {
             let neighbour = level.block(pos.relative(direction));
             let connected = connects(neighbour)
-                || (direction == Direction::Down && self.supports.contains(neighbour));
+                || (direction == Direction::Down && neighbour.block() == ids::END_STONE);
             if connected {
                 mask |= 1 << direction as usize;
             }

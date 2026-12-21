@@ -276,7 +276,7 @@ fn step(run: &Run<'_>, chunks: &mut [Arc<slots::ProtoChunk>], status: ChunkStatu
     }
 }
 
-/// Features one chunk at a time (they write into the 3×3 area) in the given order, then
+/// Features one chunk at a time (they write into the 3Г—3 area) in the given order, then
 /// `LevelChunk.postProcessGeneration` when the compared chunks become ticking: marked blocks
 /// other than liquids update their shape (fluid ticks are not run).
 fn decorate(
@@ -442,7 +442,7 @@ fn generate_and_decorate(
     step(run, chunks, ChunkStatus::StructureStarts, 0);
     step(run, chunks, ChunkStatus::StructureReferences, 8);
     step(run, chunks, ChunkStatus::Biomes, 8);
-    step(run, chunks, ChunkStatus::Terrain, 9);
+    step(run, chunks, ChunkStatus::Noise, 9);
     let terrain = std::mem::take(chunks);
     *chunks = decorate(run, &terrain, &order(feature_area, 0));
     let ours = &*chunks;

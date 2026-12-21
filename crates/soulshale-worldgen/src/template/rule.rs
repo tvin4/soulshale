@@ -33,31 +33,11 @@ pub enum RuleTest {
     RandomBlockMatch { block: BlockId, probability: f32 },
     /// `random_blockstate_match`.
     RandomBlockStateMatch { state: BlockState, probability: f32 },
-    /// `all_of`.
-    AllOf(Vec<RuleTest>),
-    /// `any_of`.
-    AnyOf(Vec<RuleTest>),
-    /// `not`.
-    Not(Box<RuleTest>),
-    /// `height_match`.
-    HeightMatch {
-        min_inclusive: i32,
-        max_inclusive: i32,
-    },
 }
 
 fn block_by_name(json: &Value) -> Result<BlockId, Error> {
     let name = qualified_str(json, "block")?;
     BlockId::by_name(&name).ok_or_else(|| Error::new(format!("unknown block {name}")))
-}
-
-fn rule_list(packs: &LoadedPacks, json: &Value) -> Result<Vec<RuleTest>, Error> {
-    field(json, "rules")?
-        .as_array()
-        .ok_or_else(|| Error::new("rules is not a list"))?
-        .iter()
-        .map(|r| RuleTest::parse(packs, r))
-        .collect()
 }
 
 impl RuleTest {
@@ -84,21 +64,12 @@ impl RuleTest {
                 state: parse_block_state(field(json, "block_state")?)?,
                 probability: float_field(json, "probability")?,
             },
-            names::rule_test_type::ALL_OF => Self::AllOf(rule_list(packs, json)?),
-            names::rule_test_type::ANY_OF => Self::AnyOf(rule_list(packs, json)?),
-            names::rule_test_type::NOT => {
-                Self::Not(Box::new(Self::parse(packs, field(json, "rule")?)?))
-            }
-            names::rule_test_type::HEIGHT_MATCH => Self::HeightMatch {
-                min_inclusive: crate::feature::int_field(json, "min_inclusive")?,
-                max_inclusive: crate::feature::int_field(json, "max_inclusive")?,
-            },
             other => return Err(Error::new(format!("unknown rule test {other}"))),
         })
     }
 
     /// `test(state, pos, random)`.
-    pub fn test(&self, state: BlockState, pos: BlockPos, random: &mut dyn TemplateRandom) -> bool {
+    pub fn test(&self, state: BlockState, _pos: BlockPos, random: &mut dyn TemplateRandom) -> bool {
         match self {
             Self::AlwaysTrue => true,
             Self::BlockMatch(block) => state.block() == *block,
@@ -111,13 +82,6 @@ impl RuleTest {
                 state: wanted,
                 probability,
             } => state == *wanted && random.next_float() < *probability,
-            Self::AllOf(rules) => rules.iter().all(|r| r.test(state, pos, random)),
-            Self::AnyOf(rules) => rules.iter().any(|r| r.test(state, pos, random)),
-            Self::Not(rule) => !rule.test(state, pos, random),
-            Self::HeightMatch {
-                min_inclusive,
-                max_inclusive,
-            } => *min_inclusive <= pos.y && pos.y <= *max_inclusive,
         }
     }
 
