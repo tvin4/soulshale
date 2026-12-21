@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "soulshale-nested-test",
+  "version": "1.0.0",
+  "name": "Soulshale Nested Test Mod",
+  "description": "Loaded from the nested jar of the bridge test mod.",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.soulshale.nested.NestedTestMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21"
+  }
+}

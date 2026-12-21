@@ -1,0 +1,10 @@
+# The package description the server reads before it loads the library.
+id = "fabric"
+name = "Soulshale Fabric Layer"
+version = "0.1.0"
+# Plugin API version the plugin needs.
+api = "1.0"
+# Base name of the library: libsoulshale_fabric_layer.so, soulshale_fabric_layer.dll, ...
+library = "soulshale_fabric_layer"
+description = "Runs Fabric mods from mods/ through Fabric Loader in a JVM and bridges their commands and events to the server."
+uses = ["files", "network", "admin"]

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "soulshale-bridge-test",
+  "version": "1.0.0",
+  "name": "Soulshale Bridge Test Mod",
+  "description": "Exercises the Soulshale Fabric layer: commands, events, Mixin and a nested jar.",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.soulshale.testmod.BridgeTestMod"],
+    "server": ["dev.soulshale.testmod.BridgeServerMod"]
+  },
+  "mixins": ["soulshale_bridge_test.mixins.json"],
+  "jars": [
+    {
+      "file": "META-INF/jars/soulshale-nested-test-1.0.0.jar"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "soulshale-nested-test": ">=1.0.0"
+  }
+}
