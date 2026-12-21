@@ -42,68 +42,6 @@ pub struct LockDifficulty {
     pub locked: bool,
 }
 
-/// `change_game_mode`: the F3+F4 game mode switcher.
-#[derive(Debug, Clone, PartialEq, Eq, Packet)]
-#[packet(state = Play, dir = Serverbound, name = "change_game_mode")]
-pub struct ChangeGameMode {
-    /// The raw `GameType` id; ids out of range are survival (`OutOfBoundsStrategy.ZERO`).
-    #[field(varint)]
-    pub mode: i32,
-}
-
-/// One entry of `set_game_rule`: the rule's registry key and its serialized value.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GameRuleEntry {
-    pub rule: Identifier,
-    pub value: String,
-}
-
-/// `set_game_rule`: the changed values of the in-game game rule screen.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SetGameRule {
-    pub entries: Vec<GameRuleEntry>,
-}
-
-/// Rules are sent as their `minecraft:game_rule` registry id (`holderRegistry`) since 26.4.1.
-impl Encode for SetGameRule {
-    fn encode(&self, out: &mut Vec<u8>) {
-        write_len(out, self.entries.len());
-        for e in &self.entries {
-            let id = soulshale_data::registry::GAME_RULE
-                .id(&e.rule.to_string())
-                .unwrap_or(0);
-            write_varint(out, i32::from(id));
-            e.value.encode(out);
-        }
-    }
-}
-
-impl Decode for SetGameRule {
-    fn decode(r: &mut Reader<'_>) -> Result<Self> {
-        let len = r.len_prefix("list", MAX_GAME_RULE_ENTRIES, 2)?;
-        let mut entries = Vec::with_capacity(len);
-        for _ in 0..len {
-            let name = u16::try_from(r.varint()?)
-                .ok()
-                .and_then(|id| soulshale_data::registry::GAME_RULE.name(id))
-                .ok_or(crate::codec::Error::Invalid("unknown game rule id"))?;
-            let rule = Identifier::vanilla(name);
-            let value = r.string(MAX_GAME_RULE_VALUE)?.to_owned();
-            entries.push(GameRuleEntry { rule, value });
-        }
-        Ok(SetGameRule { entries })
-    }
-}
-
-impl crate::Packet for SetGameRule {
-    const ID: i32 = crate::ids::play::serverbound::SET_GAME_RULE;
-    const NAME: &'static str = "set_game_rule";
-    const STATE: crate::State = crate::State::Play;
-    const DIRECTION: crate::Direction = crate::Direction::Serverbound;
-    const COST: u16 = 1;
-    const BUCKET: crate::Bucket = crate::Bucket::Command;
-}
-
 /// `block_entity_tag_query`: F3+I on a block.
 #[derive(Debug, Clone, PartialEq, Eq, Packet)]
 #[packet(state = Play, dir = Serverbound, name = "block_entity_tag_query", bucket = "command")]
@@ -158,40 +96,6 @@ impl Decode for TagQuery {
 impl crate::Packet for TagQuery {
     const ID: i32 = crate::ids::play::clientbound::TAG_QUERY;
     const NAME: &'static str = "tag_query";
-    const STATE: crate::State = crate::State::Play;
-    const DIRECTION: crate::Direction = crate::Direction::Clientbound;
-    const COST: u16 = 1;
-    const BUCKET: crate::Bucket = crate::Bucket::Default;
-}
-
-/// `game_rule_values`: every rule's serialized value, for the game rule screen.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GameRuleValues {
-    pub values: Vec<GameRuleEntry>,
-}
-
-impl Encode for GameRuleValues {
-    fn encode(&self, out: &mut Vec<u8>) {
-        write_len(out, self.values.len());
-        for e in &self.values {
-            e.rule.encode(out);
-            e.value.encode(out);
-        }
-    }
-}
-
-impl Decode for GameRuleValues {
-    fn decode(r: &mut Reader<'_>) -> Result<Self> {
-        let set = SetGameRule::decode(r)?;
-        Ok(GameRuleValues {
-            values: set.entries,
-        })
-    }
-}
-
-impl crate::Packet for GameRuleValues {
-    const ID: i32 = crate::ids::play::clientbound::GAME_RULE_VALUES;
-    const NAME: &'static str = "game_rule_values";
     const STATE: crate::State = crate::State::Play;
     const DIRECTION: crate::Direction = crate::Direction::Clientbound;
     const COST: u16 = 1;

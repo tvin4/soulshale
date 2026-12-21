@@ -400,16 +400,22 @@ mod tests {
     #[test]
     fn every_registry_entry_parses() {
         let packs = packs();
-        for entry in packs.registry(RULE_REGISTRY).unwrap().entries() {
-            parse(&json!(entry.id)).unwrap_or_else(|e| panic!("{}: {e}", entry.id));
+        // 1.21.1 has no named material rule or condition entries: surface rules are inline in
+        // the noise settings (checked by `noise_settings_rules_parse`).
+        if let Some(registry) = packs.registry(RULE_REGISTRY) {
+            for entry in registry.entries() {
+                parse(&json!(entry.id)).unwrap_or_else(|e| panic!("{}: {e}", entry.id));
+            }
         }
-        for entry in packs.registry(CONDITION_REGISTRY).unwrap().entries() {
-            let rule = json!({
-                "type": "minecraft:condition",
-                "if_true": entry.id,
-                "then_run": {"type": "minecraft:block", "result_state": "minecraft:stone"}
-            });
-            parse(&rule).unwrap_or_else(|e| panic!("{}: {e}", entry.id));
+        if let Some(registry) = packs.registry(CONDITION_REGISTRY) {
+            for entry in registry.entries() {
+                let rule = json!({
+                    "type": "minecraft:condition",
+                    "if_true": entry.id,
+                    "then_run": {"type": "minecraft:block", "result_state": "minecraft:stone"}
+                });
+                parse(&rule).unwrap_or_else(|e| panic!("{}: {e}", entry.id));
+            }
         }
     }
 
@@ -440,7 +446,7 @@ mod tests {
         }
         all.sort_unstable();
         all.dedup();
-        // Every rule and condition type the Vanilla data uses (temperature is unused).
+        // Every rule and condition type the 1.21.1 data uses.
         assert_eq!(
             all,
             [
@@ -455,6 +461,7 @@ mod tests {
                 "sequence",
                 "steep",
                 "stone_depth",
+                "temperature",
                 "vertical_gradient",
                 "water",
                 "y_above",
@@ -464,7 +471,12 @@ mod tests {
 
     #[test]
     fn overworld_tree() {
-        let rules = parse(&json!("minecraft:overworld")).unwrap();
+        let registry = packs()
+            .registry("minecraft:worldgen/noise_settings")
+            .unwrap();
+        let settings: Value =
+            serde_json::from_str(registry.get("minecraft:overworld").unwrap().json.get()).unwrap();
+        let rules = parse(&settings["surface_rule"]).unwrap();
         // 1.21.1 surface rules have no ore vein rules (ore veins are a separate generator step).
         assert!(rules.ore_veins.is_empty());
         assert_eq!(
@@ -495,7 +507,8 @@ mod tests {
         noises.sort_by(|a, b| (&a.id, a.is_3d).cmp(&(&b.id, b.is_3d)));
         noises.dedup();
         assert_eq!(noises.len(), rules.noises.len());
-        assert!(rules.noises.iter().any(|n| n.is_3d));
+        // 1.21.1 surface rules use 2D noise thresholds only.
+        assert!(rules.noises.iter().any(|n| !n.is_3d));
     }
 
     #[test]

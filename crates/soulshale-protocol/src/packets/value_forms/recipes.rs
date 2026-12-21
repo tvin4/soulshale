@@ -251,7 +251,7 @@ crate::value_struct!(RecipeDisplayEntry {
     id,
     display,
     group,
-    category = names::registry::RECIPE_BOOK_CATEGORY,
+    category,
     requirements
 });
 crate::value_struct!(StonecutterEntry { input, result });

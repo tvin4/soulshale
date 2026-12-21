@@ -63,8 +63,13 @@ impl WorldCarver {
             .and_then(Value::as_str)
             .ok_or_else(|| Error::new("carver without type"))?;
         match kind.strip_prefix("minecraft:").unwrap_or(kind) {
-            "cave" => Ok(Self::Cave(CaveCarver::from_json(json)?)),
-            "canyon" => Ok(Self::Canyon(CanyonCarver::from_json(json)?)),
+            // 1.21.1 configured carvers wrap their settings in `config`; older data inlines them.
+            "cave" => Ok(Self::Cave(CaveCarver::from_json(
+                json.get("config").unwrap_or(json),
+            )?)),
+            "canyon" => Ok(Self::Canyon(CanyonCarver::from_json(
+                json.get("config").unwrap_or(json),
+            )?)),
             other => Err(Error::new(format!("unknown carver type {other}"))),
         }
     }
@@ -469,7 +474,7 @@ impl CarverRegistry {
     /// Reads `minecraft:worldgen/carver` of `packs`.
     pub fn load(packs: &LoadedPacks) -> Result<Self, Error> {
         let mut registry = Self::default();
-        if let Some(entries) = packs.registry(names::registry::WORLDGEN_CARVER) {
+        if let Some(entries) = packs.registry(names::registry::WORLDGEN_CONFIGURED_CARVER) {
             for entry in entries.entries() {
                 let json: Value = serde_json::from_str(entry.json.get())
                     .map_err(|e| Error::new(format!("carver {}: {e}", entry.id)))?;

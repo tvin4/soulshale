@@ -341,15 +341,6 @@ pub mod serverbound {
         }
     }
 
-    manual_packet!(
-        SetTestBlock,
-        Serverbound,
-        serverbound,
-        SET_TEST_BLOCK,
-        "set_test_block",
-        Interact
-    );
-
     /// A text component kept as its network bytes: checked when the packet is read, built only
     /// where it is used, so a queued packet holds no more memory than it took on the wire.
     #[derive(Debug, Clone, PartialEq)]
@@ -471,15 +462,6 @@ pub mod serverbound {
             })
         }
     }
-
-    manual_packet!(
-        TestInstanceBlockAction,
-        Serverbound,
-        serverbound,
-        TEST_INSTANCE_BLOCK_ACTION,
-        "test_instance_block_action",
-        Interact
-    );
 }
 
 #[cfg(test)]
@@ -615,15 +597,6 @@ pub mod clientbound {
         }
     }
 
-    manual_packet!(
-        TestInstanceBlockStatus,
-        Clientbound,
-        clientbound,
-        TEST_INSTANCE_BLOCK_STATUS,
-        "test_instance_block_status",
-        Default
-    );
-
     /// `game_test_highlight_pos`: `/test pos` marks a block for the player.
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct GameTestHighlightPos {
@@ -646,15 +619,6 @@ pub mod clientbound {
             })
         }
     }
-
-    manual_packet!(
-        GameTestHighlightPos,
-        Clientbound,
-        clientbound,
-        GAME_TEST_HIGHLIGHT_POS,
-        "game_test_highlight_pos",
-        Default
-    );
 }
 
 #[cfg(test)]

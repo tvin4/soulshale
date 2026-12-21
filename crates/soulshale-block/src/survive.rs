@@ -331,7 +331,7 @@ pub(crate) fn may_place_on(
                 || is_face_sturdy(below, Direction::Up, SupportType::Center)
         }
         Class::Crop | Class::PitcherCrop => t.supports_crops.contains(below),
-        Class::DryVegetation => t.supports_dry_vegetation.contains(below),
+        Class::DryVegetation => t.dead_bush_may_place_on.contains(below),
         Class::LilyPad => {
             // 1.21.1 `WaterlilyBlock.mayPlaceOn`: water (or any `IceBlock`) below and no fluid
             // above; the `supports_lily_pad` fluid tag is a later generalisation.
@@ -371,7 +371,8 @@ pub(crate) fn may_place_on(
                     && t.supports_vegetation.contains(below)
         }
         Class::WitherRose => t.supports_wither_rose.contains(below),
-        _ => t.supports_vegetation.contains(below),
+        // 1.21.1 `BushBlock.mayPlaceOn`: the dirt tag or farmland.
+        _ => t.dirt.contains(below) || below.is(ids::FARMLAND),
     }
 }
 
@@ -615,10 +616,10 @@ pub fn scaffolding_distance(level: &impl BlockLevel, pos: BlockPos) -> i32 {
 fn snow_layer_can_survive(level: &impl BlockLevel, pos: BlockPos) -> bool {
     let t = &tags().blocks;
     let below = level.block(pos.below());
-    if t.cannot_support_snow_layer.contains(below) {
+    if t.snow_layer_cannot_survive_on.contains(below) {
         return false;
     }
-    t.support_override_snow_layer.contains(below)
+    t.snow_layer_can_survive_on.contains(below)
         || is_face_full(below.collision_shape(), Direction::Up)
         || below.is(ids::SNOW) && below.get(LAYERS) == Some(8)
 }
@@ -648,7 +649,8 @@ fn sugar_cane_can_survive(level: &impl BlockLevel, pos: BlockPos) -> bool {
         return true;
     }
     let t = &tags().blocks;
-    if t.supports_sugar_cane.contains(below) {
+    // 1.21.1 `SugarCaneBlock.mayPlaceOn`: the dirt or sand tag.
+    if t.dirt.contains(below) || t.sand.contains(below) {
         let below_pos = pos.below();
         for direction in HORIZONTAL {
             let side = below_pos.relative(direction);

@@ -304,7 +304,8 @@ impl<'a> FeatureParser<'a> {
             if let Some(&id) = self.feature_ids.get(&name) {
                 return Ok(id);
             }
-            let definition = self.registry_json(names::registry::WORLDGEN_FEATURE, &name)?;
+            let definition =
+                self.registry_json(names::registry::WORLDGEN_CONFIGURED_FEATURE, &name)?;
             let feature = self
                 .parse_feature(&definition)
                 .map_err(|e| Error::new(format!("feature {name}: {e}")))?;
@@ -336,7 +337,11 @@ impl<'a> FeatureParser<'a> {
 
     /// A `HolderSet<Feature>`: a list of holders, one holder or a `#tag`.
     pub fn feature_list(&mut self, json: &Value) -> Result<Vec<FeatureId>, Error> {
-        self.holder_set(json, names::registry::WORLDGEN_FEATURE, Self::feature)
+        self.holder_set(
+            json,
+            names::registry::WORLDGEN_CONFIGURED_FEATURE,
+            Self::feature,
+        )
     }
 
     /// A `Holder<PlacedFeature>`: a registry id or an inline definition.

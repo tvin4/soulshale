@@ -120,6 +120,12 @@ impl Conv<'_> {
                 self.shallower();
                 result?
             }
+            S::Stack => {
+                self.deeper()?;
+                let result = self.stack_to_nbt(r);
+                self.shallower();
+                result?
+            }
             S::Typed(registry) => {
                 let name = self.entry_name(registry, Self::read_entry_id(r)?)?;
                 let Tag::Compound(mut c) = read_tag(r)? else {
@@ -236,14 +242,13 @@ impl Conv<'_> {
         for _ in 0..n {
             let predicate = r.u8()? != 0;
             let id = Self::read_entry_id(r)?;
-            let name = if predicate {
-                self.entry_name(names::registry::DATA_COMPONENT_PREDICATE_TYPE, id)?
-            } else {
-                let t = u16::try_from(id).map_err(|_| Error::Invalid("component type"))?;
-                type_name(t)
-                    .ok_or(Error::Invalid("component type"))?
-                    .to_owned()
-            };
+            if predicate {
+                return Err(Error::Invalid("component predicate type"));
+            }
+            let t = u16::try_from(id).map_err(|_| Error::Invalid("component type"))?;
+            let name = type_name(t)
+                .ok_or(Error::Invalid("component type"))?
+                .to_owned();
             c.insert(name, read_tag(r)?);
         }
         Ok(Tag::Compound(c))
@@ -300,6 +305,26 @@ impl Conv<'_> {
     fn template_to_nbt(&mut self, r: &mut Reader<'_>) -> Result<Tag> {
         let item = self.entry_name(names::registry::ITEM, Self::read_entry_id(r)?)?;
         let count = r.varint()?;
+        let mut c = Compound::new();
+        c.insert("id", item);
+        if count != 1 {
+            c.insert("count", count);
+        }
+        let components = self.patch_to_nbt(r)?;
+        if !components.is_empty() {
+            c.insert("components", components);
+        }
+        Ok(Tag::Compound(c))
+    }
+
+    /// `ItemStack.STREAM_CODEC` (1.21.1): a count (0 for an empty stack), then the item and
+    /// its component patch.
+    fn stack_to_nbt(&mut self, r: &mut Reader<'_>) -> Result<Tag> {
+        let count = r.varint()?;
+        if count <= 0 {
+            return Ok(Tag::Compound(Compound::new()));
+        }
+        let item = self.entry_name(names::registry::ITEM, Self::read_entry_id(r)?)?;
         let mut c = Compound::new();
         c.insert("id", item);
         if count != 1 {

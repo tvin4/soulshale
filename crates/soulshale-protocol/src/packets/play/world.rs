@@ -109,17 +109,19 @@ pub mod serverbound {
         pub slot: i16,
     }
 
-    /// `punch`: the player swung its main hand at nothing.
+    /// `swing`: the player swings a hand.
     #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-    #[packet(state = Play, dir = Serverbound, name = "punch", bucket = "interact")]
-    pub struct Punch;
+    #[packet(state = Play, dir = Serverbound, name = "swing", bucket = "interact")]
+    pub struct Swing {
+        pub hand: Hand,
+    }
 
-    /// `pick_item_from_block`: middle click on a block.
+    /// `pick_item`: middle click on a block (the selected hotbar slot).
     #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-    #[packet(state = Play, dir = Serverbound, name = "pick_item_from_block", bucket = "inventory")]
-    pub struct PickItemFromBlock {
-        pub pos: BlockPos,
-        pub include_data: bool,
+    #[packet(state = Play, dir = Serverbound, name = "pick_item", bucket = "inventory")]
+    pub struct PickItem {
+        #[field(varint)]
+        pub slot: i32,
     }
 
     /// `container_close`.
@@ -551,26 +553,6 @@ pub mod serverbound {
         "edit_book",
         Inventory
     );
-
-    /// `bundle_item_selected`: the item of the bundle in menu slot `slot_id` the client
-    /// selected (`-1` for none).
-    #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-    #[packet(state = Play, dir = Serverbound, name = "bundle_item_selected", bucket = "inventory")]
-    pub struct SelectBundleItem {
-        #[field(varint)]
-        pub slot_id: i32,
-        #[field(varint)]
-        pub selected_item_index: i32,
-    }
-
-    /// `pick_item_from_entity`: middle click on an entity.
-    #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-    #[packet(state = Play, dir = Serverbound, name = "pick_item_from_entity", bucket = "inventory")]
-    pub struct PickItemFromEntity {
-        #[field(varint)]
-        pub id: i32,
-        pub include_data: bool,
-    }
 }
 
 /// Clientbound packets.

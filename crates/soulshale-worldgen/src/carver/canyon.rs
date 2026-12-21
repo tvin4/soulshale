@@ -47,6 +47,11 @@ impl CanyonCarver {
     /// Parses `CanyonWorldCarver.MAP_CODEC`.
     pub fn from_json(json: &Value) -> Result<Self, Error> {
         let shape = get(json, "shape")?;
+        // 1.21.1 keeps `yScale` next to `shape`; 26.x moved it into `shape.y_scale`.
+        let y_scale = json
+            .get("yScale")
+            .or_else(|| shape.get("y_scale"))
+            .ok_or_else(|| Error::new("canyon carver: missing field yScale"))?;
         let width_smoothness = get(shape, "width_smoothness")?
             .as_i64()
             .and_then(|v| i32::try_from(v).ok())
@@ -66,7 +71,7 @@ impl CanyonCarver {
                 )?)?,
                 vertical_radius_default_factor: float(shape, "vertical_radius_default_factor")?,
                 vertical_radius_center_factor: float(shape, "vertical_radius_center_factor")?,
-                y_scale: FloatProvider::from_json(get(shape, "y_scale")?)?,
+                y_scale: FloatProvider::from_json(y_scale)?,
             },
         })
     }

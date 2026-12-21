@@ -132,6 +132,12 @@ impl Conv<'_> {
                 self.shallower();
                 result?;
             }
+            S::Stack => {
+                self.deeper()?;
+                let result = self.stack_to_wire(tag, out);
+                self.shallower();
+                result?;
+            }
             S::Typed(registry) => {
                 let c = &snbt_or_compound(tag)?;
                 let ty = string(c.get("id").ok_or(Error::Invalid("missing id"))?)?;
@@ -300,17 +306,11 @@ impl Conv<'_> {
         write_len(out, c.len());
         for (key, value) in c.iter() {
             let key = qualify(key);
-            if let Ok(id) = self.entry_id(names::registry::DATA_COMPONENT_PREDICATE_TYPE, &key) {
-                write_bool(out, true);
-                write_len(out, id);
-                write_tag(value, out)?;
-            } else {
-                let t = type_by_name(&key).ok_or(Error::Invalid("component type"))?;
-                write_bool(out, false);
-                write_varint(out, i32::from(t));
-                compound(value)?;
-                write_tag(value, out)?;
-            }
+            let t = type_by_name(&key).ok_or(Error::Invalid("component type"))?;
+            write_bool(out, false);
+            write_varint(out, i32::from(t));
+            compound(value)?;
+            write_tag(value, out)?;
         }
         Ok(())
     }
@@ -387,6 +387,29 @@ impl Conv<'_> {
         };
         self.write_entry_id(names::registry::ITEM, item, out)?;
         write_varint(out, count);
+        self.patch_to_wire(components, out)
+    }
+
+    /// `ItemStack.STREAM_CODEC` (1.21.1): a count (0 for an empty stack), then the item id
+    /// and its component patch.
+    fn stack_to_wire(&mut self, tag: &Tag, out: &mut Vec<u8>) -> Result<()> {
+        if let Tag::Compound(c) = tag
+            && c.is_empty()
+        {
+            write_varint(out, 0);
+            return Ok(());
+        }
+        let (item, count, components) = match tag {
+            Tag::String(item) => (item.as_str(), 1, None),
+            Tag::Compound(c) => (
+                string(c.get("id").ok_or(Error::Invalid("missing item id"))?)?,
+                c.get("count").map(int).transpose()?.unwrap_or(1),
+                c.get("components").map(compound).transpose()?,
+            ),
+            _ => return Err(Error::Invalid("item stack")),
+        };
+        write_varint(out, count);
+        self.write_entry_id(names::registry::ITEM, item, out)?;
         self.patch_to_wire(components, out)
     }
 

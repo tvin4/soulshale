@@ -70,7 +70,7 @@ fn tree_like_features_place_on_flat_ground() {
     let random_state = RandomState::new(packs, 12345, false).expect("random state");
     let mut parser = FeatureParser::new(packs, &biomes, &random_state);
     let registry = packs
-        .registry("minecraft:worldgen/feature")
+        .registry("minecraft:worldgen/configured_feature")
         .expect("feature registry");
     let mut features: Vec<(String, FeatureId)> = Vec::new();
     for entry in registry.entries() {

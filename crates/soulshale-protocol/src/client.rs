@@ -6,7 +6,7 @@
 use crate::frame::{FrameDecoder, FrameEncoder};
 use crate::packets::configuration::serverbound as csb;
 use crate::packets::handshake::{Intent, Intention};
-use crate::packets::login::{Hello, Key, LoginAcknowledged, OptionsApplied, options};
+use crate::packets::login::{Hello, Key, LoginAcknowledged};
 use crate::packets::status::{PingRequest, StatusRequest};
 use crate::sets::{ClientboundConfiguration, ClientboundLogin, ClientboundStatus};
 use crate::types::{GameProfile, RawBytes, Uuid};
@@ -162,53 +162,30 @@ impl<S: Read + Write> TestClient<S> {
             name: name.into(),
             profile_id: Uuid::offline(name),
         })?;
-        let mut keys = None;
-        let mut threshold = -1;
         loop {
             match ClientboundLogin::decode(&self.recv_raw()?)? {
-                ClientboundLogin::KeyRequest(req) => {
-                    let protocol = crate::PROTOCOL_VERSION;
-                    let exchange = crate::session::Exchange::client(
-                        name,
-                        protocol,
-                        req.salt,
-                        req.should_authenticate,
-                    )
-                    .map_err(|_| ClientError::Unexpected("key exchange"))?;
-                    let client_key = exchange.public_key().to_vec();
-                    let session = exchange
-                        .finish(&req.server_key.0, &req.server_id)
-                        .map_err(|_| ClientError::Unexpected("server key"))?;
+                // 1.21.1 encryption request (`hello`): a real client encrypts a fresh shared
+                // secret with the server's RSA key here. The protocol crate carries no RSA, so
+                // the test client only reports the authentication request and sends placeholder
+                // key bytes; servers used by tests run offline mode.
+                ClientboundLogin::Hello(req) => {
                     if req.should_authenticate {
                         let Some(enc) = encryptor.as_mut() else {
                             return Err(ClientError::Unexpected("server requested authentication"));
                         };
-                        enc(&session.auth_digest())?;
+                        enc("")?;
                     }
                     self.send(&Key {
-                        client_key: RawBytes(client_key),
-                        signature: RawBytes(session.integrity_digest().to_vec()),
+                        shared_secret: RawBytes(Vec::new()),
+                        challenge: RawBytes(Vec::new()),
                     })?;
-                    keys = Some(session);
                 }
-                ClientboundLogin::ApplyOptions(o) => {
-                    self.send(&OptionsApplied)?;
-                    if o.options & options::ENCRYPTION != 0 {
-                        let keys = keys.as_ref().ok_or(ClientError::Unexpected("no keys"))?;
-                        let (s2c, c2s) = keys.ivs();
-                        self.encoder
-                            .enable_encryption_iv(keys.client_to_server(), &c2s);
-                        self.decoder
-                            .enable_encryption_iv(keys.server_to_client(), &s2c);
-                    }
+                ClientboundLogin::SetupCompression(c) => {
+                    self.encoder.set_compression(c.threshold);
+                    self.decoder.set_compression(c.threshold);
                 }
-                ClientboundLogin::SetupCompression(c) => threshold = c.threshold,
                 ClientboundLogin::LoginFinished(f) => {
                     self.send(&LoginAcknowledged)?;
-                    if f.options & options::COMPRESSION != 0 {
-                        self.encoder.set_compression(threshold);
-                        self.decoder.set_compression(threshold);
-                    }
                     self.state = State::Configuration;
                     return Ok(f.profile);
                 }
@@ -248,9 +225,6 @@ impl<S: Read + Write> TestClient<S> {
                     self.received.push("keep_alive");
                 }
                 ClientboundConfiguration::Ping(p) => self.send(&csb::Pong { id: p.id })?,
-                ClientboundConfiguration::CodeOfConduct(_) => {
-                    self.send(&csb::AcceptCodeOfConduct)?;
-                }
                 // A client that loads the pack.
                 ClientboundConfiguration::ResourcePackPush(p) => {
                     use crate::packets::common::ResourcePackAction as A;

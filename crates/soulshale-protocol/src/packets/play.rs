@@ -17,10 +17,10 @@ pub mod serverbound {
     crate::common_serverbound!(Play);
 
     pub use super::admin::{
-        BlockEntityTagQuery, ChangeDifficultyServerbound, ChangeGameMode, EntityTagQuery,
-        GameRuleEntry, LockDifficulty, PlayerAbilitiesServerbound, SetGameRule, TeleportToEntity,
+        BlockEntityTagQuery, ChangeDifficultyServerbound, EntityTagQuery, LockDifficulty,
+        PlayerAbilitiesServerbound, TeleportToEntity,
     };
-    pub use super::mobs::{Attack, Interact, MoveVehicle, PaddleBoat, SpectatorAction};
+    pub use super::mobs::{Interact, MoveVehicle, PaddleBoat};
 
     /// `configuration_acknowledged`: the client entered configuration again.
     #[derive(Debug, Clone, PartialEq, Eq, Packet)]
@@ -123,16 +123,6 @@ pub mod serverbound {
     pub struct ChunkBatchReceived {
         pub desired_chunks_per_tick: f32,
     }
-
-    /// `client_tick_end`.
-    #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-    #[packet(state = Play, dir = Serverbound, name = "client_tick_end", bucket = "movement")]
-    pub struct ClientTickEnd;
-
-    /// `player_loaded`: the client finished loading the world after joining or respawning.
-    #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-    #[packet(state = Play, dir = Serverbound, name = "player_loaded")]
-    pub struct PlayerLoaded;
 
     /// Pressed movement keys (`Input`).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -544,13 +534,11 @@ pub mod clientbound {
         pub head_y_rot: i8,
     }
 
-    pub use super::admin::{GameRuleValues, TagQuery};
+    pub use super::admin::TagQuery;
     pub use super::boss::*;
     pub use super::debug::{
-        ChatCompletionsAction, CustomChatCompletions, DebugBlockValue, DebugChunkValue,
-        DebugEntityValue, DebugEvent, DebugSample, DebugSampleType, DeleteChat,
-        LowDiskSpaceWarning, MinecartStep, MoveMinecartAlongTrack, ProjectilePower,
-        subscription as debug_subscription,
+        ChatCompletionsAction, CustomChatCompletions, DebugSample, DebugSampleType, DeleteChat,
+        ProjectilePower, subscription as debug_subscription,
     };
     pub use super::entities::*;
     pub use super::hud::*;
@@ -999,19 +987,6 @@ mod entities {
         }
     }
 
-    /// `entity_position_sync`: absolute position of an entity.
-    #[derive(Debug, Clone, PartialEq, Packet)]
-    #[packet(state = Play, dir = Clientbound, name = "entity_position_sync")]
-    pub struct EntityPositionSync {
-        #[field(varint)]
-        pub entity_id: i32,
-        pub path: PositionPath,
-        pub y_rot: f32,
-        pub x_rot: f32,
-        pub y_head_rot: f32,
-        pub on_ground: bool,
-    }
-
     /// `set_entity_motion`.
     #[derive(Debug, Clone, PartialEq, Packet)]
     #[packet(state = Play, dir = Clientbound, name = "set_entity_motion")]
@@ -1019,16 +994,6 @@ mod entities {
         #[field(varint)]
         pub entity_id: i32,
         pub movement: LpVec3,
-    }
-
-    /// `add_entity_motion`: an impulse the client adds to an entity it moves itself (26.4:
-    /// explosion knockback of the player or the vehicle it controls).
-    #[derive(Debug, Clone, PartialEq, Packet)]
-    #[packet(state = Play, dir = Clientbound, name = "add_entity_motion")]
-    pub struct AddEntityMotion {
-        #[field(varint)]
-        pub entity_id: i32,
-        pub impulse: LpVec3,
     }
 
     /// `set_entity_data`: metadata items encoded by the entity code, ending with `0xFF`.

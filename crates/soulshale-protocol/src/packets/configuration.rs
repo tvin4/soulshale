@@ -19,11 +19,6 @@ pub mod serverbound {
         #[field(max_len = 64)]
         pub packs: Vec<KnownPack>,
     }
-
-    /// `accept_code_of_conduct`.
-    #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-    #[packet(state = Configuration, dir = Serverbound, name = "accept_code_of_conduct")]
-    pub struct AcceptCodeOfConduct;
 }
 
 /// Clientbound configuration packets.
@@ -33,11 +28,6 @@ pub mod clientbound {
     use crate::types::{Identifier, KnownPack, RawNbt};
 
     crate::common_clientbound!(Configuration);
-
-    /// `commands`: the command tree during configuration.
-    #[derive(Debug, Clone, PartialEq, Packet)]
-    #[packet(state = Configuration, dir = Clientbound, name = "commands")]
-    pub struct Commands(pub crate::commands::CommandTree);
 
     /// `finish_configuration`.
     #[derive(Debug, Clone, PartialEq, Eq, Packet)]
@@ -96,27 +86,5 @@ pub mod clientbound {
     pub struct SelectKnownPacks {
         #[field(max_len = 64)]
         pub packs: Vec<KnownPack>,
-    }
-
-    /// `show_dialog` (configuration): an inline dialog as NBT
-    /// (`Dialog.CONTEXT_FREE_STREAM_CODEC`; Vanilla only shows dialogs in play).
-    #[derive(Debug, Clone, PartialEq, Packet)]
-    #[packet(state = Configuration, dir = Clientbound, name = "show_dialog")]
-    pub struct ShowDialog {
-        #[field(max_len = 2_097_152)]
-        pub dialog: crate::types::Nbt,
-    }
-
-    /// `clear_dialog` (configuration).
-    #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-    #[packet(state = Configuration, dir = Clientbound, name = "clear_dialog")]
-    pub struct ClearDialog;
-
-    /// `code_of_conduct`: text the player has to accept.
-    #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-    #[packet(state = Configuration, dir = Clientbound, name = "code_of_conduct")]
-    pub struct CodeOfConduct {
-        #[field(max_len = 32767)]
-        pub text: String,
     }
 }

@@ -136,6 +136,37 @@ fn carver_list(json: &Value, packs: &LoadedPacks) -> Result<Vec<String>, Error> 
                     .ok_or_else(|| Error::new(format!("carvers: expected an id, got {v}")))
             })
             .collect(),
+        // 1.21.1 biomes list carvers per fluid or air: `{"air": "minecraft:cave"}` or a list.
+        Value::Object(map) => {
+            let mut out: Vec<String> = Vec::new();
+            for value in map.values() {
+                let ids: Vec<String> = match value {
+                    Value::String(s) => match HolderSetRef::parse(s) {
+                        HolderSetRef::Tag(tag) => packs
+                            .tags(CARVER_REGISTRY)
+                            .and_then(|tags| tags.get(&*tag))
+                            .cloned()
+                            .ok_or_else(|| Error::new(format!("unknown carver tag #{tag}")))?,
+                        HolderSetRef::Id(id) => vec![id.into_owned()],
+                    },
+                    Value::Array(list) => list
+                        .iter()
+                        .map(|v| {
+                            v.as_str().map(str::to_owned).ok_or_else(|| {
+                                Error::new(format!("carvers: expected an id, got {v}"))
+                            })
+                        })
+                        .collect::<Result<_, _>>()?,
+                    _ => return Err(Error::new(format!("carvers: invalid {value}"))),
+                };
+                for id in ids {
+                    if !out.contains(&id) {
+                        out.push(id);
+                    }
+                }
+            }
+            Ok(out)
+        }
         _ => Err(Error::new(format!("carvers: invalid {json}"))),
     }
 }

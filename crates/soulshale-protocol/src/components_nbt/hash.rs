@@ -349,7 +349,7 @@ fn typed(s: S, tag: &Tag) -> u32 {
             })
         }),
         (S::Filterable(e), _) => typed(*e, tag),
-        (S::Template, Tag::Compound(c)) => template(c),
+        (S::Template | S::Stack, Tag::Compound(c)) => template(c),
         (S::Effect, Tag::Compound(c)) => effect(c, true),
         (S::Exact, Tag::Compound(c)) => compound(c, |k, v| Some(component(k, v))),
         (S::Container, _) => match items(tag) {

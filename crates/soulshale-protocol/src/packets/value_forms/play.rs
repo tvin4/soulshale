@@ -8,15 +8,11 @@ use super::{compound, get_or, kind, typed};
 use crate::codec::{Error, Reader, Result, write_len, write_varint};
 use crate::packets::play::clientbound::{
     AdvancementDisplay, AdvancementEntry, AdvancementProgress, BossBarColor, BossBarFlags,
-    BossBarOverlay, BossEvent, BossEventOperation, ChunkBiomeData, ChunksBiomes, ClockUpdate,
-    DamageEvent, DialogRef, GameRuleValues, LevelParticles, LookAtEntity, MinecartStep,
-    MoveEntityPos, MoveEntityPosRot, Particle, PositionPath, Respawn, SetTime, SoundDirect,
-    SpawnInfo, StatValue, StopSound, TagQuery, UpdateAttributes, VecDelta, Waypoint,
-    WaypointOperation, WaypointTarget,
+    BossBarOverlay, BossEvent, BossEventOperation, ChunkBiomeData, ChunksBiomes, DamageEvent,
+    LevelParticles, LookAtEntity, MoveEntityPos, MoveEntityPosRot, Particle, PositionPath, Respawn,
+    SetTime, SoundDirect, SpawnInfo, StatValue, StopSound, TagQuery, UpdateAttributes, VecDelta,
 };
-use crate::packets::play::serverbound::{
-    GameRuleEntry, Input, SeenAdvancements, SetGameRule, SpectatorAction,
-};
+use crate::packets::play::serverbound::{Input, SeenAdvancements};
 use crate::types::{Identifier, Nbt, Uuid, Vec3};
 use crate::value::{
     Names, PacketValue, get, put, put_registry, registry_from_tag, registry_to_tag,
@@ -43,13 +39,6 @@ crate::value_struct!(Input {
 });
 crate::value_struct!(SeenAdvancements { action, tab });
 crate::value_struct!(LookAtEntity { entity_id, anchor });
-crate::value_struct!(MinecartStep {
-    position,
-    movement,
-    y_rot,
-    x_rot,
-    weight
-});
 crate::value_struct!(AdvancementEntry {
     id,
     parent,
@@ -112,28 +101,16 @@ crate::value_packet!(LevelParticles {
     count,
     randomization
 });
-crate::value_struct!(ClockUpdate {
-    clock = names::registry::WORLD_CLOCK,
-    total_ticks,
-    partial_tick,
-    rate
+crate::value_packet!(SetTime {
+    game_time,
+    day_time
 });
-crate::value_packet!(SetTime { game_time, clocks });
-crate::value_struct!(GameRuleEntry { rule, value });
-crate::value_packet!(SetGameRule { entries });
-crate::value_packet!(GameRuleValues { values });
 crate::value_packet!(TagQuery {
     transaction_id,
     tag
 });
-crate::value_packet!(SpectatorAction { spectate_entity_id });
 crate::value_struct!(ChunkBiomeData { x, z, buffer });
 crate::value_packet!(ChunksBiomes { chunks });
-crate::value_enum!(WaypointOperation {
-    Track,
-    Untrack,
-    Update
-});
 crate::value_enum!(BossBarColor {
     Pink,
     Blue,
@@ -436,75 +413,6 @@ impl PacketValue for BossEventOperation {
 
 crate::value_packet!(BossEvent { id, operation });
 
-/// `{type: empty}`, `{type: position, x, y, z}`, `{type: chunk, x, z}` or
-/// `{type: azimuth, angle}`.
-impl PacketValue for WaypointTarget {
-    fn to_tag(&self, _: Names<'_>) -> Tag {
-        Tag::Compound(match *self {
-            Self::Empty => typed("empty"),
-            Self::Position { x, y, z } => typed("position")
-                .with("x", Tag::Int(x))
-                .with("y", Tag::Int(y))
-                .with("z", Tag::Int(z)),
-            Self::Chunk { x, z } => typed("chunk").with("x", Tag::Int(x)).with("z", Tag::Int(z)),
-            Self::Azimuth(angle) => typed("azimuth").with("angle", Tag::Float(angle)),
-        })
-    }
-
-    fn from_tag(tag: &Tag, names: Names<'_>) -> Result<Self> {
-        let c = compound(tag)?;
-        let int = |name: &str| get::<i32>(c, name, "missing coordinate", names);
-        Ok(match kind(c)? {
-            "empty" => Self::Empty,
-            "position" => Self::Position {
-                x: int("x")?,
-                y: int("y")?,
-                z: int("z")?,
-            },
-            "chunk" => Self::Chunk {
-                x: int("x")?,
-                z: int("z")?,
-            },
-            "azimuth" => Self::Azimuth(get(c, "angle", "missing field angle", names)?),
-            _ => return Err(Error::Invalid("waypoint target type")),
-        })
-    }
-}
-
-/// `waypoint`: the id is `uuid` (an entity) or `name` (a named waypoint).
-impl crate::value::PacketFields for Waypoint {
-    fn to_value(&self, names: Names<'_>) -> Compound {
-        let mut c = Compound::new();
-        put(&mut c, "operation", &self.operation, names);
-        match &self.id {
-            Ok(uuid) => put(&mut c, "uuid", uuid, names),
-            Err(name) => put(&mut c, "name", name, names),
-        }
-        put(&mut c, "style", &self.style, names);
-        put(&mut c, "color", &self.color, names);
-        put(&mut c, "target", &self.target, names);
-        c
-    }
-
-    fn from_value(c: &Compound, names: Names<'_>) -> Result<Self> {
-        let id = match c.get("uuid") {
-            Some(t) => Ok(Uuid::from_tag(t, names)?),
-            None => Err(get(c, "name", "missing field uuid or name", names)?),
-        };
-        Ok(Self {
-            operation: get(c, "operation", "missing field operation", names)?,
-            id,
-            style: get(c, "style", "missing field style", names)?,
-            color: get(c, "color", "", names)?,
-            target: get(c, "target", "missing field target", names)?,
-        })
-    }
-
-    fn wire_fields() -> Vec<&'static str> {
-        Vec::new()
-    }
-}
-
 /// One attribute of `update_attributes`.
 struct AttributeValue {
     attribute: i32,
@@ -628,25 +536,5 @@ impl crate::value::PacketFields for UpdateAttributes {
 
     fn wire_fields() -> Vec<&'static str> {
         Vec::new()
-    }
-}
-
-/// A registered dialog by name (or id), an inline dialog as its compound.
-impl PacketValue for DialogRef {
-    fn to_tag(&self, names: Names<'_>) -> Tag {
-        match self {
-            Self::Registered(id) => registry_to_tag(names::registry::DIALOG, i64::from(*id), names),
-            Self::Direct(nbt) => nbt.to_tag(names),
-        }
-    }
-
-    fn from_tag(tag: &Tag, names: Names<'_>) -> Result<Self> {
-        if let Tag::Compound(_) = tag {
-            return Nbt::from_tag(tag, names).map(Self::Direct);
-        }
-        let id = registry_from_tag(names::registry::DIALOG, tag, names)?;
-        i32::try_from(id)
-            .map(Self::Registered)
-            .map_err(|_| Error::Invalid("dialog id"))
     }
 }

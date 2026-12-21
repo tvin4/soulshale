@@ -77,7 +77,6 @@ pub fn is_transient(type_id: u16) -> bool {
         DATA_COMPONENT_TYPE.name(type_id),
         Some(
             names::data_component_type::CREATIVE_SLOT_LOCK
-                | names::data_component_type::ADDITIONAL_TRADE_COST
                 | names::data_component_type::MAP_POST_PROCESSING
         )
     )
@@ -207,8 +206,11 @@ enum S {
     ),
     /// `Filterable`: a value and an optional filtered one; `{raw, filtered}` or a bare value.
     Filterable(&'static S),
-    /// `ItemStackTemplate`.
+    /// `ItemStackTemplate` (item, count, patch).
     Template,
+    /// `ItemStack` (count, 0 for empty, item, patch): the wire form of full item stacks in
+    /// 1.21.1 components (`charged_projectiles`, `bundle_contents`, `container`, food).
+    Stack,
     /// `TypedEntityData` of a registry: type id and compound; compound with `id`.
     Typed(&'static str),
     /// `ResolvableProfile`.
@@ -403,35 +405,6 @@ const SOUND: S = S::Holder(
         opt("range", S::Float),
     ])),
 );
-const CONSUME_EFFECT: S = S::Dispatch(
-    Some(names::registry::CONSUME_EFFECT_TYPE),
-    &[
-        (
-            names::consume_effect_type::APPLY_EFFECTS,
-            &[
-                req("effects", S::List(&S::Effect)),
-                def("probability", S::Float, D::Float(1.0)),
-            ],
-        ),
-        (
-            names::consume_effect_type::REMOVE_EFFECTS,
-            &[req("effects", S::HolderSet(names::registry::MOB_EFFECT))],
-        ),
-        (names::consume_effect_type::CLEAR_ALL_EFFECTS, &[]),
-        (
-            names::consume_effect_type::TELEPORT_RANDOMLY,
-            &[
-                def("diameter", S::Float, D::Float(16.0)),
-                def("directional_particles", S::Bool, D::Bool(true)),
-            ],
-        ),
-        (
-            names::consume_effect_type::PLAY_SOUND,
-            &[req("sound", SOUND)],
-        ),
-    ],
-);
-const CONSUME_EFFECTS: S = S::List(&CONSUME_EFFECT);
 const BLOCK_PREDICATE: S = S::Record(&[
     opt("blocks", S::HolderSet(names::registry::BLOCK)),
     opt(
@@ -445,39 +418,16 @@ const BLOCK_PREDICATE: S = S::Record(&[
         ),
     ),
     opt("nbt", S::NbtPredicate),
-    def("components", S::Exact, D::EmptyCompound),
-    def("predicates", S::Predicates, D::EmptyCompound),
 ]);
 const ADVENTURE: S = S::Compact(&BLOCK_PREDICATE);
 const ATTRIBUTE_MODIFIER: S = S::Record(&[
-    req(
-        "type",
-        S::Reg(names::enchantment_location_based_effect_type::ATTRIBUTE),
-    ),
+    req("type", S::Reg(names::registry::ATTRIBUTE)),
     inline(&[
         req("id", S::Id),
         req("amount", S::Double),
         req("operation", S::Enum(&OPERATIONS)),
     ]),
     def("slot", S::Enum(&SLOT_GROUPS), D::Str("any")),
-    def(
-        "display",
-        S::Dispatch(
-            None,
-            &[
-                ("default", &[]),
-                ("hidden", &[]),
-                ("override", &[req("value", S::Text)]),
-            ],
-        ),
-        D::Fn(display_default),
-    ),
-]);
-const DAMAGE_REDUCTION: S = S::Record(&[
-    def("horizontal_blocking_angle", S::Float, D::Float(90.0)),
-    opt("type", S::HolderSet(names::registry::DAMAGE_TYPE)),
-    req("base", S::Float),
-    req("factor", S::Float),
 ]);
 const KINETIC_CONDITION: S = S::Record(&[
     req("max_duration_ticks", S::VarInt),
@@ -494,17 +444,33 @@ const FIREWORK_EXPLOSION: S = S::Record(&[
 const TRIM_MATERIAL: S = S::Holder(
     names::registry::TRIM_MATERIAL,
     Some(&S::Record(&[
-        req("palette_id", S::Id),
+        req("asset_name", S::Str),
+        req("ingredient", S::Reg(names::registry::ITEM)),
+        req("item_model_index", S::Float),
+        def(
+            "override_armor_materials",
+            S::Map(&S::Reg(names::registry::ARMOR_MATERIAL), &S::Str),
+            D::EmptyCompound,
+        ),
         req("description", S::Text),
     ])),
 );
 const RESOLVABLE_INT: S = S::Either(&S::Int, &S::Id);
 const RESOLVABLE_FLOAT: S = S::Either(&S::Float, &S::Id);
-const SIGN_TEXT: S = S::Record(&[
-    req("messages", S::Fixed(4, &S::Text)),
-    opt("filtered_messages", S::Fixed(4, &S::Text)),
-    always("color", DYE, D::Str("black")),
-    always("has_glowing_text", S::Bool, D::Bool(false)),
+const POSSIBLE_EFFECT: S = S::Record(&[
+    req("effect", S::Effect),
+    def("probability", S::Float, D::Float(1.0)),
+]);
+const INSTRUMENT: S = S::Record(&[
+    req("sound_event", SOUND),
+    req("use_duration", S::VarInt),
+    req("range", S::Float),
+]);
+const JUKEBOX_SONG: S = S::Record(&[
+    req("sound_event", SOUND),
+    req("description", S::Text),
+    req("length_in_seconds", S::Float),
+    req("comparator_output", S::VarInt),
 ]);
 
 const TOOL_RULE: S = S::Record(&[
@@ -521,8 +487,9 @@ const TRIM_PATTERN: S = S::Holder(
     names::registry::TRIM_PATTERN,
     Some(&S::Record(&[
         req("asset_id", S::Id),
+        req("template_item", S::Reg(names::registry::ITEM)),
         req("description", S::Text),
-        always("decal", S::Bool, D::Bool(false)),
+        def("decal", S::Bool, D::Bool(false)),
     ])),
 );
 const GLOBAL_POS: S = S::Record(&[req("dimension", S::Id), req("pos", S::BlockPos)]);
@@ -534,51 +501,64 @@ const BANNER_PATTERN: S = S::Holder(
     ])),
 );
 
-fn display_default() -> Tag {
-    let mut c = Compound::new();
-    c.insert("type", "default");
-    Tag::Compound(c)
-}
-
-fn damage_reductions_default() -> Tag {
-    let mut c = Compound::new();
-    c.insert("base", 0.0f32);
-    c.insert("factor", 1.0f32);
-    Tag::List(List(vec![Tag::Compound(c)]))
-}
-
-fn item_damage_default() -> Tag {
-    let mut c = Compound::new();
-    c.insert("threshold", 1.0f32);
-    c.insert("base", 0.0f32);
-    c.insert("factor", 1.0f32);
-    Tag::Compound(c)
-}
-
 /// The shape of a component type (name without `minecraft:`); `None` for transient types.
 fn schema(name: &str) -> Option<S> {
     Some(match name {
-        "unbreakable" | "glider" | "waxed" => const { S::Unit },
+        "hide_additional_tooltip" | "hide_tooltip" | "fire_resistant" => const { S::Unit },
+        "unbreakable" => const { S::Record(&[def("show_in_tooltip", S::Bool, D::Bool(true))]) },
         "max_stack_size"
         | "max_damage"
         | "damage"
         | "repair_cost"
-        | "map_id"
-        | "ominous_bottle_amplifier" => const { S::VarInt },
-        "villager_food" => const { S::Record(&[req("nutrition", S::VarInt)]) },
-        "enchantable" => const { S::Record(&[req("value", S::VarInt)]) },
+        | "ominous_bottle_amplifier"
+        | "map_id" => const { S::VarInt },
         "enchantment_glint_override" => const { S::Bool },
-        "minimum_attack_charge" | "potion_duration_scale" => const { S::Float },
-        "dyed_color" => const { S::Rgb },
+        "dyed_color" => {
+            const {
+                S::OrBare(
+                    "rgb",
+                    &[
+                        req("rgb", S::Rgb),
+                        def("show_in_tooltip", S::Bool, D::Bool(true)),
+                    ],
+                )
+            }
+        }
+        "map_color" => const { S::Int },
         "custom_name" | "item_name" => const { S::Text },
-        "item_model" | "tooltip_style" | "note_block_sound" => const { S::Id },
-        "lore" => const { S::List(&S::Text) },
+        "note_block_sound" => const { S::Id },
+        "lore" => {
+            const {
+                S::Record(&[
+                    req("lines", S::List(&S::Text)),
+                    req("styled_lines", S::List(&S::Text)),
+                ])
+            }
+        }
         "rarity" => const { S::Enum(&RARITY) },
         "enchantments" | "stored_enchantments" => {
-            const { S::Map(&S::Reg(names::menu::ENCHANTMENT), &S::VarInt) }
+            const {
+                S::OrBare(
+                    "levels",
+                    &[
+                        req(
+                            "levels",
+                            S::Map(&S::Reg(names::registry::ENCHANTMENT), &S::VarInt),
+                        ),
+                        def("show_in_tooltip", S::Bool, D::Bool(true)),
+                    ],
+                )
+            }
         }
         "can_place_on" | "can_break" => const { ADVENTURE },
-        "attribute_modifiers" => const { S::List(&ATTRIBUTE_MODIFIER) },
+        "attribute_modifiers" => {
+            const {
+                S::Record(&[
+                    req("modifiers", S::List(&ATTRIBUTE_MODIFIER)),
+                    def("show_in_tooltip", S::Bool, D::Bool(true)),
+                ])
+            }
+        }
         "custom_model_data" => {
             const {
                 S::Record(&[
@@ -589,179 +569,20 @@ fn schema(name: &str) -> Option<S> {
                 ])
             }
         }
-        "tooltip_display" => {
-            const {
-                S::Record(&[
-                    def("split_lines", S::Bool, D::Bool(true)),
-                    def("hide_tooltip", S::Bool, D::Bool(false)),
-                    def(
-                        "hidden_components",
-                        S::List(&S::Reg(names::registry::DATA_COMPONENT_TYPE)),
-                        D::EmptyList,
-                    ),
-                ])
-            }
-        }
-        "use_effects" => {
-            const {
-                S::Record(&[
-                    def("can_sprint", S::Bool, D::Bool(false)),
-                    def("interact_vibrations", S::Bool, D::Bool(true)),
-                    def("speed_multiplier", S::Float, D::Float(0.2)),
-                ])
-            }
-        }
-        "damage_type" => const { S::Reg(names::data_component_type::DAMAGE_TYPE) },
         "food" => {
             const {
                 S::Record(&[
                     req("nutrition", S::VarInt),
                     req("saturation", S::Float),
                     def("can_always_eat", S::Bool, D::Bool(false)),
+                    def("eat_seconds", S::Float, D::Float(1.6)),
+                    opt("using_converts_to", S::Stack),
+                    def("effects", S::List(&POSSIBLE_EFFECT), D::EmptyList),
                 ])
             }
         }
-        "consumable" => {
-            const {
-                S::Record(&[
-                    def("consume_seconds", S::Float, D::Float(1.6)),
-                    def("animation", S::Enum(&ANIMATIONS), D::Str("eat")),
-                    opt("sound", SOUND),
-                    def("has_consume_particles", S::Bool, D::Bool(true)),
-                    def("on_consume_effects", CONSUME_EFFECTS, D::EmptyList),
-                ])
-            }
-        }
-        "use_remainder" | "sulfur_cube_content" => const { S::Template },
-        "use_cooldown" => {
-            const { S::Record(&[req("seconds", S::Float), opt("cooldown_group", S::Id)]) }
-        }
-        "damage_resistant" => {
-            const { S::Record(&[req("types", S::HolderSet(names::registry::DAMAGE_TYPE))]) }
-        }
-        "tool" => {
-            const {
-                S::Record(&[
-                    req("rules", S::List(&TOOL_RULE)),
-                    def("default_mining_speed", S::Float, D::Float(1.0)),
-                    def("damage_per_block", S::VarInt, D::Int(1)),
-                    def("can_destroy_blocks_in_creative", S::Bool, D::Bool(true)),
-                ])
-            }
-        }
-        "weapon" => {
-            const {
-                S::Record(&[
-                    def("item_damage_per_attack", S::VarInt, D::Int(1)),
-                    def("disable_blocking_for_seconds", S::Float, D::Float(0.0)),
-                ])
-            }
-        }
-        "attack_range" => {
-            const {
-                S::Record(&[
-                    def("min_reach", S::Float, D::Float(0.0)),
-                    def("max_reach", S::Float, D::Float(3.0)),
-                    def("min_creative_reach", S::Float, D::Float(0.0)),
-                    def("max_creative_reach", S::Float, D::Float(5.0)),
-                    def("hitbox_margin", S::Float, D::Float(0.3)),
-                    def("mob_factor", S::Float, D::Float(1.0)),
-                ])
-            }
-        }
-        _ => return schema_more(name),
-    })
-}
-
-/// [`schema`] for the component types from `equippable` to `written_book_content`.
-#[inline]
-fn schema_more(name: &str) -> Option<S> {
-    Some(match name {
-        "equippable" => {
-            const {
-                S::Record(&[
-                    req("slot", S::Enum(&SLOTS)),
-                    opt("equip_sound", SOUND),
-                    opt("asset_id", S::Id),
-                    opt("camera_overlay", S::Id),
-                    opt(
-                        "allowed_entities",
-                        S::HolderSet(names::registry::ENTITY_TYPE),
-                    ),
-                    def("dispensable", S::Bool, D::Bool(true)),
-                    def("swappable", S::Bool, D::Bool(true)),
-                    def("damage_on_hurt", S::Bool, D::Bool(true)),
-                    def("equip_on_interact", S::Bool, D::Bool(false)),
-                    def("can_be_sheared", S::Bool, D::Bool(false)),
-                    opt("shearing_sound", SOUND),
-                ])
-            }
-        }
-        "repairable" => const { S::Record(&[req("items", S::HolderSet(names::registry::ITEM))]) },
-        "death_protection" => {
-            const { S::Record(&[def("death_effects", CONSUME_EFFECTS, D::EmptyList)]) }
-        }
-        "blocks_attacks" => {
-            const {
-                S::Record(&[
-                    def("block_delay_seconds", S::Float, D::Float(0.0)),
-                    def("disable_cooldown_scale", S::Float, D::Float(1.0)),
-                    def(
-                        "damage_reductions",
-                        S::List(&DAMAGE_REDUCTION),
-                        D::Fn(damage_reductions_default),
-                    ),
-                    def("item_damage", ITEM_DAMAGE, D::Fn(item_damage_default)),
-                    opt("bypassed_by", S::HolderSet(names::registry::DAMAGE_TYPE)),
-                    opt("block_sound", SOUND),
-                    opt("disabled_sound", SOUND),
-                ])
-            }
-        }
-        "piercing_weapon" => {
-            const {
-                S::Record(&[
-                    def("deals_knockback", S::Bool, D::Bool(true)),
-                    def("dismounts", S::Bool, D::Bool(false)),
-                    opt("sound", SOUND),
-                    opt("hit_sound", SOUND),
-                ])
-            }
-        }
-        "kinetic_weapon" => {
-            const {
-                S::Record(&[
-                    def("contact_cooldown_ticks", S::VarInt, D::Int(10)),
-                    def("delay_ticks", S::VarInt, D::Int(0)),
-                    opt("dismount_conditions", KINETIC_CONDITION),
-                    opt("knockback_conditions", KINETIC_CONDITION),
-                    opt("damage_conditions", KINETIC_CONDITION),
-                    def("forward_movement", S::Float, D::Float(0.0)),
-                    def("damage_multiplier", S::Float, D::Float(1.0)),
-                    opt("sound", SOUND),
-                    opt("hit_sound", SOUND),
-                ])
-            }
-        }
-        "attack_animation" | "interact_animation" => {
-            const {
-                S::Record(&[
-                    def("type", S::Enum(&SWINGS), D::Str("whack")),
-                    def("duration", S::VarInt, D::Int(6)),
-                ])
-            }
-        }
-        "block_transformer" => const { S::Reg(names::data_component_type::BLOCK_TRANSFORMER) },
-        "dye"
-        | "base_color"
-        | "wolf/collar"
-        | "tropical_fish/base_color"
-        | "tropical_fish/pattern_color"
-        | "cat/collar"
-        | "sheep/color"
-        | "shulker/color"
-        | "cushion/color" => const { DYE },
-        "charged_projectiles" | "bundle_contents" => const { S::List(&S::Template) },
+        "base_color" => const { DYE },
+        "charged_projectiles" | "bundle_contents" => const { S::List(&S::Stack) },
         "potion_contents" => {
             const {
                 S::OrBare(
@@ -770,7 +591,6 @@ fn schema_more(name: &str) -> Option<S> {
                         opt("potion", S::Reg(names::item::POTION)),
                         opt("custom_color", S::Int),
                         def("custom_effects", S::List(&S::Effect), D::EmptyList),
-                        opt("custom_name", S::Str),
                     ],
                 )
             }
@@ -798,35 +618,27 @@ fn schema_more(name: &str) -> Option<S> {
             }
         }
         "trim" => {
-            const { S::Record(&[req("material", TRIM_MATERIAL), req("pattern", TRIM_PATTERN)]) }
-        }
-        "provides_trim_material" => const { TRIM_MATERIAL },
-        _ => return schema_rest(name),
-    })
-}
-
-/// [`schema`] for the component types from `entity_data` on.
-#[inline]
-fn schema_rest(name: &str) -> Option<S> {
-    Some(match name {
-        "entity_data" => const { S::Typed(names::entity_sub_predicate_type::ENTITY_TYPE) },
-        "block_entity_data" => const { S::Typed(names::registry::BLOCK_ENTITY_TYPE) },
-        "instrument" => {
             const {
-                S::Holder(
-                    names::registry::INSTRUMENT,
-                    Some(&S::Record(&[
-                        req("sound_event", SOUND),
-                        req("use_duration", S::Float),
-                        req("range", S::Float),
-                        def("durability_damage", S::VarInt, D::Int(0)),
-                        req("description", S::Text),
-                    ])),
-                )
+                S::Record(&[
+                    req("material", TRIM_MATERIAL),
+                    req("pattern", TRIM_PATTERN),
+                    def("show_in_tooltip", S::Bool, D::Bool(true)),
+                ])
             }
         }
-        "jukebox_playable" => const { S::Holder(names::registry::JUKEBOX_SONG, None) },
-        "provides_banner_patterns" => const { S::HolderSet(names::registry::BANNER_PATTERN) },
+        "entity_data" | "block_entity_data" | "bucket_entity_data" => const { S::CustomData },
+        "instrument" => const { S::Holder(names::registry::INSTRUMENT, Some(&INSTRUMENT)) },
+        "jukebox_playable" => {
+            const {
+                S::Record(&[
+                    req(
+                        "song",
+                        S::Holder(names::registry::JUKEBOX_SONG, Some(&JUKEBOX_SONG)),
+                    ),
+                    def("show_in_tooltip", S::Bool, D::Bool(true)),
+                ])
+            }
+        }
         "lodestone_tracker" => {
             const {
                 S::Record(&[
@@ -853,89 +665,22 @@ fn schema_rest(name: &str) -> Option<S> {
                 ]))
             }
         }
-        "pot_decorations" => {
-            const {
-                S::Record(&[
-                    opt("back", S::Template),
-                    opt("left", S::Template),
-                    opt("right", S::Template),
-                    opt("front", S::Template),
-                ])
-            }
-        }
+        "pot_decorations" => const { S::List(&S::Reg(names::registry::ITEM)) },
         "container" => const { S::Container },
         "block_state" => const { S::Map(&S::Str, &S::Str) },
         "bees" => {
             const {
                 S::List(&S::Record(&[
-                    req(
-                        "entity_data",
-                        S::Typed(names::entity_sub_predicate_type::ENTITY_TYPE),
-                    ),
+                    req("entity_data", S::CustomData),
                     req("ticks_in_hive", S::VarInt),
                     req("min_ticks_in_hive", S::VarInt),
                 ]))
             }
         }
-        "break_sound" => const { SOUND },
-        "compostable" => const { S::Record(&[req("layers", RESOLVABLE_INT)]) },
-        "cooking_fuel" => {
-            const {
-                S::Record(&[
-                    req("burn_time", RESOLVABLE_INT),
-                    req("speed_multiplier", RESOLVABLE_FLOAT),
-                ])
-            }
-        }
-        "brewing_fuel" => {
-            const {
-                S::Record(&[
-                    req("uses", RESOLVABLE_INT),
-                    req("speed_multiplier", RESOLVABLE_FLOAT),
-                ])
-            }
-        }
-        "mob_visibility" => {
-            const {
-                S::Record(&[
-                    req(
-                        "targeting_entity_types",
-                        S::HolderSet(names::registry::ENTITY_TYPE),
-                    ),
-                    req("visibility", S::Float),
-                ])
-            }
-        }
-        "villager/variant" => const { S::Reg(names::registry::VILLAGER_TYPE) },
-        "wolf/variant" => const { S::Reg(names::registry::WOLF_VARIANT) },
-        "wolf/sound_variant" => const { S::Reg(names::registry::WOLF_SOUND_VARIANT) },
-        "pig/variant" => const { S::Reg(names::registry::PIG_VARIANT) },
-        "pig/sound_variant" => const { S::Reg(names::registry::PIG_SOUND_VARIANT) },
-        "cow/variant" => const { S::Reg(names::registry::COW_VARIANT) },
-        "cow/sound_variant" => const { S::Reg(names::registry::COW_SOUND_VARIANT) },
-        "chicken/variant" => const { S::Reg(names::registry::CHICKEN_VARIANT) },
-        "chicken/sound_variant" => const { S::Reg(names::registry::CHICKEN_SOUND_VARIANT) },
-        "zombie_nautilus/variant" => const { S::Reg(names::registry::ZOMBIE_NAUTILUS_VARIANT) },
-        "frog/variant" => const { S::Reg(names::registry::FROG_VARIANT) },
-        "cat/variant" => const { S::Reg(names::registry::CAT_VARIANT) },
-        "cat/sound_variant" => const { S::Reg(names::registry::CAT_SOUND_VARIANT) },
-        "provides_pottery_pattern" => const { S::Reg(names::registry::DECORATED_POT_PATTERN) },
-        "painting/variant" => const { S::Holder(names::registry::PAINTING_VARIANT, None) },
-        "fox/variant" => const { S::Enum(&FOX) },
-        "salmon/size" => const { S::Enum(&SALMON) },
-        "parrot/variant" => const { S::Enum(&PARROT) },
-        "tropical_fish/pattern" => const { S::Sparse(&TROPICAL_FISH) },
-        "mooshroom/variant" => const { S::Enum(&MOOSHROOM) },
-        "rabbit/variant" => const { S::Sparse(&RABBIT) },
-        "horse/variant" => const { S::Enum(&HORSE) },
-        "llama/variant" => const { S::Enum(&LLAMA) },
-        "axolotl/variant" => const { S::Enum(&AXOLOTL) },
-        "sign_text_front" | "sign_text_back" => const { SIGN_TEXT },
         // No stream codec: the persistent tag itself goes on the wire.
-        "custom_data" | "bucket_entity_data" => const { S::CustomData },
+        "custom_data" => const { S::CustomData },
         "intangible_projectile" | "lock" => const { S::Compound },
-        "map_decorations" | "debug_stick_state" | "recipes" | "container_loot"
-        | "dispense_behavior" => const { S::Tag },
+        "map_decorations" | "debug_stick_state" | "recipes" | "container_loot" => const { S::Tag },
         _ => return None,
     })
 }

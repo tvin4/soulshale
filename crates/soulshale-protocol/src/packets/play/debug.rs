@@ -26,55 +26,9 @@ pub mod subscription {
 /// `ServerboundDebugSubscriptionRequestPacket`: the `debug_subscription` registry ids the client
 /// wants (at most 32). Only operators get what they asked for.
 #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-#[packet(state = Play, dir = Serverbound, name = "debug_subscription_request")]
+#[packet(state = Play, dir = Serverbound, name = "debug_sample_subscription")]
 pub struct DebugSubscriptionRequest {
-    #[field(max_len = 32)]
-    pub subscriptions: VarIntList,
-}
-
-/// `debug/block_value`: a `DebugSubscription.Update` of a block. `value` is the raw
-/// `Optional<T>` (presence flag and value) of the subscription's value codec.
-#[derive(Debug, Clone, PartialEq, Eq, Packet)]
-#[packet(state = Play, dir = Clientbound, name = "debug/block_value")]
-pub struct DebugBlockValue {
-    pub pos: BlockPos,
-    #[field(varint)]
-    pub subscription: i32,
-    #[field(rest, max_len = MAX_DEBUG_VALUE)]
-    pub value: RawBytes,
-}
-
-/// `debug/chunk_value`: a `DebugSubscription.Update` of a chunk (`ChunkPos.asLong`).
-#[derive(Debug, Clone, PartialEq, Eq, Packet)]
-#[packet(state = Play, dir = Clientbound, name = "debug/chunk_value")]
-pub struct DebugChunkValue {
-    pub chunk: i64,
-    #[field(varint)]
-    pub subscription: i32,
-    #[field(rest, max_len = MAX_DEBUG_VALUE)]
-    pub value: RawBytes,
-}
-
-/// `debug/entity_value`: a `DebugSubscription.Update` of an entity.
-#[derive(Debug, Clone, PartialEq, Eq, Packet)]
-#[packet(state = Play, dir = Clientbound, name = "debug/entity_value")]
-pub struct DebugEntityValue {
-    #[field(varint)]
-    pub entity_id: i32,
-    #[field(varint)]
-    pub subscription: i32,
-    #[field(rest, max_len = MAX_DEBUG_VALUE)]
-    pub value: RawBytes,
-}
-
-/// `debug/event`: a `DebugSubscription.Event` (the value without a presence flag).
-#[derive(Debug, Clone, PartialEq, Eq, Packet)]
-#[packet(state = Play, dir = Clientbound, name = "debug/event")]
-pub struct DebugEvent {
-    #[field(varint)]
-    pub subscription: i32,
-    #[field(rest, max_len = MAX_DEBUG_VALUE)]
-    pub value: RawBytes,
+    pub kind: DebugSampleType,
 }
 
 varint_enum! {
@@ -136,11 +90,6 @@ pub struct DeleteChat {
     pub signature: PackedSignature,
 }
 
-/// `low_disk_space_warning` (integrated server only).
-#[derive(Debug, Clone, PartialEq, Eq, Packet)]
-#[packet(state = Play, dir = Clientbound, name = "low_disk_space_warning")]
-pub struct LowDiskSpaceWarning;
-
 /// `projectile_power`: `AbstractHurtingProjectile.accelerationPower`, bundled with every
 /// movement-tracking `set_entity_motion` of fireballs, wither skulls and wind charges.
 #[derive(Debug, Clone, PartialEq, Packet)]
@@ -149,50 +98,6 @@ pub struct ProjectilePower {
     #[field(varint)]
     pub entity_id: i32,
     pub power: f64,
-}
-
-/// `NewMinecartBehavior.MinecartStep`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct MinecartStep {
-    pub position: Vec3,
-    pub movement: Vec3,
-    /// Packed degrees (`ByteBufCodecs.ROTATION_BYTE`).
-    pub y_rot: i8,
-    pub x_rot: i8,
-    pub weight: f32,
-}
-
-impl Encode for MinecartStep {
-    fn encode(&self, out: &mut Vec<u8>) {
-        self.position.encode(out);
-        self.movement.encode(out);
-        self.y_rot.encode(out);
-        self.x_rot.encode(out);
-        self.weight.encode(out);
-    }
-}
-
-impl Decode for MinecartStep {
-    fn decode(r: &mut Reader<'_>) -> Result<Self> {
-        Ok(Self {
-            position: Vec3::decode(r)?,
-            movement: Vec3::decode(r)?,
-            y_rot: r.i8()?,
-            x_rot: r.i8()?,
-            weight: r.f32()?,
-        })
-    }
-}
-
-/// `move_minecart_along_track`: the interpolation steps of a minecart with the experimental
-/// `minecart_improvements` behaviour.
-#[derive(Debug, Clone, PartialEq, Packet)]
-#[packet(state = Play, dir = Clientbound, name = "move_minecart_along_track")]
-pub struct MoveMinecartAlongTrack {
-    #[field(varint)]
-    pub entity_id: i32,
-    #[field(max_len = 1 << 16)]
-    pub steps: Vec<MinecartStep>,
 }
 
 #[cfg(test)]

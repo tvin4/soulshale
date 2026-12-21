@@ -168,16 +168,6 @@ pub struct BlockUpdate {
     pub state: i32,
 }
 
-/// `add_transient_block`: a block the client shows at once where a falling block landed
-/// (`FallingBlockEntity.tick`).
-#[derive(Debug, Clone, PartialEq, Eq, Packet)]
-#[packet(state = Play, dir = Clientbound, name = "add_transient_block")]
-pub struct AddTransientBlock {
-    pub pos: BlockPos,
-    #[field(varint)]
-    pub state: i32,
-}
-
 /// `block_destruction`: crack progress 0–9 of a block a player digs; other values remove
 /// it.
 #[derive(Debug, Clone, PartialEq, Eq, Packet)]
@@ -214,8 +204,8 @@ pub struct OpenScreen {
 
 /// `mount_screen_open`: opens the inventory menu of a horse, llama, camel or nautilus.
 #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-#[packet(state = Play, dir = Clientbound, name = "mount_screen_open")]
-pub struct MountScreenOpen {
+#[packet(state = Play, dir = Clientbound, name = "horse_screen_open")]
+pub struct HorseScreenOpen {
     #[field(varint)]
     pub container_id: i32,
     /// Chest columns (three rows each).
@@ -415,15 +405,6 @@ impl Decode for RecipeBookAdd {
     }
 }
 
-manual_packet!(
-    RecipeBookAdd,
-    Clientbound,
-    clientbound,
-    RECIPE_BOOK_ADD,
-    "recipe_book_add",
-    Default
-);
-
 /// `recipe_book_remove`: `RecipeDisplayId`s.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RecipeBookRemove {
@@ -450,15 +431,6 @@ impl Decode for RecipeBookRemove {
     }
 }
 
-manual_packet!(
-    RecipeBookRemove,
-    Clientbound,
-    clientbound,
-    RECIPE_BOOK_REMOVE,
-    "recipe_book_remove",
-    Default
-);
-
 /// `recipe_book_settings`: open and filtering per book type (crafting, furnace, blast
 /// furnace, smoker).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -484,15 +456,6 @@ impl Decode for RecipeBookSettings {
         Ok(RecipeBookSettings { types })
     }
 }
-
-manual_packet!(
-    RecipeBookSettings,
-    Clientbound,
-    clientbound,
-    RECIPE_BOOK_SETTINGS,
-    "recipe_book_settings",
-    Default
-);
 
 /// `place_ghost_recipe`: the recipe the player lacks items for, shown as ghost items.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -534,10 +497,9 @@ manual_packet!(
 
 /// `set_held_slot`.
 #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-#[packet(state = Play, dir = Clientbound, name = "set_held_slot")]
+#[packet(state = Play, dir = Clientbound, name = "set_carried_item")]
 pub struct SetHeldSlot {
-    #[field(varint)]
-    pub slot: i32,
+    pub slot: i8,
 }
 
 /// `take_item_entity`: the pickup animation.
@@ -550,20 +512,6 @@ pub struct TakeItemEntity {
     pub player_id: i32,
     #[field(varint)]
     pub amount: i32,
-}
-
-/// `swing_animation`: an entity swings a hand.
-#[derive(Debug, Clone, PartialEq, Eq, Packet)]
-#[packet(state = Play, dir = Clientbound, name = "swing_animation")]
-pub struct SwingAnimation {
-    #[field(varint)]
-    pub entity_id: i32,
-    pub hand: super::serverbound::Hand,
-    /// `SwingAnimationType` id: 0 none, 1 whack, 2 stab.
-    #[field(varint)]
-    pub kind: i32,
-    #[field(varint)]
-    pub duration: i32,
 }
 
 /// `section_blocks_update`: several block changes of one section.
@@ -713,15 +661,6 @@ impl Decode for SetCursorItem {
     }
 }
 
-manual_packet!(
-    SetCursorItem,
-    Clientbound,
-    clientbound,
-    SET_CURSOR_ITEM,
-    "set_cursor_item",
-    Default
-);
-
 /// `set_player_inventory`: one slot of the player's inventory (`Inventory` index).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetPlayerInventory {
@@ -744,15 +683,6 @@ impl Decode for SetPlayerInventory {
         })
     }
 }
-
-manual_packet!(
-    SetPlayerInventory,
-    Clientbound,
-    clientbound,
-    SET_PLAYER_INVENTORY,
-    "set_player_inventory",
-    Default
-);
 
 /// `set_equipment`: what an entity wears and holds (`EquipmentSlot` ordinal per entry).
 #[derive(Debug, Clone, PartialEq, Eq)]

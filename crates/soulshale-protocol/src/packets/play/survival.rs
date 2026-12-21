@@ -45,51 +45,26 @@ crate::varint_enum! {
     }
 }
 
-/// One clock's state in `set_time` (`ClockNetworkState`).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ClockUpdate {
-    /// Network id of the clock in `minecraft:world_clock`.
-    pub clock: i32,
-    pub total_ticks: i64,
-    pub partial_tick: f32,
-    /// Ticks per tick; `0` while the clock stands still.
-    pub rate: f32,
-}
-
-/// `set_time`: the game time and the clocks that changed (all of them for a full sync).
-#[derive(Debug, Clone, PartialEq)]
+/// `set_time` (1.21.1): the game time and the day time.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetTime {
     pub game_time: i64,
-    pub clocks: Vec<ClockUpdate>,
+    pub day_time: i64,
 }
 
 impl Encode for SetTime {
     fn encode(&self, out: &mut Vec<u8>) {
         self.game_time.encode(out);
-        write_varint(out, i32::try_from(self.clocks.len()).unwrap_or(i32::MAX));
-        for c in &self.clocks {
-            write_varint(out, c.clock);
-            write_varlong(out, c.total_ticks);
-            c.partial_tick.encode(out);
-            c.rate.encode(out);
-        }
+        self.day_time.encode(out);
     }
 }
 
 impl Decode for SetTime {
     fn decode(r: &mut Reader<'_>) -> Result<Self> {
-        let game_time = r.i64()?;
-        let n = r.len_prefix("clock updates", 1024, 4)?;
-        let mut clocks = Vec::with_capacity(n);
-        for _ in 0..n {
-            clocks.push(ClockUpdate {
-                clock: r.varint()?,
-                total_ticks: r.varlong()?,
-                partial_tick: f32::decode(r)?,
-                rate: f32::decode(r)?,
-            });
-        }
-        Ok(SetTime { game_time, clocks })
+        Ok(SetTime {
+            game_time: r.i64()?,
+            day_time: r.i64()?,
+        })
     }
 }
 
@@ -405,16 +380,6 @@ impl Decode for StopSound {
         };
         Ok(StopSound { source, sound })
     }
-}
-
-/// `player_rotation` (`ClientboundPlayerRotationPacket`): turns the client's player.
-#[derive(Debug, Clone, PartialEq, Packet)]
-#[packet(state = Play, dir = Clientbound, name = "player_rotation")]
-pub struct PlayerRotation {
-    pub y_rot: f32,
-    pub relative_y: bool,
-    pub x_rot: f32,
-    pub relative_x: bool,
 }
 
 /// A particle with its options in their network form (`ParticleTypes.STREAM_CODEC`).

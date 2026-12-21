@@ -257,15 +257,10 @@ impl<'r> Check<'r> {
                 return Err(Error::Invalid("predicate type"));
             }
             let key = qualify(key);
-            if Registry::by_name(names::registry::DATA_COMPONENT_PREDICATE_TYPE)
-                .is_some_and(|r| r.id(&key).is_some())
-            {
-                self.predicate(&key, value)?;
-            } else {
-                // `AnyValueType`: any registered component type with a unit map codec.
-                type_by_name(&key).ok_or(Error::Invalid("predicate type"))?;
-                compound(value)?;
-            }
+            // 1.21.1 has no `data_component_predicate_type` registry: every entry is a component
+            // type with a unit map codec.
+            type_by_name(&key).ok_or(Error::Invalid("predicate type"))?;
+            compound(value)?;
         }
         Ok(())
     }

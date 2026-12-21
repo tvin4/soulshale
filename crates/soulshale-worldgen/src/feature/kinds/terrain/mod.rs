@@ -92,7 +92,6 @@ pub(crate) fn parse_fluid_state(json: &Value) -> Result<FluidState, Error> {
     };
     // 26.4: `level` (1..=8) and `source`; the default state is a source of level 8. The
     // pre-26.4 `falling` flag of a source has no state of its own any more.
-    let _ = falling;
     let source = match property("source") {
         None | Some("true") => true,
         Some("false") => false,
@@ -108,7 +107,9 @@ pub(crate) fn parse_fluid_state(json: &Value) -> Result<FluidState, Error> {
     };
     FLUID_STATES
         .iter()
-        .position(|f| f.fluid == fluid && f.source == source && f.amount == amount)
+        .position(|f| {
+            f.fluid == fluid && f.source == source && f.amount == amount && f.falling == falling
+        })
         .and_then(|i| u8::try_from(i).ok())
         .map(FluidState)
         .ok_or_else(|| Error::new(format!("no fluid state for {json}")))

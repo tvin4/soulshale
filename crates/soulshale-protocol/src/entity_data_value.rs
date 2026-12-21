@@ -17,7 +17,7 @@ use crate::value::{
     registry_to_tag, tag_bytes, variant_of, variant_tag,
 };
 
-/// Serializer names in id order (`EntityDataSerializers` registration order).
+/// Serializer names in id order (`EntityDataSerializers` registration order in 1.21.1).
 const SERIALIZERS: &[&str] = &[
     "byte",
     "int",
@@ -32,37 +32,24 @@ const SERIALIZERS: &[&str] = &[
     "block_pos",
     "optional_block_pos",
     "direction",
-    "optional_living_entity_reference",
+    "optional_uuid",
     "block_state",
     "optional_block_state",
+    "compound_tag",
     "particle",
     "particles",
     "villager_data",
     "optional_unsigned_int",
     "pose",
     "cat_variant",
-    "cat_sound_variant",
-    "cow_variant",
-    "cow_sound_variant",
     "wolf_variant",
-    "wolf_sound_variant",
     "frog_variant",
-    "pig_variant",
-    "pig_sound_variant",
-    "chicken_variant",
-    "chicken_sound_variant",
-    "zombie_nautilus_variant",
     "optional_global_pos",
     "painting_variant",
     "sniffer_state",
     "armadillo_state",
-    "copper_golem_state",
-    "weathering_copper_state",
     "vector3",
     "quaternion",
-    "resolvable_profile",
-    "humanoid_arm",
-    "dye_color",
 ];
 
 const DIRECTIONS: &[&str] = &["Down", "Up", "North", "South", "West", "East"];
@@ -86,25 +73,6 @@ const POSES: &[&str] = &[
     "Shooting",
     "Inhaling",
 ];
-const ARMS: &[&str] = &["Left", "Right"];
-const DYE_COLORS: &[&str] = &[
-    "White",
-    "Orange",
-    "Magenta",
-    "LightBlue",
-    "Yellow",
-    "Lime",
-    "Pink",
-    "Gray",
-    "LightGray",
-    "Cyan",
-    "Purple",
-    "Blue",
-    "Brown",
-    "Green",
-    "Red",
-    "Black",
-];
 const SNIFFER_STATES: &[&str] = &[
     "Idling",
     "FeelingHappy",
@@ -115,14 +83,6 @@ const SNIFFER_STATES: &[&str] = &[
     "Rising",
 ];
 const ARMADILLO_STATES: &[&str] = &["Idle", "Rolling", "Scared", "Unrolling"];
-const COPPER_GOLEM_STATES: &[&str] = &[
-    "Idle",
-    "GettingItem",
-    "GettingNoItem",
-    "DroppingItem",
-    "DroppingNoItem",
-];
-const WEATHERING_COPPER_STATES: &[&str] = &["Unaffected", "Exposed", "Weathered", "Oxidized"];
 
 /// Most items of one packet (an index is a byte, 0xff ends the list).
 const MAX_ITEMS: usize = 255;
@@ -133,12 +93,8 @@ fn enum_names(kind: &str) -> Option<&'static [&'static str]> {
     Some(match kind {
         "direction" => DIRECTIONS,
         "pose" => POSES,
-        "humanoid_arm" => ARMS,
-        "dye_color" => DYE_COLORS,
         "sniffer_state" => SNIFFER_STATES,
         "armadillo_state" => ARMADILLO_STATES,
-        "copper_golem_state" => COPPER_GOLEM_STATES,
-        "weathering_copper_state" => WEATHERING_COPPER_STATES,
         _ => return None,
     })
 }
@@ -149,17 +105,8 @@ fn variant_registry(kind: &str) -> Option<&'static str> {
     use soulshale_data::names::registry as r;
     Some(match kind {
         "cat_variant" => r::CAT_VARIANT,
-        "cat_sound_variant" => r::CAT_SOUND_VARIANT,
-        "cow_variant" => r::COW_VARIANT,
-        "cow_sound_variant" => r::COW_SOUND_VARIANT,
         "wolf_variant" => r::WOLF_VARIANT,
-        "wolf_sound_variant" => r::WOLF_SOUND_VARIANT,
         "frog_variant" => r::FROG_VARIANT,
-        "pig_variant" => r::PIG_VARIANT,
-        "pig_sound_variant" => r::PIG_SOUND_VARIANT,
-        "chicken_variant" => r::CHICKEN_VARIANT,
-        "chicken_sound_variant" => r::CHICKEN_SOUND_VARIANT,
-        "zombie_nautilus_variant" => "",
         _ => return None,
     })
 }
@@ -192,8 +139,13 @@ fn read_value(kind: &str, r: &mut Reader<'_>, names: Names<'_>) -> Result<Option
         "quaternion" => floats::<4>(r).map(Some),
         "block_pos" => some(BlockPos::decode(r)?.to_tag(names)),
         "optional_block_pos" => Ok(Option::<BlockPos>::decode(r)?.map(|p| p.to_tag(names))),
-        "optional_living_entity_reference" => {
-            Ok(Option::<Uuid>::decode(r)?.map(|u| u.to_tag(names)))
+        "optional_uuid" => Ok(Option::<Uuid>::decode(r)?.map(|u| u.to_tag(names))),
+        "compound_tag" => {
+            let nbt = crate::types::Nbt::decode_limited(r, COMPONENT_MAX)?;
+            match nbt.0 {
+                Some(tag @ Tag::Compound(_)) => Ok(Some(tag)),
+                _ => Err(Error::Invalid("compound tag")),
+            }
         }
         "block_state" => some(block_state_tag(i64::from(r.varint()?))),
         "optional_block_state" => match r.varint()? {
@@ -282,10 +234,16 @@ fn write_value(kind: &str, tag: Option<&Tag>, out: &mut Vec<u8>, names: Names<'_
             .map(|t| BlockPos::from_tag(t, names))
             .transpose()?
             .encode(out),
-        "optional_living_entity_reference" => tag
+        "optional_uuid" => tag
             .map(|t| Uuid::from_tag(t, names))
             .transpose()?
             .encode(out),
+        "compound_tag" => {
+            let Some(Tag::Compound(c)) = tag else {
+                return Err(Error::Invalid("compound tag"));
+            };
+            crate::types::Nbt(Some(Tag::Compound(c.clone()))).encode(out);
+        }
         "block_state" => write_varint(out, state_of(need()?)?),
         "optional_block_state" => write_varint(out, tag.map(state_of).transpose()?.unwrap_or(0)),
         "optional_unsigned_int" => {

@@ -268,15 +268,6 @@ macro_rules! common_serverbound {
             pub id: $crate::types::Uuid,
             pub action: $crate::packets::common::ResourcePackAction,
         }
-
-        /// `custom_click_action` from a dialog: kept as the length-prefixed raw payload.
-        #[derive(Debug, Clone, PartialEq, Eq, $crate::Packet)]
-        #[packet(state = $state, dir = Serverbound, name = "custom_click_action", bucket = "payload")]
-        pub struct CustomClickAction {
-            pub id: $crate::types::Identifier,
-            #[field(max_len = 65536)]
-            pub payload: $crate::types::RawBytes,
-        }
     };
 }
 
@@ -330,14 +321,6 @@ macro_rules! common_clientbound {
         #[packet(state = $state, dir = Clientbound, name = "ping")]
         pub struct Ping {
             pub id: i32,
-        }
-
-        /// `post_effects`: the post-processing shaders of the player (`/posteffect`).
-        #[derive(Debug, Clone, PartialEq, Eq, $crate::Packet)]
-        #[packet(state = $state, dir = Clientbound, name = "post_effects")]
-        pub struct PostEffects {
-            #[field(max_len = 1024)]
-            pub effects: Vec<$crate::types::Identifier>,
         }
 
         /// `resource_pack_pop`: removes one pack (or all without an id).
