@@ -200,6 +200,29 @@ pub fn read_file(path: &Path) -> Result<ReadJar, String> {
     })
 }
 
+/// Reads a UTF-8 text entry (for example a NeoForge descriptor) of a jar file, refusing entries
+/// larger than `limit` bytes.
+pub fn read_text_entry(path: &Path, name: &str, limit: u64) -> Result<String, String> {
+    let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut archive = ZipArchive::new(file)
+        .map_err(|e| format!("{}: not a readable jar: {e}", path.display()))?;
+    let entry = archive
+        .by_name(name)
+        .map_err(|_| format!("{name}: not in the jar"))?;
+    if entry.size() > limit {
+        return Err(format!("{name} is larger than {limit} bytes"));
+    }
+    let mut text = String::new();
+    entry
+        .take(limit + 1)
+        .read_to_string(&mut text)
+        .map_err(|e| format!("{name}: {e}"))?;
+    if text.len() as u64 > limit {
+        return Err(format!("{name} is larger than {limit} bytes"));
+    }
+    Ok(text)
+}
+
 /// Picks the entry `name` out of an open archive, refusing anything over `limit` bytes.
 fn read_entry<R: Read + Seek>(reader: R, name: &str, limit: u64) -> Result<Vec<u8>, String> {
     let mut archive = ZipArchive::new(reader).map_err(|e| format!("not a readable jar: {e}"))?;

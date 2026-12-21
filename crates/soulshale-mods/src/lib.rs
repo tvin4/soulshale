@@ -18,11 +18,13 @@
 
 pub mod jar;
 pub mod metadata;
+pub mod neoforge;
 pub mod resolve;
 pub mod version;
 
 pub use jar::{JarKind, classify};
 pub use metadata::{Environment, FabricMetadata};
+pub use neoforge::{DependencyKind, NeoForgeDependency, NeoForgeMetadata, NeoForgeMod};
 pub use resolve::{
     BuiltinMods, ModSource, Resolution, ResolveOptions, ResolvedMod, SkippedMod, parse_pins,
     resolve,

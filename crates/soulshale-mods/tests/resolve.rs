@@ -368,6 +368,49 @@ fn non_fabric_jars_are_refused_with_their_ecosystem() {
 }
 
 #[test]
+fn neoforge_jars_report_their_mods_and_required_ranges() {
+    let dir = TempMods::new();
+    let descriptor = r#"
+modLoader="javafml"
+loaderVersion="[4,)"
+
+[[mods]]
+modId="examplemod"
+version="1.2.3"
+displayName="Example Mod"
+
+[[dependencies.examplemod]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,)"
+
+[[dependencies.examplemod]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+"#;
+    dir.write(
+        "neo.jar",
+        &zip(&[("META-INF/neoforge.mods.toml", descriptor.as_bytes())]),
+    );
+    let errors = resolve(&dir.mods(), &builtins(), &ResolveOptions::default()).unwrap_err();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    let message = &errors[0];
+    assert!(
+        message.contains("NeoForge mod `examplemod` 1.2.3 is not supported yet"),
+        "{message}"
+    );
+    assert!(
+        message.contains("examplemod -> neoforge [21.1.0,)"),
+        "{message}"
+    );
+    assert!(
+        message.contains("examplemod -> minecraft [1.21.1,1.21.2)"),
+        "{message}"
+    );
+}
+
+#[test]
 fn pins_allow_only_listed_jars() {
     let dir = TempMods::new();
     let jar = mod_jar("pinned-mod", "1.0.0", "");

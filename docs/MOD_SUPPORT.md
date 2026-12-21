@@ -24,9 +24,10 @@ Soulshale has four separate extension mechanisms. They do not interfere with eac
 | **Fabric mods** | **`mods/*.jar`** (`fabric.mod.json`) | **a separate JVM process** | **Fabric Loader + `plugins/fabric/`** |
 
 A jar is classified by its descriptor: `fabric.mod.json` → Fabric, `META-INF/neoforge.mods.toml`
-→ NeoForge (recognised, not supported yet), `META-INF/mods.toml` → Forge (not supported),
-`plugin.yml`/`paper-plugin.yml` → Paper/Spigot. A Bukkit/Paper jar placed into `mods/` is refused
-with a message telling you to put it into `plugins/`; it is never loaded as a Fabric mod.
+→ NeoForge (recognised, its mods and version requirements are listed, not supported yet),
+`META-INF/mods.toml` → Forge (same, not supported), `plugin.yml`/`paper-plugin.yml` →
+Paper/Spigot. A Bukkit/Paper jar placed into `mods/` is refused with a message telling you to
+put it into `plugins/`; it is never loaded as a Fabric mod.
 
 ## Installing the Fabric layer plugin
 
@@ -39,7 +40,16 @@ The layer is the native plugin package `plugins/fabric/` (id `fabric`). It conta
 | `soulshale-fabric-launcher.jar` | JVM application class path: `LoaderMain`, `SoulshaleGameProvider` |
 | `soulshale-fabric-bridge.jar` | loaded by Fabric's Knot class loader: host, protocol, mod API |
 
-Until release archives include the plugin, build them from source and copy them:
+Until release archives include the plugin, build them from source. The helper script builds the
+server and plugin, builds the bridge jars, and installs the package into `<server>/plugins/fabric/`:
+
+```sh
+# from a checkout with JDK 21+ (JAVA_HOME) and Rust:
+scripts/install-fabric-layer.sh server            # debug build, installs into ./server/plugins/fabric
+scripts/install-fabric-layer.sh server --release-fast
+```
+
+Or do the steps by hand:
 
 ```sh
 # in the repository, with JDK 21+ (JAVA_HOME) and Rust

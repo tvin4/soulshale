@@ -241,11 +241,19 @@ fn collect_inputs(
                     errors,
                 );
             }
-            JarKind::NeoForge => errors.push(format!(
-                "{label}: NeoForge mods are not supported yet (found META-INF/neoforge.mods.toml); see docs/MOD_COMPATIBILITY.md"
+            JarKind::NeoForge => errors.push(describe_other_loader(
+                &jar,
+                &label,
+                "META-INF/neoforge.mods.toml",
+                "NeoForge",
+                &["neoforge"],
             )),
-            JarKind::Forge => errors.push(format!(
-                "{label}: Forge mods are not supported (found META-INF/mods.toml); see docs/MOD_COMPATIBILITY.md"
+            JarKind::Forge => errors.push(describe_other_loader(
+                &jar,
+                &label,
+                "META-INF/mods.toml",
+                "Forge",
+                &["forge"],
             )),
             JarKind::Bukkit => errors.push(format!(
                 "{label}: this is a Bukkit/Paper plugin (plugin.yml or paper-plugin.yml); put it into plugins/ instead of mods/ (the Open Bukkit Layer loads it)"
@@ -256,6 +264,44 @@ fn collect_inputs(
         }
     }
     Ok(inputs)
+}
+
+/// The refusal message of a NeoForge or Forge jar. When its descriptor can be read (see
+/// `crate::neoforge`), the message names the mods and the loader/Minecraft ranges they declare.
+fn describe_other_loader(
+    jar: &Path,
+    label: &str,
+    descriptor: &str,
+    product: &str,
+    loader_ids: &[&str],
+) -> String {
+    const DESCRIPTOR_LIMIT: u64 = 1 << 20;
+    let generic = format!(
+        "{label}: {product} mods are not supported yet (found {descriptor}); see docs/MOD_COMPATIBILITY.md"
+    );
+    let Ok(text) = jar::read_text_entry(jar, descriptor, DESCRIPTOR_LIMIT) else {
+        return generic;
+    };
+    let Ok(meta) = crate::neoforge::parse(&text) else {
+        return generic;
+    };
+    let ranges = meta.required_ranges(loader_ids);
+    let needs = if ranges.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " (requires {})",
+            ranges
+                .iter()
+                .map(|(owner, dep, range)| format!("{owner} -> {dep} {range}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    };
+    format!(
+        "{label}: {product} mod {} is not supported yet (found {descriptor}){needs}; see docs/MOD_COMPATIBILITY.md",
+        meta.describe_mods()
+    )
 }
 
 /// Validates versions and predicates, skips client-only mods, refuses reserved built-in ids and
