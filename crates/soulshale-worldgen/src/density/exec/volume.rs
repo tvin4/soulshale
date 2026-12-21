@@ -62,6 +62,34 @@ impl Program {
                     None => noise.add_to_volume(out, v, xz_scale, y_scale, 1.0),
                 }
             }
+            Op::WeirdScaled {
+                input,
+                noise,
+                rarity,
+            } => {
+                self.volume_masked(ctx, input, out, v, mask);
+                let noise = self.noise(noise);
+                let mut index = 0;
+                for z in 0..v.size_z {
+                    for x in 0..v.size_x {
+                        for y in 0..v.size_y {
+                            if !needed(mask, index) {
+                                index += 1;
+                                continue;
+                            }
+                            let density = f64::from(out[index]);
+                            let rarity = rarity.rarity(density);
+                            let value = noise.get(
+                                f64::from(v.block_x(x)) / rarity,
+                                f64::from(v.block_y(y)) / rarity,
+                                f64::from(v.block_z(z)) / rarity,
+                            );
+                            out[index] = jcast::d2f(f64::from(value.abs()) * rarity);
+                            index += 1;
+                        }
+                    }
+                }
+            }
             Op::ShiftedNoiseXz {
                 shift_x,
                 shift_z,
@@ -742,6 +770,7 @@ impl Program {
             // Every other instruction is handled by the dispatchers before this one.
             Op::Constant { .. } | Op::ContextBound { .. } | Op::Noise { .. } => unreachable!(),
             Op::ShiftedNoiseXz { .. } | Op::ShiftedNoiseXyz { .. } => unreachable!(),
+            Op::WeirdScaled { .. } => unreachable!(),
             Op::ShiftB { .. } | Op::EndIslands { .. } | Op::External { .. } => unreachable!(),
             Op::DistanceToPoint { .. } | Op::Gradient { .. } | Op::Add { .. } => unreachable!(),
             Op::Sub { .. } | Op::Mul { .. } | Op::Div { .. } | Op::Min { .. } => unreachable!(),

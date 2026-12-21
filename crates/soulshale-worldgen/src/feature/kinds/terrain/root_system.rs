@@ -65,8 +65,15 @@ impl FeatureType for RootSystemFeature {
                 1,
                 64,
             )?,
-            level_test_distance: int_in(json, "level_test_distance", 0, 16)?,
-            max_level_deviation: int_in(json, "max_level_deviation", 0, 64)?,
+            // 26.x added these; 1.21.1 `RootSystemConfiguration` has neither (no check).
+            level_test_distance: match json.get("level_test_distance") {
+                Some(_) => int_in(json, "level_test_distance", 0, 16)?,
+                None => 0,
+            },
+            max_level_deviation: match json.get("max_level_deviation") {
+                Some(_) => int_in(json, "max_level_deviation", 0, 64)?,
+                None => 0,
+            },
             root_radius: int_in(json, "root_radius", 1, 64)?,
             root_replaceable: parser.block_set(field(json, "root_replaceable")?)?,
             root_state_provider: parser.state_provider(field(json, "root_state_provider")?)?,

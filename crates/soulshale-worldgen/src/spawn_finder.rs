@@ -7,8 +7,13 @@ use soulshale_base::jcast;
 use crate::biome::climate::{Parameter, quantize_coord};
 use crate::density::{FnId, Program, SamplerContext};
 
-/// A compiled `SpawnTargetPoint`: each density function with its target interval.
-pub(crate) type SpawnTarget = Vec<(FnId, Parameter)>;
+/// A compiled `SpawnTargetPoint`: each density function with its target interval and the
+/// constant offset fitness bias.
+#[derive(Debug)]
+pub(crate) struct SpawnTarget {
+    pub parameters: Vec<(FnId, Parameter)>,
+    pub offset: i64,
+}
 
 /// `NoiseSpawnFinder.findSpawnPosition(targetPoints, samplers)` as a chunk position
 /// (`ChunkPos.containing`).
@@ -71,8 +76,8 @@ impl Finder<'_> {
         let mut min_fitness = i64::MAX;
         for target in self.targets {
             // `SpawnTargetPoint.sampleFitness(samplers, x, 0, z)`.
-            let mut fitness = 0_i64;
-            for (function, parameter) in target {
+            let mut fitness = target.offset.wrapping_mul(target.offset);
+            for (function, parameter) in &target.parameters {
                 let value = self
                     .program
                     .sample_value(self.ctx, *function, quart_x, 0, quart_z);

@@ -130,6 +130,55 @@ pub(crate) enum ShiftKind {
     ShiftB,
 }
 
+/// `WeirdScaledSampler.RarityValueMapper` (1.21.1): the drive value mapped to a rarity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum WeirdRarity {
+    /// `type_1`: `NoiseRouterData.QuantizedSpaghettiRarity.getSpaghettiRarity3D`, max 2.
+    Type1,
+    /// `type_2`: `getSphaghettiRarity2D`, max 3.
+    Type2,
+}
+
+impl WeirdRarity {
+    /// The mapped rarity (the scale divisor of the noise and the scale of the result).
+    pub(crate) fn rarity(self, value: f64) -> f64 {
+        match self {
+            Self::Type1 => {
+                if value < -0.5 {
+                    0.75
+                } else if value < 0.0 {
+                    1.0
+                } else if value < 0.5 {
+                    1.5
+                } else {
+                    2.0
+                }
+            }
+            Self::Type2 => {
+                if value < -0.75 {
+                    0.5
+                } else if value < -0.5 {
+                    0.75
+                } else if value < 0.5 {
+                    1.0
+                } else if value < 0.75 {
+                    2.0
+                } else {
+                    3.0
+                }
+            }
+        }
+    }
+
+    /// The largest rarity of this mapper (`maxRarity`).
+    pub(crate) fn max_rarity(self) -> f32 {
+        match self {
+            Self::Type1 => 2.0,
+            Self::Type2 => 3.0,
+        }
+    }
+}
+
 /// `UnaryFunction.Type`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum UnaryOp {
@@ -371,6 +420,13 @@ pub(crate) enum Kind {
         y_factor: F64,
         smear_scale_multiplier: F64,
     },
+    /// `WeirdScaledSampler` (1.21.1): `abs(noise.get(x / r, y / r, z / r)) * r`, with `r` the
+    /// rarity mapped from the input function's value.
+    WeirdScaled {
+        input: DensityFunction,
+        noise: NoiseRef,
+        rarity: WeirdRarity,
+    },
     /// `DensityFunctions.HolderHolder`: a reference to a registry entry.
     Reference(Arc<Holder>),
     /// `DensityFunctionCompiler.PreparedCache`: a deduplicated `cache` whose input is already
@@ -538,6 +594,15 @@ impl DensityFunction {
                 shift_y: map(shift_y, &mut changed),
                 shift_z: map(shift_z, &mut changed),
             },
+            Kind::WeirdScaled {
+                input,
+                noise,
+                rarity,
+            } => Kind::WeirdScaled {
+                input: map(input, &mut changed),
+                noise: noise.clone(),
+                rarity: *rarity,
+            },
             Kind::Unary(op, input) => Kind::Unary(*op, map(input, &mut changed)),
             Kind::Round {
                 mode,
@@ -648,6 +713,11 @@ fn range_of(kind: &Kind) -> Interval {
         // `BLEND_OFFSET` and `Beardifier.RANGE`.
         Kind::Simple(SimpleKind::BlendOffset | SimpleKind::Beardifier) => Interval::INFINITE,
         Kind::Noise { noise, .. } => noise.params.range(),
+        Kind::WeirdScaled { noise, rarity, .. } => {
+            let range = noise.params.range();
+            let max = range.max().abs().max(range.min().abs()) * rarity.max_rarity();
+            Interval::of(0.0, max)
+        }
         Kind::EndIslands => Interval::of(-0.84375, 0.5625),
         Kind::External(external) => external.range,
         Kind::DistanceToPoint { .. } => Interval::of(0.0, f32::INFINITY),
@@ -760,6 +830,7 @@ fn axes_of(kind: &Kind) -> u8 {
             axes | shift_x.domain_axes() | shift_y.domain_axes() | shift_z.domain_axes()
         }
         Kind::EndIslands => AXIS_X | AXIS_Z,
+        Kind::WeirdScaled { .. } => ALL_AXES,
         Kind::External(external) => external.axes,
         Kind::DistanceToPoint { .. } => ALL_AXES,
         Kind::Gradient { axis, .. } => axis.bit(),

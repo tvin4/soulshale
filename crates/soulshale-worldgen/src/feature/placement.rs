@@ -113,6 +113,22 @@ pub enum PlacementModifier {
     RandomlySelected(Vec<PlacementModifier>),
     /// `fixed_placement` (`FixedPlacement`): the listed positions inside the origin's chunk.
     FixedPlacement(Vec<BlockPos>),
+    /// `carving_mask` (`CarvingMaskPlacement`): the blocks carved by the air or liquid step.
+    CarvingMask { step: CarvingStep },
+    /// `random_offset` (`RandomOffsetPlacement`).
+    RandomOffset {
+        xz_spread: IntProvider,
+        y_spread: IntProvider,
+    },
+}
+
+/// `GenerationStep.Carving`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CarvingStep {
+    /// `air`.
+    Air,
+    /// `liquid`.
+    Liquid,
 }
 
 /// `CuboidPlacement`: every position of a random box above and beside the origin, optionally
@@ -332,6 +348,21 @@ impl PlacementModifier {
                 }
                 Self::RandomlySelected(placements)
             }
+            "random_offset" => Self::RandomOffset {
+                xz_spread: IntProvider::from_json_in_range(field(json, "xz_spread")?, -16, 16)?,
+                y_spread: IntProvider::from_json_in_range(field(json, "y_spread")?, -16, 16)?,
+            },
+            "carving_mask" => Self::CarvingMask {
+                step: match field(json, "step")?.as_str() {
+                    Some("air") => CarvingStep::Air,
+                    Some("liquid") => CarvingStep::Liquid,
+                    other => {
+                        return Err(Error::new(format!(
+                            "carving_mask: unknown carving step {other:?}"
+                        )));
+                    }
+                },
+            },
             "fixed_placement" => Self::FixedPlacement(
                 field(json, "positions")?
                     .as_array()
@@ -492,6 +523,38 @@ impl PlacementModifier {
                         .iter()
                         .filter(|p| p.x >> 4 == chunk_x && p.z >> 4 == chunk_z),
                 );
+            }
+            Self::RandomOffset {
+                xz_spread,
+                y_spread,
+            } => {
+                let x = origin.x + xz_spread.sample(random);
+                let y = origin.y + y_spread.sample(random);
+                let z = origin.z + xz_spread.sample(random);
+                out.push(BlockPos::new(x, y, z));
+            }
+            Self::CarvingMask { step } => {
+                // 1.21.1 only runs `applyCarvers` for `GenerationStep.Carving.AIR`; vanilla
+                // biomes put all their carvers under `air`, so the liquid mask stays empty.
+                if *step == CarvingStep::Air {
+                    let (chunk_x, chunk_z) = (origin.x >> 4, origin.z >> 4);
+                    if let Some(chunk) = ctx.level.chunk_at_chunk_pos(chunk_x, chunk_z)
+                        && let Some(mask) = chunk.carving_mask()
+                    {
+                        let height = jcast::index(mask.max_y() - mask.min_y() + 1);
+                        for index in mask.set_bits() {
+                            let column = index / height;
+                            let y = jcast::len(index % height) + mask.min_y();
+                            let local_x = column >> 4;
+                            let local_z = column & 15;
+                            out.push(BlockPos::new(
+                                (chunk_x << 4) + jcast::len(local_x),
+                                y,
+                                (chunk_z << 4) + jcast::len(local_z),
+                            ));
+                        }
+                    }
+                }
             }
         }
     }

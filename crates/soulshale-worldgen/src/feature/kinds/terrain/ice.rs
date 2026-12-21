@@ -14,6 +14,7 @@ use soulshale_data::block::{BlockState, ids};
 
 use super::{Climates, is, state_field};
 use crate::Error;
+use crate::blocks::BlockSet;
 use crate::feature::region::{WorldGenRegion, flags};
 use crate::feature::{BlockPredicate, FeatureContext, FeatureParser, FeatureType, field};
 
@@ -512,14 +513,29 @@ pub struct SpikeFeature {
     state: BlockState,
     can_place_on: BlockPredicate,
     can_replace: BlockPredicate,
+    /// 1.21.1 `ice_spike` (no configuration): packed ice on dirt, snow, ice and air.
+    legacy: bool,
+    dirt: BlockSet,
 }
 
 impl FeatureType for SpikeFeature {
     fn parse(json: &Value, parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
+        let dirt = parser.block_tag(soulshale_data::tags::block::DIRT.name());
+        if json.get("state").is_none() && json.get("can_place_on").is_none() {
+            return Ok(Self {
+                state: ids::PACKED_ICE.default_state(),
+                can_place_on: BlockPredicate::True,
+                can_replace: BlockPredicate::True,
+                legacy: true,
+                dirt,
+            });
+        }
         Ok(Self {
             state: state_field(json, "state")?,
             can_place_on: parser.block_predicate(field(json, "can_place_on")?)?,
             can_replace: parser.block_predicate(field(json, "can_replace")?)?,
+            legacy: false,
+            dirt,
         })
     }
 
@@ -530,7 +546,11 @@ impl FeatureType for SpikeFeature {
         while level.is_empty_block(origin) && origin.y > level.min_y() + 2 {
             origin = origin.relative(Direction::Down);
         }
-        if !self.can_place_on.test(level, origin) {
+        let can_place_on = |level: &WorldGenRegion<'_>, origin: BlockPos| match &self.can_place_on {
+            _ if self.legacy => is(level.block(origin), ids::SNOW_BLOCK),
+            predicate => predicate.test(level, origin),
+        };
+        if !can_place_on(level, origin) {
             return false;
         }
         origin = origin.offset(0, random.next_int_bounded(4), 0);
@@ -557,12 +577,12 @@ impl FeatureType for SpikeFeature {
                         continue;
                     }
                     let pos = origin.offset(xo, y_off, zo);
-                    if level.block(pos).is_air() || self.can_replace.test(level, pos) {
+                    if self.can_replace_at(level, pos) {
                         level.set_block_and_update(pos, self.state);
                     }
                     if y_off != 0 && new_width > 1 {
                         let pos = origin.offset(xo, -y_off, zo);
-                        if level.block(pos).is_air() || self.can_replace.test(level, pos) {
+                        if self.can_replace_at(level, pos) {
                             level.set_block_and_update(pos, self.state);
                         }
                     }
@@ -581,7 +601,7 @@ impl FeatureType for SpikeFeature {
                 while cursor.y > 50 {
                     let state = level.block(cursor);
                     if !state.is_air()
-                        && !self.can_replace.test(level, cursor)
+                        && !self.can_replace_at(level, cursor)
                         && state != self.state
                     {
                         break;
@@ -597,6 +617,22 @@ impl FeatureType for SpikeFeature {
             }
         }
         true
+    }
+}
+
+impl SpikeFeature {
+    /// `state.isAir() || canReplace(state)`, with the 1.21.1 `ice_spike` block checks.
+    fn can_replace_at(&self, level: &WorldGenRegion<'_>, pos: BlockPos) -> bool {
+        let state = level.block(pos);
+        state.is_air()
+            || if self.legacy {
+                self.dirt.contains(state)
+                    || is(state, ids::SNOW_BLOCK)
+                    || is(state, ids::ICE)
+                    || is(state, ids::PACKED_ICE)
+            } else {
+                self.can_replace.test(level, pos)
+            }
     }
 }
 

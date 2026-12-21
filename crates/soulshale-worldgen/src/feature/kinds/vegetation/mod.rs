@@ -22,12 +22,14 @@ pub use simple_block::SimpleBlockFeature;
 
 use self::multiface::can_attach_at;
 use self::util::parse_direction;
+use crate::feature::kinds::terrain::is;
+use crate::feature::region::WorldGenRegion;
 use crate::Error;
 use crate::blocks::BlockSet;
 use crate::carver::providers::IntProvider;
 use crate::feature::{
     BlockPredicate, BlockStateProvider, FeatureContext, FeatureParser, FeatureType,
-    PlacedFeatureId, field, float_field, float_or, int_field,
+    PlacedFeatureId, field, float_field, float_or, int_field, int_or,
 };
 use soulshale_block::{SupportType, can_survive, is_face_sturdy};
 
@@ -491,5 +493,329 @@ mod tests {
         let mut heights = [2, 3, 1];
         truncate(&mut heights, 6, 2, true);
         assert_eq!(heights, [0, 1, 1]);
+    }
+}
+
+/// `Mth.nextInt(random, min, max)`: an inclusive range (min when `min >= max`).
+fn next_int_inclusive<R: RandomSource>(random: &mut R, min: i32, max: i32) -> i32 {
+    if min >= max {
+        min
+    } else {
+        random.next_int_bounded(max - min + 1) + min
+    }
+}
+
+/// `random_patch` / `flower` / `no_bonemeal_flower` (1.21.1): tries a placed feature at
+/// random offsets around the origin.
+#[derive(Debug)]
+pub struct RandomPatchFeature {
+    feature: PlacedFeatureId,
+    tries: i32,
+    xz_spread: i32,
+    y_spread: i32,
+}
+
+impl FeatureType for RandomPatchFeature {
+    fn parse(json: &Value, parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
+        let feature = parser.placed(field(json, "feature")?)?;
+        let tries = int_or(json, "tries", 128);
+        let xz_spread = int_or(json, "xz_spread", 7);
+        let y_spread = int_or(json, "y_spread", 3);
+        if tries <= 0 || xz_spread < 0 || y_spread < 0 {
+            return Err(Error::new("random_patch: invalid spread"));
+        }
+        Ok(Self {
+            feature,
+            tries,
+            xz_spread,
+            y_spread,
+        })
+    }
+
+    fn place(&self, ctx: &mut FeatureContext<'_, '_>, origin: BlockPos) -> bool {
+        let mut placed = 0;
+        let xz = self.xz_spread + 1;
+        let y = self.y_spread + 1;
+        for _ in 0..self.tries {
+            let dx = ctx.random.next_int_bounded(xz) - ctx.random.next_int_bounded(xz);
+            let dy = ctx.random.next_int_bounded(y) - ctx.random.next_int_bounded(y);
+            let dz = ctx.random.next_int_bounded(xz) - ctx.random.next_int_bounded(xz);
+            if ctx.place_placed(self.feature, origin.offset(dx, dy, dz)) {
+                placed += 1;
+            }
+        }
+        placed > 0
+    }
+}
+
+/// `nether_forest_vegetation` (1.21.1): spreads a block state on nylium.
+#[derive(Debug)]
+pub struct NetherForestVegetationFeature {
+    state_provider: BlockStateProvider,
+    spread_width: i32,
+    spread_height: i32,
+    nylium: BlockSet,
+}
+
+impl FeatureType for NetherForestVegetationFeature {
+    fn parse(json: &Value, parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            state_provider: parser.state_provider(field(json, "state_provider")?)?,
+            spread_width: int_field(json, "spread_width")?,
+            spread_height: int_field(json, "spread_height")?,
+            nylium: parser.block_tag(soulshale_data::tags::block::NYLIUM.name()),
+        })
+    }
+
+    fn place(&self, ctx: &mut FeatureContext<'_, '_>, origin: BlockPos) -> bool {
+        let level = &mut *ctx.level;
+        let random = &mut *ctx.random;
+        let below = level.block(origin.relative(Direction::Down));
+        if !self.nylium.contains(below) {
+            return false;
+        }
+        let y = origin.y;
+        if y < level.min_y() + 1 || y + 1 >= level.min_y() + level.height() {
+            return false;
+        }
+        let mut placed = 0;
+        let width = self.spread_width;
+        for _ in 0..width * width {
+            let dx = random.next_int_bounded(width) - random.next_int_bounded(width);
+            let dy = random.next_int_bounded(self.spread_height)
+                - random.next_int_bounded(self.spread_height);
+            let dz = random.next_int_bounded(width) - random.next_int_bounded(width);
+            let pos = origin.offset(dx, dy, dz);
+            let state = self.state_provider.get_state(level, random, pos);
+            if level.is_empty_block(pos)
+                && pos.y > level.min_y()
+                && can_survive(level, state, pos)
+            {
+                level.set_block(pos, state, 2);
+                placed += 1;
+            }
+        }
+        placed > 0
+    }
+}
+
+/// `twisting_vines` (1.21.1): twisting vines growing up from warped nylium/netherrack.
+#[derive(Debug)]
+pub struct TwistingVinesFeature {
+    spread_width: i32,
+    spread_height: i32,
+    max_height: i32,
+}
+
+impl TwistingVinesFeature {
+    /// `isInvalidPlacementLocation`.
+    fn invalid_location(level: &WorldGenRegion<'_>, pos: BlockPos) -> bool {
+        if !level.is_empty_block(pos) {
+            return true;
+        }
+        let below = level.block(pos.relative(Direction::Down));
+        !(is(below, ids::NETHERRACK)
+            || is(below, ids::WARPED_NYLIUM)
+            || is(below, ids::WARPED_WART_BLOCK))
+    }
+
+    /// `findFirstAirBlockAboveGround`.
+    fn find_first_air_above_ground(level: &WorldGenRegion<'_>, mut pos: BlockPos) -> Option<BlockPos> {
+        loop {
+            pos = pos.relative(Direction::Down);
+            if level.is_outside_build_height(pos.y) {
+                return None;
+            }
+            if !level.block(pos).is_air() {
+                return Some(pos.relative(Direction::Up));
+            }
+        }
+    }
+}
+
+impl FeatureType for TwistingVinesFeature {
+    fn parse(json: &Value, _parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            spread_width: int_field(json, "spread_width")?,
+            spread_height: int_field(json, "spread_height")?,
+            max_height: int_field(json, "max_height")?,
+        })
+    }
+
+    fn place(&self, ctx: &mut FeatureContext<'_, '_>, origin: BlockPos) -> bool {
+        let level = &mut *ctx.level;
+        let random = &mut *ctx.random;
+        if Self::invalid_location(level, origin) {
+            return false;
+        }
+        let width = self.spread_width;
+        for _ in 0..width * width {
+            let pos = origin.offset(
+                next_int_inclusive(random, -width, width),
+                next_int_inclusive(random, -self.spread_height, self.spread_height),
+                next_int_inclusive(random, -width, width),
+            );
+            let Some(pos) = Self::find_first_air_above_ground(level, pos) else {
+                continue;
+            };
+            if Self::invalid_location(level, pos) {
+                continue;
+            }
+            let mut height = next_int_inclusive(random, 1, self.max_height);
+            if random.next_int_bounded(6) == 0 {
+                height *= 2;
+            }
+            if random.next_int_bounded(5) == 0 {
+                height = 1;
+            }
+            Self::place_column(level, random, pos, height, 17, 25);
+        }
+        true
+    }
+}
+
+impl TwistingVinesFeature {
+    /// `TwistingVinesFeature.placeWeepingVinesColumn` (twisting variant).
+    fn place_column<R: RandomSource>(
+        level: &mut WorldGenRegion<'_>,
+        random: &mut R,
+        mut pos: BlockPos,
+        height: i32,
+        min_age: i32,
+        max_age: i32,
+    ) {
+        let head = ids::TWISTING_VINES.default_state();
+        let plant = ids::TWISTING_VINES_PLANT.default_state();
+        for i in 1..=height {
+            if level.is_empty_block(pos) {
+                if i == height || !level.is_empty_block(pos.relative(Direction::Up)) {
+                    let age = next_int_inclusive(random, min_age, max_age);
+                    let state = head
+                        .with_by_name("age", &age.to_string())
+                        .unwrap_or(head);
+                    level.set_block(pos, state, 2);
+                    return;
+                }
+                level.set_block(pos, plant, 2);
+            }
+            pos = pos.relative(Direction::Up);
+        }
+    }
+}
+
+/// `weeping_vines` (1.21.1): nether wart blocks and weeping vines hanging from a ceiling.
+#[derive(Debug)]
+pub struct WeepingVinesFeature;
+
+impl FeatureType for WeepingVinesFeature {
+    fn parse(_json: &Value, _parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
+        Ok(Self)
+    }
+
+    fn place(&self, ctx: &mut FeatureContext<'_, '_>, origin: BlockPos) -> bool {
+        let level = &mut *ctx.level;
+        let random = &mut *ctx.random;
+        if !level.is_empty_block(origin) {
+            return false;
+        }
+        let above = level.block(origin.relative(Direction::Up));
+        if !(is(above, ids::NETHERRACK) || is(above, ids::NETHER_WART_BLOCK)) {
+            return false;
+        }
+        Self::place_roof_nether_wart(level, random, origin);
+        Self::place_roof_weeping_vines(level, random, origin);
+        true
+    }
+}
+
+impl WeepingVinesFeature {
+    /// `placeRoofNetherWart`.
+    fn place_roof_nether_wart<R: RandomSource>(
+        level: &mut WorldGenRegion<'_>,
+        random: &mut R,
+        origin: BlockPos,
+    ) {
+        let wart = ids::NETHER_WART_BLOCK.default_state();
+        level.set_block(origin, wart, 2);
+        for _ in 0..200 {
+            let pos = origin.offset(
+                random.next_int_bounded(6) - random.next_int_bounded(6),
+                random.next_int_bounded(2) - random.next_int_bounded(5),
+                random.next_int_bounded(6) - random.next_int_bounded(6),
+            );
+            if !level.is_empty_block(pos) {
+                continue;
+            }
+            let mut neighbours = 0;
+            for direction in Direction::ALL {
+                let state = level.block(pos.relative(direction));
+                if is(state, ids::NETHERRACK) || is(state, ids::NETHER_WART_BLOCK) {
+                    neighbours += 1;
+                }
+                if neighbours > 1 {
+                    break;
+                }
+            }
+            if neighbours == 1 {
+                level.set_block(pos, wart, 2);
+            }
+        }
+    }
+
+    /// `placeRoofWeepingVines`.
+    fn place_roof_weeping_vines<R: RandomSource>(
+        level: &mut WorldGenRegion<'_>,
+        random: &mut R,
+        origin: BlockPos,
+    ) {
+        for _ in 0..100 {
+            let pos = origin.offset(
+                random.next_int_bounded(8) - random.next_int_bounded(8),
+                random.next_int_bounded(2) - random.next_int_bounded(7),
+                random.next_int_bounded(8) - random.next_int_bounded(8),
+            );
+            if !level.is_empty_block(pos) {
+                continue;
+            }
+            let above = level.block(pos.relative(Direction::Up));
+            if !(is(above, ids::NETHERRACK) || is(above, ids::NETHER_WART_BLOCK)) {
+                continue;
+            }
+            let mut height = next_int_inclusive(random, 1, 8);
+            if random.next_int_bounded(6) == 0 {
+                height *= 2;
+            }
+            if random.next_int_bounded(5) == 0 {
+                height = 1;
+            }
+            Self::place_column(level, random, pos, height, 17, 25);
+        }
+    }
+
+    /// `WeepingVinesFeature.placeWeepingVinesColumn`.
+    fn place_column<R: RandomSource>(
+        level: &mut WorldGenRegion<'_>,
+        random: &mut R,
+        mut pos: BlockPos,
+        height: i32,
+        min_age: i32,
+        max_age: i32,
+    ) {
+        let head = ids::WEEPING_VINES.default_state();
+        let plant = ids::WEEPING_VINES_PLANT.default_state();
+        for i in 0..=height {
+            if level.is_empty_block(pos) {
+                if i == height || !level.is_empty_block(pos.relative(Direction::Down)) {
+                    let age = next_int_inclusive(random, min_age, max_age);
+                    let state = head
+                        .with_by_name("age", &age.to_string())
+                        .unwrap_or(head);
+                    level.set_block(pos, state, 2);
+                    return;
+                }
+                level.set_block(pos, plant, 2);
+            }
+            pos = pos.relative(Direction::Down);
+        }
     }
 }

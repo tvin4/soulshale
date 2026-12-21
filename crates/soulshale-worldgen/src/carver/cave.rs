@@ -1,4 +1,4 @@
-//! `CaveWorldCarver`: branching tunnels with occasional rooms.
+//! `CaveWorldCarver`: branching tunnels with occasional rooms (1.21.1).
 
 use serde_json::Value;
 use soulshale_base::ChunkPos;
@@ -6,56 +6,73 @@ use soulshale_base::jcast;
 use soulshale_base::math::{cos, sin};
 use soulshale_base::random::{LegacyRandom, RandomSource};
 
-use super::providers::{FloatProvider, HeightProvider, IntProvider, WorldGenerationContext};
+use super::providers::{FloatProvider, HeightProvider, WorldGenerationContext};
 use super::{Cuts, RANGE, Skip, block_x, block_z, probability};
 use crate::Error;
 
-/// `CaveWorldCarver` with its configuration (`cave` carver type).
+/// `CaveWorldCarver` with its configuration (`cave` carver type) of 1.21.1:
+/// `CaveCarverConfiguration` has `probability`, `y`, `yScale`, `lavaLevel`, `replaceable`,
+/// `debugSettings`, `horizontalRadiusMultiplier`, `verticalRadiusMultiplier` and `floorLevel`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CaveCarver {
+    /// 1.21.1 `minecraft:nether_cave` (`NetherWorldCarver`): cave bound 10, doubled thickness,
+    /// tunnel Y scale 5.0 and no thickness bias.
+    pub nether: bool,
     pub probability: f32,
     pub y: HeightProvider,
-    pub count: IntProvider,
-    pub thickness: FloatProvider,
-    pub weird_thickness_bias: bool,
-    pub room_vertical_radius_multiplier: FloatProvider,
+    pub y_scale: FloatProvider,
     pub horizontal_radius_multiplier: FloatProvider,
     pub vertical_radius_multiplier: FloatProvider,
-    pub start_vertical_radius_multiplier: FloatProvider,
     pub floor_level: FloatProvider,
 }
 
 impl CaveCarver {
-    /// Parses `CaveWorldCarver.MAP_CODEC`.
+    /// Parses `CaveWorldCarver.CODEC`.
     pub fn from_json(json: &Value) -> Result<Self, Error> {
+        Self::from_json_kind(json, false)
+    }
+
+    /// Parses `NetherWorldCarver` (`minecraft:nether_cave`), which shares
+    /// `CaveCarverConfiguration` with `cave`.
+    pub fn from_json_nether(json: &Value) -> Result<Self, Error> {
+        Self::from_json_kind(json, true)
+    }
+
+    fn from_json_kind(json: &Value, nether: bool) -> Result<Self, Error> {
         let get = |name: &str| {
             json.get(name)
                 .ok_or_else(|| Error::new(format!("cave carver: missing field {name}")))
         };
-        let float = |name: &str| FloatProvider::from_json(get(name)?);
+        let y_scale = json
+            .get("yScale")
+            .or_else(|| json.get("y_scale"))
+            .ok_or_else(|| Error::new("cave carver: missing field yScale"))?;
         Ok(Self {
+            nether,
             probability: probability(json)?,
             y: HeightProvider::from_json(get("y")?)?,
-            count: IntProvider::from_json_in_range(get("count")?, 0, i32::MAX)?,
-            thickness: FloatProvider::from_json_in_range(get("thickness")?, 0.0, f32::INFINITY)?,
-            weird_thickness_bias: match json.get("weird_thickness_bias") {
-                None => false,
-                Some(v) => v
-                    .as_bool()
-                    .ok_or_else(|| Error::new("cave carver: weird_thickness_bias"))?,
-            },
-            room_vertical_radius_multiplier: float("room_vertical_radius_multiplier")?,
-            horizontal_radius_multiplier: float("horizontal_radius_multiplier")?,
-            vertical_radius_multiplier: float("vertical_radius_multiplier")?,
-            start_vertical_radius_multiplier: match json.get("start_vertical_radius_multiplier") {
-                None => FloatProvider::Constant(1.0),
-                Some(v) => FloatProvider::from_json(v)?,
-            },
+            y_scale: FloatProvider::from_json(y_scale)?,
+            horizontal_radius_multiplier: FloatProvider::from_json(get(
+                "horizontal_radius_multiplier",
+            )?)?,
+            vertical_radius_multiplier: FloatProvider::from_json(get(
+                "vertical_radius_multiplier",
+            )?)?,
             floor_level: FloatProvider::from_json_in_range(get("floor_level")?, -1.0, 1.0)?,
         })
     }
 
-    /// `carve(context, random, chunkPos, sourceChunkPos, output)`: the ellipsoids go to `cuts`.
+    /// `CaveWorldCarver.getCaveBound()`; `NetherWorldCarver` returns 10.
+    fn cave_bound(&self) -> i32 {
+        if self.nether { 10 } else { 15 }
+    }
+
+    /// `CaveWorldCarver.getYScale()`; `NetherWorldCarver` returns 5.0.
+    pub fn tunnel_y_scale(&self) -> f64 {
+        if self.nether { 5.0 } else { 1.0 }
+    }
+
+    /// `CaveWorldCarver.carve(...)`: the ellipsoids go to `cuts`.
     pub(super) fn carve<R: RandomSource>(
         &self,
         context: &WorldGenerationContext,
@@ -64,7 +81,10 @@ impl CaveCarver {
         cuts: &mut impl Cuts,
     ) {
         let max_distance = (RANGE * 2 - 1) << 4;
-        let cave_count = self.count.sample(random);
+        // `random.nextInt(random.nextInt(random.nextInt(getCaveBound()) + 1) + 1)`.
+        let bound = random.next_int_bounded(self.cave_bound()) + 1;
+        let bound = random.next_int_bounded(bound) + 1;
+        let cave_count = random.next_int_bounded(bound);
         for _ in 0..cave_count {
             let x = f64::from(block_x(source, random.next_int_bounded(16)));
             let y = f64::from(self.y.sample(random, context));
@@ -73,8 +93,6 @@ impl CaveCarver {
                 f64::from(self.horizontal_radius_multiplier.sample(random));
             let vertical_radius_multiplier =
                 f64::from(self.vertical_radius_multiplier.sample(random));
-            let start_vertical_radius_multiplier =
-                f64::from(self.start_vertical_radius_multiplier.sample(random));
             let floor_level = f64::from(self.floor_level.sample(random));
             let tunnel = Tunnel {
                 horizontal_radius_multiplier,
@@ -83,7 +101,7 @@ impl CaveCarver {
             };
             let mut tunnels = 1;
             if random.next_int_bounded(4) == 0 {
-                let y_scale = f64::from(self.room_vertical_radius_multiplier.sample(random));
+                let y_scale = f64::from(self.y_scale.sample(random));
                 let thickness = 1.0 + random.next_float() * 6.0;
                 tunnel.create_room(x, y, z, thickness, y_scale, cuts);
                 tunnels += random.next_int_bounded(4);
@@ -103,20 +121,24 @@ impl CaveCarver {
                     vertical_rotation,
                     0,
                     distance,
-                    start_vertical_radius_multiplier,
+                    self.tunnel_y_scale(),
                     cuts,
                 );
             }
         }
     }
 
-    /// `getThickness(random)`.
+    /// `CaveWorldCarver.getThickness(random)`; `NetherWorldCarver` doubles it without the
+    /// one-in-ten bias.
     fn thickness<R: RandomSource>(&self, random: &mut R) -> f32 {
-        let mut thickness = self.thickness.sample(random);
-        if self.weird_thickness_bias && random.next_int_bounded(10) == 0 {
-            thickness *= random.next_float() * random.next_float() * 3.0 + 1.0;
+        let thickness = 2.0 * random.next_float() + random.next_float();
+        if self.nether {
+            thickness * 2.0
+        } else if random.next_int_bounded(10) == 0 {
+            thickness * (random.next_float() * random.next_float() * 3.0 + 1.0)
+        } else {
+            thickness
         }
-        thickness
     }
 }
 
@@ -135,7 +157,7 @@ impl Tunnel {
         }
     }
 
-    /// `createRoom(…)`.
+    /// `CaveWorldCarver.createRoom(...)`.
     fn create_room(
         &self,
         x: f64,
@@ -158,7 +180,7 @@ impl Tunnel {
         );
     }
 
-    /// `createTunnel(…)`.
+    /// `CaveWorldCarver.createTunnel(...)`.
     #[allow(clippy::too_many_arguments, reason = "Vanilla's method parameters")]
     fn create_tunnel(
         &self,
@@ -175,8 +197,7 @@ impl Tunnel {
         cuts: &mut impl Cuts,
     ) {
         let start = cuts.mark();
-        // `RandomSource.createThreadLocalInstance(seed)`: a `SingleThreadedRandomSource`, the
-        // same LCG as the legacy source.
+        // `RandomSource.create(seed)`: a `LegacyRandomSource`, the same LCG as the legacy source.
         let mut random = LegacyRandom::new(tunnel_seed);
         let split_point = random.next_int_bounded(dist / 2) + dist / 4;
         let steep = random.next_int_bounded(6) == 0;

@@ -4,12 +4,13 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use soulshale_chunk::slots::{DensitySource, PluginDensity};
+use soulshale_base::jcast;
 use soulshale_data::block::BlockState;
 use soulshale_data::names;
 use soulshale_datapack::LoadedPacks;
 
 use crate::Error;
-use crate::biome::climate::{Parameter, parameter_bounds};
+use crate::biome::climate::{Parameter, parameter_bounds, quantize_coord};
 use crate::blocks::parse_block_state;
 use crate::density::{DensityFunction, DensityParser, External, ExternalDensity};
 use crate::volume::DensityVolume;
@@ -43,6 +44,8 @@ pub struct AquiferConfig {
 pub struct SpawnTargetPoint {
     /// `parameters`: each function with the interval its value should lie in.
     pub parameters: Vec<(DensityFunction, Parameter)>,
+    /// `Climate.ParameterPoint.offset`: a quantized tie-breaker added to the fitness.
+    pub offset: i64,
 }
 
 /// `NoiseGeneratorSettings` (debug functions are not needed for generation).
@@ -129,50 +132,6 @@ impl NoiseGeneratorSettings {
     /// Parses inline noise settings.
     pub fn from_json(json: &Value, parser: &mut DensityParser<'_>) -> Result<Self, Error> {
         let noise = field(json, "noise")?;
-        let router = field(json, "noise_router")?;
-        let mut df = |json: &Value, name: &str| parser.parse(field(json, name)?);
-        let router = NoiseRouter {
-            temperature: df(router, "temperature")?,
-            vegetation: df(router, "vegetation")?,
-            continents: df(router, "continents")?,
-            erosion: df(router, "erosion")?,
-            depth: df(router, "depth")?,
-            ridges: df(router, "ridges")?,
-            chunk_surface_level: df(router, "chunk_surface_level")?,
-            final_density: df(router, "final_density")?,
-        };
-        let aquifers = match json.get("aquifers") {
-            None => None,
-            Some(a) => Some(AquiferConfig {
-                barrier: df(a, "barrier")?,
-                fluid_level_floodedness: df(a, "fluid_level_floodedness")?,
-                fluid_level_spread: df(a, "fluid_level_spread")?,
-                lava: df(a, "lava")?,
-                exclusion: df(a, "exclusion")?,
-                surface_level: df(a, "surface_level")?,
-            }),
-        };
-        let spawn_target = list(json, "spawn_target")?
-            .iter()
-            .map(|point| {
-                let entries = point
-                    .as_object()
-                    .ok_or_else(|| Error::new("noise settings: spawn target is not a map"))?;
-                let parameters = entries
-                    .iter()
-                    .map(|(function, bounds)| {
-                        let (min, max) = parameter_bounds(bounds).ok_or_else(|| {
-                            Error::new(format!("noise settings: invalid spawn target {bounds}"))
-                        })?;
-                        Ok((
-                            parser.parse(&Value::String(function.clone()))?,
-                            Parameter::span(min, max)?,
-                        ))
-                    })
-                    .collect::<Result<_, Error>>()?;
-                Ok(SpawnTargetPoint { parameters })
-            })
-            .collect::<Result<_, Error>>()?;
         let min_y = int(noise, "min_y")?;
         let height = int(noise, "height")?;
         if height % 16 != 0 || min_y % 16 != 0 || height < 0 {
@@ -180,6 +139,166 @@ impl NoiseGeneratorSettings {
                 "noise settings: min_y and height must be multiples of 16",
             ));
         }
+        // 1.21.1 sizes (`size_horizontal`, `size_vertical`; 26.x fixed them at 1 and 2). The
+        // `interpolated` cell is `QuartPos.toBlock(size) = 4 * size`.
+        let int_or = |value: &Value, name: &str, default: i32| {
+            value
+                .get(name)
+                .and_then(Value::as_i64)
+                .and_then(|v| i32::try_from(v).ok())
+                .unwrap_or(default)
+        };
+        let cell_xz = 4 * int_or(noise, "size_horizontal", 1).max(1);
+        let cell_y = 4 * int_or(noise, "size_vertical", 2).max(1);
+        parser.set_cell_size(cell_xz, cell_y);
+
+        let router_json = field(json, "noise_router")?;
+        // 1.21.1 keeps the aquifer reconstruction and vein functions in the router and the
+        // surface rule in `surface_rule`; 26.x moved them into `aquifers`/`material_rule`.
+        let legacy = router_json.get("chunk_surface_level").is_none();
+        let (router, aquifers, material_rule) = if legacy {
+            let temperature = parser.parse(field(router_json, "temperature")?)?;
+            let vegetation = parser.parse(field(router_json, "vegetation")?)?;
+            let continents = parser.parse(field(router_json, "continents")?)?;
+            let erosion = parser.parse(field(router_json, "erosion")?)?;
+            let depth = parser.parse(field(router_json, "depth")?)?;
+            let ridges = parser.parse(field(router_json, "ridges")?)?;
+            let final_density = parser.parse(field(router_json, "final_density")?)?;
+            // 1.21.1 `NoiseChunk.preliminarySurfaceLevel`: scan from `minY + height` down by
+            // the cell height for `initial_density_without_jaggedness > 0.390625`.
+            let top_density = serde_json::json!({
+                "type": "minecraft:sub",
+                "argument1": field(router_json, "initial_density_without_jaggedness")?.clone(),
+                "argument2": 0.390625,
+            });
+            let preliminary = parser.parse(&serde_json::json!({
+                "type": "minecraft:find_top_surface",
+                "cell_height": cell_y,
+                "density": top_density,
+                "upper_bound": min_y + height,
+                "lower_bound": min_y,
+            }))?;
+            let router = NoiseRouter {
+                temperature,
+                vegetation,
+                continents,
+                erosion,
+                depth,
+                ridges,
+                chunk_surface_level: preliminary.clone(),
+                final_density,
+            };
+            let aquifers = if json
+                .get("aquifers_enabled")
+                .and_then(Value::as_bool)
+                .unwrap_or(true)
+            {
+                // `Aquifer.NoiseBasedAquifer` (1.21.1): the exclusion of the fluid surface is
+                // `min(-0.225 - erosion, max(depth - 0.9, 0))`, the surface level the
+                // preliminary surface height.
+                let exclusion_json = serde_json::json!({
+                    "type": "minecraft:min",
+                    "argument1": {
+                        "type": "minecraft:sub",
+                        "argument1": -0.225,
+                        "argument2": field(router_json, "erosion")?.clone(),
+                    },
+                    "argument2": {
+                        "type": "minecraft:max",
+                        "argument1": {
+                            "type": "minecraft:sub",
+                            "argument1": field(router_json, "depth")?.clone(),
+                            "argument2": 0.9,
+                        },
+                        "argument2": 0.0,
+                    },
+                });
+                Some(AquiferConfig {
+                    barrier: parser.parse(field(router_json, "barrier")?)?,
+                    fluid_level_floodedness: parser.parse(field(router_json, "fluid_level_floodedness")?)?,
+                    fluid_level_spread: parser.parse(field(router_json, "fluid_level_spread")?)?,
+                    lava: parser.parse(field(router_json, "lava")?)?,
+                    exclusion: parser.parse(&exclusion_json)?,
+                    surface_level: preliminary,
+                })
+            } else {
+                None
+            };
+            (router, aquifers, field(json, "surface_rule")?.clone())
+        } else {
+            let df = |parser: &mut DensityParser<'_>, name: &str| parser.parse(field(router_json, name)?);
+            let router = NoiseRouter {
+                temperature: df(parser, "temperature")?,
+                vegetation: df(parser, "vegetation")?,
+                continents: df(parser, "continents")?,
+                erosion: df(parser, "erosion")?,
+                depth: df(parser, "depth")?,
+                ridges: df(parser, "ridges")?,
+                chunk_surface_level: df(parser, "chunk_surface_level")?,
+                final_density: df(parser, "final_density")?,
+            };
+            let aquifers = match json.get("aquifers") {
+                None => None,
+                Some(a) => Some(AquiferConfig {
+                    barrier: parser.parse(field(a, "barrier")?)?,
+                    fluid_level_floodedness: parser.parse(field(a, "fluid_level_floodedness")?)?,
+                    fluid_level_spread: parser.parse(field(a, "fluid_level_spread")?)?,
+                    lava: parser.parse(field(a, "lava")?)?,
+                    exclusion: parser.parse(field(a, "exclusion")?)?,
+                    surface_level: parser.parse(field(a, "surface_level")?)?,
+                }),
+            };
+            (router, aquifers, field(json, "material_rule")?.clone())
+        };
+        let spawn_target = list(json, "spawn_target")?
+            .iter()
+            .map(|point| {
+                let entries = point
+                    .as_object()
+                    .ok_or_else(|| Error::new("noise settings: spawn target is not a map"))?;
+                let mut parameters = Vec::new();
+                let mut offset = 0_i64;
+                for (function, bounds) in entries {
+                    if legacy {
+                        // 1.21.1 `Climate.ParameterPoint`: the six climate parameters mapped to
+                        // the router's functions and a quantized `offset` fitness bias.
+                        let existing = match function.as_str() {
+                            "temperature" => router.temperature.clone(),
+                            "humidity" => router.vegetation.clone(),
+                            "continentalness" => router.continents.clone(),
+                            "erosion" => router.erosion.clone(),
+                            "depth" => router.depth.clone(),
+                            "weirdness" => router.ridges.clone(),
+                            "offset" => {
+                                let value = bounds.as_f64().ok_or_else(|| {
+                                    Error::new("noise settings: spawn target offset is not a number")
+                                })?;
+                                offset = quantize_coord(jcast::d2f(value));
+                                continue;
+                            }
+                            other => {
+                                return Err(Error::new(format!(
+                                    "noise settings: unknown spawn target parameter {other}"
+                                )));
+                            }
+                        };
+                        let (min, max) = parameter_bounds(bounds).ok_or_else(|| {
+                            Error::new(format!("noise settings: invalid spawn target {bounds}"))
+                        })?;
+                        parameters.push((existing, Parameter::span(min, max)?));
+                    } else {
+                        let (min, max) = parameter_bounds(bounds).ok_or_else(|| {
+                            Error::new(format!("noise settings: invalid spawn target {bounds}"))
+                        })?;
+                        parameters.push((
+                            parser.parse(&Value::String(function.clone()))?,
+                            Parameter::span(min, max)?,
+                        ));
+                    }
+                }
+                Ok(SpawnTargetPoint { parameters, offset })
+            })
+            .collect::<Result<_, Error>>()?;
         Ok(Self {
             min_y,
             height,
@@ -189,7 +308,7 @@ impl NoiseGeneratorSettings {
                 .transpose()?,
             default_fluid: parse_block_state(field(json, "default_fluid")?)?,
             router,
-            material_rule: field(json, "material_rule")?.clone(),
+            material_rule,
             sea_level: int(json, "sea_level")?,
             aquifers,
             legacy_random_source: boolean(json, "legacy_random_source")?,

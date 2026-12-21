@@ -285,16 +285,17 @@ mod tests {
         let generator = TerrainGenerator::new(packs, spec, 12345).expect("generator");
         let mut configs = Vec::new();
         for entry in packs
-            .registry("minecraft:worldgen/feature")
-            .expect("features")
+            .registry(soulshale_data::names::registry::WORLDGEN_CONFIGURED_FEATURE)
+            .expect("configured features")
             .entries()
         {
             let json: Value = serde_json::from_str(entry.json.get()).expect("json");
             collect(&json, &mut configs);
         }
+        // 1.21.1 has the two fossil configured features and no `template` ones.
         assert!(
-            configs.len() >= 5,
-            "only {} template features",
+            configs.len() >= 2,
+            "only {} template/fossil features",
             configs.len()
         );
 

@@ -346,12 +346,13 @@ impl TerrainGenerator {
         let spawn_target = settings
             .spawn_target
             .iter()
-            .map(|point| {
-                point
+            .map(|point| SpawnTarget {
+                parameters: point
                     .parameters
                     .iter()
                     .map(|(function, parameter)| (compiler.compile(function), *parameter))
-                    .collect()
+                    .collect(),
+                offset: point.offset,
             })
             .collect();
         let aquifer = settings
@@ -1252,6 +1253,10 @@ impl TerrainGenerator {
                 &possible,
                 &mut terrain,
             );
+            drop(terrain);
+            if let Some(mask) = mask {
+                chunk.set_carving_mask(mask);
+            }
         } else {
             for (x, y, z) in noise_marks {
                 chunk.mark_post_processing(x, y, z);

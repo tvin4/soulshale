@@ -278,6 +278,7 @@ impl Evaluator<'_> {
             // Nothing is bound (`not_positive_from` gives up with a bound beardifier).
             Op::ContextBound { .. } if self.beardifier_bound => Bounds::unknown(len),
             Op::ContextBound { fallback, .. } => Bounds::constant(len, fallback),
+        Op::WeirdScaled { .. } => Bounds::unknown(len),
             Op::Gradient {
                 axis,
                 tiling,

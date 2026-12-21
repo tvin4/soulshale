@@ -24,7 +24,7 @@ use soulshale_base::jcast;
 use soulshale_base::random::{DecorationRandom, RandomSource, XoroshiroRandom};
 use soulshale_chunk::BiomeId;
 use soulshale_chunk::slots::{FeatureFactors, FeatureRule};
-use soulshale_data::block::BlockState;
+use soulshale_data::block::{BlockId, BlockState};
 use soulshale_data::names;
 use soulshale_datapack::LoadedPacks;
 
@@ -94,6 +94,8 @@ macro_rules! features {
 
 features! {
     "bamboo" => Bamboo(kinds::vegetation::BambooFeature),
+    "basalt_columns" => BasaltColumns(kinds::terrain::BasaltColumnsFeature),
+    "basalt_pillar" => BasaltPillar(kinds::terrain::BasaltPillarFeature),
     "block_blob" => BlockBlob(kinds::terrain::BlockBlobFeature),
     "block_column" => BlockColumn(kinds::vegetation::BlockColumnFeature),
     "block_pile" => BlockPile(kinds::vegetation::BlockPileFeature),
@@ -101,10 +103,13 @@ features! {
     "bonus_chest" => BonusChest(kinds::end::BonusChestFeature),
     "chorus_plant" => ChorusPlant(kinds::end::ChorusPlantFeature),
     "coral_claw" => CoralClaw(kinds::tree::coral::CoralClawFeature),
+    "coral_mushroom" => CoralMushroom(kinds::tree::coral::CoralMushroomFeature),
     "coral_tree" => CoralTree(kinds::tree::coral::CoralTreeFeature),
     "crevasse" => Crevasse(kinds::terrain::CrevasseFeature),
     "delta_feature" => Delta(kinds::end::DeltaFeature),
+    "desert_well" => DesertWell(kinds::terrain::DesertWellFeature),
     "disk" => Disk(kinds::terrain::DiskFeature),
+    "dripstone_cluster" => DripstoneCluster(kinds::terrain::SpeleothemClusterFeature),
     "end_gateway" => EndGateway(kinds::end::EndGatewayFeature),
     "end_island" => EndIsland(kinds::end::EndIslandFeature),
     "end_platform" => EndPlatform(kinds::end::EndPlatformFeature),
@@ -112,28 +117,40 @@ features! {
     "end_spike" => EndSpike(kinds::end::EndSpikeFeature),
     "fallen_tree" => FallenTree(kinds::tree::fallen::FallenTreeFeature),
     "fill_layer" => FillLayer(kinds::terrain::FillLayerFeature),
+    "flower" => Flower(kinds::vegetation::RandomPatchFeature),
+    "forest_rock" => ForestRock(kinds::terrain::BlockBlobFeature),
     "fossil" => Fossil(kinds::template::FossilFeature),
     "freeze_top_layer" => FreezeTopLayer(kinds::terrain::SnowAndFreezeFeature),
     "geode" => Geode(kinds::terrain::GeodeFeature),
+    "glowstone_blob" => GlowstoneBlob(kinds::terrain::GlowstoneFeature),
     "huge_brown_mushroom" => HugeBrownMushroom(kinds::tree::mushroom::HugeBrownMushroomFeature),
     "huge_fungus" => HugeFungus(kinds::tree::fungus::HugeFungusFeature),
     "huge_red_mushroom" => HugeRedMushroom(kinds::tree::mushroom::HugeRedMushroomFeature),
+    "ice_spike" => IceSpike(kinds::terrain::SpikeFeature),
     "iceberg" => Iceberg(kinds::terrain::IcebergFeature),
+    "kelp" => Kelp(kinds::terrain::KelpFeature),
     "lake" => Lake(kinds::terrain::LakeFeature),
+    "large_dripstone" => LargeDripstone121(kinds::terrain::LargeDripstoneFeature),
     "large_speleothem" => LargeDripstone(kinds::terrain::LargeDripstoneFeature),
     "monster_room" => MonsterRoom(kinds::terrain::MonsterRoomFeature),
     "multiface_growth" => MultifaceGrowth(kinds::vegetation::MultifaceGrowthFeature),
+    "nether_forest_vegetation" => NetherForestVegetation(kinds::vegetation::NetherForestVegetationFeature),
     "netherrack_replace_blobs" => ReplaceBlobs(kinds::terrain::ReplaceBlobsFeature),
+    "no_bonemeal_flower" => NoBonemealFlower(kinds::vegetation::RandomPatchFeature),
     "no_op" => NoOp(kinds::selector::NoOpFeature),
     "ore" => Ore(kinds::terrain::OreFeature),
     "overlay" => Overlay(kinds::terrain::OverlayFeature),
+    "pointed_dripstone" => PointedDripstone(kinds::terrain::SpeleothemFeature),
     "projected_random_patchy_square" => ProjectedRandomPatchySquare(kinds::vegetation::ProjectedRandomPatchySquare),
     "random_boolean_selector" => RandomBooleanSelector(kinds::selector::RandomBooleanSelectorFeature),
+    "random_patch" => RandomPatch(kinds::vegetation::RandomPatchFeature),
     "random_neighbor_spread" => RandomNeighborSpread(kinds::vegetation::RandomNeighborSpreadFeature),
     "random_selector" => RandomSelector(kinds::selector::RandomSelectorFeature),
     "replace_single_block" => ReplaceSingleBlock(kinds::terrain::ReplaceBlockFeature),
     "root_system" => RootSystem(kinds::terrain::RootSystemFeature),
     "scattered_ore" => ScatteredOre(kinds::terrain::ScatteredOreFeature),
+    "sea_pickle" => SeaPickle(kinds::terrain::SeaPickleFeature),
+    "seagrass" => Seagrass(kinds::terrain::SeagrassFeature),
     "sculk_patch" => SculkPatch(kinds::terrain::SculkPatchFeature),
     "sequence" => Sequence(kinds::selector::SequenceFeature),
     "simple_block" => SimpleBlock(kinds::vegetation::SimpleBlockFeature),
@@ -146,11 +163,13 @@ features! {
     "stepped_column_cluster" => SteppedColumnCluster(kinds::end::SteppedColumnClusterFeature),
     "template" => Template(kinds::template::TemplateFeature),
     "tree" => Tree(kinds::tree::TreeFeature),
+    "twisting_vines" => TwistingVines(kinds::vegetation::TwistingVinesFeature),
     "underwater_magma" => UnderwaterMagma(kinds::terrain::UnderwaterMagmaFeature),
     "vegetation_patch" => VegetationPatch(kinds::vegetation::VegetationPatchFeature),
     "vines" => Vines(kinds::vegetation::VinesFeature),
     "void_start_platform" => VoidStartPlatform(kinds::end::VoidStartPlatformFeature),
     "waterlogged_vegetation_patch" => WaterloggedVegetationPatch(kinds::vegetation::WaterloggedVegetationPatchFeature),
+    "weeping_vines" => WeepingVines(kinds::vegetation::WeepingVinesFeature),
     "weighted_random_selector" => WeightedRandomSelector(kinds::selector::WeightedRandomSelectorFeature),
 }
 
@@ -328,10 +347,19 @@ impl<'a> FeatureParser<'a> {
     }
 
     fn parse_feature(&mut self, json: &Value) -> Result<Feature, Error> {
-        let kind = json
+        let type_json = json
             .get("type")
-            .and_then(Value::as_str)
             .ok_or_else(|| Error::new("feature without type"))?;
+        let kind = type_json
+            .as_str()
+            .ok_or_else(|| Error::new("feature without type"))?;
+        // 1.21.1 configured features wrap their settings in `config`
+        // (`ConfiguredFeature.CODEC`); 26.x inlines them next to `type`.
+        if let Some(config) = json.get("config").and_then(Value::as_object) {
+            let mut merged = config.clone();
+            merged.insert("type".to_owned(), type_json.clone());
+            return Feature::parse_typed(kind, &Value::Object(merged), self);
+        }
         Feature::parse_typed(kind, json, self)
     }
 
@@ -473,6 +501,21 @@ impl<'a> FeatureParser<'a> {
     pub fn biome_set(&self, json: &Value) -> Result<Vec<BiomeId>, Error> {
         let names = self.resolve_set(json, names::registry::WORLDGEN_BIOME)?;
         names.iter().map(|n| self.biomes.require(n)).collect()
+    }
+
+    /// The blocks of the resolved block tag `tag` (`#` optional), in tag order.
+    pub fn tag_blocks(&self, tag: &str) -> Vec<BlockId> {
+        let tag = qualify(tag.trim_start_matches('#'));
+        self.packs
+            .tags(names::registry::BLOCK)
+            .and_then(|tags| tags.get(&*tag))
+            .map(|entries| {
+                entries
+                    .iter()
+                    .filter_map(|entry| BlockId::by_name(entry))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// The entry names of a `HolderSet` of a dynamic registry given by name, list or `#tag`.

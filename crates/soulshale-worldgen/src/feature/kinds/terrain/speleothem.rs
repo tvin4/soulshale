@@ -43,6 +43,17 @@ struct SpeleothemBlocks {
 
 impl SpeleothemBlocks {
     fn parse(json: &Value, parser: &FeatureParser<'_>) -> Result<Self, Error> {
+        if json.get("base_block").is_none() && json.get("pointed_block").is_none() {
+            // 1.21.1 dripstone features hardcode dripstone blocks and the
+            // `#minecraft:dripstone_replaceable_blocks` tag.
+            return Ok(Self {
+                base: ids::DRIPSTONE_BLOCK,
+                pointed: ids::POINTED_DRIPSTONE,
+                replaceable: parser.block_set(&Value::String(
+                    "#minecraft:dripstone_replaceable_blocks".to_owned(),
+                ))?,
+            });
+        }
         Ok(Self {
             base: state_field(json, "base_block")?.block(),
             pointed: state_field(json, "pointed_block")?.block(),
@@ -187,6 +198,14 @@ fn int_in(json: &Value, name: &str, min: i32, max: i32) -> Result<i32, Error> {
     Ok(value)
 }
 
+/// The first present field among `names` (1.21.1 renamed dripstone fields to speleothem).
+fn alias_field<'v>(json: &'v Value, names: &[&str]) -> Result<&'v Value, Error> {
+    names
+        .iter()
+        .find_map(|name| json.get(*name))
+        .ok_or_else(|| Error::new(format!("missing field {}", names[0])))
+}
+
 /// `speleothem`: a single pointed block (one or two long) on a patch of base blocks.
 #[derive(Debug)]
 pub struct SpeleothemFeature {
@@ -290,6 +309,8 @@ pub struct SpeleothemClusterFeature {
     max_distance_from_center_affecting_height_bias: i32,
     base_stone_overworld: BlockSet,
     options: PlacementOptions,
+    /// 1.21.1 `dripstone_cluster` config (no 26.4 placement options or height clamp).
+    legacy: bool,
 }
 
 /// `SpeleothemClusterFeature.PlacementMode`.
@@ -351,12 +372,50 @@ impl PlacementOptions {
 
 impl FeatureType for SpeleothemClusterFeature {
     fn parse(json: &Value, parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
-        let chance = float_field(json, "chance_of_speleothem_at_max_distance_from_center")?;
+        let chance_field = if json
+            .get("chance_of_speleothem_at_max_distance_from_center")
+            .is_some()
+        {
+            "chance_of_speleothem_at_max_distance_from_center"
+        } else {
+            "chance_of_dripstone_column_at_max_distance_from_center"
+        };
+        let chance = float_field(json, chance_field)?;
         if !(0.0..=1.0).contains(&chance) {
             return Err(Error::new(
                 "chance_of_speleothem_at_max_distance_from_center out of range",
             ));
         }
+        let layer_thickness = IntProvider::from_json_in_range(
+            alias_field(
+                json,
+                &[
+                    "speleothem_block_layer_thickness",
+                    "dripstone_block_layer_thickness",
+                ],
+            )?,
+            0,
+            128,
+        )?;
+        let edge = if let Some(_) =
+            json.get("max_distance_from_edge_affecting_chance_of_speleothem")
+        {
+            int_in(
+                json,
+                "max_distance_from_edge_affecting_chance_of_speleothem",
+                1,
+                64,
+            )?
+        } else {
+            let value = int_in(
+                json,
+                "max_distance_from_edge_affecting_chance_of_dripstone_column",
+                1,
+                64,
+            )?;
+            value
+        };
+        let legacy = json.get("base_block").is_none();
         Ok(Self {
             blocks: SpeleothemBlocks::parse(json, parser)?,
             floor_to_ceiling_search_range: int_in(json, "floor_to_ceiling_search_range", 1, 512)?,
@@ -369,20 +428,11 @@ impl FeatureType for SpeleothemClusterFeature {
                 64,
             )?,
             height_deviation: int_in(json, "height_deviation", 1, 64)?,
-            speleothem_block_layer_thickness: IntProvider::from_json_in_range(
-                field(json, "speleothem_block_layer_thickness")?,
-                0,
-                128,
-            )?,
+            speleothem_block_layer_thickness: layer_thickness,
             density: FloatProvider::from_json_in_range(field(json, "density")?, 0.0, 2.0)?,
             wetness: FloatProvider::from_json_in_range(field(json, "wetness")?, 0.0, 2.0)?,
             chance_of_speleothem_at_max_distance_from_center: chance,
-            max_distance_from_edge_affecting_chance_of_speleothem: int_in(
-                json,
-                "max_distance_from_edge_affecting_chance_of_speleothem",
-                1,
-                64,
-            )?,
+            max_distance_from_edge_affecting_chance_of_speleothem: edge,
             max_distance_from_center_affecting_height_bias: int_in(
                 json,
                 "max_distance_from_center_affecting_height_bias",
@@ -392,6 +442,7 @@ impl FeatureType for SpeleothemClusterFeature {
             base_stone_overworld: parser
                 .block_tag(soulshale_data::tags::block::BASE_STONE_OVERWORLD.name()),
             options: PlacementOptions::parse(json.get("placement_options"))?,
+            legacy,
         })
     }
 
@@ -460,7 +511,7 @@ impl SpeleothemClusterFeature {
             pos,
             self.floor_to_ceiling_search_range,
             can_place,
-            |s| !is_empty_or_water(s),
+            |s| self.blocks.is_base(s) || is(s, ids::LAVA),
         ) else {
             return;
         };
@@ -564,17 +615,19 @@ impl SpeleothemClusterFeature {
             }
             n
         };
-        if let Some(ceiling_y) = ceiling {
-            actual_stalactite = available(
-                level,
-                at_y(ceiling_y - 1),
-                Direction::Down,
-                actual_stalactite,
-            );
-        }
-        if let Some(floor_y) = floor {
-            actual_stalagmite =
-                available(level, at_y(floor_y + 1), Direction::Up, actual_stalagmite);
+        if !self.legacy {
+            if let Some(ceiling_y) = ceiling {
+                actual_stalactite = available(
+                    level,
+                    at_y(ceiling_y - 1),
+                    Direction::Down,
+                    actual_stalactite,
+                );
+            }
+            if let Some(floor_y) = floor {
+                actual_stalagmite =
+                    available(level, at_y(floor_y + 1), Direction::Up, actual_stalagmite);
+            }
         }
 
         let merge_tips = random.next_boolean()
@@ -720,13 +773,21 @@ impl FeatureType for LargeDripstoneFeature {
         if !(0.1..=1.0).contains(&ratio) || !(0.0..=5.0).contains(&min_bluntness_for_wind) {
             return Err(Error::new("large_speleothem: value out of range"));
         }
+        let base_block = match json.get("base_block") {
+            Some(state) => parse_block_state(state)?.block().default_state(),
+            None => ids::DRIPSTONE_BLOCK.default_state(),
+        };
+        let replaceable_blocks = match json.get("replaceable_blocks") {
+            Some(blocks) => parser.block_set(blocks)?,
+            None => parser.block_set(&Value::String(
+                "#minecraft:dripstone_replaceable_blocks".to_owned(),
+            ))?,
+        };
         Ok(Self {
-            base_block: parse_block_state(field(json, "base_block")?)?
-                .block()
-                .default_state(),
-            replaceable_blocks: parser.block_set(field(json, "replaceable_blocks")?)?,
+            base_block,
+            replaceable_blocks,
             floor_to_ceiling_search_range: search_range,
-            column_radius: IntProvider::from_json_in_range(field(json, "column_radius")?, 1, 16)?,
+            column_radius: IntProvider::from_json_in_range(field(json, "column_radius")?, 1, 60)?,
             height_scale: FloatProvider::from_json_in_range(
                 field(json, "height_scale")?,
                 0.0,
@@ -806,7 +867,7 @@ impl FeatureType for LargeDripstoneFeature {
             && stalagmite
                 .is_suitable_for_wind(self.min_radius_for_wind, self.min_bluntness_for_wind)
         {
-            WindOffsetter::new(origin.y, random, &self.wind_speed, 16 - radius)
+            WindOffsetter::new(origin.y, random, &self.wind_speed)
         } else {
             WindOffsetter::NONE
         };
@@ -964,7 +1025,6 @@ struct WindOffsetter {
     origin_y: i32,
     /// `windSpeed` (x, z); `None` without wind.
     wind_speed: Option<(f64, f64)>,
-    max_offset: i32,
 }
 
 impl WindOffsetter {
@@ -972,14 +1032,12 @@ impl WindOffsetter {
     const NONE: Self = Self {
         origin_y: 0,
         wind_speed: None,
-        max_offset: 0,
     };
 
     fn new<R: RandomSource>(
         origin_y: i32,
         random: &mut R,
         wind_speed: &FloatProvider,
-        max_offset: i32,
     ) -> Self {
         let speed = wind_speed.sample(random);
         let direction = random_between(random, 0.0, std::f32::consts::PI);
@@ -989,7 +1047,6 @@ impl WindOffsetter {
                 f64::from(cos(f64::from(direction)) * speed),
                 f64::from(sin(f64::from(direction)) * speed),
             )),
-            max_offset,
         }
     }
 
@@ -999,10 +1056,6 @@ impl WindOffsetter {
             return pos;
         };
         let dy = f64::from(self.origin_y - pos.y);
-        // `Mth.clamp(int, int, int)`
-        let clamp = |v: i32| v.max(-self.max_offset).min(self.max_offset);
-        let dx = clamp(floor(wind_x * dy));
-        let dz = clamp(floor(wind_z * dy));
-        pos.offset(dx, 0, dz)
+        pos.offset(floor(wind_x * dy), 0, floor(wind_z * dy))
     }
 }

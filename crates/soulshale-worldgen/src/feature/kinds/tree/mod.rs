@@ -53,6 +53,8 @@ pub struct TreeBlocks {
     pub logs: BlockSet,
     /// `#minecraft:replaceable_by_trees`.
     pub replaceable_by_trees: BlockSet,
+    /// `#minecraft:dirt` (1.21.1 `Feature.isDirt`).
+    pub dirt: BlockSet,
 }
 
 impl TreeBlocks {
@@ -63,7 +65,16 @@ impl TreeBlocks {
             logs: parser.block_tag(soulshale_data::tags::block::LOGS.name()),
             replaceable_by_trees: parser
                 .block_tag(soulshale_data::tags::block::REPLACEABLE_BY_TREES.name()),
+            dirt: parser.block_tag(soulshale_data::tags::block::DIRT.name()),
         }
+    }
+
+    /// 1.21.1 `TrunkPlacer.isDirt(level, pos)`: `Feature.isDirt(state)` that is neither
+    /// grass block nor mycelium.
+    pub fn is_dirt(&self, state: BlockState) -> bool {
+        self.dirt.contains(state)
+            && state.block() != ids::GRASS_BLOCK
+            && state.block() != ids::MYCELIUM
     }
 
     /// `TreeFeature.validTreePos`: air or replaceable by trees.
@@ -104,7 +115,10 @@ pub struct Tree {
     minimum_size: FeatureSize,
     decorators: Vec<TreeDecorator>,
     ignore_vines: bool,
-    below_trunk_provider: BlockStateProvider,
+    /// 1.21.1 `dirt_provider` (`below_trunk_provider` in 26.x).
+    dirt_provider: BlockStateProvider,
+    /// 1.21.1 `force_dirt` (26.x always placed the below-trunk provider).
+    force_dirt: bool,
     blocks: TreeBlocks,
 }
 
@@ -120,7 +134,14 @@ impl FeatureType for TreeFeature {
             .transpose()?;
         let minimum_size = FeatureSize::parse(field(json, "minimum_size")?)?;
         let decorators = decorator::parse_list(field(json, "decorators")?, parser)?;
-        let below_trunk_provider = parser.state_provider(field(json, "below_trunk_provider")?)?;
+        let (dirt_provider, force_dirt) = if let Some(below) = json.get("below_trunk_provider") {
+            (parser.state_provider(below)?, true)
+        } else {
+            (
+                parser.state_provider(field(json, "dirt_provider")?)?,
+                bool_or(json, "force_dirt", false),
+            )
+        };
         Ok(Self(Box::new(Tree {
             trunk_provider,
             trunk_placer,
@@ -130,7 +151,8 @@ impl FeatureType for TreeFeature {
             minimum_size,
             decorators,
             ignore_vines: bool_or(json, "ignore_vines", false),
-            below_trunk_provider,
+            dirt_provider,
+            force_dirt,
             blocks: TreeBlocks::new(parser),
         })))
     }
@@ -346,14 +368,20 @@ impl TreeWriter<'_, '_, '_> {
             .get_state(self.ctx.level, self.ctx.random, pos)
     }
 
-    /// `TrunkPlacer.placeBelowTrunkBlock`.
+    /// `TrunkPlacer.setDirtAt(level, setter, random, pos, config)` (1.21.1): places the dirt
+    /// provider unless the block is already dirt (and not grass or mycelium) and not
+    /// `force_dirt`.
     pub fn place_below_trunk_block(&mut self, pos: BlockPos) {
-        if let Some(state) =
-            self.tree
-                .below_trunk_provider
-                .get_optional_state(self.ctx.level, self.ctx.random, pos)
+        if self.tree.force_dirt
+            || !self.tree.blocks.is_dirt(self.ctx.level.block(pos))
         {
-            self.set_trunk(pos, state);
+            if let Some(state) =
+                self.tree
+                    .dirt_provider
+                    .get_optional_state(self.ctx.level, self.ctx.random, pos)
+            {
+                self.set_trunk(pos, state);
+            }
         }
     }
 }

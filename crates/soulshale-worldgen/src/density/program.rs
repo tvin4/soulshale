@@ -8,7 +8,8 @@
 use std::sync::Arc;
 
 use super::external::ExternalDensity;
-use super::function::{Axis, DistanceMetric, RoundMode};
+use super::function::{Axis, DistanceMetric, RoundMode, WeirdRarity,
+};
 use super::spline::SplineProgram;
 use crate::interval::Interval;
 use crate::noise::Noise;
@@ -76,6 +77,12 @@ pub enum Op {
         noise: u32,
         xz_scale: f64,
         y_scale: f64,
+    },
+    /// `WeirdScaledSampler.Sampler` (1.21.1): `abs(noise.get(x / r, y / r, z / r)) * r`.
+    WeirdScaled {
+        input: OpIndex,
+        noise: u32,
+        rarity: WeirdRarity,
     },
     /// `ShiftNoiseFunction.ShiftB`'s sampler: `noise.get(z / 4, x / 4, 0) * 4`, sampled over a
     /// transposed volume.
@@ -389,6 +396,7 @@ impl Program {
         let own = u16::from(matches!(
             op,
             Op::Noise { .. }
+                | Op::WeirdScaled { .. }
                 | Op::ShiftedNoiseXz { .. }
                 | Op::ShiftedNoiseXyz { .. }
                 | Op::ShiftB { .. }
@@ -698,6 +706,7 @@ impl Program {
             | Op::External { .. }
             | Op::DistanceToPoint { .. }
             | Op::Gradient { .. } => {}
+            Op::WeirdScaled { input, .. } => out.push(input),
             Op::ShiftedNoiseXz {
                 shift_x, shift_z, ..
             } => out.extend([shift_x, shift_z]),
@@ -817,6 +826,7 @@ impl Program {
             | Op::EndIslands { .. }
             | Op::External { .. }
             | Op::DistanceToPoint { .. }
+            | Op::WeirdScaled { .. }
             | Op::Gradient { .. }
             | Op::SliceX { .. }
             | Op::SliceY { .. }

@@ -282,6 +282,19 @@ impl<'a> DensityCompiler<'a> {
                 let input = self.compile_node(input);
                 self.push(Op::BlendDensity { input })
             }
+            Kind::WeirdScaled {
+                input,
+                noise,
+                rarity,
+            } => {
+                let input = self.compile_node(input);
+                let noise = self.noise_index(self.ctx.create_noise(&noise.id));
+                self.push(Op::WeirdScaled {
+                    input,
+                    noise,
+                    rarity: *rarity,
+                })
+            }
             Kind::Upscale { input, axes } => self.lower_upscale(input, *axes),
             Kind::DomainWarp {
                 input,

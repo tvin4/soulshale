@@ -382,6 +382,14 @@ impl<'a> WorldGenRegion<'a> {
         self.chunks[slot]
     }
 
+    /// The chunk at `(chunk_x, chunk_z)` if it is inside the region.
+    pub fn chunk_at_chunk_pos(&self, chunk_x: i32, chunk_z: i32) -> Option<&ProtoChunk> {
+        if !self.has_chunk(chunk_x, chunk_z) {
+            return None;
+        }
+        Some(&*self.chunks[self.index(chunk_x, chunk_z)])
+    }
+
     /// The chunk containing a block.
     pub fn chunk(&self, pos: BlockPos) -> &ProtoChunk {
         self.chunks[self.index(pos.x >> 4, pos.z >> 4)]

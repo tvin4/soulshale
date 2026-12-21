@@ -67,6 +67,9 @@ impl WorldCarver {
             "cave" => Ok(Self::Cave(CaveCarver::from_json(
                 json.get("config").unwrap_or(json),
             )?)),
+            "nether_cave" => Ok(Self::Cave(CaveCarver::from_json_nether(
+                json.get("config").unwrap_or(json),
+            )?)),
             "canyon" => Ok(Self::Canyon(CanyonCarver::from_json(
                 json.get("config").unwrap_or(json),
             )?)),
@@ -855,11 +858,35 @@ mod tests {
         let WorldCarver::Cave(cave) = nether else {
             panic!("nether_cave is a cave carver")
         };
+        assert_eq!(cave.probability, 0.2);
         assert_eq!(
-            cave.start_vertical_radius_multiplier,
-            providers::FloatProvider::Constant(5.0)
+            cave.y_scale,
+            providers::FloatProvider::Constant(0.5)
         );
-        assert!(!cave.weird_thickness_bias);
+        assert_eq!(
+            cave.horizontal_radius_multiplier,
+            providers::FloatProvider::Constant(1.0)
+        );
+        assert_eq!(
+            cave.vertical_radius_multiplier,
+            providers::FloatProvider::Constant(1.0)
+        );
+        assert_eq!(
+            cave.floor_level,
+            providers::FloatProvider::Constant(-0.7)
+        );
+        let overworld = registry.get(registry.id("minecraft:cave").unwrap());
+        let WorldCarver::Cave(overworld) = overworld else {
+            panic!("cave is a cave carver")
+        };
+        assert!(cave.nether);
+        assert_eq!(cave.tunnel_y_scale(), 5.0);
+        assert_eq!(
+            overworld.y_scale,
+            providers::FloatProvider::Uniform { min: 0.1, max: 0.9 }
+        );
+        assert!(!overworld.nether);
+        assert_eq!(overworld.tunnel_y_scale(), 1.0);
     }
 
     #[test]

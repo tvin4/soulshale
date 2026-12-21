@@ -4,10 +4,11 @@ use serde_json::Value;
 use soulshale_base::jcast;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::{BlockId, BlockState};
+use soulshale_data::block::{BlockId, BlockState, ids};
 
-use super::{mark_above_for_post_processing, state_field};
+use super::{is, mark_above_for_post_processing, state_field};
 use crate::Error;
+use crate::blocks::BlockSet;
 use crate::carver::providers::IntProvider;
 use crate::feature::region::{WorldGenRegion, flags};
 use crate::feature::{
@@ -19,25 +20,48 @@ use crate::feature::{
 #[derive(Debug)]
 pub struct BlockBlobFeature {
     state: BlockState,
-    can_place_on: BlockPredicate,
+    /// 26.x `can_place_on`; 1.21.1 has no such field and accepts dirt or stone.
+    can_place_on: Option<BlockPredicate>,
+    /// 1.21.1 `BlockTags.DIRT`.
+    dirt: BlockSet,
+    /// 1.21.1 `BlockTags.BASE_STONE_OVERWORLD`.
+    stone: BlockSet,
 }
 
 impl FeatureType for BlockBlobFeature {
     fn parse(json: &Value, parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
+        let can_place_on = json
+            .get("can_place_on")
+            .map(|predicate| parser.block_predicate(predicate))
+            .transpose()?;
+        let dirt = parser.block_tag(soulshale_data::tags::block::DIRT.name());
+        let stone = parser.block_tag(soulshale_data::tags::block::BASE_STONE_OVERWORLD.name());
         Ok(Self {
             state: state_field(json, "state")?,
-            can_place_on: parser.block_predicate(field(json, "can_place_on")?)?,
+            can_place_on,
+            dirt,
+            stone,
         })
     }
 
     fn place(&self, ctx: &mut FeatureContext<'_, '_>, origin: BlockPos) -> bool {
         let min_y = ctx.level.min_y();
         let mut origin = origin;
-        while origin.y > min_y + 3
-            && !self
-                .can_place_on
-                .test(ctx.level, origin.relative(Direction::Down))
+        if self.can_place_on.is_none()
+            && (!ctx.level.is_empty_block(origin)
+                || ctx.level.is_empty_block(origin.relative(Direction::Up)))
         {
+            return false;
+        }
+        while origin.y > min_y + 3 {
+            let below = ctx.level.block(origin.relative(Direction::Down));
+            let place_on = match &self.can_place_on {
+                Some(predicate) => predicate.test(ctx.level, origin.relative(Direction::Down)),
+                None => self.dirt.contains(below) || self.stone.contains(below),
+            };
+            if place_on {
+                break;
+            }
             origin = origin.relative(Direction::Down);
         }
         if origin.y <= min_y + 3 {
@@ -304,5 +328,55 @@ mod tests {
         sorted.sort();
         sorted.dedup();
         assert_eq!(sorted.len(), 27);
+    }
+}
+
+/// `glowstone_blob`: a glowstone cluster growing down from a nether ceiling (1.21.1).
+#[derive(Debug)]
+pub struct GlowstoneFeature;
+
+impl FeatureType for GlowstoneFeature {
+    fn parse(_json: &Value, _parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
+        Ok(Self)
+    }
+
+    fn place(&self, ctx: &mut FeatureContext<'_, '_>, origin: BlockPos) -> bool {
+        let level = &mut *ctx.level;
+        if !level.is_empty_block(origin) {
+            return false;
+        }
+        let above = level.block(origin.relative(Direction::Up));
+        if !(is(above, ids::NETHERRACK)
+            || is(above, ids::BASALT)
+            || is(above, ids::BLACKSTONE))
+        {
+            return false;
+        }
+        let glowstone = ids::GLOWSTONE.default_state();
+        level.set_block(origin, glowstone, flags::CLIENTS);
+        for _ in 0..1500 {
+            let random = &mut *ctx.random;
+            let pos = origin.offset(
+                random.next_int_bounded(8) - random.next_int_bounded(8),
+                -random.next_int_bounded(12),
+                random.next_int_bounded(8) - random.next_int_bounded(8),
+            );
+            if !level.block(pos).is_air() {
+                continue;
+            }
+            let mut neighbours = 0;
+            for direction in Direction::ALL {
+                if is(level.block(pos.relative(direction)), ids::GLOWSTONE) {
+                    neighbours += 1;
+                }
+                if neighbours > 1 {
+                    break;
+                }
+            }
+            if neighbours == 1 {
+                level.set_block(pos, glowstone, flags::CLIENTS);
+            }
+        }
+        true
     }
 }

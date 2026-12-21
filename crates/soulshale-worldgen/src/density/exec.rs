@@ -765,6 +765,20 @@ impl Program {
                 let nz = f64::from(z) * xz_scale + f64::from(self.value(ctx, shift_z, x, y, z));
                 self.noise(noise).get(nx, ny, nz)
             }
+            Op::WeirdScaled {
+                input,
+                noise,
+                rarity,
+            } => {
+                let density = f64::from(self.value(ctx, input, x, y, z));
+                let rarity = rarity.rarity(density);
+                let value = self.noise(noise).get(
+                    f64::from(x) / rarity,
+                    f64::from(y) / rarity,
+                    f64::from(z) / rarity,
+                );
+                jcast::d2f(f64::from(value.abs()) * rarity)
+            }
             Op::ShiftB { noise } => {
                 self.noise(noise)
                     .get(f64::from(z) * 0.25, f64::from(x) * 0.25, 0.0)
@@ -1044,6 +1058,7 @@ impl Program {
             // Every other instruction is handled by `Self::value` and `Self::value_arith`.
             Op::Constant { .. } | Op::ContextBound { .. } | Op::Noise { .. } => unreachable!(),
             Op::ShiftedNoiseXz { .. } | Op::ShiftedNoiseXyz { .. } => unreachable!(),
+            Op::WeirdScaled { .. } => unreachable!(),
             Op::ShiftB { .. } | Op::EndIslands { .. } | Op::External { .. } => unreachable!(),
             Op::DistanceToPoint { .. } | Op::Gradient { .. } | Op::Add { .. } => unreachable!(),
             Op::Sub { .. } | Op::Mul { .. } | Op::Div { .. } | Op::Min { .. } => unreachable!(),

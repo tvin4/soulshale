@@ -5,9 +5,11 @@
 //! and fluid state parsing, `Feature` default methods, direction utilities, face shapes) live
 //! here.
 
+mod basalt;
 mod blob;
 mod column;
 mod crevasse;
+mod desert_well;
 mod fluid;
 mod geode;
 mod ice;
@@ -19,9 +21,13 @@ mod sculk;
 mod simple;
 mod speleothem;
 
-pub use blob::{BlockBlobFeature, DiskFeature, ReplaceBlobsFeature};
+pub use basalt::{BasaltColumnsFeature, BasaltPillarFeature};
+pub use blob::{BlockBlobFeature, DiskFeature, GlowstoneFeature, ReplaceBlobsFeature};
 pub use crevasse::CrevasseFeature;
-pub use fluid::{LakeFeature, SpringFeature, UnderwaterMagmaFeature};
+pub use desert_well::DesertWellFeature;
+pub use fluid::{
+    KelpFeature, LakeFeature, SeaPickleFeature, SeagrassFeature, SpringFeature, UnderwaterMagmaFeature,
+};
 pub use geode::GeodeFeature;
 pub use ice::{BlueIceFeature, IcebergFeature, SnowAndFreezeFeature, SpikeFeature};
 pub use monster_room::MonsterRoomFeature;

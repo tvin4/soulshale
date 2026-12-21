@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use super::function::{
     Axis, BinaryOp, DensityFunction, DistanceMetric, F32, F64, Holder, Kind, NoiseRef, RoundMode,
-    ShiftKind, SimpleKind, TilingMode, UnaryOp,
+    ShiftKind, SimpleKind, TilingMode, UnaryOp, WeirdRarity,
 };
 use super::spline::{Multipoint, Spline};
 use super::upscale::{UpscaleAxis, UpscaleMode};
@@ -115,6 +115,9 @@ pub struct DensityParser<'a> {
     /// Entries being parsed, to reject reference cycles.
     in_progress: FxHashSet<String>,
     noises: FxHashMap<String, NoiseRef>,
+    /// Grid cells of `interpolated` functions (1.21.1 noise settings `cell_width`/`cell_height`).
+    cell_size_xz: i32,
+    cell_size_y: i32,
 }
 
 impl std::fmt::Debug for DensityParser<'_> {
@@ -133,7 +136,32 @@ impl<'a> DensityParser<'a> {
             references: FxHashMap::default(),
             in_progress: FxHashSet::default(),
             noises: FxHashMap::default(),
+            cell_size_xz: 4,
+            cell_size_y: 8,
         }
+    }
+
+    /// Sets the `interpolated` function cells (1.21.1 `NoiseChunk.cellWidth`/`cellHeight`,
+    /// `4 * size_horizontal` and `4 * size_vertical` of the noise settings).
+    pub fn set_cell_size(&mut self, xz: i32, y: i32) {
+        if xz > 0 && y > 0 {
+            self.cell_size_xz = xz;
+            self.cell_size_y = y;
+        }
+    }
+
+    /// A function field named `names[0]` in 26.x and one of the aliases in 1.21.1 (e.g.
+    /// `argument1` for `left`).
+    fn function_field_alias(
+        &mut self,
+        map: &Map<String, Value>,
+        names: &[&str],
+    ) -> Result<DensityFunction, Error> {
+        let json = names
+            .iter()
+            .find_map(|name| map.get(*name))
+            .ok_or_else(|| err(format!("missing field {}", names[0])))?;
+        self.parse(json)
     }
 
     /// Parses an inline density function or a reference string (`DensityFunction.CODEC`).
@@ -149,6 +177,7 @@ impl<'a> DensityParser<'a> {
     /// The registry entry `id` as a reference (`HolderHolder`).
     pub fn reference(&mut self, id: &str) -> Result<DensityFunction, Error> {
         let id = normalize_id(id);
+        if id.contains("continentalness") { eprintln!("REF {id}\n{}", std::backtrace::Backtrace::force_capture()); }
         if let Some(function) = self.references.get(&id) {
             return Ok(function.clone());
         }
@@ -232,7 +261,7 @@ impl<'a> DensityParser<'a> {
             _ => None,
         };
         if let Some(op) = unary_op {
-            let input = self.function_field(map, "input")?;
+            let input = self.function_field_alias(map, &["input", "argument"])?;
             return Ok(DensityFunction::new(Kind::Unary(op, input)));
         }
         let binary_op = match ty {
@@ -245,8 +274,8 @@ impl<'a> DensityParser<'a> {
             _ => None,
         };
         if let Some(op) = binary_op {
-            let left = self.function_field(map, "left")?;
-            let right = self.function_field(map, "right")?;
+            let left = self.function_field_alias(map, &["left", "argument1"])?;
+            let right = self.function_field_alias(map, &["right", "argument2"])?;
             return Ok(DensityFunction::new(Kind::Binary(op, left, right)));
         }
         let round_mode = match ty {
@@ -257,7 +286,7 @@ impl<'a> DensityParser<'a> {
             _ => None,
         };
         if let Some(mode) = round_mode {
-            let input = self.function_field(map, "input")?;
+            let input = self.function_field_alias(map, &["input", "argument"])?;
             let multiple = self.optional_function(map, "multiple", 1.0)?;
             return Ok(DensityFunction::new(Kind::Round {
                 mode,
@@ -278,7 +307,7 @@ impl<'a> DensityParser<'a> {
                 shift_y: self.optional_function(map, "shift_y", 0.0)?,
                 shift_z: self.optional_function(map, "shift_z", 0.0)?,
             },
-            "end_outer_islands" => Kind::EndIslands,
+            "end_outer_islands" | "end_islands" => Kind::EndIslands,
             "distance_to_point" => Self::distance_to_point(map)?,
             "gradient" => Self::gradient(map)?,
             "shift" | "shift_a" | "shift_b" => Kind::Shift {
@@ -287,7 +316,58 @@ impl<'a> DensityParser<'a> {
                     "shift_a" => ShiftKind::ShiftA,
                     _ => ShiftKind::ShiftB,
                 },
+                // 1.21.1 calls the noise field `argument`.
+                noise: self.noise(
+                    map.get("noise")
+                        .or_else(|| map.get("argument"))
+                        .ok_or_else(|| err("missing field noise"))?,
+                )?,
+            },
+            // 1.21.1 noise functions with old shifts in their own fields.
+            "shifted_noise" => Kind::Noise {
                 noise: self.noise(field(map, "noise")?)?,
+                xz_scale: F64(f64_field(map, "xz_scale")?),
+                y_scale: F64(f64_field(map, "y_scale")?),
+                shift_x: self.optional_function(map, "shift_x", 0.0)?,
+                shift_y: self.optional_function(map, "shift_y", 0.0)?,
+                shift_z: self.optional_function(map, "shift_z", 0.0)?,
+            },
+            "y_clamped_gradient" => Kind::Gradient {
+                axis: Axis::Y,
+                tiling: TilingMode::ClampToEdge,
+                from_coordinate: i32_field(map, "from_y")?,
+                to_coordinate: i32_field(map, "to_y")?,
+                from_value: F32(noise_value(field(map, "from_value")?, "from_value")?),
+                to_value: F32(noise_value(field(map, "to_value")?, "to_value")?),
+            },
+            "interpolated" => Kind::Upscale {
+                input: self.function_field_alias(map, &["argument", "input"])?,
+                axes: [
+                    UpscaleAxis {
+                        mode: UpscaleMode::InterpolateLinear,
+                        cell_size: self.cell_size_xz,
+                    },
+                    UpscaleAxis {
+                        mode: UpscaleMode::InterpolateLinear,
+                        cell_size: self.cell_size_y,
+                    },
+                    UpscaleAxis {
+                        mode: UpscaleMode::InterpolateLinear,
+                        cell_size: self.cell_size_xz,
+                    },
+                ],
+            },
+            "cache_once" | "cache_2d" | "flat_cache" => Kind::Cache(
+                self.function_field_alias(map, &["argument", "input"])?,
+            ),
+            "weird_scaled_sampler" => Kind::WeirdScaled {
+                input: self.function_field_alias(map, &["input", "argument"])?,
+                noise: self.noise(field(map, "noise")?)?,
+                rarity: match str_field(map, "rarity_value_mapper")? {
+                    "type_1" => WeirdRarity::Type1,
+                    "type_2" => WeirdRarity::Type2,
+                    other => return Err(err(format!("unknown rarity value mapper {other}"))),
+                },
             },
             "pow" => Kind::Pow {
                 base: self.function_field(map, "base")?,
@@ -301,21 +381,21 @@ impl<'a> DensityParser<'a> {
             },
             "clamp" => self.clamp(map)?,
             "range_choice" => Kind::RangeChoice {
-                input: self.function_field(map, "input")?,
+                input: self.function_field_alias(map, &["input", "argument"])?,
                 min_inclusive: F32(noise_value(field(map, "min_inclusive")?, "min_inclusive")?),
                 max_exclusive: F32(noise_value(field(map, "max_exclusive")?, "max_exclusive")?),
                 when_in_range: self.function_field(map, "when_in_range")?,
                 when_out_of_range: self.function_field(map, "when_out_of_range")?,
             },
             "interval_select" => self.interval_select(map)?,
-            "cache" => Kind::Cache(self.function_field(map, "input")?),
-            "blend_density" => Kind::BlendDensity(self.function_field(map, "input")?),
+            "cache" => Kind::Cache(self.function_field_alias(map, &["input", "argument"])?),
+            "blend_density" => Kind::BlendDensity(self.function_field_alias(map, &["input", "argument"])?),
             "upscale" => self.upscale(map)?,
             "domain_warp" => self.domain_warp(map)?,
             "slice" => Kind::Slice {
                 axis: axis(str_field(map, "axis")?)?,
                 coordinate: i32_field(map, "coordinate")?,
-                input: self.function_field(map, "input")?,
+                input: self.function_field_alias(map, &["input", "argument"])?,
             },
             "find_top_surface" => self.find_top_surface(map)?,
             "old_blended_noise" => Self::blended_noise(map)?,
@@ -341,14 +421,14 @@ impl<'a> DensityParser<'a> {
         };
         let axes = [parse_axis("x")?, parse_axis("y")?, parse_axis("z")?];
         Ok(Kind::Upscale {
-            input: self.function_field(map, "input")?,
+            input: self.function_field_alias(map, &["input", "argument"])?,
             axes,
         })
     }
 
     /// `DomainWarpFunction.CODEC` with its validation (at least one non-zero offset).
     fn domain_warp(&mut self, map: &Map<String, Value>) -> Result<Kind, Error> {
-        let input = self.function_field(map, "input")?;
+        let input = self.function_field_alias(map, &["input", "argument"])?;
         let mut offset = |name: &str| -> Result<DensityFunction, Error> {
             match map.get(name) {
                 Some(_) => self.function_field(map, name),
@@ -433,7 +513,7 @@ impl<'a> DensityParser<'a> {
             )));
         }
         Ok(Kind::Clamp {
-            input: self.function_field(map, "input")?,
+            input: self.function_field_alias(map, &["input", "argument"])?,
             min: F32(min),
             max: F32(max),
         })
@@ -480,7 +560,7 @@ impl<'a> DensityParser<'a> {
 
     /// `IntervalSelectFunction.CODEC` with its validation.
     fn interval_select(&mut self, map: &Map<String, Value>) -> Result<Kind, Error> {
-        let input = self.function_field(map, "input")?;
+        let input = self.function_field_alias(map, &["input", "argument"])?;
         let thresholds = field(map, "thresholds")?
             .as_array()
             .ok_or_else(|| err("thresholds must be a list"))?

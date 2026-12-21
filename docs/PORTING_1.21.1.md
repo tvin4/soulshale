@@ -190,6 +190,28 @@ stays red until the remaining crates are ported. Nothing of this is merged into 
 | `soulshale-protocol` | **library compiles (166 → 0 errors)**; tests/benches not ported yet | command tree 1.21.1 wire form (see previous log); data components cut to the 57 types of 1.21.1 (removed 28 26.x-only components, `consume_effect_type` and fully-26.x predicate types, variant components/registries; adapted `unbreakable`, `lore`, `attribute_modifiers`, `enchantments`, `dyed_color`, `map_color`, `food`, `tool`, `trim`, `entity_data`/`block_entity_data` as `CustomData`, `bees`, `pot_item` decorations, full `ItemStack` wire form); entity data serializers reduced to the 1.21.1 set; packet set pruned and renamed to 1.21.1 (login `hello`/`key`/`game_profile`/`login_compression` without X25519 options handshake, configuration without dialogs/code-of-conduct/commands, play without test/debug/dialog/waypoint/split-recipe-book packets; `mount_screen_open`→`horse_screen_open`, `set_held_slot`→`set_carried_item`, `swing_animation`→`animate` (existing `Animate`), `punch`→`swing`, `pick_item_from_block`/`entity`→`pick_item`, `debug_subscription_request`→`debug_sample_subscription`, serverbound `change_game_mode`/`set_game_rule`/`spectator_action` removed; `set_time` is the 1.21.1 two-long form). The test client login was adapted to the 1.21.1 packet order but sends placeholder RSA key bytes (no RSA implementation in the protocol crate yet). Known remaining structural gaps: serverbound `interact` still uses the 26.x split layout instead of the 1.21.1 action enum, some component NBT schemas (`components_nbt`) are simplified/approximate, and `soulshale-command`/`item`/`gamedata`/`game`/`server`/`plugin-bridge` must be updated to the changed packet/component API |
 | `soulshale-game`, `soulshale-server`, `soulshale-storage`, `soulshale-multiversion`, … | not yet reached | depend on the crates above; the multi-version kept list must drop versions newer than 1.21.1 and keep only older clients (1.20.1–1.20.6) |
 
+**Update after the worldgen runtime port (2026-12-22):** the runtime density parser/settings now
+read 1.21.1 JSON (`argument`/`argument1`/`argument2`, `shifted_noise`, `y_clamped_gradient`,
+`interpolated` with `4 * size_horizontal`/`4 * size_vertical` cells, `cache`/`cache_once`/
+`cache_2d`/`flat_cache`, `end_islands`, `weird_scaled_sampler` with the 1.21.1 `type_1`/`type_2`
+rarity mappers, `surface_rule`, `aquifers_enabled` + inline aquifer router functions,
+`initial_density_without_jaggedness` preliminary surface at threshold `0.390625`, 1.21.1
+`spawn_target` climate points with quantized offset). Worldgen features/carvers were aligned with
+1.21.1: configured features unwrap `config`; `CaveWorldCarver`/`NetherWorldCarver` 1.21.1
+algorithms (hardcoded cave bounds, `yScale` config field, nether thickness/Y scale); 1.21.1 tree
+`dirt_provider`/`force_dirt` (`TrunkPlacer.setDirtAt`), lake feature without 26.x predicates,
+rule-based block state provider without `type`, state provider names, and new 1.21.1 feature
+types (`random_patch`/`flower`/`no_bonemeal_flower`, `nether_forest_vegetation`,
+`twisting_vines`, `weeping_vines`, `kelp`, `seagrass`, `sea_pickle`, `glowstone_blob`,
+`basalt_columns`, `basalt_pillar`, `desert_well`, `ice_spike`, `coral_tree`/`coral_claw`/
+`coral_mushroom`, `pointed_dripstone`/`dripstone_cluster`/`large_dripstone` 1.21.1 configs,
+`forest_rock` via `block_blob`). Placement modifiers `carving_mask` (air mask stored on
+`ProtoChunk`; liquid mask is empty as in 1.21.1, where only the air step runs) and
+`random_offset` were added. `soulshale-worldgen` unit tests: **68/68 pass**; `soulshale-block`
+4/4 and `soulshale-chunk` 20/20 still pass; `cargo check --lib` for the eight library crates
+still exits 0. Integration tests, goldens and the remaining protocol-dependent crates are still
+to be ported.
+
 Order of work from here: (1) finish `soulshale-worldgen` registry renames and split the terrain
 step per status; (2) adapt `soulshale-world`, `soulshale-storage`, `soulshale-plugin-bridge` to the
 12 statuses; (3) port `soulshale-protocol`/`soulshale-command`/`soulshale-item` registries and

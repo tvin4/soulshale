@@ -117,6 +117,11 @@ impl BlockStateProvider {
     pub fn parse(json: &Value, parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
         let kind = match json {
             Value::Object(map) => match map.get("type") {
+                None if map.contains_key("rules") || map.contains_key("fallback") => {
+                    // 1.21.1 `RuleBasedBlockStateProvider.CODEC`: a separate codec without a
+                    // `type` discriminator, used by `disk` and `spring_feature`.
+                    "rule_based"
+                }
                 None => return Ok(Self::Simple(parse_block_state(json)?)),
                 Some(kind) => kind.as_str().ok_or_else(|| {
                     Error::new(format!(
@@ -128,25 +133,35 @@ impl BlockStateProvider {
         };
         let kind = kind.strip_prefix("minecraft:").unwrap_or(kind);
         let provider = match kind {
-            "simple" => Self::Simple(parse_block_state(field(json, "state")?)?),
-            "weighted" => Self::Weighted(Arc::new(WeightedList::from_json(
-                field(json, "entries")?,
-                parse_block_state,
-            )?)),
-            "randomized_int" => Self::RandomizedInt(Arc::new(RandomizedIntProvider {
+            // 1.21.1 names (`BlockStateProviderTypes`) and 26.x short names.
+            "simple" | "simple_state_provider" => {
+                Self::Simple(parse_block_state(field(json, "state")?)?)
+            }
+            "weighted" | "weighted_state_provider" => {
+                Self::Weighted(Arc::new(WeightedList::from_json(
+                    field(json, "entries")?,
+                    parse_block_state,
+                )?))
+            }
+            "randomized_int" | "randomized_int_state_provider" => {
+                Self::RandomizedInt(Arc::new(RandomizedIntProvider {
                 source: parser.state_provider(field(json, "source")?)?,
                 property: field(json, "property")?
                     .as_str()
                     .ok_or_else(|| Error::new("randomized_int: property is not a string"))?
                     .to_owned(),
                 values: IntProvider::from_json(field(json, "values")?)?,
-            })),
-            "rotated" => Self::Rotated(Arc::new(RotatedProvider {
+                }))
+            }
+            "rotated" | "rotated_block_provider" => Self::Rotated(Arc::new(RotatedProvider {
                 state: parser.state_provider(field(json, "state")?)?,
                 direction: json.get("direction").map(parse_direction).transpose()?,
             })),
-            "noise" | "dual_noise" | "noise_threshold" => Self::parse_noise_kind(kind, json)?,
-            "rule_based" => {
+            "noise" | "noise_provider" | "dual_noise" | "dual_noise_provider"
+            | "noise_threshold" | "noise_threshold_provider" => {
+                Self::parse_noise_kind(kind.strip_suffix("_provider").unwrap_or(kind), json)?
+            }
+            "rule_based" | "rule_based_state_provider" => {
                 let fallback = json
                     .get("fallback")
                     .map(|f| parser.state_provider(f))

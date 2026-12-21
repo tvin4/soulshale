@@ -4,6 +4,7 @@ use serde_json::Value;
 use soulshale_base::jcast;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction};
+use soulshale_chunk::HeightmapKind;
 use soulshale_data::block::{BlockState, flags as state_flags, ids};
 use soulshale_data::fluid::FluidState;
 
@@ -14,22 +15,28 @@ use super::{
 };
 use crate::Error;
 use crate::blocks::BlockSet;
+use crate::carver::providers::IntProvider;
 use crate::feature::region::{WorldGenRegion, flags};
 use crate::feature::{
     BlockPredicate, BlockStateProvider, FeatureContext, FeatureParser, FeatureType, bool_or, field,
     float_field, int_field, int_or,
 };
-use soulshale_block::is_solid;
+use soulshale_block::{can_survive, is_solid};
 
 /// `lake` (deprecated in Vanilla, still used by lava lakes).
 #[derive(Debug)]
 pub struct LakeFeature {
     fluid: BlockStateProvider,
     barrier: BlockStateProvider,
-    can_place_feature: BlockPredicate,
-    can_replace_with_air_or_fluid: BlockPredicate,
-    can_replace_with_barrier: BlockPredicate,
+    /// 26.x predicates; 1.21.1 has only `fluid` and `barrier` and uses the block tags below.
+    can_place_feature: Option<BlockPredicate>,
+    can_replace_with_air_or_fluid: Option<BlockPredicate>,
+    can_replace_with_barrier: Option<BlockPredicate>,
     climates: Climates,
+    /// 1.21.1 `BlockTags.FEATURES_CANNOT_REPLACE`.
+    cannot_replace: BlockSet,
+    /// 1.21.1 `BlockTags.LAVA_POOL_STONE_CANNOT_REPLACE`.
+    lava_pool_cannot_replace: BlockSet,
 }
 
 /// The lake shape: 16 × 16 × 8 cells, index `(x * 16 + z) * 8 + y`.
@@ -55,15 +62,23 @@ impl LakeGrid {
 
 impl FeatureType for LakeFeature {
     fn parse(json: &Value, parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
+        let predicate = |parser: &mut FeatureParser<'_>, name: &str| {
+            json.get(name)
+                .map(|j| parser.block_predicate(j))
+                .transpose()
+        };
         Ok(Self {
             fluid: parser.state_provider(field(json, "fluid")?)?,
             barrier: parser.state_provider(field(json, "barrier")?)?,
-            can_place_feature: parser.block_predicate(field(json, "can_place_feature")?)?,
-            can_replace_with_air_or_fluid: parser
-                .block_predicate(field(json, "can_replace_with_air_or_fluid")?)?,
-            can_replace_with_barrier: parser
-                .block_predicate(field(json, "can_replace_with_barrier")?)?,
+            can_place_feature: predicate(parser, "can_place_feature")?,
+            can_replace_with_air_or_fluid: predicate(parser, "can_replace_with_air_or_fluid")?,
+            can_replace_with_barrier: predicate(parser, "can_replace_with_barrier")?,
             climates: Climates::new(parser),
+            cannot_replace: parser
+                .block_tag(soulshale_data::tags::block::FEATURES_CANNOT_REPLACE.name()),
+            lava_pool_cannot_replace: parser.block_tag(
+                soulshale_data::tags::block::LAVA_POOL_STONE_CANNOT_REPLACE.name(),
+            ),
         })
     }
 
@@ -112,7 +127,9 @@ impl FeatureType for LakeFeature {
                     if yy < 4 && !is_solid(state) && state != fluid {
                         return false;
                     }
-                    if !self.can_place_feature.test(level, pos) {
+                    if let Some(predicate) = &self.can_place_feature
+                        && !predicate.test(level, pos)
+                    {
                         return false;
                     }
                 }
@@ -127,7 +144,11 @@ impl FeatureType for LakeFeature {
                         continue;
                     }
                     let pos = origin.offset(xx, yy, zz);
-                    if self.can_replace_with_air_or_fluid.test(level, pos) {
+                    let replaceable = match &self.can_replace_with_air_or_fluid {
+                        Some(predicate) => predicate.test(level, pos),
+                        None => !self.cannot_replace.contains(level.block(pos)),
+                    };
+                    if replaceable {
                         let place_air = yy >= 4;
                         level.set_block(
                             pos,
@@ -154,9 +175,14 @@ impl FeatureType for LakeFeature {
                             continue;
                         }
                         let pos = origin.offset(xx, yy, zz);
-                        if is_solid(level.block(pos))
-                            && self.can_replace_with_barrier.test(level, pos)
-                        {
+                        let state = level.block(pos);
+                        let replaceable = match &self.can_replace_with_barrier {
+                            Some(predicate) => is_solid(state) && predicate.test(level, pos),
+                            None => {
+                                is_solid(state) && !self.lava_pool_cannot_replace.contains(state)
+                            }
+                        };
+                        if replaceable {
                             level.set_block(pos, barrier, flags::CLIENTS);
                             mark_above_for_post_processing(level, pos);
                         }
@@ -170,9 +196,11 @@ impl FeatureType for LakeFeature {
             for xx in 0..16 {
                 for zz in 0..16 {
                     let pos = origin.offset(xx, 4, zz);
-                    if self.climates.should_freeze(level, pos, pos)
-                        && self.can_replace_with_air_or_fluid.test(level, pos)
-                    {
+                    let replaceable = match &self.can_replace_with_air_or_fluid {
+                        Some(predicate) => predicate.test(level, pos),
+                        None => !self.cannot_replace.contains(level.block(pos)),
+                    };
+                    if self.climates.should_freeze(level, pos, pos) && replaceable {
                         level.set_block(pos, ice, flags::CLIENTS);
                     }
                 }
@@ -322,4 +350,146 @@ fn occlusion_face_full(state: BlockState, direction: Direction) -> bool {
         return false;
     }
     is_face_full(state.occlusion_shape(), direction)
+}
+
+/// `seagrass` (1.21.1): short or tall seagrass on the ocean floor.
+#[derive(Debug)]
+pub struct SeagrassFeature {
+    probability: f32,
+}
+
+impl FeatureType for SeagrassFeature {
+    fn parse(json: &Value, _parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
+        let probability = float_field(json, "probability")?;
+        if !(0.0..=1.0).contains(&probability) {
+            return Err(Error::new("seagrass: probability outside of [0, 1]"));
+        }
+        Ok(Self { probability })
+    }
+
+    fn place(&self, ctx: &mut FeatureContext<'_, '_>, origin: BlockPos) -> bool {
+        let level = &mut *ctx.level;
+        let random = &mut *ctx.random;
+        let mut placed = false;
+        let dx = random.next_int_bounded(8) - random.next_int_bounded(8);
+        let dz = random.next_int_bounded(8) - random.next_int_bounded(8);
+        let height = level.height_at(HeightmapKind::OceanFloor, origin.x + dx, origin.z + dz);
+        let pos = BlockPos::new(origin.x + dx, height, origin.z + dz);
+        if is(level.block(pos), ids::WATER) {
+            let tall = random.next_double() < f64::from(self.probability);
+            let state = if tall {
+                ids::TALL_SEAGRASS.default_state()
+            } else {
+                ids::SEAGRASS.default_state()
+            };
+            if can_survive(level, state, pos) {
+                if tall {
+                    let above = pos.relative(Direction::Up);
+                    if is(level.block(above), ids::WATER) {
+                        level.set_block(pos, state, flags::CLIENTS);
+                        let upper = state.with_by_name("half", "upper").unwrap_or(state);
+                        level.set_block(above, upper, flags::CLIENTS);
+                    }
+                } else {
+                    level.set_block(pos, state, flags::CLIENTS);
+                }
+                placed = true;
+            }
+        }
+        placed
+    }
+}
+
+/// `kelp` (1.21.1): a kelp column growing up from the ocean floor.
+#[derive(Debug)]
+pub struct KelpFeature;
+
+impl FeatureType for KelpFeature {
+    fn parse(_json: &Value, _parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
+        Ok(Self)
+    }
+
+    fn place(&self, ctx: &mut FeatureContext<'_, '_>, origin: BlockPos) -> bool {
+        let level = &mut *ctx.level;
+        let random = &mut *ctx.random;
+        let mut placed = 0;
+        let height = level.height_at(HeightmapKind::OceanFloor, origin.x, origin.z);
+        let mut pos = BlockPos::new(origin.x, height, origin.z);
+        if is(level.block(pos), ids::WATER) {
+            let kelp = ids::KELP.default_state();
+            let plant = ids::KELP_PLANT.default_state();
+            let max_age = 1 + random.next_int_bounded(10);
+            for age in 0..=max_age {
+                if is(level.block(pos), ids::WATER)
+                    && is(level.block(pos.relative(Direction::Up)), ids::WATER)
+                    && can_survive(level, plant, pos)
+                {
+                    if age == max_age {
+                        let head = kelp.with_by_name(
+                            "age",
+                            &(random.next_int_bounded(4) + 20).to_string(),
+                        );
+                        level.set_block(pos, head.unwrap_or(kelp), flags::CLIENTS);
+                        placed += 1;
+                    } else {
+                        level.set_block(pos, plant, flags::CLIENTS);
+                    }
+                } else {
+                    if age > 0 {
+                        let below = pos.relative(Direction::Down);
+                        if !can_survive(level, kelp, below)
+                            || is(level.block(below.relative(Direction::Down)), ids::KELP)
+                        {
+                            break;
+                        }
+                        let head = kelp.with_by_name(
+                            "age",
+                            &(random.next_int_bounded(4) + 20).to_string(),
+                        );
+                        level.set_block(below, head.unwrap_or(kelp), flags::CLIENTS);
+                        placed += 1;
+                    }
+                    break;
+                }
+                pos = pos.relative(Direction::Up);
+            }
+        }
+        placed > 0
+    }
+}
+
+/// `sea_pickle` (1.21.1): sea pickles scattered around the origin on the ocean floor.
+#[derive(Debug)]
+pub struct SeaPickleFeature {
+    count: IntProvider,
+}
+
+impl FeatureType for SeaPickleFeature {
+    fn parse(json: &Value, _parser: &mut FeatureParser<'_>) -> Result<Self, Error> {
+        Ok(Self {
+            count: IntProvider::from_json_in_range(field(json, "count")?, 0, i32::MAX)?,
+        })
+    }
+
+    fn place(&self, ctx: &mut FeatureContext<'_, '_>, origin: BlockPos) -> bool {
+        let level = &mut *ctx.level;
+        let random = &mut *ctx.random;
+        let mut placed = 0;
+        let count = self.count.sample(random);
+        let pickle = ids::SEA_PICKLE.default_state();
+        for _ in 0..count {
+            let dx = random.next_int_bounded(8) - random.next_int_bounded(8);
+            let dz = random.next_int_bounded(8) - random.next_int_bounded(8);
+            let height = level.height_at(HeightmapKind::OceanFloor, origin.x + dx, origin.z + dz);
+            let pos = BlockPos::new(origin.x + dx, height, origin.z + dz);
+            let state = pickle
+                .with_by_name("pickles", &(random.next_int_bounded(4) + 1).to_string())
+                .unwrap_or(pickle);
+            if is(level.block(pos), ids::WATER) && can_survive(level, state, pos) {
+                level.set_block(pos, state, flags::CLIENTS);
+                placed += 1;
+            }
+        }
+        placed > 0
+    }
 }

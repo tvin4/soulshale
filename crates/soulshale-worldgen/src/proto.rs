@@ -149,6 +149,9 @@ pub struct ProtoChunk {
     /// `entities`: entities added during generation (structure mobs, template entities), as
     /// their saved NBT (`id`, `Pos`, ...), in the order they were added.
     entities: Vec<Compound>,
+    /// 1.21.1 `ProtoChunk.carvingMask`: the blocks the carvers of the air step cut, kept for
+    /// the `carving_mask` placement modifier.
+    carving_mask: Option<crate::carver::CarvingMask>,
     /// The blocks while the terrain stage builds them ([`Self::begin_dense`] to
     /// [`Self::end_dense`] or [`Self::end_terrain`]); the sections' blocks are stale meanwhile.
     columns: Option<ColumnBlocks>,
@@ -336,9 +339,20 @@ impl ProtoChunk {
             structure_starts: Vec::new(),
             structure_references: Vec::new(),
             entities: Vec::new(),
+            carving_mask: None,
             columns: None,
             dense: None,
         }
+    }
+
+    /// The air-step carving mask, if the terrain stage recorded one.
+    pub fn carving_mask(&self) -> Option<&crate::carver::CarvingMask> {
+        self.carving_mask.as_ref()
+    }
+
+    /// Stores the air-step carving mask for the `carving_mask` placement modifier.
+    pub fn set_carving_mask(&mut self, mask: crate::carver::CarvingMask) {
+        self.carving_mask = Some(mask);
     }
 
     /// A chunk taken over from the chunk runtime between two stages: its sections, with the
@@ -368,6 +382,7 @@ impl ProtoChunk {
             structure_starts: Vec::new(),
             structure_references: Vec::new(),
             entities: Vec::new(),
+            carving_mask: None,
             columns: None,
             dense: None,
         };
