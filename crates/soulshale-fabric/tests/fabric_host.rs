@@ -26,13 +26,13 @@ fn runtime_dir() -> PathBuf {
     work_dir().join("runtime")
 }
 
-struct Host {
-    host: FabricHost,
+struct RunningHost {
+    bridge: FabricHost,
     calls: Arc<Mutex<Vec<String>>>,
     logs: Arc<Mutex<Vec<String>>>,
 }
 
-fn start_host(server_root: &Path) -> Host {
+fn start_host(server_root: &Path) -> RunningHost {
     let calls = Arc::new(Mutex::new(Vec::new()));
     let logs = Arc::new(Mutex::new(Vec::new()));
     let calls_for_requests = Arc::clone(&calls);
@@ -80,13 +80,17 @@ fn start_host(server_root: &Path) -> Host {
         extra_jvm_args: Vec::new(),
     };
     let host = FabricHost::start(&config, requests, logs_handler).unwrap_or_else(|e| panic!("{e}"));
-    Host { host, calls, logs }
+    RunningHost {
+        bridge: host,
+        calls,
+        logs,
+    }
 }
 
-impl Host {
+impl RunningHost {
     fn call(&self, method: &str, params: Value) -> Value {
-        self.host
-            .call(method, params, Duration::from_secs(20))
+        self.bridge
+            .call(method, &params, Duration::from_secs(20))
             .unwrap_or_else(|e| {
                 panic!(
                     "{method}: {e}\nlogs:\n{}",
@@ -151,7 +155,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     .unwrap();
 
     let host = start_host(&server);
-    host.host
+    host.bridge
         .wait_ready(Duration::from_secs(120))
         .unwrap_or_else(|e| panic!("{e}"));
 
@@ -256,7 +260,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     );
 
     // A clean shutdown closes the JVM.
-    host.host.shutdown(Duration::from_secs(10));
+    host.bridge.shutdown(Duration::from_secs(10));
     let logs = host.logs.lock().unwrap().join("\n");
     assert!(
         logs.contains("Loading Minecraft 1.21.1 with Fabric Loader 0.20.1"),

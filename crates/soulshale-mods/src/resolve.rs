@@ -146,191 +146,14 @@ pub fn resolve(
     let mut errors: Vec<String> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
     let mut skipped: Vec<SkippedMod> = Vec::new();
-    let mut candidates: Vec<Candidate> = Vec::new();
 
-    let jars = match list_jars(mods_dir) {
-        Ok(jars) => jars,
+    let inputs = match collect_inputs(mods_dir, options, &mut errors) {
+        Ok(inputs) => inputs,
         Err(error) => return Err(vec![error]),
     };
-    for jar in jars {
-        let label = file_label(&jar);
-        let read = match jar::read_file(&jar) {
-            Ok(read) => read,
-            Err(error) => {
-                errors.push(format!("{label}: {error}"));
-                continue;
-            }
-        };
-        if !options.pins.is_empty() && !options.pins.contains(&read.sha256) {
-            errors.push(format!(
-                "{label}: SHA-256 {} is not allowed by mods.pins",
-                read.sha256
-            ));
-            continue;
-        }
-        match read.parsed.kind {
-            JarKind::Fabric => {
-                let Some(metadata) = read.parsed.metadata else {
-                    let reason = read
-                        .parsed
-                        .metadata_error
-                        .unwrap_or_else(|| "invalid fabric.mod.json".into());
-                    errors.push(format!("{label}: invalid fabric.mod.json: {reason}"));
-                    continue;
-                };
-                let mut chain = Vec::new();
-                collect_candidate(
-                    CandidateInput {
-                        metadata,
-                        source: ModSource::File(jar.clone()),
-                        sha256: read.sha256,
-                        size: read.size,
-                    },
-                    &jar,
-                    &mut chain,
-                    &mut candidates,
-                    &mut errors,
-                );
-            }
-            JarKind::NeoForge => errors.push(format!(
-                "{label}: NeoForge mods are not supported yet (found META-INF/neoforge.mods.toml); see docs/MOD_COMPATIBILITY.md"
-            )),
-            JarKind::Forge => errors.push(format!(
-                "{label}: Forge mods are not supported (found META-INF/mods.toml); see docs/MOD_COMPATIBILITY.md"
-            )),
-            JarKind::Bukkit => errors.push(format!(
-                "{label}: this is a Bukkit/Paper plugin (plugin.yml or paper-plugin.yml); put it into plugins/ instead of mods/ (the Open Bukkit Layer loads it)"
-            )),
-            JarKind::Unknown => {
-                errors.push(format!("{label}: no fabric.mod.json; not a Fabric mod"));
-            }
-        }
-    }
-
-    // Built-in ids cannot be taken by mods; client-only mods are skipped; duplicate ids fail.
-    let mut active: Vec<Candidate> = Vec::new();
-    let mut by_id: BTreeMap<String, usize> = BTreeMap::new();
-    for candidate in candidates {
-        if builtin_version(&candidate.metadata.id, builtins).is_some() {
-            errors.push(format!(
-                "{}: mod id `{}` is reserved for the built-in mod",
-                candidate.source.label(),
-                candidate.metadata.id
-            ));
-            continue;
-        }
-        let id = candidate.metadata.id.to_ascii_lowercase();
-        if candidate.metadata.environment == Environment::Client && !options.include_client_only {
-            skipped.push(SkippedMod {
-                id: candidate.metadata.id.clone(),
-                version: candidate.metadata.version.clone(),
-                source: candidate.source.label(),
-                reason: "client-only mod (environment \"client\")".into(),
-            });
-            continue;
-        }
-        if let Some(&existing) = by_id.get(&id) {
-            errors.push(format!(
-                "duplicate mod id `{}`: {} and {}",
-                candidate.metadata.id,
-                active[existing].source.label(),
-                candidate.source.label()
-            ));
-            continue;
-        }
-        by_id.insert(id, active.len());
-        active.push(candidate);
-    }
-
-    // What other mods can depend on: active mods, their `provides`, and the built-ins.
-    let mut providers: BTreeMap<String, usize> = BTreeMap::new();
-    for (index, candidate) in active.iter().enumerate() {
-        providers
-            .entry(candidate.metadata.id.to_ascii_lowercase())
-            .or_insert(index);
-    }
-    for (index, candidate) in active.iter().enumerate() {
-        for provided in &candidate.metadata.provides {
-            let key = provided.to_ascii_lowercase();
-            if builtin_version(&key, builtins).is_some() {
-                errors.push(format!(
-                    "{}: `provides` names the built-in mod `{provided}`",
-                    candidate.source.label()
-                ));
-                continue;
-            }
-            if let Some(&owner) = providers.get(&key) {
-                if owner != index {
-                    errors.push(format!(
-                        "duplicate provided mod id `{provided}`: {} and {}",
-                        active[owner].source.label(),
-                        candidate.source.label()
-                    ));
-                }
-                continue;
-            }
-            providers.insert(key, index);
-        }
-    }
-
-    // Dependencies, incompatibilities and recommendations.
-    let mut edges: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); active.len()];
-    for (index, candidate) in active.iter().enumerate() {
-        let own = &candidate.metadata;
-        let label = candidate.source.label();
-        for (dep, raw_predicates) in &own.depends {
-            match lookup(dep, builtins, &providers, &active) {
-                Some((version, provider)) => {
-                    for raw in raw_predicates {
-                        match VersionPredicate::parse(raw) {
-                            Ok(predicate) if predicate.matches(&version) => {}
-                            Ok(predicate) => errors.push(format!(
-                                "mod `{}` requires `{dep}` `{predicate}`, but {version} is present ({label})",
-                                own.id
-                            )),
-                            Err(error) => errors.push(format!("{label}: {error}")),
-                        }
-                    }
-                    if let Some(provider) = provider
-                        && provider != index
-                    {
-                        edges[index].insert(provider);
-                    }
-                }
-                None => errors.push(format!(
-                    "mod `{}` requires `{dep}` `{}`, which is missing ({label})",
-                    own.id,
-                    raw_predicates.join(" ")
-                )),
-            }
-        }
-        for (kind, map) in [("breaks", &own.breaks), ("conflicts", &own.conflicts)] {
-            for (other, raw_predicates) in map {
-                let Some((version, _)) = lookup(other, builtins, &providers, &active) else {
-                    continue;
-                };
-                for raw in raw_predicates {
-                    match VersionPredicate::parse(raw) {
-                        Ok(predicate) if predicate.matches(&version) => errors.push(format!(
-                            "mod `{}` {kind} `{other}` `{predicate}`, and {version} is present ({label})",
-                            own.id
-                        )),
-                        Ok(_) => {}
-                        Err(error) => errors.push(format!("{label}: {error}")),
-                    }
-                }
-            }
-        }
-        for (dep, raw_predicates) in &own.recommends {
-            if lookup(dep, builtins, &providers, &active).is_none() {
-                warnings.push(format!(
-                    "mod `{}` recommends `{dep}` `{}`, which is missing",
-                    own.id,
-                    raw_predicates.join(" ")
-                ));
-            }
-        }
-    }
+    let active = activate(inputs, builtins, options, &mut errors, &mut skipped);
+    let providers = build_providers(&active, builtins, &mut errors);
+    let edges = check_relations(&active, builtins, &providers, &mut errors, &mut warnings);
 
     // Load order: dependencies first, deterministic, with cycles reported.
     let mut state = vec![0u8; active.len()];
@@ -367,6 +190,287 @@ pub fn resolve(
         skipped,
         warnings,
     })
+}
+
+/// The top-level jars of `mods_dir` and every Fabric mod nested inside them, with descriptors,
+/// pins and nested-jar limits checked. Problems are pushed to `errors`.
+fn collect_inputs(
+    mods_dir: &Path,
+    options: &ResolveOptions,
+    errors: &mut Vec<String>,
+) -> Result<Vec<CandidateInput>, String> {
+    let jars = list_jars(mods_dir)?;
+    let mut inputs = Vec::new();
+    for jar in jars {
+        let label = file_label(&jar);
+        let read = match jar::read_file(&jar) {
+            Ok(read) => read,
+            Err(error) => {
+                errors.push(format!("{label}: {error}"));
+                continue;
+            }
+        };
+        if !options.pins.is_empty() && !options.pins.contains(&read.sha256) {
+            errors.push(format!(
+                "{label}: SHA-256 {} is not allowed by mods.pins",
+                read.sha256
+            ));
+            continue;
+        }
+        match read.parsed.kind {
+            JarKind::Fabric => {
+                let Some(metadata) = read.parsed.metadata else {
+                    let reason = read
+                        .parsed
+                        .metadata_error
+                        .unwrap_or_else(|| "invalid fabric.mod.json".into());
+                    errors.push(format!("{label}: invalid fabric.mod.json: {reason}"));
+                    continue;
+                };
+                let mut chain = Vec::new();
+                collect_candidate(
+                    CandidateInput {
+                        metadata,
+                        source: ModSource::File(jar.clone()),
+                        sha256: read.sha256,
+                        size: read.size,
+                    },
+                    &jar,
+                    &mut chain,
+                    &mut inputs,
+                    errors,
+                );
+            }
+            JarKind::NeoForge => errors.push(format!(
+                "{label}: NeoForge mods are not supported yet (found META-INF/neoforge.mods.toml); see docs/MOD_COMPATIBILITY.md"
+            )),
+            JarKind::Forge => errors.push(format!(
+                "{label}: Forge mods are not supported (found META-INF/mods.toml); see docs/MOD_COMPATIBILITY.md"
+            )),
+            JarKind::Bukkit => errors.push(format!(
+                "{label}: this is a Bukkit/Paper plugin (plugin.yml or paper-plugin.yml); put it into plugins/ instead of mods/ (the Open Bukkit Layer loads it)"
+            )),
+            JarKind::Unknown => {
+                errors.push(format!("{label}: no fabric.mod.json; not a Fabric mod"));
+            }
+        }
+    }
+    Ok(inputs)
+}
+
+/// Validates versions and predicates, skips client-only mods, refuses reserved built-in ids and
+/// duplicate ids, and turns the inputs into active candidates.
+fn activate(
+    inputs: Vec<CandidateInput>,
+    builtins: &BuiltinMods,
+    options: &ResolveOptions,
+    errors: &mut Vec<String>,
+    skipped: &mut Vec<SkippedMod>,
+) -> Vec<Candidate> {
+    let mut active: Vec<Candidate> = Vec::new();
+    let mut by_id: BTreeMap<String, usize> = BTreeMap::new();
+    for input in inputs {
+        let label = input.source.label();
+        if builtin_version(&input.metadata.id, builtins).is_some() {
+            errors.push(format!(
+                "{label}: mod id `{}` is reserved for the built-in mod",
+                input.metadata.id
+            ));
+            continue;
+        }
+        let version = match Version::parse(&input.metadata.version) {
+            Ok(version) => version,
+            Err(error) => {
+                errors.push(format!(
+                    "{label}: `version` is not a valid version: {error}"
+                ));
+                continue;
+            }
+        };
+        if let Err(error) = validate_predicates(&input.metadata) {
+            errors.push(format!("{label}: {error}"));
+            continue;
+        }
+        let id = input.metadata.id.to_ascii_lowercase();
+        if input.metadata.environment == Environment::Client && !options.include_client_only {
+            skipped.push(SkippedMod {
+                id: input.metadata.id,
+                version: input.metadata.version,
+                source: label,
+                reason: "client-only mod (environment \"client\")".into(),
+            });
+            continue;
+        }
+        if let Some(&existing) = by_id.get(&id) {
+            errors.push(format!(
+                "duplicate mod id `{}`: {} and {label}",
+                input.metadata.id,
+                active[existing].source.label()
+            ));
+            continue;
+        }
+        by_id.insert(id, active.len());
+        active.push(Candidate {
+            metadata: input.metadata,
+            version,
+            source: input.source,
+            sha256: input.sha256,
+            size: input.size,
+        });
+    }
+    active
+}
+
+/// What other mods can depend on: active mod ids and the ids they `provides`.
+fn build_providers(
+    active: &[Candidate],
+    builtins: &BuiltinMods,
+    errors: &mut Vec<String>,
+) -> BTreeMap<String, usize> {
+    let mut providers: BTreeMap<String, usize> = BTreeMap::new();
+    for (index, candidate) in active.iter().enumerate() {
+        providers
+            .entry(candidate.metadata.id.to_ascii_lowercase())
+            .or_insert(index);
+    }
+    for (index, candidate) in active.iter().enumerate() {
+        for provided in &candidate.metadata.provides {
+            let key = provided.to_ascii_lowercase();
+            if builtin_version(&key, builtins).is_some() {
+                errors.push(format!(
+                    "{}: `provides` names the built-in mod `{provided}`",
+                    candidate.source.label()
+                ));
+                continue;
+            }
+            if let Some(&owner) = providers.get(&key) {
+                if owner != index {
+                    errors.push(format!(
+                        "duplicate provided mod id `{provided}`: {} and {}",
+                        active[owner].source.label(),
+                        candidate.source.label()
+                    ));
+                }
+                continue;
+            }
+            providers.insert(key, index);
+        }
+    }
+    providers
+}
+
+/// Checks `depends`, `breaks`, `conflicts` and `recommends` of every active mod and returns the
+/// dependency edges between active mods (indices).
+fn check_relations(
+    active: &[Candidate],
+    builtins: &BuiltinMods,
+    providers: &BTreeMap<String, usize>,
+    errors: &mut Vec<String>,
+    warnings: &mut Vec<String>,
+) -> Vec<BTreeSet<usize>> {
+    let mut edges: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); active.len()];
+    for (index, candidate) in active.iter().enumerate() {
+        let own = &candidate.metadata;
+        let label = candidate.source.label();
+        for (dep, raw_predicates) in &own.depends {
+            match lookup(dep, builtins, providers, active) {
+                Some((version, provider)) => {
+                    check_dependency(own, &version, dep, raw_predicates, &label, errors);
+                    if let Some(provider) = provider
+                        && provider != index
+                    {
+                        edges[index].insert(provider);
+                    }
+                }
+                None => errors.push(format!(
+                    "mod `{}` requires `{dep}` `{}`, which is missing ({label})",
+                    own.id,
+                    raw_predicates.join(" ")
+                )),
+            }
+        }
+        check_incompatibilities(
+            own,
+            "breaks",
+            &own.breaks,
+            builtins,
+            providers,
+            active,
+            &label,
+            errors,
+        );
+        check_incompatibilities(
+            own,
+            "conflicts",
+            &own.conflicts,
+            builtins,
+            providers,
+            active,
+            &label,
+            errors,
+        );
+        for (dep, raw_predicates) in &own.recommends {
+            if lookup(dep, builtins, providers, active).is_none() {
+                warnings.push(format!(
+                    "mod `{}` recommends `{dep}` `{}`, which is missing",
+                    own.id,
+                    raw_predicates.join(" ")
+                ));
+            }
+        }
+    }
+    edges
+}
+
+fn check_dependency(
+    own: &FabricMetadata,
+    version: &Version,
+    dep: &str,
+    raw_predicates: &[String],
+    label: &str,
+    errors: &mut Vec<String>,
+) {
+    for raw in raw_predicates {
+        match VersionPredicate::parse(raw) {
+            Ok(predicate) if predicate.matches(version) => {}
+            Ok(predicate) => errors.push(format!(
+                "mod `{}` requires `{dep}` `{predicate}`, but {version} is present ({label})",
+                own.id
+            )),
+            Err(error) => errors.push(format!("{label}: {error}")),
+        }
+    }
+}
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one helper for both `breaks` and `conflicts` keeps their message formats together"
+)]
+fn check_incompatibilities(
+    own: &FabricMetadata,
+    kind: &str,
+    map: &BTreeMap<String, Vec<String>>,
+    builtins: &BuiltinMods,
+    providers: &BTreeMap<String, usize>,
+    active: &[Candidate],
+    label: &str,
+    errors: &mut Vec<String>,
+) {
+    for (other, raw_predicates) in map {
+        let Some((version, _)) = lookup(other, builtins, providers, active) else {
+            continue;
+        };
+        for raw in raw_predicates {
+            match VersionPredicate::parse(raw) {
+                Ok(predicate) if predicate.matches(&version) => errors.push(format!(
+                    "mod `{}` {kind} `{other}` `{predicate}`, and {version} is present ({label})",
+                    own.id
+                )),
+                Ok(_) => {}
+                Err(error) => errors.push(format!("{label}: {error}")),
+            }
+        }
+    }
 }
 
 fn builtin_version(id: &str, builtins: &BuiltinMods) -> Option<String> {
@@ -435,7 +539,7 @@ fn visit(
     order.push(index);
 }
 
-/// What `collect_candidate` needs to know about a jar before its version is parsed.
+/// What `collect_candidate` needs to know about a jar before it is validated.
 struct CandidateInput {
     metadata: FabricMetadata,
     source: ModSource,
@@ -443,36 +547,17 @@ struct CandidateInput {
     size: u64,
 }
 
-/// Adds a Fabric mod and every Fabric mod nested inside its jar (recursively) to `candidates`.
+/// Adds a Fabric mod and every Fabric mod nested inside its jar (recursively) to `inputs`.
 fn collect_candidate(
     input: CandidateInput,
     outer: &Path,
     chain: &mut Vec<String>,
-    candidates: &mut Vec<Candidate>,
+    inputs: &mut Vec<CandidateInput>,
     errors: &mut Vec<String>,
 ) {
     let label = input.source.label();
-    let version = match Version::parse(&input.metadata.version) {
-        Ok(version) => version,
-        Err(error) => {
-            errors.push(format!(
-                "{label}: `version` is not a valid version: {error}"
-            ));
-            return;
-        }
-    };
-    if let Err(error) = validate_predicates(&input.metadata) {
-        errors.push(format!("{label}: {error}"));
-        return;
-    }
     let nested_files = input.metadata.jars.clone();
-    candidates.push(Candidate {
-        metadata: input.metadata,
-        version,
-        source: input.source,
-        sha256: input.sha256,
-        size: input.size,
-    });
+    inputs.push(input);
     for file in nested_files {
         chain.push(file);
         let nested_label = format!("{label}!{}", chain.join("!"));
@@ -485,9 +570,13 @@ fn collect_candidate(
             continue;
         }
         match jar::read_nested(outer, chain) {
-            Ok(nested) => match nested.parsed.kind {
-                JarKind::Fabric => match nested.parsed.metadata {
-                    Some(metadata) => collect_candidate(
+            Ok(nested) if nested.parsed.kind != JarKind::Fabric => errors.push(format!(
+                "{nested_label}: nested jar is not a Fabric mod ({})",
+                nested.parsed.kind.describe()
+            )),
+            Ok(nested) => {
+                if let Some(metadata) = nested.parsed.metadata {
+                    collect_candidate(
                         CandidateInput {
                             metadata,
                             source: ModSource::Nested {
@@ -499,22 +588,17 @@ fn collect_candidate(
                         },
                         outer,
                         chain,
-                        candidates,
+                        inputs,
                         errors,
-                    ),
-                    None => {
-                        let reason = nested
-                            .parsed
-                            .metadata_error
-                            .unwrap_or_else(|| "invalid fabric.mod.json".into());
-                        errors.push(format!("{nested_label}: invalid fabric.mod.json: {reason}"));
-                    }
-                },
-                other => errors.push(format!(
-                    "{nested_label}: nested jar is not a Fabric mod ({})",
-                    other.describe()
-                )),
-            },
+                    );
+                } else {
+                    let reason = nested
+                        .parsed
+                        .metadata_error
+                        .unwrap_or_else(|| "invalid fabric.mod.json".into());
+                    errors.push(format!("{nested_label}: invalid fabric.mod.json: {reason}"));
+                }
+            }
             Err(error) => errors.push(format!("{nested_label}: {error}")),
         }
         chain.pop();
@@ -538,7 +622,7 @@ fn list_jars(mods_dir: &Path) -> Result<Vec<PathBuf>, String> {
         let is_jar = path
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("jar"));
-        let is_file = entry.file_type().map(|t| t.is_file()).unwrap_or(false);
+        let is_file = entry.file_type().is_ok_and(|t| t.is_file());
         if is_jar && is_file {
             jars.push(path);
         }

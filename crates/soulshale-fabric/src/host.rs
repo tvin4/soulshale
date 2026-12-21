@@ -304,7 +304,7 @@ impl FabricHost {
     }
 
     /// Calls a method of the Java side and waits for its answer.
-    pub fn call(&self, method: &str, params: Value, timeout: Duration) -> Result<Value, String> {
+    pub fn call(&self, method: &str, params: &Value, timeout: Duration) -> Result<Value, String> {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let (sender, receiver) = mpsc::channel();
         Shared::lock(&self.shared.pending).insert(id, sender);
@@ -328,14 +328,14 @@ impl FabricHost {
     }
 
     /// Sends a notification (no answer).
-    pub fn notify(&self, method: &str, params: Value) -> Result<(), String> {
+    pub fn notify(&self, method: &str, params: &Value) -> Result<(), String> {
         let message = json!({"method": method, "params": params});
         self.shared.send_line(&message.to_string())
     }
 
     /// Asks the JVM to stop, closes its input, waits for it and kills it if it hangs.
     pub fn shutdown(&self, timeout: Duration) {
-        let _ = self.call("shutdown", json!({}), timeout.min(Duration::from_secs(3)));
+        let _ = self.call("shutdown", &json!({}), timeout.min(Duration::from_secs(3)));
         Shared::lock(&self.shared.stdin).take();
         self.shared
             .fail_pending("the Fabric bridge is shutting down");
@@ -431,7 +431,7 @@ fn read_stdout(
                         state.ready = true;
                         shared.ready.notify_all();
                     }
-                    (None, Some(_)) | (None, None) => {}
+                    (None, _) => {}
                 }
             }
             Err(_) => break,

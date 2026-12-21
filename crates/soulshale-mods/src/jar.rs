@@ -1,5 +1,6 @@
 //! Reading mod jars: what kind of jar it is (Fabric, NeoForge, Forge, Bukkit/Paper or unknown),
-//! its `fabric.mod.json`, and nested jars (Jar-in-Jar) with bounded sizes.
+//! its `fabric.mod.json`, and nested jars (Jar-in-Jar) with bounded sizes. `Jar-in-Jar` nests jars
+//! inside jars, up to [`MAX_NESTING_DEPTH`] levels.
 
 use std::io::{Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -47,8 +48,9 @@ impl JarKind {
     }
 }
 
-/// Classifies a jar by its entry names. `fabric.mod.json` wins; otherwise NeoForge, Forge and
-/// Bukkit/Paper descriptors are checked in that order.
+/// Classifies a jar by its entry names. `fabric.mod.json` wins; otherwise the NeoForge, Forge
+/// and Bukkit/Paper descriptors (`META-INF/neoforge.mods.toml`, `META-INF/mods.toml`,
+/// `plugin.yml`, `paper-plugin.yml`) are checked in that order.
 pub fn classify<S: AsRef<str>>(entries: &[S]) -> JarKind {
     let has = |wanted: &str| entries.iter().any(|e| e.as_ref() == wanted);
     if has(FABRIC_METADATA) {
@@ -230,7 +232,7 @@ pub fn read_nested(outer: &Path, chain: &[String]) -> Result<ReadJar, String> {
     let mut bytes = read_entry(file, first, MAX_NESTED_JAR_BYTES)
         .map_err(|e| format!("{}: {e}", outer.display()))?;
     for name in &chain[1..] {
-        bytes = read_entry(Cursor::new(bytes), name, MAX_NESTED_JAR_BYTES)?.to_vec();
+        bytes = read_entry(Cursor::new(bytes), name, MAX_NESTED_JAR_BYTES)?;
     }
     let sha256 = sha256_hex(&bytes);
     let size = bytes.len() as u64;

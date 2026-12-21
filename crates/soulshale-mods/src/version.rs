@@ -442,11 +442,11 @@ mod tests {
     #[test]
     fn versions_order_like_semver() {
         assert!(v("1.21.1") > v("1.21"));
-        assert!(v("1.21.0") == v("1.21"));
+        assert_eq!(v("1.21.0"), v("1.21"));
         assert!(v("1.21.2") > v("1.21.1"));
         assert!(v("1.21.2-rc1") < v("1.21.2"));
         assert!(v("1.21.2-rc2") > v("1.21.2-rc1"));
-        assert!(v("0.116.19+1.21.1") == v("0.116.19"));
+        assert_eq!(v("0.116.19+1.21.1"), v("0.116.19"));
         assert!(Version::parse("").is_err());
         assert!(Version::parse("latest").is_err());
         assert!(Version::parse("1.2.3.4").is_err());

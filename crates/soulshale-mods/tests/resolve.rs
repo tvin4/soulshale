@@ -93,7 +93,7 @@ fn absent_mods_directory_has_no_mods() {
         &ResolveOptions::default(),
     )
     .unwrap_or_else(|e| panic!("{e:?}"));
-    assert!(resolution.mods.is_empty());
+    assert_eq!(resolution.mods.len(), 0);
 }
 
 #[test]
@@ -107,7 +107,7 @@ fn single_mod_is_resolved_with_fabric_defaults() {
     assert_eq!(m.metadata.name, "simple-mod");
     assert_eq!(m.metadata.environment, Environment::Universal);
     assert!(matches!(m.source, ModSource::File(_)));
-    assert!(resolution.skipped.is_empty());
+    assert_eq!(resolution.skipped.len(), 0);
 }
 
 #[test]
@@ -161,9 +161,7 @@ fn missing_dependency_and_version_mismatch_are_reported() {
         "old.jar",
         &mod_jar("old-mod", "1.0.0", r#""depends":{"minecraft":"~1.20.1"}"#),
     );
-    let errors = resolve(&dir.mods(), &builtins(), &ResolveOptions::default())
-        .err()
-        .expect("resolution must fail");
+    let errors = resolve(&dir.mods(), &builtins(), &ResolveOptions::default()).unwrap_err();
     assert_eq!(errors.len(), 2, "{errors:?}");
     assert!(
         errors[0].contains("requires `not-installed` `>=1.0.0`, which is missing"),
@@ -196,9 +194,7 @@ fn duplicate_ids_fail() {
     let dir = TempMods::new();
     dir.write("a.jar", &mod_jar("same-mod", "1.0.0", ""));
     dir.write("b.jar", &mod_jar("same-mod", "2.0.0", ""));
-    let errors = resolve(&dir.mods(), &builtins(), &ResolveOptions::default())
-        .err()
-        .expect("resolution must fail");
+    let errors = resolve(&dir.mods(), &builtins(), &ResolveOptions::default()).unwrap_err();
     assert!(
         errors[0].contains("duplicate mod id `same-mod`"),
         "{errors:?}"
@@ -240,9 +236,7 @@ fn breaks_and_conflicts_fail_with_the_reason() {
             r#""conflicts":{"other-mod":">=1.0.0"}"#,
         ),
     );
-    let errors = resolve(&dir.mods(), &builtins(), &ResolveOptions::default())
-        .err()
-        .expect("resolution must fail");
+    let errors = resolve(&dir.mods(), &builtins(), &ResolveOptions::default()).unwrap_err();
     assert_eq!(errors.len(), 2, "{errors:?}");
     assert!(
         errors.iter().any(|e| e.contains("breaks `minecraft`")),
@@ -265,9 +259,7 @@ fn circular_dependencies_are_reported_and_independent_mods_order_deterministical
         "b.jar",
         &mod_jar("mod-b", "1.0.0", r#""depends":{"mod-a":">=1.0.0"}"#),
     );
-    let errors = resolve(&dir.mods(), &builtins(), &ResolveOptions::default())
-        .err()
-        .expect("resolution must fail");
+    let errors = resolve(&dir.mods(), &builtins(), &ResolveOptions::default()).unwrap_err();
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].starts_with("circular dependency:"), "{errors:?}");
 
@@ -339,9 +331,7 @@ fn non_fabric_jars_are_refused_with_their_ecosystem() {
             r#""jars":[{"file":"META-INF/jars/missing.jar"}]"#,
         ),
     );
-    let errors = resolve(&dir.mods(), &builtins(), &ResolveOptions::default())
-        .err()
-        .expect("resolution must fail");
+    let errors = resolve(&dir.mods(), &builtins(), &ResolveOptions::default()).unwrap_err();
     assert_eq!(errors.len(), 7, "{errors:?}");
     assert!(
         errors.iter().any(|e| e.contains("put it into plugins/")),
@@ -395,9 +385,7 @@ fn pins_allow_only_listed_jars() {
         pins: parse_pins("other=0000"),
         ..ResolveOptions::default()
     };
-    let errors = resolve(&dir.mods(), &builtins(), &refused)
-        .err()
-        .expect("resolution must fail");
+    let errors = resolve(&dir.mods(), &builtins(), &refused).unwrap_err();
     assert!(
         errors[0].contains("is not allowed by mods.pins"),
         "{errors:?}"
@@ -410,9 +398,7 @@ fn reserved_builtin_ids_and_other_files_in_mods() {
     dir.write("fake-mc.jar", &mod_jar("minecraft", "1.21.1", ""));
     dir.write("readme.txt", b"not a mod");
     dir.write(".hidden.jar", &mod_jar("hidden-mod", "1.0.0", ""));
-    let errors = resolve(&dir.mods(), &builtins(), &ResolveOptions::default())
-        .err()
-        .expect("resolution must fail");
+    let errors = resolve(&dir.mods(), &builtins(), &ResolveOptions::default()).unwrap_err();
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(
         errors[0].contains("reserved for the built-in mod"),

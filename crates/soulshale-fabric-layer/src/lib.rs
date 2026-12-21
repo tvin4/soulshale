@@ -126,7 +126,7 @@ impl Plugin for FabricLayer {
         let host = Arc::new(host);
 
         let listed = host
-            .call("commands.list", json!({}), CALL_TIMEOUT)
+            .call("commands.list", &json!({}), CALL_TIMEOUT)
             .map_err(|e| Error::msg(format!("Fabric bridge: {e}")))?;
         let commands = listed
             .get("commands")
@@ -204,7 +204,7 @@ fn register_events(load: &mut Load<FabricLayer>) -> Result<()> {
         let response = host
             .call(
                 "events.player_join",
-                json!({"name": name, "uuid": uuid}),
+                &json!({"name": name, "uuid": uuid}),
                 CALL_TIMEOUT,
             )
             .map_err(|err| Error::msg(format!("Fabric player join event: {err}")))?;
@@ -220,7 +220,7 @@ fn register_events(load: &mut Load<FabricLayer>) -> Result<()> {
         let response = host
             .call(
                 "events.player_leave",
-                json!({"name": name, "uuid": uuid}),
+                &json!({"name": name, "uuid": uuid}),
                 CALL_TIMEOUT,
             )
             .map_err(|err| Error::msg(format!("Fabric player leave event: {err}")))?;
@@ -296,7 +296,7 @@ impl FabricLayer {
         let response = host
             .call(
                 "commands.execute",
-                json!({
+                &json!({
                     "name": name,
                     "args": args,
                     "senderName": sender_name,
@@ -334,12 +334,13 @@ impl FabricLayer {
 /// The usual hyphenated UUID text of a 128-bit UUID.
 pub fn uuid_string(uuid: Uuid) -> String {
     let v = uuid.to_u128();
+    let part = |shift: u32, mask: u128| u32::try_from((v >> shift) & mask).unwrap_or_default();
     format!(
         "{:08x}-{:04x}-{:04x}-{:04x}-{:012x}",
-        (v >> 96) as u32,
-        (v >> 80) as u16,
-        (v >> 64) as u16,
-        (v >> 48) as u16,
+        part(96, 0xffff_ffff),
+        part(80, 0xffff),
+        part(64, 0xffff),
+        part(48, 0xffff),
         v & 0xffff_ffff_ffff
     )
 }

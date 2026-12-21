@@ -170,7 +170,7 @@ impl FabricMetadata {
         }
 
         Ok(Self {
-            schema_version: schema_version as u32,
+            schema_version: 1,
             id,
             version,
             name,

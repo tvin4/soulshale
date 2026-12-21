@@ -38,7 +38,7 @@ pub struct Settings {
     pub heap_mb: u32,
     /// Allowed SHA-256 hashes of jars in `mods/` (empty: all allowed).
     pub pins: String,
-    /// Mod ids that must be installed (and therefore be on clients that join) — checked against
+    /// Mod ids that must be installed (and therefore be on clients that join) вЂ” checked against
     /// the resolved server mods.
     pub client_required: Vec<String>,
     /// Further JVM arguments.
@@ -65,9 +65,10 @@ impl Settings {
             .parent()
             .and_then(Path::parent)
             .map(Path::to_path_buf);
-        let mods_dir = get("SOULSHALE_FABRIC_MODS_DIR")
-            .map(PathBuf::from)
-            .or_else(|| derived_root.as_ref().map(|root| root.join("mods")));
+        let mods_dir = get("SOULSHALE_FABRIC_MODS_DIR").map_or_else(
+            || derived_root.as_ref().map(|root| root.join("mods")),
+            |path| Some(PathBuf::from(path)),
+        );
         let mods_dir = mods_dir.ok_or_else(|| {
             format!(
                 "cannot derive the server folder from {} (set SOULSHALE_FABRIC_MODS_DIR)",
@@ -79,18 +80,19 @@ impl Settings {
             .or(derived_root)
             .or_else(|| mods_dir.parent().map(Path::to_path_buf))
             .ok_or("cannot derive the server folder (set SOULSHALE_FABRIC_SERVER_ROOT)")?;
-        let runtime_dir = get("SOULSHALE_FABRIC_RUNTIME_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| mods_dir.join(".cache").join("fabric").join("runtime"));
-        let launcher_jar = get("SOULSHALE_FABRIC_LAUNCHER_JAR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| data_dir.join("soulshale-fabric-launcher.jar"));
-        let bridge_jar = get("SOULSHALE_FABRIC_BRIDGE_JAR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| data_dir.join("soulshale-fabric-bridge.jar"));
-        let java = get("SOULSHALE_JAVA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("java"));
+        let runtime_dir = get("SOULSHALE_FABRIC_RUNTIME_DIR").map_or_else(
+            || mods_dir.join(".cache").join("fabric").join("runtime"),
+            PathBuf::from,
+        );
+        let launcher_jar = get("SOULSHALE_FABRIC_LAUNCHER_JAR").map_or_else(
+            || data_dir.join("soulshale-fabric-launcher.jar"),
+            PathBuf::from,
+        );
+        let bridge_jar = get("SOULSHALE_FABRIC_BRIDGE_JAR").map_or_else(
+            || data_dir.join("soulshale-fabric-bridge.jar"),
+            PathBuf::from,
+        );
+        let java = get("SOULSHALE_JAVA").map_or_else(|| PathBuf::from("java"), PathBuf::from);
         let java_feature_version =
             get("SOULSHALE_FABRIC_JAVA_VERSION").unwrap_or_else(|| DEFAULT_JAVA_VERSION.to_owned());
         let heap_mb = match get("SOULSHALE_FABRIC_HEAP_MB") {
@@ -228,7 +230,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let resolution =
             resolve(&dir, &BuiltinMods::default(), &ResolveOptions::default()).unwrap();
-        assert!(resolution.mods.is_empty());
+        assert_eq!(resolution.mods.len(), 0);
         let data = Path::new("/srv/server/plugins/fabric");
         let ok = Settings::from_lookup(data, env(&[])).unwrap();
         assert!(ok.check_client_required(&resolution).is_ok());
