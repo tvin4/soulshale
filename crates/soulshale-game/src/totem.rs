@@ -25,7 +25,7 @@ pub fn death_protection(
         return None;
     }
     let id = soulshale_data::registry::DATA_COMPONENT_TYPE
-        .id(names::data_component_type::DEATH_PROTECTION)?;
+        .id(crate::compat::data_component_type::DEATH_PROTECTION)?;
     if let Some(p) = stack.patch() {
         if let Some(v) = p.get(id) {
             return Some(decode_effects(data, v));

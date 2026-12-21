@@ -192,7 +192,7 @@ fn start_jumping(t: &mut Tick<'_, '_>) {
         let r = &mut t.mob().random;
         ((r.next_float() - r.next_float()) * 0.2 + 1.0) * 0.8
     };
-    crate::mob::kinds::play_sound(t, names::sound_event::ENTITY_RABBIT_JUMP, 0.6, pitch);
+    crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_RABBIT_JUMP, 0.6, pitch);
     let s = st_mut(t.mob());
     s.jump_duration = 15;
     s.jump_ticks = 0;
@@ -340,7 +340,7 @@ pub fn do_hurt_target(t: &mut Tick<'_, '_>, target: EntityId) -> Option<bool> {
             let r = &mut t.mob().random;
             (r.next_float() - r.next_float()) * 0.2 + 1.0
         };
-        crate::mob::kinds::play_sound(t, names::sound_event::ENTITY_RABBIT_ATTACK, 1.0, pitch);
+        crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_RABBIT_ATTACK, 1.0, pitch);
     }
     Some(r)
 }
@@ -356,11 +356,11 @@ pub fn spawn_rules(level: &Level, pos: BlockPos, reason: SpawnReason) -> bool {
 /// `RaidGardenGoal.isValidTarget`: farmland under ripe carrots.
 fn raid_target(t: &Tick<'_, '_>, pos: BlockPos) -> bool {
     let below = t.level.block(pos);
-    if below.block().name() != names::block::FARMLAND {
+    if below.block().name() != crate::compat::block::FARMLAND {
         return false;
     }
     let crop = t.level.block(BlockPos::new(pos.x, pos.y + 1, pos.z));
-    crop.block().name() == names::block::CARROTS && crop.get(AGE) == Some(7)
+    crop.block().name() == crate::compat::block::CARROTS && crop.get(AGE) == Some(7)
 }
 
 pub fn can_use(t: &mut Tick<'_, '_>, g: &mut Goal) -> bool {
@@ -453,7 +453,7 @@ pub fn tick(t: &mut Tick<'_, '_>, g: &mut Goal) {
             t.mob().look.set_look_at(look, 10.0, 40.0);
             if base.reached_target {
                 let crop = t.level.block(target);
-                if *can_raid && crop.block().name() == names::block::CARROTS {
+                if *can_raid && crop.block().name() == crate::compat::block::CARROTS {
                     let age: i32 = crop.get(AGE).unwrap_or(0);
                     let eaten = if age == 0 {
                         Some(soulshale_data::block::BlockState::AIR)

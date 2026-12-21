@@ -195,7 +195,7 @@ fn produces_corals(level: &Level, pos: BlockPos) -> bool {
         .info()
         .biomes
         .get(usize::from(biome))
-        .is_some_and(|name| name == names::worldgen::biome::WARM_OCEAN)
+        .is_some_and(|name| name == soulshale_data::names::worldgen::biome::WARM_OCEAN)
 }
 
 /// `#minecraft:wall_corals`.
@@ -341,9 +341,9 @@ pub fn is_valid_target(level: &mut Level, pos: BlockPos, state: BlockState) -> b
 /// The huge mushroom feature of a mushroom and its foliage radius.
 fn mushroom_feature(block: BlockId) -> Option<(&'static str, i32)> {
     if block == ids::BROWN_MUSHROOM {
-        Some((names::worldgen::feature::HUGE_BROWN_MUSHROOM, 3))
+        Some((crate::compat::configured_feature::HUGE_BROWN_MUSHROOM, 3))
     } else if block == ids::RED_MUSHROOM {
-        Some((names::worldgen::feature::HUGE_RED_MUSHROOM, 2))
+        Some((crate::compat::configured_feature::HUGE_RED_MUSHROOM, 2))
     } else {
         None
     }
@@ -685,9 +685,9 @@ fn perform_more(level: &mut Level, pos: BlockPos, state: BlockState, player: u12
         K::GrassBlock => perform_grass(level, pos),
         K::NetherFungusBlock => {
             let name = if block == ids::CRIMSON_FUNGUS {
-                names::worldgen::feature::CRIMSON_FUNGUS_PLANTED
+                crate::compat::configured_feature::CRIMSON_FUNGUS_PLANTED
             } else {
-                names::worldgen::feature::WARPED_FUNGUS_PLANTED
+                crate::compat::configured_feature::WARPED_FUNGUS_PLANTED
             };
             if super::tree::structure_may_grow(level, pos, state, player) {
                 super::tree::place_named(level, name, pos);
@@ -707,9 +707,9 @@ fn perform_more(level: &mut Level, pos: BlockPos, state: BlockState, player: u12
         }
         K::BonemealableFeaturePlacerBlock => {
             let name = if block == ids::PALE_MOSS_BLOCK {
-                names::worldgen::feature::PALE_MOSS_PATCH_BONEMEAL
+                crate::compat::configured_feature::PALE_MOSS_PATCH_BONEMEAL
             } else {
-                names::worldgen::feature::MOSS_PATCH_BONEMEAL
+                crate::compat::configured_feature::MOSS_PATCH_BONEMEAL
             };
             super::tree::place_named(level, name, pos.above());
         }
@@ -717,7 +717,7 @@ fn perform_more(level: &mut Level, pos: BlockPos, state: BlockState, player: u12
             if in_height(level, pos.above()) {
                 super::tree::place_named(
                     level,
-                    names::worldgen::feature::NYLIUM_BONEMEAL,
+                    crate::compat::configured_feature::NYLIUM_BONEMEAL,
                     pos.above(),
                 );
             }

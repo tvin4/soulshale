@@ -858,10 +858,10 @@ pub(super) fn mobs_at<'t>(
             .is_some_and(|o| o[category.index()].is_some())
     };
     let wanted =
-        |name: &str| (monster && name == names::worldgen::structure::FORTRESS) || overrides(name);
+        |name: &str| (monster && name == soulshale_data::names::worldgen::structure::FORTRESS) || overrides(name);
     if monster || table.any_override(category) {
         index.structures_at_of(level, pos, near, wanted, |name, in_piece, in_box| {
-            if monster && in_box && name == names::worldgen::structure::FORTRESS && below_bricks() {
+            if monster && in_box && name == soulshale_data::names::worldgen::structure::FORTRESS && below_bricks() {
                 fortress = true;
             }
             if overridden.is_none()

@@ -11,17 +11,17 @@ use soulshale_protocol::item::{ComponentPatch, ItemStack};
 /// Components that change how an item looks on a player or on the ground: kept by
 /// `hide-item-meta`.
 const VISUAL: [&str; 11] = [
-    names::data_component_type::DYED_COLOR,
-    names::data_component_type::TRIM,
-    names::data_component_type::BANNER_PATTERNS,
-    names::data_component_type::BASE_COLOR,
-    names::data_component_type::PROFILE,
-    names::data_component_type::ITEM_MODEL,
-    names::data_component_type::CUSTOM_MODEL_DATA,
-    names::data_component_type::EQUIPPABLE,
-    names::data_component_type::ENCHANTMENT_GLINT_OVERRIDE,
-    names::data_component_type::CHARGED_PROJECTILES,
-    names::data_component_type::POT_DECORATIONS,
+    crate::compat::data_component_type::DYED_COLOR,
+    crate::compat::data_component_type::TRIM,
+    crate::compat::data_component_type::BANNER_PATTERNS,
+    crate::compat::data_component_type::BASE_COLOR,
+    crate::compat::data_component_type::PROFILE,
+    crate::compat::data_component_type::ITEM_MODEL,
+    crate::compat::data_component_type::CUSTOM_MODEL_DATA,
+    crate::compat::data_component_type::EQUIPPABLE,
+    crate::compat::data_component_type::ENCHANTMENT_GLINT_OVERRIDE,
+    crate::compat::data_component_type::CHARGED_PROJECTILES,
+    crate::compat::data_component_type::POT_DECORATIONS,
 ];
 
 /// The component type ids the obfuscation needs, resolved from the registry once.
@@ -40,9 +40,9 @@ fn ids() -> &'static Ids {
         visual.sort_unstable();
         Ids {
             visual,
-            damage: id(names::data_component_type::DAMAGE),
-            enchantments: id(names::data_component_type::ENCHANTMENTS),
-            glint: id(names::data_component_type::ENCHANTMENT_GLINT_OVERRIDE),
+            damage: id(crate::compat::data_component_type::DAMAGE),
+            enchantments: id(crate::compat::data_component_type::ENCHANTMENTS),
+            glint: id(crate::compat::data_component_type::ENCHANTMENT_GLINT_OVERRIDE),
         }
     })
 }

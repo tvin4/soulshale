@@ -148,12 +148,12 @@ pub fn handle_start_jump(
         set_standing(m, 21);
     }
     let sound = match m.kind {
-        Kind::Donkey => names::sound_event::ENTITY_DONKEY_JUMP,
-        Kind::Mule => names::sound_event::ENTITY_MULE_JUMP,
+        Kind::Donkey => crate::compat::sound_event::ENTITY_DONKEY_JUMP,
+        Kind::Mule => crate::compat::sound_event::ENTITY_MULE_JUMP,
         Kind::SkeletonHorse if m.fluids.in_water() => {
-            names::sound_event::ENTITY_SKELETON_HORSE_JUMP_WATER
+            crate::compat::sound_event::ENTITY_SKELETON_HORSE_JUMP_WATER
         }
-        _ => names::sound_event::ENTITY_HORSE_JUMP,
+        _ => crate::compat::sound_event::ENTITY_HORSE_JUMP,
     };
     let (silent, source) = (m.silent, m.sound_source());
     if let Some(mut e) = ents.store.get_mut(id) {
@@ -307,7 +307,7 @@ pub fn finalize_spawn(
                 crate::mob::kinds::finalize_spawn(data, &mut zombie, &mut inner, &mut m.random);
                 zombie.equipment.set(
                     EquipmentSlot::MainHand,
-                    equipment::stack(names::item::IRON_SPEAR),
+                    equipment::stack(crate::compat::item::IRON_SPEAR),
                 );
                 ctx.extra.push(ExtraMob {
                     mob: zombie,
@@ -503,9 +503,9 @@ fn follow_mommy(t: &mut Tick<'_, '_>) {
 pub fn on_fall_damage(t: &mut Tick<'_, '_>, distance: f64) {
     if distance > 1.0 && super::is_horse(t.mob_ref().kind) {
         let s = if t.mob_ref().baby {
-            names::sound_event::ENTITY_BABY_HORSE_LAND
+            crate::compat::sound_event::ENTITY_BABY_HORSE_LAND
         } else {
-            names::sound_event::ENTITY_HORSE_LAND
+            crate::compat::sound_event::ENTITY_HORSE_LAND
         };
         if !matches!(t.mob_ref().kind, Kind::Llama | Kind::TraderLlama) {
             crate::mob::kinds::play_sound(t, s, 0.4, 1.0);
@@ -540,7 +540,7 @@ pub fn on_die(h: &mut Hurt<'_, '_>) {
         .collect();
     if st(m).chest {
         st_mut(m).chest = false;
-        drops.push(equipment::stack(names::item::CHEST));
+        drops.push(equipment::stack(crate::compat::item::CHEST));
     }
     for stack in drops {
         drop_item(h.env, pos, stack);
@@ -566,63 +566,63 @@ pub fn drop_item(env: &mut crate::state::context::Env<'_>, pos: Vec3, stack: Ite
 
 pub fn ambient_sound(m: &MobData) -> Option<&'static str> {
     Some(match m.kind {
-        Kind::Horse if m.baby => names::sound_event::ENTITY_BABY_HORSE_AMBIENT,
-        Kind::Horse => names::sound_event::ENTITY_HORSE_AMBIENT,
-        Kind::Donkey => names::sound_event::ENTITY_DONKEY_AMBIENT,
-        Kind::Mule => names::sound_event::ENTITY_MULE_AMBIENT,
+        Kind::Horse if m.baby => crate::compat::sound_event::ENTITY_BABY_HORSE_AMBIENT,
+        Kind::Horse => crate::compat::sound_event::ENTITY_HORSE_AMBIENT,
+        Kind::Donkey => crate::compat::sound_event::ENTITY_DONKEY_AMBIENT,
+        Kind::Mule => crate::compat::sound_event::ENTITY_MULE_AMBIENT,
         Kind::SkeletonHorse if m.fluids.eye_in_water => {
-            names::sound_event::ENTITY_SKELETON_HORSE_AMBIENT_WATER
+            crate::compat::sound_event::ENTITY_SKELETON_HORSE_AMBIENT_WATER
         }
-        Kind::SkeletonHorse => names::sound_event::ENTITY_SKELETON_HORSE_AMBIENT,
-        Kind::ZombieHorse => names::sound_event::ENTITY_ZOMBIE_HORSE_AMBIENT,
-        _ => names::sound_event::ENTITY_LLAMA_AMBIENT,
+        Kind::SkeletonHorse => crate::compat::sound_event::ENTITY_SKELETON_HORSE_AMBIENT,
+        Kind::ZombieHorse => crate::compat::sound_event::ENTITY_ZOMBIE_HORSE_AMBIENT,
+        _ => crate::compat::sound_event::ENTITY_LLAMA_AMBIENT,
     })
 }
 
 pub fn hurt_sound(m: &MobData) -> &'static str {
     match m.kind {
-        Kind::Horse if m.baby => names::sound_event::ENTITY_BABY_HORSE_HURT,
-        Kind::Horse => names::sound_event::ENTITY_HORSE_HURT,
-        Kind::Donkey => names::sound_event::ENTITY_DONKEY_HURT,
-        Kind::Mule => names::sound_event::ENTITY_MULE_HURT,
-        Kind::SkeletonHorse => names::sound_event::ENTITY_SKELETON_HORSE_HURT,
-        Kind::ZombieHorse => names::sound_event::ENTITY_ZOMBIE_HORSE_HURT,
-        _ => names::sound_event::ENTITY_LLAMA_HURT,
+        Kind::Horse if m.baby => crate::compat::sound_event::ENTITY_BABY_HORSE_HURT,
+        Kind::Horse => crate::compat::sound_event::ENTITY_HORSE_HURT,
+        Kind::Donkey => crate::compat::sound_event::ENTITY_DONKEY_HURT,
+        Kind::Mule => crate::compat::sound_event::ENTITY_MULE_HURT,
+        Kind::SkeletonHorse => crate::compat::sound_event::ENTITY_SKELETON_HORSE_HURT,
+        Kind::ZombieHorse => crate::compat::sound_event::ENTITY_ZOMBIE_HORSE_HURT,
+        _ => crate::compat::sound_event::ENTITY_LLAMA_HURT,
     }
 }
 
 pub fn death_sound(m: &MobData) -> &'static str {
     match m.kind {
-        Kind::Horse if m.baby => names::sound_event::ENTITY_BABY_HORSE_DEATH,
-        Kind::Horse => names::sound_event::ENTITY_HORSE_DEATH,
-        Kind::Donkey => names::sound_event::ENTITY_DONKEY_DEATH,
-        Kind::Mule => names::sound_event::ENTITY_MULE_DEATH,
-        Kind::SkeletonHorse => names::sound_event::ENTITY_SKELETON_HORSE_DEATH,
-        Kind::ZombieHorse => names::sound_event::ENTITY_ZOMBIE_HORSE_DEATH,
-        _ => names::sound_event::ENTITY_LLAMA_DEATH,
+        Kind::Horse if m.baby => crate::compat::sound_event::ENTITY_BABY_HORSE_DEATH,
+        Kind::Horse => crate::compat::sound_event::ENTITY_HORSE_DEATH,
+        Kind::Donkey => crate::compat::sound_event::ENTITY_DONKEY_DEATH,
+        Kind::Mule => crate::compat::sound_event::ENTITY_MULE_DEATH,
+        Kind::SkeletonHorse => crate::compat::sound_event::ENTITY_SKELETON_HORSE_DEATH,
+        Kind::ZombieHorse => crate::compat::sound_event::ENTITY_ZOMBIE_HORSE_DEATH,
+        _ => crate::compat::sound_event::ENTITY_LLAMA_DEATH,
     }
 }
 
 fn angry_sound(m: &MobData) -> Option<&'static str> {
     Some(match m.kind {
-        Kind::Horse if m.baby => names::sound_event::ENTITY_BABY_HORSE_ANGRY,
-        Kind::Horse => names::sound_event::ENTITY_HORSE_ANGRY,
-        Kind::Donkey => names::sound_event::ENTITY_DONKEY_ANGRY,
-        Kind::Mule => names::sound_event::ENTITY_MULE_ANGRY,
-        Kind::ZombieHorse => names::sound_event::ENTITY_ZOMBIE_HORSE_ANGRY,
-        Kind::Llama | Kind::TraderLlama => names::sound_event::ENTITY_LLAMA_ANGRY,
+        Kind::Horse if m.baby => crate::compat::sound_event::ENTITY_BABY_HORSE_ANGRY,
+        Kind::Horse => crate::compat::sound_event::ENTITY_HORSE_ANGRY,
+        Kind::Donkey => crate::compat::sound_event::ENTITY_DONKEY_ANGRY,
+        Kind::Mule => crate::compat::sound_event::ENTITY_MULE_ANGRY,
+        Kind::ZombieHorse => crate::compat::sound_event::ENTITY_ZOMBIE_HORSE_ANGRY,
+        Kind::Llama | Kind::TraderLlama => crate::compat::sound_event::ENTITY_LLAMA_ANGRY,
         _ => return None,
     })
 }
 
 fn eating_sound(m: &MobData) -> Option<&'static str> {
     Some(match m.kind {
-        Kind::Horse if m.baby => names::sound_event::ENTITY_BABY_HORSE_EAT,
-        Kind::Horse => names::sound_event::ENTITY_HORSE_EAT,
-        Kind::Donkey => names::sound_event::ENTITY_DONKEY_EAT,
-        Kind::Mule => names::sound_event::ENTITY_MULE_EAT,
-        Kind::ZombieHorse => names::sound_event::ENTITY_ZOMBIE_HORSE_EAT,
-        Kind::Llama | Kind::TraderLlama => names::sound_event::ENTITY_LLAMA_EAT,
+        Kind::Horse if m.baby => crate::compat::sound_event::ENTITY_BABY_HORSE_EAT,
+        Kind::Horse => crate::compat::sound_event::ENTITY_HORSE_EAT,
+        Kind::Donkey => crate::compat::sound_event::ENTITY_DONKEY_EAT,
+        Kind::Mule => crate::compat::sound_event::ENTITY_MULE_EAT,
+        Kind::ZombieHorse => crate::compat::sound_event::ENTITY_ZOMBIE_HORSE_EAT,
+        Kind::Llama | Kind::TraderLlama => crate::compat::sound_event::ENTITY_LLAMA_EAT,
         _ => return None,
     })
 }
@@ -658,19 +658,19 @@ fn handle_eating(ix: &mut Interact<'_, '_>) -> bool {
     let love_ok = m.tame && m.age == 0 && m.in_love <= 0;
     let (heal, age_up, temper, love) = if llama {
         match name {
-            names::item::WHEAT => (2.0, 10, 3, false),
-            names::item::HAY_BLOCK => (10.0, 90, 6, love_ok),
+            crate::compat::item::WHEAT => (2.0, 10, 3, false),
+            crate::compat::item::HAY_BLOCK => (10.0, 90, 6, love_ok),
             _ => (0.0, 0, 0, false),
         }
     } else {
         match name {
-            names::item::WHEAT => (2.0, 20, 3, false),
-            names::item::SUGAR => (1.0, 30, 3, false),
-            names::item::HAY_BLOCK => (20.0, 180, 0, false),
-            names::item::APPLE | names::item::CARROT => (3.0, 60, 3, false),
-            names::item::RED_MUSHROOM => (3.0, 0, 3, false),
-            names::item::GOLDEN_CARROT => (4.0, 60, 5, love_ok),
-            names::item::GOLDEN_APPLE | names::item::ENCHANTED_GOLDEN_APPLE => {
+            crate::compat::item::WHEAT => (2.0, 20, 3, false),
+            crate::compat::item::SUGAR => (1.0, 30, 3, false),
+            crate::compat::item::HAY_BLOCK => (20.0, 180, 0, false),
+            crate::compat::item::APPLE | crate::compat::item::CARROT => (3.0, 60, 3, false),
+            crate::compat::item::RED_MUSHROOM => (3.0, 0, 3, false),
+            crate::compat::item::GOLDEN_CARROT => (4.0, 60, 5, love_ok),
+            crate::compat::item::GOLDEN_APPLE | crate::compat::item::ENCHANTED_GOLDEN_APPLE => {
                 (10.0, 240, 10, love_ok)
             }
             _ => (0.0, 0, 0, false),
@@ -760,7 +760,7 @@ pub fn accepts_body(kind: Kind, stack: &ItemStack) -> bool {
 
 /// `Equippable.equipOnInteract` of a saddle: a tame adult without a saddle takes it.
 fn try_saddle(ix: &mut Interact<'_, '_>) -> bool {
-    if item_name(ix.stack) != names::item::SADDLE {
+    if item_name(ix.stack) != crate::compat::item::SADDLE {
         return false;
     }
     let Some(m) = ix.ents.mob(ix.target) else {
@@ -855,7 +855,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
     }
     let vehicle = !ix.ents.passengers_of(ix.target).is_empty();
     let open_inventory = !baby && tame && ix.sneaking;
-    let dandelion = item_name(ix.stack) == names::item::GOLDEN_DANDELION;
+    let dandelion = item_name(ix.stack) == crate::compat::item::GOLDEN_DANDELION;
     if kind != Kind::SkeletonHorse
         && !vehicle
         && !open_inventory
@@ -872,7 +872,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             }
             if is_chested(kind)
                 && !ix.ents.mob(ix.target).is_some_and(|m| st(m).chest)
-                && item_name(ix.stack) == names::item::CHEST
+                && item_name(ix.stack) == crate::compat::item::CHEST
             {
                 equip_chest(ix);
                 return Interaction::Success;
@@ -935,9 +935,9 @@ pub fn dispense_chest(ents: &mut crate::state::Entities, id: EntityId) -> Option
 /// `getChestEquipSound`.
 fn chest_equip_sound(kind: Kind) -> &'static str {
     match kind {
-        Kind::Mule => names::sound_event::ENTITY_MULE_CHEST,
-        Kind::Llama | Kind::TraderLlama => names::sound_event::ENTITY_LLAMA_CHEST,
-        _ => names::sound_event::ENTITY_DONKEY_CHEST,
+        Kind::Mule => crate::compat::sound_event::ENTITY_MULE_CHEST,
+        Kind::Llama | Kind::TraderLlama => crate::compat::sound_event::ENTITY_LLAMA_CHEST,
+        _ => crate::compat::sound_event::ENTITY_DONKEY_CHEST,
     }
 }
 
@@ -1374,7 +1374,7 @@ fn skeleton_trap(t: &mut Tick<'_, '_>) {
         if sk.equipment.get(EquipmentSlot::Head).is_empty() {
             sk.equipment.set(
                 EquipmentSlot::Head,
-                equipment::stack(names::item::IRON_HELMET),
+                equipment::stack(crate::compat::item::IRON_HELMET),
             );
         }
         let special = ctx.special_multiplier;

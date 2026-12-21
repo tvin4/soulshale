@@ -194,7 +194,7 @@ pub fn throw_item_event(
         entity: actor.uuid,
         player: actor.uuid,
         other: uuid,
-        other_type: names::entity_type::ITEM.to_owned(),
+        other_type: crate::compat::entity_type::ITEM.to_owned(),
         item: crate::hooks::item_snbt(&stack),
         ..crate::hooks::Event::new(crate::hooks::EventKind::PlayerDropItem)
     };

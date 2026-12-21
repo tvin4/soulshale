@@ -215,12 +215,12 @@ pub fn finalize_spawn(
         // `populateDefaultEquipmentSlots`: a stone sword; no enchantments.
         m.equipment.set(
             EquipmentSlot::MainHand,
-            equipment::stack(names::item::STONE_SWORD),
+            equipment::stack(crate::compat::item::STONE_SWORD),
         );
     } else {
         equipment::populate_default_armor(m, ctx.difficulty, special);
         m.equipment
-            .set(EquipmentSlot::MainHand, equipment::stack(names::item::BOW));
+            .set(EquipmentSlot::MainHand, equipment::stack(crate::compat::item::BOW));
         equipment::populate_default_enchantments(data, m, special);
     }
     reassess_weapon_goal(m, ctx.difficulty);
@@ -289,7 +289,7 @@ fn in_powder_snow(t: &Tick<'_, '_>) -> bool {
     for x in x0..=x1 {
         for y in y0..=y1 {
             for z in z0..=z1 {
-                if t.level.block(BlockPos::new(x, y, z)).block().name() == names::block::POWDER_SNOW
+                if t.level.block(BlockPos::new(x, y, z)).block().name() == crate::compat::block::POWDER_SNOW
                 {
                     return true;
                 }
@@ -413,7 +413,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
     let Some(m) = ix.ents.mob(ix.target) else {
         return Interaction::Pass;
     };
-    if m.kind != Kind::Bogged || crate::item::item_id(ix.stack).name() != names::item::SHEARS {
+    if m.kind != Kind::Bogged || crate::item::item_id(ix.stack).name() != crate::compat::item::SHEARS {
         return Interaction::Pass;
     }
     if ss(m).is_some_and(|s| *s.sheared) || !crate::gameplay_actions::shear_ok(ix) {
@@ -463,13 +463,13 @@ pub(crate) fn shear(
         ents,
         None,
         target,
-        names::sound_event::ENTITY_BOGGED_SHEAR,
+        crate::compat::sound_event::ENTITY_BOGGED_SHEAR,
         source,
         1.0,
         1.0,
     );
     let params = crate::mob::fam::brainy::InteractionParams::Shearing(tool);
-    let table = names::loot_table::SHEARING_BOGGED;
+    let table = crate::compat::loot_table::SHEARING_BOGGED;
     let drops = crate::mob::fam::brainy::interaction_loot(
         level, ents, env.types, env.random, target, table, &params,
     );

@@ -59,14 +59,14 @@ fn random<R>(
 /// other item, whose use is `Item.use` with the stack's components.
 fn class_use_duration(data: Option<&GameData>, stack: &ItemStack) -> i32 {
     let name = item::item_id(stack).name();
-    if name == names::item::BOW || name == crate::crossbow::CROSSBOW || name == names::item::TRIDENT
+    if name == crate::compat::item::BOW || name == crate::crossbow::CROSSBOW || name == crate::compat::item::TRIDENT
     {
         return 72000;
     }
-    if name == names::item::BRUSH || soulshale_item::bundle::has_contents(stack) {
+    if name == crate::compat::item::BRUSH || soulshale_item::bundle::has_contents(stack) {
         return 200;
     }
-    if name == names::item::SPYGLASS {
+    if name == crate::compat::item::SPYGLASS {
         return 1200;
     }
     if super::items::instrument(data, stack).is_some() {
@@ -169,7 +169,7 @@ pub fn start(
     if crate::trident::is_trident(&stack) && !crate::trident::can_start(ents, env, player, &stack) {
         return;
     }
-    if item::item_id(&stack).name() == names::item::BOW
+    if item::item_id(&stack).name() == crate::compat::item::BOW
         && find_arrow(env.data, ents, player).is_none()
     {
         let creative = ents
@@ -406,7 +406,7 @@ pub fn tick(ents: &mut Entities, env: &mut Env<'_>, player: EntityId) {
 }
 
 fn is_brush(stack: &ItemStack) -> bool {
-    item::item_id(stack).name() == names::item::BRUSH
+    item::item_id(stack).name() == crate::compat::item::BRUSH
 }
 
 /// `BrushItem.onUseTick` of every player brushing (after [`tick`], with the entities back
@@ -795,7 +795,7 @@ fn consume(
             env.out,
             None,
             pos,
-            names::sound_event::ENTITY_PLAYER_BURP,
+            crate::compat::sound_event::ENTITY_PLAYER_BURP,
             SoundSource::Players,
             0.5,
             burp,
@@ -887,7 +887,7 @@ fn finish(ents: &mut Entities, env: &mut Env<'_>, player: EntityId, u: UsingItem
     let stack = held(ents, player, u.hand);
     let Some(c) = item_consumable(env.data, &stack) else {
         // The stack stays; the spyglass stops zooming.
-        if item::item_id(&stack).name() == names::item::SPYGLASS {
+        if item::item_id(&stack).name() == crate::compat::item::SPYGLASS {
             let pos = ents.store.get(player).map_or(Vec3::ZERO, |e| e.pos());
             spyglass_stop(env, player, pos);
         }
@@ -933,7 +933,7 @@ fn spyglass_stop(env: &mut Env<'_>, player: EntityId, pos: Vec3) {
         env.out,
         Some(player),
         pos,
-        names::sound_event::ITEM_SPYGLASS_STOP_USING,
+        crate::compat::sound_event::ITEM_SPYGLASS_STOP_USING,
         SoundSource::Players,
         1.0,
         1.0,
@@ -950,7 +950,7 @@ fn find_arrow(data: Option<&GameData>, ents: &Entities, player: EntityId) -> Opt
             && crate::tags::item_known(data, s.item, soulshale_data::tags::item::ARROWS).unwrap_or(
                 matches!(
                     item::item_id(s).name(),
-                    names::item::ARROW | names::item::TIPPED_ARROW | names::item::SPECTRAL_ARROW
+                    crate::compat::item::ARROW | crate::compat::item::TIPPED_ARROW | crate::compat::item::SPECTRAL_ARROW
                 ),
             )
     };
@@ -984,7 +984,7 @@ fn crossbow_projectile(data: Option<&GameData>, ents: &Entities, player: EntityI
     if let Some(i) = (0..36).find(|&i| crate::crossbow::is_arrow(data, p.inventory.get(i))) {
         return Some(Ammo::Slot(i));
     }
-    let arrow = soulshale_data::registry::ITEM.id(names::item::ARROW)?;
+    let arrow = soulshale_data::registry::ITEM.id(crate::compat::item::ARROW)?;
     (p.game_mode == GameMode::Creative).then(|| Ammo::Free(ItemStack::new(arrow, 1)))
 }
 
@@ -1246,7 +1246,7 @@ pub fn release(
         player,
         |a| a.item(&stack).value(i64::from(u.ticks)),
     );
-    if stack.item == u.item && item::item_id(&stack).name() == names::item::SPYGLASS {
+    if stack.item == u.item && item::item_id(&stack).name() == crate::compat::item::SPYGLASS {
         let pos = ents.store.get(player).map_or(Vec3::ZERO, |e| e.pos());
         // `releaseUsing` (the sound), then `stopUsingItem`.
         spyglass_stop(env, player, pos);
@@ -1317,7 +1317,7 @@ fn shoot_bow(
     stack: &ItemStack,
 ) {
     let stack = stack.clone();
-    if stack.item != u.item || item::item_id(&stack).name() != names::item::BOW {
+    if stack.item != u.item || item::item_id(&stack).name() != crate::compat::item::BOW {
         return;
     }
     let power = bow_power(u.ticks);
@@ -1337,7 +1337,7 @@ fn shoot_bow(
         .unwrap_or_else(|| {
             ItemStack::new(
                 soulshale_data::registry::ITEM
-                    .id(names::item::ARROW)
+                    .id(crate::compat::item::ARROW)
                     .unwrap_or(0),
                 1,
             )
@@ -1423,7 +1423,7 @@ fn shoot_bow(
         env.out,
         None,
         pos,
-        names::sound_event::ENTITY_ARROW_SHOOT,
+        crate::compat::sound_event::ENTITY_ARROW_SHOOT,
         SoundSource::Players,
         1.0,
         pitch,

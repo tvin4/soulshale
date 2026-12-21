@@ -372,7 +372,7 @@ fn dry_out(t: &mut Tick<'_, '_>) {
         t.mob().air = pre - 1;
         if t.mob_ref().air <= -20 {
             t.mob().air = 0;
-            let kind = t.env.types.named(names::damage_type::DRY_OUT);
+            let kind = t.env.types.named(crate::compat::damage_type::DRY_OUT);
             let id = t.id;
             crate::mob::combat::hurt(
                 t.level,
@@ -420,7 +420,7 @@ pub fn after_hurt(_t: &mut Tick<'_, '_>, _cause: Option<EntityId>, _amount: f32)
 pub fn after_attack(t: &mut Tick<'_, '_>, _target: EntityId) {
     super::sound_at(
         t,
-        names::sound_event::ENTITY_AXOLOTL_ATTACK,
+        crate::compat::sound_event::ENTITY_AXOLOTL_ATTACK,
         crate::mob::kinds::Kind::Axolotl.sound_source(),
         1.0,
         1.0,
@@ -430,9 +430,9 @@ pub fn after_attack(t: &mut Tick<'_, '_>, _target: EntityId) {
 /// The ambient sound in or out of water (none while playing dead).
 pub fn ambient_sound(m: &MobData) -> &'static str {
     if m.fluids.in_water() {
-        names::sound_event::ENTITY_AXOLOTL_IDLE_WATER
+        crate::compat::sound_event::ENTITY_AXOLOTL_IDLE_WATER
     } else {
-        names::sound_event::ENTITY_AXOLOTL_IDLE_AIR
+        crate::compat::sound_event::ENTITY_AXOLOTL_IDLE_AIR
     }
 }
 
@@ -467,16 +467,16 @@ pub fn bucket_or_feed(ix: &mut Interact<'_, '_>) -> Interaction {
     }
     let name = crate::item::item_id(ix.stack).name();
     let alive = ix.ents.mob(ix.target).is_some_and(MobData::is_alive);
-    if name == names::item::WATER_BUCKET && alive {
+    if name == crate::compat::item::WATER_BUCKET && alive {
         let (bucket, sound) = if kind == crate::mob::Kind::Axolotl {
             (
-                names::item::AXOLOTL_BUCKET,
-                names::sound_event::ITEM_BUCKET_FILL_AXOLOTL,
+                crate::compat::item::AXOLOTL_BUCKET,
+                crate::compat::sound_event::ITEM_BUCKET_FILL_AXOLOTL,
             )
         } else {
             (
-                names::item::TADPOLE_BUCKET,
-                names::sound_event::ITEM_BUCKET_FILL_TADPOLE,
+                crate::compat::item::TADPOLE_BUCKET,
+                crate::compat::sound_event::ITEM_BUCKET_FILL_TADPOLE,
             )
         };
         let flags = ix
@@ -534,7 +534,7 @@ fn bucket_stack(
     let s = state(m);
     if m.kind == crate::mob::Kind::Axolotl {
         if let Some(id) = soulshale_data::registry::DATA_COMPONENT_TYPE
-            .id(names::data_component_type::AXOLOTL_VARIANT)
+            .id(crate::compat::data_component_type::AXOLOTL_VARIANT)
         {
             let mut v = Vec::new();
             soulshale_protocol::codec::write_varint(&mut v, s.variant);

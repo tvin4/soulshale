@@ -1340,7 +1340,7 @@ pub fn teleport_event(
     let rot = entity.rot();
     let mut ev = crate::hooks::Event {
         entity: entity.uuid(),
-        entity_type: names::entity_type::PLAYER.to_owned(),
+        entity_type: crate::compat::entity_type::PLAYER.to_owned(),
         cause,
         from: crate::hooks::Place::looking(entity.pos(), rot.y_rot, rot.x_rot),
         to,

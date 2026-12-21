@@ -211,7 +211,7 @@ pub fn tick(level: &mut Level, pos: BlockPos, _state: BlockState) {
         }
         if b.levels > 0 && b.beam_sections > 0 {
             apply_effects(level, pos, (b.levels, b.range), b.primary, b.secondary);
-            play(level, pos, names::sound_event::BLOCK_BEACON_AMBIENT);
+            play(level, pos, crate::compat::sound_event::BLOCK_BEACON_AMBIENT);
         }
     }
     if b.last_check_y >= last_set_block {
@@ -234,7 +234,7 @@ pub fn tick(level: &mut Level, pos: BlockPos, _state: BlockState) {
             });
         }
         if !was_active && active {
-            play(level, pos, names::sound_event::BLOCK_BEACON_ACTIVATE);
+            play(level, pos, crate::compat::sound_event::BLOCK_BEACON_ACTIVATE);
             // `CONSTRUCT_BEACON` for the players near the base.
             let (fx, fy, fz) = (f64::from(x), f64::from(y), f64::from(z));
             let area = Aabb::new(
@@ -259,7 +259,7 @@ pub fn tick(level: &mut Level, pos: BlockPos, _state: BlockState) {
                 );
             }
         } else if was_active && !active {
-            play(level, pos, names::sound_event::BLOCK_BEACON_DEACTIVATE);
+            play(level, pos, crate::compat::sound_event::BLOCK_BEACON_DEACTIVATE);
         }
     }
     if let Some(BlockEntity::Beacon(slot)) = level.block_entity_mut(pos) {
@@ -436,7 +436,7 @@ pub fn update_effects(
     b.primary = filter(primary);
     b.secondary = filter(secondary);
     if beam {
-        play(level, pos, names::sound_event::BLOCK_BEACON_POWER_SELECT);
+        play(level, pos, crate::compat::sound_event::BLOCK_BEACON_POWER_SELECT);
     }
     if consume {
         payment.shrink(1);
@@ -456,7 +456,7 @@ pub fn removed(level: &mut Level, pos: BlockPos) {
             }
         });
     }
-    play(level, pos, names::sound_event::BLOCK_BEACON_DEACTIVATE);
+    play(level, pos, crate::compat::sound_event::BLOCK_BEACON_DEACTIVATE);
 }
 
 impl Conduit {
@@ -487,9 +487,9 @@ pub fn conduit_tick(level: &mut Level, pos: BlockPos, _state: BlockState) {
         c.frame = frame.unwrap_or(0);
         if active != c.active {
             let sound = if active {
-                names::sound_event::BLOCK_CONDUIT_ACTIVATE
+                crate::compat::sound_event::BLOCK_CONDUIT_ACTIVATE
             } else {
-                names::sound_event::BLOCK_CONDUIT_DEACTIVATE
+                crate::compat::sound_event::BLOCK_CONDUIT_DEACTIVATE
             };
             play(level, pos, sound);
         }
@@ -502,12 +502,12 @@ pub fn conduit_tick(level: &mut Level, pos: BlockPos, _state: BlockState) {
     }
     if c.active {
         if game_time % 80 == 0 {
-            play(level, pos, names::sound_event::BLOCK_CONDUIT_AMBIENT);
+            play(level, pos, crate::compat::sound_event::BLOCK_CONDUIT_AMBIENT);
         }
         if game_time > c.next_ambient {
             let extra = level.random().next_int_bounded(40);
             c.next_ambient = game_time + 60 + i64::from(extra);
-            play(level, pos, names::sound_event::BLOCK_CONDUIT_AMBIENT_SHORT);
+            play(level, pos, crate::compat::sound_event::BLOCK_CONDUIT_AMBIENT_SHORT);
         }
     }
     if let Some(BlockEntity::Conduit(slot)) = level.block_entity_mut(pos) {
@@ -677,7 +677,7 @@ fn conduit_attack(level: &mut Level, pos: BlockPos, c: &mut Conduit) {
     if let Some(id) = target
         && let Some(p) = level.entities.store.get(id).map(|e| e.pos())
     {
-        let sound = crate::block::sound_id(names::sound_event::BLOCK_CONDUIT_ATTACK_TARGET);
+        let sound = crate::block::sound_id(crate::compat::sound_event::BLOCK_CONDUIT_ATTACK_TARGET);
         level.play_sound(None, p.x, p.y, p.z, sound, SOUND_BLOCKS, 1.0, 1.0);
         level.output().magic_hurts.push((id, 4.0));
     }

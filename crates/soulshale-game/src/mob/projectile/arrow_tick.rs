@@ -553,7 +553,7 @@ fn lose_potion(env: &mut Env<'_>, a: &mut ArrowData, id: EntityId, network_id: i
     });
     *a.item = crate::item::ItemStack::new(
         soulshale_data::registry::ITEM
-            .id(names::item::ARROW)
+            .id(crate::compat::item::ARROW)
             .unwrap_or(0),
         1,
     );

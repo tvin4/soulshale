@@ -328,7 +328,7 @@ impl Advancements {
                 Err(e) => set
                     .errors
                     .push(soulshale_gamedata::registry_errors::ElementError::new(
-                        names::registry::ADVANCEMENT,
+                        crate::compat::registry::ADVANCEMENT,
                         id,
                         e,
                     )),

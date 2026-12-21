@@ -220,40 +220,40 @@ fn kick_villager_out_of_bed(level: &mut Level, pos: BlockPos) -> bool {
 
 /// The entity types of class `Monster`.
 const MONSTERS: [&str; 34] = [
-    names::entity_type::BLAZE,
-    names::entity_type::BOGGED,
-    names::entity_type::BREEZE,
-    names::entity_type::CAVE_SPIDER,
-    names::entity_type::CREAKING,
-    names::entity_type::CREEPER,
-    names::entity_type::DROWNED,
-    names::entity_type::ELDER_GUARDIAN,
-    names::entity_type::ENDERMAN,
-    names::entity_type::ENDERMITE,
-    names::entity_type::EVOKER,
-    names::entity_type::GIANT,
-    names::entity_type::GUARDIAN,
-    names::entity_type::HUSK,
-    names::entity_type::ILLUSIONER,
-    names::entity_type::PARCHED,
-    names::entity_type::PIGLIN,
-    names::entity_type::PIGLIN_BRUTE,
-    names::entity_type::PILLAGER,
-    names::entity_type::RAVAGER,
-    names::entity_type::SILVERFISH,
-    names::entity_type::SKELETON,
-    names::entity_type::SPIDER,
-    names::entity_type::STRAY,
-    names::entity_type::VEX,
-    names::entity_type::VINDICATOR,
-    names::entity_type::WARDEN,
-    names::entity_type::WITCH,
-    names::entity_type::WITHER,
-    names::entity_type::WITHER_SKELETON,
-    names::entity_type::ZOGLIN,
-    names::entity_type::ZOMBIE,
-    names::entity_type::ZOMBIE_VILLAGER,
-    names::entity_type::ZOMBIFIED_PIGLIN,
+    crate::compat::entity_type::BLAZE,
+    crate::compat::entity_type::BOGGED,
+    crate::compat::entity_type::BREEZE,
+    crate::compat::entity_type::CAVE_SPIDER,
+    crate::compat::entity_type::CREAKING,
+    crate::compat::entity_type::CREEPER,
+    crate::compat::entity_type::DROWNED,
+    crate::compat::entity_type::ELDER_GUARDIAN,
+    crate::compat::entity_type::ENDERMAN,
+    crate::compat::entity_type::ENDERMITE,
+    crate::compat::entity_type::EVOKER,
+    crate::compat::entity_type::GIANT,
+    crate::compat::entity_type::GUARDIAN,
+    crate::compat::entity_type::HUSK,
+    crate::compat::entity_type::ILLUSIONER,
+    crate::compat::entity_type::PARCHED,
+    crate::compat::entity_type::PIGLIN,
+    crate::compat::entity_type::PIGLIN_BRUTE,
+    crate::compat::entity_type::PILLAGER,
+    crate::compat::entity_type::RAVAGER,
+    crate::compat::entity_type::SILVERFISH,
+    crate::compat::entity_type::SKELETON,
+    crate::compat::entity_type::SPIDER,
+    crate::compat::entity_type::STRAY,
+    crate::compat::entity_type::VEX,
+    crate::compat::entity_type::VINDICATOR,
+    crate::compat::entity_type::WARDEN,
+    crate::compat::entity_type::WITCH,
+    crate::compat::entity_type::WITHER,
+    crate::compat::entity_type::WITHER_SKELETON,
+    crate::compat::entity_type::ZOGLIN,
+    crate::compat::entity_type::ZOMBIE,
+    crate::compat::entity_type::ZOMBIE_VILLAGER,
+    crate::compat::entity_type::ZOMBIFIED_PIGLIN,
 ];
 
 /// `Monster.isPreventingPlayerRest` of a monster within 8 blocks around (5 up and down) the
@@ -289,7 +289,7 @@ fn monsters_near(level: &Level, player: EntityId, pos: BlockPos) -> bool {
         // `ZombifiedPiglin.isPreventingPlayerRest` → `isAngryAt(player)`: angry at it, or
         // with `universal_anger` angry without a target (the player can be attacked: it is
         // in survival here).
-        found = name != names::entity_type::ZOMBIFIED_PIGLIN
+        found = name != crate::compat::entity_type::ZOMBIFIED_PIGLIN
             || level.entities.mob(id).is_some_and(|m| {
                 (m.anger_target.is_some() && m.anger_target == uuid)
                     || (level.settings.universal_anger

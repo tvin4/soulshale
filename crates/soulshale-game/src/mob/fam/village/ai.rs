@@ -995,9 +995,9 @@ fn target_is_villager(t: &mut Tick<'_, '_>, memory: M) -> Option<EntityId> {
 /// `CropBlock.getMaxAge` of a crop block.
 fn crop_max_age(state: BlockState) -> Option<i32> {
     match state.block().name() {
-        names::block::WHEAT | names::block::CARROTS | names::block::POTATOES => Some(7),
-        names::block::BEETROOTS => Some(3),
-        names::block::TORCHFLOWER_CROP => Some(2),
+        crate::compat::block::WHEAT | crate::compat::block::CARROTS | crate::compat::block::POTATOES => Some(7),
+        crate::compat::block::BEETROOTS => Some(3),
+        crate::compat::block::TORCHFLOWER_CROP => Some(2),
         _ => None,
     }
 }
@@ -1011,18 +1011,18 @@ fn crop_growing(state: BlockState) -> bool {
 }
 
 fn is_farmland(state: BlockState) -> bool {
-    state.block().name() == names::block::FARMLAND
+    state.block().name() == crate::compat::block::FARMLAND
 }
 
 /// The crop block a plantable seed places.
 fn seed_block(item: u16) -> Option<&'static str> {
     Some(match item {
-        i if i == items::WHEAT_SEEDS.0 => names::item::WHEAT,
-        i if i == items::POTATO.0 => names::block::POTATOES,
-        i if i == items::CARROT.0 => names::block::CARROTS,
-        i if i == items::BEETROOT_SEEDS.0 => names::block::BEETROOTS,
-        i if i == items::TORCHFLOWER_SEEDS.0 => names::block::TORCHFLOWER_CROP,
-        i if i == items::PITCHER_POD.0 => names::block::PITCHER_CROP,
+        i if i == items::WHEAT_SEEDS.0 => crate::compat::item::WHEAT,
+        i if i == items::POTATO.0 => crate::compat::block::POTATOES,
+        i if i == items::CARROT.0 => crate::compat::block::CARROTS,
+        i if i == items::BEETROOT_SEEDS.0 => crate::compat::block::BEETROOTS,
+        i if i == items::TORCHFLOWER_SEEDS.0 => crate::compat::block::TORCHFLOWER_CROP,
+        i if i == items::PITCHER_POD.0 => crate::compat::block::PITCHER_CROP,
         _ => return None,
     })
 }

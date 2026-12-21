@@ -137,15 +137,15 @@ pub fn init(m: &mut MobData) {
 /// The sounds by oxidation (`CopperGolemOxidationLevels`).
 pub fn sound(m: &MobData, what: &str) -> &'static str {
     match (golem(m).weather, what) {
-        (Weather::Weathered, "hurt") => names::sound_event::ENTITY_COPPER_GOLEM_WEATHERED_HURT,
-        (Weather::Weathered, "death") => names::sound_event::ENTITY_COPPER_GOLEM_WEATHERED_DEATH,
-        (Weather::Weathered, _) => names::sound_event::ENTITY_COPPER_GOLEM_WEATHERED_STEP,
-        (Weather::Oxidized, "hurt") => names::sound_event::ENTITY_COPPER_GOLEM_OXIDIZED_HURT,
-        (Weather::Oxidized, "death") => names::sound_event::ENTITY_COPPER_GOLEM_OXIDIZED_DEATH,
-        (Weather::Oxidized, _) => names::sound_event::ENTITY_COPPER_GOLEM_OXIDIZED_STEP,
-        (_, "hurt") => names::sound_event::ENTITY_COPPER_GOLEM_HURT,
-        (_, "death") => names::sound_event::ENTITY_COPPER_GOLEM_DEATH,
-        _ => names::sound_event::ENTITY_COPPER_GOLEM_STEP,
+        (Weather::Weathered, "hurt") => crate::compat::sound_event::ENTITY_COPPER_GOLEM_WEATHERED_HURT,
+        (Weather::Weathered, "death") => crate::compat::sound_event::ENTITY_COPPER_GOLEM_WEATHERED_DEATH,
+        (Weather::Weathered, _) => crate::compat::sound_event::ENTITY_COPPER_GOLEM_WEATHERED_STEP,
+        (Weather::Oxidized, "hurt") => crate::compat::sound_event::ENTITY_COPPER_GOLEM_OXIDIZED_HURT,
+        (Weather::Oxidized, "death") => crate::compat::sound_event::ENTITY_COPPER_GOLEM_OXIDIZED_DEATH,
+        (Weather::Oxidized, _) => crate::compat::sound_event::ENTITY_COPPER_GOLEM_OXIDIZED_STEP,
+        (_, "hurt") => crate::compat::sound_event::ENTITY_COPPER_GOLEM_HURT,
+        (_, "death") => crate::compat::sound_event::ENTITY_COPPER_GOLEM_DEATH,
+        _ => crate::compat::sound_event::ENTITY_COPPER_GOLEM_STEP,
     }
 }
 
@@ -204,7 +204,7 @@ fn can_turn_to_statue(t: &mut Tick<'_, '_>) -> bool {
 fn turn_to_statue(t: &mut Tick<'_, '_>) {
     let pos = t.block_pos();
     let Some(block) =
-        soulshale_data::registry::BLOCK.id(names::block::OXIDIZED_COPPER_GOLEM_STATUE)
+        soulshale_data::registry::BLOCK.id(crate::compat::block::OXIDIZED_COPPER_GOLEM_STATUE)
     else {
         return;
     };
@@ -232,7 +232,7 @@ fn turn_to_statue(t: &mut Tick<'_, '_>) {
         }
     }
     let _ = pos_v;
-    super::make_sound(t, names::sound_event::ENTITY_COPPER_GOLEM_BECOME_STATUE);
+    super::make_sound(t, crate::compat::sound_event::ENTITY_COPPER_GOLEM_BECOME_STATUE);
     let m = t.mob();
     m.removed = true;
     m.dead = true;
@@ -303,7 +303,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             .is_some_and(|d| d.tags.item(ix.stack.item, tag))
     };
     let block = soulshale_base::BlockPos::containing(pos.x, pos.y, pos.z);
-    if name == names::item::SHEARS
+    if name == crate::compat::item::SHEARS
         && ready_for_shearing(ix.level.game_data(), m)
         && crate::gameplay_actions::shear_ok(ix)
     {
@@ -318,9 +318,9 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         animal::hurt_held(ix.ents, ix.env, ix.player, ix.hand, 1);
         return Interaction::Success;
     }
-    if name == names::item::HONEYCOMB && g.next_weathering_tick != WAXED {
+    if name == crate::compat::item::HONEYCOMB && g.next_weathering_tick != WAXED {
         level_event(ix, 3003, block);
-        block_sound(ix, block, names::sound_event::ITEM_HONEYCOMB_WAX_ON);
+        block_sound(ix, block, crate::compat::sound_event::ITEM_HONEYCOMB_WAX_ON);
         if let Some(m) = ix.ents.mob_mut(ix.target) {
             golem_mut(m).next_weathering_tick = WAXED;
         }
@@ -334,7 +334,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             ix.ents,
             None,
             ix.target,
-            names::sound_event::ITEM_AXE_SCRAPE,
+            crate::compat::sound_event::ITEM_AXE_SCRAPE,
             SoundSource::Neutral,
             1.0,
             1.0,
@@ -353,7 +353,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             ix.ents,
             None,
             ix.target,
-            names::sound_event::ITEM_AXE_SCRAPE,
+            crate::compat::sound_event::ITEM_AXE_SCRAPE,
             SoundSource::Neutral,
             1.0,
             1.0,
@@ -386,7 +386,7 @@ pub(crate) fn shear(
         ents,
         None,
         target,
-        names::sound_event::ENTITY_COPPER_GOLEM_SHEAR,
+        crate::compat::sound_event::ENTITY_COPPER_GOLEM_SHEAR,
         source,
         1.0,
         1.0,

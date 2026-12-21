@@ -503,12 +503,12 @@ fn cloud_data(out: &mut Vec<u8>, cloud: &crate::effect::cloud::CloudData, all: b
     let color = cloud.particle_color();
     if cloud.dragon_breath {
         item(out, 10, serializer::PARTICLE, |o| {
-            write_varint(o, particle_id(names::particle_type::DRAGON_BREATH));
+            write_varint(o, particle_id(crate::compat::particle_type::DRAGON_BREATH));
             o.extend_from_slice(&1.0_f32.to_be_bytes());
         });
     } else if all || color != -1 {
         item(out, 10, serializer::PARTICLE, |o| {
-            write_varint(o, particle_id(names::particle_type::ENTITY_EFFECT));
+            write_varint(o, particle_id(crate::compat::particle_type::ENTITY_EFFECT));
             o.extend_from_slice(&color.to_be_bytes());
         });
     }

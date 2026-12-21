@@ -38,7 +38,7 @@ use crate::state::portal::PearlArrival;
 use crate::state::portal::TravelRequest;
 
 /// The item's cooldown group.
-pub const ITEM: &str = names::item::ENDER_PEARL;
+pub const ITEM: &str = crate::compat::item::ENDER_PEARL;
 /// `TicketType.ENDER_PEARL.timeout()`.
 pub const TICKET_TICKS: u64 = 40;
 /// `ServerPlayer.ENDER_PEARL_TICKET_RADIUS`.
@@ -80,7 +80,7 @@ pub fn throw(
         env.out,
         None,
         pos,
-        names::sound_event::ENTITY_ENDER_PEARL_THROW,
+        crate::compat::sound_event::ENTITY_ENDER_PEARL_THROW,
         SoundSource::Neutral,
         0.5,
         pitch,
@@ -451,7 +451,7 @@ fn arrive(ents: &mut Entities, env: &mut Env<'_>, player: EntityId, pos: Vec3, t
 /// After the owner's teleport to a pearl (in the pearl's world or brought over from another
 /// one): `resetFallDistance`, `resetCurrentImpulseContext`, then 5 ender pearl damage.
 pub fn land(ents: &mut Entities, env: &mut Env<'_>, player: EntityId) {
-    let source = DamageSource::of(env.types.named(names::damage_type::ENDER_PEARL));
+    let source = DamageSource::of(env.types.named(crate::compat::damage_type::ENDER_PEARL));
     // The plugins' events of the hurt see the player in the world.
     crate::survival::player::lend_player(None, ents, env, &mut None, player, |e, data, env| {
         // `ServerPlayer.resetFallDistance`: `FALL_FROM_HEIGHT` and the start of the fall.
@@ -468,7 +468,7 @@ fn teleport_sound(t: &mut MissileTick<'_, '_>, pos: Vec3) {
         t.env.out,
         None,
         pos,
-        names::sound_event::ENTITY_PLAYER_TELEPORT,
+        crate::compat::sound_event::ENTITY_PLAYER_TELEPORT,
         SoundSource::Players,
         1.0,
         1.0,

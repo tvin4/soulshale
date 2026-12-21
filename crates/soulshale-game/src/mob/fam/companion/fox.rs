@@ -396,21 +396,21 @@ pub fn finalize_spawn(m: &mut MobData, ctx: &mut SpawnContext<'_>) {
     if m.random.next_float() < 0.2 {
         let odds = m.random.next_float();
         let item = if odds < 0.05 {
-            names::item::EMERALD
+            crate::compat::item::EMERALD
         } else if odds < 0.2 {
-            names::item::EGG
+            crate::compat::item::EGG
         } else if odds < 0.4 {
             if m.random.next_boolean() {
-                names::item::RABBIT_FOOT
+                crate::compat::item::RABBIT_FOOT
             } else {
-                names::item::RABBIT_HIDE
+                crate::compat::item::RABBIT_HIDE
             }
         } else if odds < 0.6 {
-            names::item::WHEAT
+            crate::compat::item::WHEAT
         } else if odds < 0.8 {
-            names::item::LEATHER
+            crate::compat::item::LEATHER
         } else {
-            names::item::FEATHER
+            crate::compat::item::FEATHER
         };
         m.equipment
             .set(EquipmentSlot::MainHand, equipment::stack(item));
@@ -420,9 +420,9 @@ pub fn finalize_spawn(m: &mut MobData, ctx: &mut SpawnContext<'_>) {
 /// `getAmbientSound` without the level (sleeping or the plain ambient sound).
 pub fn ambient_sound(m: &MobData) -> Option<&'static str> {
     Some(if flag_of(m, SLEEPING) {
-        names::sound_event::ENTITY_FOX_SLEEP
+        crate::compat::sound_event::ENTITY_FOX_SLEEP
     } else {
-        names::sound_event::ENTITY_FOX_AMBIENT
+        crate::compat::sound_event::ENTITY_FOX_AMBIENT
     })
 }
 
@@ -430,7 +430,7 @@ pub fn ambient_sound(m: &MobData) -> Option<&'static str> {
 /// within 16 blocks.
 pub fn ambient_sound_at(t: &mut Tick<'_, '_>) -> &'static str {
     if flag_of(t.mob_ref(), SLEEPING) {
-        return names::sound_event::ENTITY_FOX_SLEEP;
+        return crate::compat::sound_event::ENTITY_FOX_SLEEP;
     }
     if !t.cx.env.is_bright_outside() && t.mob().random.next_float() < 0.1 {
         let area = t.aabb().inflate(16.0, 16.0, 16.0);
@@ -440,10 +440,10 @@ pub fn ambient_sound_at(t: &mut Tick<'_, '_>) -> &'static str {
             near |= ents.player(id).is_some_and(|p| !p.unseen());
         });
         if !near {
-            return names::sound_event::ENTITY_FOX_SCREECH;
+            return crate::compat::sound_event::ENTITY_FOX_SCREECH;
         }
     }
-    names::sound_event::ENTITY_FOX_AMBIENT
+    crate::compat::sound_event::ENTITY_FOX_AMBIENT
 }
 
 fn is_consumable_food(s: &ItemStack) -> bool {
@@ -472,7 +472,7 @@ pub fn ai_step(t: &mut Tick<'_, '_>) {
                 st_mut(m).ticks_since_eaten = 0;
                 crate::mob::equipment::broadcast(t);
             } else if since > 560 && t.mob().random.next_float() < 0.1 {
-                crate::mob::kinds::play_sound(t, names::sound_event::ENTITY_FOX_EAT, 1.0, 1.0);
+                crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_FOX_EAT, 1.0, 1.0);
                 let id = t.id;
                 crate::mob::living::entity_event(t, id, 45);
             }
@@ -484,7 +484,7 @@ pub fn ai_step(t: &mut Tick<'_, '_>) {
         }
     }
     if flag_of(t.mob_ref(), DEFENDING) && t.mob().random.next_float() < 0.05 {
-        crate::mob::kinds::play_sound(t, names::sound_event::ENTITY_FOX_AGGRO, 1.0, 1.0);
+        crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_FOX_AGGRO, 1.0, 1.0);
     }
 }
 
@@ -517,7 +517,7 @@ pub fn custom_server_ai_step(t: &mut Tick<'_, '_>) {
 /// `Fox.doHurtTarget` with the bite sound of its melee goal.
 pub fn do_hurt_target(t: &mut Tick<'_, '_>, target: EntityId) -> Option<bool> {
     let r = crate::mob::combat::base_mob_attack(t.level.game_data(), t, target);
-    crate::mob::kinds::play_sound(t, names::sound_event::ENTITY_FOX_BITE, 1.0, 1.0);
+    crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_FOX_BITE, 1.0, 1.0);
     Some(r)
 }
 
@@ -656,7 +656,7 @@ pub fn pick_up(t: &mut Tick<'_, '_>, item: EntityId) -> bool {
     let old = t.mob_ref().equipment.get(EquipmentSlot::MainHand).clone();
     if !old.is_empty() {
         crate::mob::equipment::spawn_at_location(t, old, 1.0);
-        crate::mob::kinds::play_sound(t, names::sound_event::ENTITY_FOX_SPIT, 1.0, 1.0);
+        crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_FOX_SPIT, 1.0, 1.0);
     }
     let m = t.mob();
     m.equipment
@@ -767,8 +767,8 @@ fn hide_pos(t: &mut Tick<'_, '_>) -> Option<Vec3> {
 fn berry_target(t: &Tick<'_, '_>, pos: BlockPos) -> bool {
     let state = t.level.block(pos);
     match state.block().name() {
-        names::block::SWEET_BERRY_BUSH => state.get(AGE).is_some_and(|a| a >= 2),
-        names::block::CAVE_VINES | names::block::CAVE_VINES_PLANT => {
+        crate::compat::block::SWEET_BERRY_BUSH => state.get(AGE).is_some_and(|a| a >= 2),
+        crate::compat::block::CAVE_VINES | crate::compat::block::CAVE_VINES_PLANT => {
             state.get(BERRIES) == Some(true)
         }
         _ => false,
@@ -1162,7 +1162,7 @@ pub fn start(t: &mut Tick<'_, '_>, g: &mut Goal) {
                     break;
                 }
             }
-            crate::mob::kinds::play_sound(t, names::sound_event::ENTITY_FOX_AGGRO, 1.0, 1.0);
+            crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_FOX_AGGRO, 1.0, 1.0);
             set_flag(t, DEFENDING, true);
             set_flag(t, SLEEPING, false);
             state.unseen_ticks = 0;
@@ -1272,7 +1272,7 @@ pub fn tick(t: &mut Tick<'_, '_>, g: &mut Goal) {
             } else if t.core().rot().x_rot > 0.0
                 && t.on_ground()
                 && t.velocity().y != 0.0
-                && t.level.block(t.block_pos()).block().name() == names::block::SNOW
+                && t.level.block(t.block_pos()).block().name() == crate::compat::block::SNOW
             {
                 let mut rot = t.core().rot();
                 rot.x_rot = 60.0;
@@ -1289,7 +1289,7 @@ pub fn tick(t: &mut Tick<'_, '_>, g: &mut Goal) {
                     *waited += 1;
                 }
             } else if t.mob().random.next_float() < 0.05 {
-                crate::mob::kinds::play_sound(t, names::sound_event::ENTITY_FOX_SNIFF, 1.0, 1.0);
+                crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_FOX_SNIFF, 1.0, 1.0);
             }
             let target = BlockPos::new(base.block_pos.x, base.block_pos.y + 1, base.block_pos.z);
             base.tick(t, target, 2.0);
@@ -1331,7 +1331,7 @@ fn eat_berries(t: &mut Tick<'_, '_>, pos: BlockPos) {
     }
     let state = t.level.block(pos);
     match state.block().name() {
-        names::block::SWEET_BERRY_BUSH => {
+        crate::compat::block::SWEET_BERRY_BUSH => {
             let age: i32 = state.get(AGE).unwrap_or(0);
             let mut count = 1 + t.mob().random.next_int_bounded(2) + i32::from(age == 3);
             if t.mob_ref()
@@ -1341,18 +1341,18 @@ fn eat_berries(t: &mut Tick<'_, '_>, pos: BlockPos) {
             {
                 t.mob().equipment.set(
                     EquipmentSlot::MainHand,
-                    equipment::stack(names::item::SWEET_BERRIES),
+                    equipment::stack(crate::compat::item::SWEET_BERRIES),
                 );
                 crate::mob::equipment::broadcast(t);
                 count -= 1;
             }
             if count > 0 {
-                let berries = equipment::stack(names::item::SWEET_BERRIES).with_count(count);
+                let berries = equipment::stack(crate::compat::item::SWEET_BERRIES).with_count(count);
                 crate::mob::equipment::spawn_at_location(t, berries, 0.0);
             }
             crate::mob::kinds::play_sound(
                 t,
-                names::sound_event::BLOCK_SWEET_BERRY_BUSH_PICK_BERRIES,
+                crate::compat::sound_event::BLOCK_SWEET_BERRY_BUSH_PICK_BERRIES,
                 1.0,
                 1.0,
             );
@@ -1361,13 +1361,13 @@ fn eat_berries(t: &mut Tick<'_, '_>, pos: BlockPos) {
                     .push(crate::mob::WorldAction::SetBlock(pos, s, 2));
             }
         }
-        names::block::CAVE_VINES | names::block::CAVE_VINES_PLANT => {
+        crate::compat::block::CAVE_VINES | crate::compat::block::CAVE_VINES_PLANT => {
             // `CaveVines.use`: the glow berries pop out.
-            let berries = equipment::stack(names::item::GLOW_BERRIES);
+            let berries = equipment::stack(crate::compat::item::GLOW_BERRIES);
             crate::mob::equipment::spawn_at_location(t, berries, 0.0);
             crate::mob::kinds::play_sound(
                 t,
-                names::sound_event::BLOCK_CAVE_VINES_PICK_BERRIES,
+                crate::compat::sound_event::BLOCK_CAVE_VINES_PICK_BERRIES,
                 1.0,
                 1.0,
             );

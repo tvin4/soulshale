@@ -121,7 +121,7 @@ pub fn may_stop_gliding(
     let kind = crate::hooks::EventKind::EntityToggle;
     crate::survival::player::event_world_if(env, entity, player, kind, true, |hooks, world| {
         let glide = crate::gameplay_events::toggle_kind::GLIDE;
-        crate::gameplay_events::toggle(hooks, world, uuid, names::entity_type::PLAYER, glide, false)
+        crate::gameplay_events::toggle(hooks, world, uuid, crate::compat::entity_type::PLAYER, glide, false)
     })
 }
 

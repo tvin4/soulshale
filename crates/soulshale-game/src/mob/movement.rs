@@ -681,7 +681,7 @@ pub fn tick(t: &mut Tick<'_, '_>, g: &mut MoveGoal) {
                     block_sound(
                         t,
                         mtb.block_pos,
-                        names::sound_event::ENTITY_ZOMBIE_DESTROY_EGG,
+                        crate::compat::sound_event::ENTITY_ZOMBIE_DESTROY_EGG,
                         SoundSource::Hostile,
                         0.5,
                         pitch,
@@ -703,7 +703,7 @@ pub fn tick(t: &mut Tick<'_, '_>, g: &mut MoveGoal) {
                         r.next_gaussian() * 0.02,
                         r.next_gaussian() * 0.02,
                     );
-                    let poof = crate::level::particles::simple(names::particle_type::POOF);
+                    let poof = crate::level::particles::simple(crate::compat::particle_type::POOF);
                     t.cx.send_particles(poof, at, 1, dist, f64::from(0.15_f32));
                 }
                 if *sounds == RemoveSounds::ZombieEgg {
@@ -711,7 +711,7 @@ pub fn tick(t: &mut Tick<'_, '_>, g: &mut MoveGoal) {
                     block_sound(
                         t,
                         eat,
-                        names::sound_event::ENTITY_TURTLE_EGG_BREAK,
+                        crate::compat::sound_event::ENTITY_TURTLE_EGG_BREAK,
                         SoundSource::Blocks,
                         0.7,
                         pitch,

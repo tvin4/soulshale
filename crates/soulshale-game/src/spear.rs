@@ -216,7 +216,7 @@ pub fn kinetic_weapon(stack: &ItemStack) -> Option<KineticWeapon> {
     if stack.is_empty() {
         return None;
     }
-    if let Some(v) = patched(stack, names::data_component_type::KINETIC_WEAPON) {
+    if let Some(v) = patched(stack, crate::compat::data_component_type::KINETIC_WEAPON) {
         return v.and_then(|v| decode_kinetic(&v));
     }
     let k = item::item_id(stack).info().kinetic_weapon?;
@@ -245,7 +245,7 @@ pub fn is_kinetic(stack: &ItemStack) -> bool {
     if stack.is_empty() {
         return false;
     }
-    if let Some(v) = patched(stack, names::data_component_type::KINETIC_WEAPON) {
+    if let Some(v) = patched(stack, crate::compat::data_component_type::KINETIC_WEAPON) {
         return v.is_some();
     }
     item::item_id(stack).info().kinetic_weapon.is_some()
@@ -256,7 +256,7 @@ pub fn piercing_weapon(stack: &ItemStack) -> Option<PiercingWeapon> {
     if stack.is_empty() {
         return None;
     }
-    if let Some(v) = patched(stack, names::data_component_type::PIERCING_WEAPON) {
+    if let Some(v) = patched(stack, crate::compat::data_component_type::PIERCING_WEAPON) {
         return v.and_then(|v| decode_piercing(&v));
     }
     let p = item::item_id(stack).info().piercing_weapon?;
@@ -271,7 +271,7 @@ pub fn piercing_weapon(stack: &ItemStack) -> Option<PiercingWeapon> {
 /// `getAttackRangeWith(stack)`: the stack's `attack_range`, else `AttackRange.defaultFor`
 /// (the entity interaction range, `interaction_range`).
 pub fn attack_range(stack: &ItemStack, interaction_range: f32) -> AttackRange {
-    if let Some(v) = patched(stack, names::data_component_type::ATTACK_RANGE) {
+    if let Some(v) = patched(stack, crate::compat::data_component_type::ATTACK_RANGE) {
         if let Some(r) = v.and_then(|v| decode_range(&v)) {
             return r;
         }
@@ -300,7 +300,7 @@ pub fn attack_range(stack: &ItemStack, interaction_range: f32) -> AttackRange {
 
 /// `minimum_attack_charge` of the stack (1 for the spears).
 pub fn minimum_attack_charge(stack: &ItemStack) -> f32 {
-    if let Some(v) = patched(stack, names::data_component_type::MINIMUM_ATTACK_CHARGE) {
+    if let Some(v) = patched(stack, crate::compat::data_component_type::MINIMUM_ATTACK_CHARGE) {
         return v.and_then(|v| Reader::new(&v).f32().ok()).unwrap_or(0.0);
     }
     if stack.is_empty() {
@@ -597,7 +597,7 @@ fn knockback_amount(
         player_attribute(
             ents,
             attacker,
-            names::attribute::ATTACK_KNOCKBACK,
+            crate::compat::attribute::ATTACK_KNOCKBACK,
             0.0,
             0.0,
             5.0,
@@ -1052,7 +1052,7 @@ fn piercing_attack(
         player_attribute(
             ents,
             attacker,
-            names::attribute::ATTACK_DAMAGE,
+            crate::compat::attribute::ATTACK_DAMAGE,
             1.0,
             0.0,
             2048.0,

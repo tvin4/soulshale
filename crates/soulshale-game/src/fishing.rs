@@ -102,7 +102,7 @@ pub fn use_rod(
             env.out,
             None,
             pos,
-            names::sound_event::ENTITY_FISHING_BOBBER_RETRIEVE,
+            crate::compat::sound_event::ENTITY_FISHING_BOBBER_RETRIEVE,
             SoundSource::Neutral,
             1.0,
             pitch,
@@ -127,7 +127,7 @@ pub fn use_rod(
         env.out,
         None,
         pos,
-        names::sound_event::ENTITY_FISHING_BOBBER_THROW,
+        crate::compat::sound_event::ENTITY_FISHING_BOBBER_THROW,
         SoundSource::Neutral,
         0.5,
         pitch,
@@ -272,7 +272,7 @@ fn should_stop(ents: &Entities, bobber: EntityId, owner: EntityId) -> bool {
     };
     let usable = !p.survival.is_dead_or_dying() && p.game_mode != GameMode::Spectator;
     let is_rod =
-        |s: &ItemStack| !s.is_empty() && item::item_id(s).name() == names::item::FISHING_ROD;
+        |s: &ItemStack| !s.is_empty() && item::item_id(s).name() == crate::compat::item::FISHING_ROD;
     let holds = is_rod(p.inventory.selected_item()) || is_rod(&p.inventory.offhand);
     // Paper's `maxFishHookDistance` (Vanilla's 32 blocks).
     let max = f64::from(ents.hook_mods(bobber).max_distance);
@@ -629,7 +629,7 @@ pub fn plugin_retrieve(
         Hand::MainHand => p.inventory.selected_item(),
         Hand::OffHand => &p.inventory.offhand,
     };
-    if rod.is_empty() || item::item_id(rod).name() != names::item::FISHING_ROD {
+    if rod.is_empty() || item::item_id(rod).name() != crate::compat::item::FISHING_ROD {
         return None;
     }
     let rod = rod.clone();
@@ -794,7 +794,7 @@ fn catching_fish(
             if t.level.block(below).is(soulshale_data::block::ids::WATER) {
                 if own.next_float() < 0.15 {
                     t.cx.send_particles(
-                        crate::level::particles::simple(names::particle_type::BUBBLE),
+                        crate::level::particles::simple(crate::compat::particle_type::BUBBLE),
                         Vec3::new(fish.x, fish.y - f64::from(0.1_f32), fish.z),
                         1,
                         Vec3::new(f64::from(s), 0.1, f64::from(c)),
@@ -803,14 +803,14 @@ fn catching_fish(
                 }
                 let (px, pz) = (s * 0.04, c * 0.04);
                 t.cx.send_particles(
-                    crate::level::particles::simple(names::particle_type::FISHING),
+                    crate::level::particles::simple(crate::compat::particle_type::FISHING),
                     fish,
                     0,
                     Vec3::new(f64::from(pz), 0.01, f64::from(-px)),
                     1.0,
                 );
                 t.cx.send_particles(
-                    crate::level::particles::simple(names::particle_type::FISHING),
+                    crate::level::particles::simple(crate::compat::particle_type::FISHING),
                     fish,
                     0,
                     Vec3::new(f64::from(-pz), 0.01, f64::from(px)),
@@ -823,7 +823,7 @@ fn catching_fish(
                 t.env.out,
                 None,
                 pos,
-                names::sound_event::ENTITY_FISHING_BOBBER_SPLASH,
+                crate::compat::sound_event::ENTITY_FISHING_BOBBER_SPLASH,
                 SoundSource::Neutral,
                 0.25,
                 pitch,
@@ -831,7 +831,7 @@ fn catching_fish(
             );
             let y = pos.y + 0.5;
             let count = (1.0 + width * 20.0) as i32;
-            for particle in [names::particle_type::BUBBLE, names::particle_type::FISHING] {
+            for particle in [crate::compat::particle_type::BUBBLE, crate::compat::particle_type::FISHING] {
                 t.cx.send_particles(
                     crate::level::particles::simple(particle),
                     Vec3::new(pos.x, y, pos.z),
@@ -878,7 +878,7 @@ fn catching_fish(
             if t.level.block(below).is(soulshale_data::block::ids::WATER) {
                 let count = 2 + own.next_int_bounded(2);
                 t.cx.send_particles(
-                    crate::level::particles::simple(names::particle_type::SPLASH),
+                    crate::level::particles::simple(crate::compat::particle_type::SPLASH),
                     fish,
                     count,
                     Vec3::new(f64::from(0.1_f32), 0.0, f64::from(0.1_f32)),
@@ -1140,7 +1140,7 @@ fn fishing_loot(
     let Some(data) = level.game_data() else {
         return Vec::new();
     };
-    let table = names::loot_table::GAMEPLAY_FISHING;
+    let table = crate::compat::loot_table::GAMEPLAY_FISHING;
     let luck_attr = crate::mob::attack::player_attribute(
         ents,
         owner,

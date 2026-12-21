@@ -49,16 +49,16 @@ impl FamilyHooks for Hooks {
     }
     fn hurt_sound(_data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
         if m.kind == Kind::ArmorStand {
-            names::sound_event::ENTITY_ARMOR_STAND_HIT
+            crate::compat::sound_event::ENTITY_ARMOR_STAND_HIT
         } else {
-            names::sound_event::ENTITY_GENERIC_HURT
+            crate::compat::sound_event::ENTITY_GENERIC_HURT
         }
     }
     fn death_sound(_data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
         if m.kind == Kind::ArmorStand {
-            names::sound_event::ENTITY_ARMOR_STAND_BREAK
+            crate::compat::sound_event::ENTITY_ARMOR_STAND_BREAK
         } else {
-            names::sound_event::ENTITY_GENERIC_DEATH
+            crate::compat::sound_event::ENTITY_GENERIC_DEATH
         }
     }
     fn experience_reward(_m: &mut MobData) -> i32 {

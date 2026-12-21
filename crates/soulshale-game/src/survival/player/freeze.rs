@@ -8,7 +8,7 @@ use super::{DamageSource, Env, hurt};
 use crate::state::PlayerData;
 
 /// `SPEED_MODIFIER_POWDER_SNOW_ID`.
-const POWDER_SNOW_SPEED: &str = names::block::POWDER_SNOW;
+const POWDER_SNOW_SPEED: &str = crate::compat::block::POWDER_SNOW;
 
 /// `LivingEntity.canFreeze` of a player: not a spectator, not on fire, no leather armor.
 pub(super) fn player_can_freeze(

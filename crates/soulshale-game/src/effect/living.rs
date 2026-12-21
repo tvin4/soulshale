@@ -88,7 +88,7 @@ impl EffectHost for PlayerHost<'_, '_, '_> {
         if !wants(self.env.hooks, action::EFFECT_TICK) {
             return true;
         }
-        let (uuid, kind) = (self.entity.as_ref().uuid(), names::entity_type::PLAYER);
+        let (uuid, kind) = (self.entity.as_ref().uuid(), crate::compat::entity_type::PLAYER);
         player::event_world(self.env, self.entity, self.player, |hooks, world| {
             effect_tick(hooks, world, uuid, kind, effect, amplifier)
         })
@@ -101,7 +101,7 @@ impl EffectHost for PlayerHost<'_, '_, '_> {
         if !self.wants_effect_changes() {
             return active::EffectVerdict::Go { replace: true };
         }
-        let (uuid, kind) = (self.entity.as_ref().uuid(), names::entity_type::PLAYER);
+        let (uuid, kind) = (self.entity.as_ref().uuid(), crate::compat::entity_type::PLAYER);
         player::event_world(self.env, self.entity, self.player, |hooks, world| {
             crate::gameplay_actions::effect_change(hooks, world, uuid, kind, change)
         })
@@ -1298,7 +1298,7 @@ pub fn on_mob_killed(t: &mut Tick<'_, '_>) {
 /// The knockback multiplier of a Wind Charged burst (`AbstractWindCharge.EXPLOSION_DAMAGE_CALCULATOR`).
 pub const WIND_CHARGED_KNOCKBACK: f64 = 1.22;
 /// The sound of a Wind Charged burst (`SoundEvents.BREEZE_WIND_CHARGE_BURST`).
-pub const WIND_CHARGED_SOUND: &str = names::sound_event::ENTITY_BREEZE_WIND_BURST;
+pub const WIND_CHARGED_SOUND: &str = crate::compat::sound_event::ENTITY_BREEZE_WIND_BURST;
 
 /// The centre (half the entity's height up) and strength (3 to 5, from the entity's random)
 /// of a Wind Charged burst (`WindChargedMobEffect.onMobRemoved`).
@@ -1393,7 +1393,7 @@ pub fn on_hurt(
             out,
             None,
             at,
-            names::sound_event::ENTITY_SILVERFISH_HURT,
+            crate::compat::sound_event::ENTITY_SILVERFISH_HURT,
             soulshale_protocol::packets::play::clientbound::SoundSource::Hostile,
             1.0,
             1.0,

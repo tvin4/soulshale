@@ -74,7 +74,7 @@ pub(crate) fn extinguished_sound(env: &mut Env<'_>, random: &mut LegacyRandom, p
         env.out,
         None,
         pos,
-        names::sound_event::ENTITY_GENERIC_EXTINGUISH_FIRE,
+        crate::compat::sound_event::ENTITY_GENERIC_EXTINGUISH_FIRE,
         SoundSource::Neutral,
         0.7,
         pitch,

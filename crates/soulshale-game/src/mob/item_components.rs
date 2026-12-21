@@ -29,7 +29,7 @@ pub fn apply_spawn_item(
 pub fn apply_components(ents: &mut Entities, id: EntityId, stack: &ItemStack) {
     // `Entity.applyImplicitComponents`: `custom_data` of any entity.
     if let Some(t) =
-        soulshale_protocol::components_nbt::type_by_name(names::data_component_type::CUSTOM_DATA)
+        soulshale_protocol::components_nbt::type_by_name(crate::compat::data_component_type::CUSTOM_DATA)
         && let Some(wire) = stack.component(t)
         && let Some(soulshale_nbt::Tag::Compound(data)) =
             soulshale_item::item_nbt::component_to_nbt(t, wire)
@@ -58,46 +58,46 @@ pub fn apply_components(ents: &mut Entities, id: EntityId, stack: &ItemStack) {
 fn components(kind: Kind) -> &'static [&'static str] {
     match kind {
         Kind::Pig => &[
-            names::data_component_type::PIG_VARIANT,
-            names::data_component_type::PIG_SOUND_VARIANT,
+            crate::compat::data_component_type::PIG_VARIANT,
+            crate::compat::data_component_type::PIG_SOUND_VARIANT,
         ],
         Kind::Cow => &[
-            names::data_component_type::COW_VARIANT,
-            names::data_component_type::COW_SOUND_VARIANT,
+            crate::compat::data_component_type::COW_VARIANT,
+            crate::compat::data_component_type::COW_SOUND_VARIANT,
         ],
         Kind::Chicken => &[
-            names::data_component_type::CHICKEN_VARIANT,
-            names::data_component_type::CHICKEN_SOUND_VARIANT,
+            crate::compat::data_component_type::CHICKEN_VARIANT,
+            crate::compat::data_component_type::CHICKEN_SOUND_VARIANT,
         ],
         Kind::Cat => &[
-            names::data_component_type::CAT_VARIANT,
-            names::data_component_type::CAT_SOUND_VARIANT,
-            names::data_component_type::CAT_COLLAR,
+            crate::compat::data_component_type::CAT_VARIANT,
+            crate::compat::data_component_type::CAT_SOUND_VARIANT,
+            crate::compat::data_component_type::CAT_COLLAR,
         ],
         Kind::Wolf => &[
-            names::data_component_type::WOLF_VARIANT,
-            names::data_component_type::WOLF_SOUND_VARIANT,
-            names::data_component_type::WOLF_COLLAR,
+            crate::compat::data_component_type::WOLF_VARIANT,
+            crate::compat::data_component_type::WOLF_SOUND_VARIANT,
+            crate::compat::data_component_type::WOLF_COLLAR,
         ],
-        Kind::Frog => &[names::data_component_type::FROG_VARIANT],
-        Kind::ZombieNautilus => &[names::data_component_type::ZOMBIE_NAUTILUS_VARIANT],
-        Kind::Horse => &[names::data_component_type::HORSE_VARIANT],
-        Kind::Llama | Kind::TraderLlama => &[names::data_component_type::LLAMA_VARIANT],
-        Kind::Axolotl => &[names::data_component_type::AXOLOTL_VARIANT],
-        Kind::Parrot => &[names::data_component_type::PARROT_VARIANT],
-        Kind::Rabbit => &[names::data_component_type::RABBIT_VARIANT],
-        Kind::Fox => &[names::data_component_type::FOX_VARIANT],
-        Kind::Mooshroom => &[names::data_component_type::MOOSHROOM_VARIANT],
-        Kind::Salmon => &[names::data_component_type::SALMON_SIZE],
+        Kind::Frog => &[crate::compat::data_component_type::FROG_VARIANT],
+        Kind::ZombieNautilus => &[crate::compat::data_component_type::ZOMBIE_NAUTILUS_VARIANT],
+        Kind::Horse => &[crate::compat::data_component_type::HORSE_VARIANT],
+        Kind::Llama | Kind::TraderLlama => &[crate::compat::data_component_type::LLAMA_VARIANT],
+        Kind::Axolotl => &[crate::compat::data_component_type::AXOLOTL_VARIANT],
+        Kind::Parrot => &[crate::compat::data_component_type::PARROT_VARIANT],
+        Kind::Rabbit => &[crate::compat::data_component_type::RABBIT_VARIANT],
+        Kind::Fox => &[crate::compat::data_component_type::FOX_VARIANT],
+        Kind::Mooshroom => &[crate::compat::data_component_type::MOOSHROOM_VARIANT],
+        Kind::Salmon => &[crate::compat::data_component_type::SALMON_SIZE],
         Kind::TropicalFish => &[
-            names::data_component_type::TROPICAL_FISH_PATTERN,
-            names::data_component_type::TROPICAL_FISH_BASE_COLOR,
-            names::data_component_type::TROPICAL_FISH_PATTERN_COLOR,
+            crate::compat::data_component_type::TROPICAL_FISH_PATTERN,
+            crate::compat::data_component_type::TROPICAL_FISH_BASE_COLOR,
+            crate::compat::data_component_type::TROPICAL_FISH_PATTERN_COLOR,
         ],
-        Kind::Villager | Kind::ZombieVillager => &[names::data_component_type::VILLAGER_VARIANT],
-        Kind::Sheep => &[names::data_component_type::SHEEP_COLOR],
-        Kind::Shulker => &[names::data_component_type::SHULKER_COLOR],
-        Kind::SulfurCube => &[names::data_component_type::SULFUR_CUBE_CONTENT],
+        Kind::Villager | Kind::ZombieVillager => &[crate::compat::data_component_type::VILLAGER_VARIANT],
+        Kind::Sheep => &[crate::compat::data_component_type::SHEEP_COLOR],
+        Kind::Shulker => &[crate::compat::data_component_type::SHULKER_COLOR],
+        Kind::SulfurCube => &[crate::compat::data_component_type::SULFUR_CUBE_CONTENT],
         _ => &[],
     }
 }
@@ -256,7 +256,7 @@ pub fn entity_component(ents: &Entities, id: EntityId, cid: u16) -> Option<Box<[
             .or_else(|| ents.minecart(id).and_then(|m| m.custom_name.as_deref()))
             .map(Box::from);
     }
-    if soulshale_protocol::components_nbt::type_by_name(names::data_component_type::CUSTOM_DATA)
+    if soulshale_protocol::components_nbt::type_by_name(crate::compat::data_component_type::CUSTOM_DATA)
         == Some(cid)
     {
         let data = ents.custom_data(id)?;

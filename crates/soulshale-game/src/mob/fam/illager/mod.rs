@@ -276,7 +276,7 @@ impl FamilyHooks for Hooks {
 
     fn hurt_sound(_data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
         match m.kind {
-            Kind::Shulker if st(m).peek == 0 => names::sound_event::ENTITY_SHULKER_HURT_CLOSED,
+            Kind::Shulker if st(m).peek == 0 => crate::compat::sound_event::ENTITY_SHULKER_HURT_CLOSED,
             _ => m.kind.default_sound(DefaultSound::Hurt),
         }
     }
@@ -388,7 +388,7 @@ impl FamilyHooks for Hooks {
             Kind::Illusioner => {
                 m.equipment.set(
                     EquipmentSlot::MainHand,
-                    super::super::equipment::stack(names::item::BOW),
+                    super::super::equipment::stack(crate::compat::item::BOW),
                 );
                 raider::finalize_spawn(data, m, ctx);
             }

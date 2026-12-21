@@ -370,7 +370,7 @@ fn trigger_panic_and_hiding(t: &mut Tick<'_, '_>, b: &mut Behavior, now: i64) ->
             }
             if let Some(g) = global_pos(t, M::MeetingPoint)
                 && closer_than_block(g.pos, t.block_pos(), 3.0)
-                && t.level.block(g.pos).block().name() == names::block::BELL
+                && t.level.block(g.pos).block().name() == crate::compat::block::BELL
             {
                 let id = t.id;
                 t.cx.actions.push(WorldAction::RingBell(g.pos, Some(id)));

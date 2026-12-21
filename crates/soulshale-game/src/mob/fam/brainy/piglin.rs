@@ -120,7 +120,7 @@ pub fn loved_by(
 /// `PiglinAi.isBarterCurrency` with the piglin's own barter items (Paper's
 /// `allowedBarterItems`).
 fn is_barter_currency(m: &MobData, stack: &ItemStack) -> bool {
-    super::is_item(stack, names::item::GOLD_INGOT)
+    super::is_item(stack, crate::compat::item::GOLD_INGOT)
         || (!stack.is_empty() && super::state(m).barter_items.contains(&stack.item))
 }
 
@@ -167,7 +167,7 @@ pub fn finalize_spawn(
         }
         m.equipment.set(
             EquipmentSlot::MainHand,
-            equipment::stack(names::item::GOLDEN_AXE),
+            equipment::stack(crate::compat::item::GOLDEN_AXE),
         );
         return;
     }
@@ -178,11 +178,11 @@ pub fn finalize_spawn(
             // `createSpawnWeapon` draws from the piglin's own random.
             let mut own = soulshale_base::random::LegacyRandom::from_state(ctx.own_state);
             let weapon = if own.next_float() < 0.5 {
-                names::item::CROSSBOW
+                crate::compat::item::CROSSBOW
             } else if own.next_int_bounded(10) == 0 {
-                names::item::GOLDEN_SPEAR
+                crate::compat::item::GOLDEN_SPEAR
             } else {
-                names::item::GOLDEN_SWORD
+                crate::compat::item::GOLDEN_SWORD
             };
             ctx.own_state = own.state();
             m.equipment
@@ -196,10 +196,10 @@ pub fn finalize_spawn(
     }
     if !m.baby {
         for (slot, item) in [
-            (EquipmentSlot::Head, names::item::GOLDEN_HELMET),
-            (EquipmentSlot::Chest, names::item::GOLDEN_CHESTPLATE),
-            (EquipmentSlot::Legs, names::item::GOLDEN_LEGGINGS),
-            (EquipmentSlot::Feet, names::item::GOLDEN_BOOTS),
+            (EquipmentSlot::Head, crate::compat::item::GOLDEN_HELMET),
+            (EquipmentSlot::Chest, crate::compat::item::GOLDEN_CHESTPLATE),
+            (EquipmentSlot::Legs, crate::compat::item::GOLDEN_LEGGINGS),
+            (EquipmentSlot::Feet, crate::compat::item::GOLDEN_BOOTS),
         ] {
             if m.random.next_float() < 0.1 {
                 m.equipment.set(slot, equipment::stack(item));
@@ -231,7 +231,7 @@ fn is_passenger(t: &mut Tick<'_, '_>) -> bool {
 fn has_crossbow(t: &mut Tick<'_, '_>) -> bool {
     [EquipmentSlot::MainHand, EquipmentSlot::OffHand]
         .iter()
-        .any(|&s| super::is_item(t.mob_ref().equipment.get(s), names::item::CROSSBOW))
+        .any(|&s| super::is_item(t.mob_ref().equipment.get(s), crate::compat::item::CROSSBOW))
 }
 
 fn doesnt_see_loved_holder(t: &mut Tick<'_, '_>) -> bool {
@@ -367,7 +367,7 @@ fn nearest_repellent(t: &Tick<'_, '_>) -> Option<BlockPos> {
     for_manhattan(t.block_pos(), 8, 4, |p| {
         let state = t.level.block(p);
         let mut ok = tags.piglin_repellents.contains(state);
-        if ok && state.block().name() == names::block::SOUL_CAMPFIRE {
+        if ok && state.block().name() == crate::compat::block::SOUL_CAMPFIRE {
             ok = state.get(LIT) == Some(true);
         }
         if ok {
@@ -493,7 +493,7 @@ pub fn update_activity(t: &mut Tick<'_, '_>) {
         brain::brain(t).set_active_activity_to_first_valid(&[Activity::Fight, Activity::Idle]);
         let new = brain_ref(t).active_non_core();
         if old != new && new == Some(Activity::Fight) {
-            make_sound(t, names::sound_event::ENTITY_PIGLIN_BRUTE_ANGRY);
+            make_sound(t, crate::compat::sound_event::ENTITY_PIGLIN_BRUTE_ANGRY);
         }
         let attacking = brain_ref(t).has(M::AttackTarget);
         super::set_aggressive(t, attacking);
@@ -501,7 +501,7 @@ pub fn update_activity(t: &mut Tick<'_, '_>) {
         if t.env.random.next_float() < 0.0125
             && brain_ref(t).active_non_core() == Some(Activity::Fight)
         {
-            make_sound(t, names::sound_event::ENTITY_PIGLIN_BRUTE_ANGRY);
+            make_sound(t, crate::compat::sound_event::ENTITY_PIGLIN_BRUTE_ANGRY);
         }
     } else {
         brain::brain(t).set_active_activity_to_first_valid(&[
@@ -543,9 +543,9 @@ pub fn update_activity(t: &mut Tick<'_, '_>) {
     if state(t.mob_ref()).time_in_overworld > 300 {
         if t.env.difficulty != Difficulty::Peaceful {
             let sound = if t.mob_ref().kind == Kind::Piglin {
-                names::sound_event::ENTITY_PIGLIN_CONVERTED_TO_ZOMBIFIED
+                crate::compat::sound_event::ENTITY_PIGLIN_CONVERTED_TO_ZOMBIFIED
             } else {
-                names::sound_event::ENTITY_PIGLIN_BRUTE_CONVERTED_TO_ZOMBIFIED
+                crate::compat::sound_event::ENTITY_PIGLIN_BRUTE_CONVERTED_TO_ZOMBIFIED
             };
             make_sound(t, sound);
         }
@@ -598,19 +598,19 @@ fn activity_sound(m: &MobData, t: Option<&Tick<'_, '_>>) -> Option<&'static str>
             .is_some_and(|a| bh::closer_than(t, a, 12.0))
     });
     Some(if activity == Activity::Fight {
-        names::sound_event::ENTITY_PIGLIN_ANGRY
+        crate::compat::sound_event::ENTITY_PIGLIN_ANGRY
     } else if converting || (activity == Activity::Avoid && near_avoid) {
-        names::sound_event::ENTITY_PIGLIN_RETREAT
+        crate::compat::sound_event::ENTITY_PIGLIN_RETREAT
     } else if activity == Activity::AdmireItem {
-        names::sound_event::ENTITY_PIGLIN_ADMIRING_ITEM
+        crate::compat::sound_event::ENTITY_PIGLIN_ADMIRING_ITEM
     } else if activity == Activity::Celebrate {
-        names::sound_event::ENTITY_PIGLIN_CELEBRATE
+        crate::compat::sound_event::ENTITY_PIGLIN_CELEBRATE
     } else if b.has(M::NearestPlayerHoldingWantedItem) {
-        names::sound_event::ENTITY_PIGLIN_JEALOUS
+        crate::compat::sound_event::ENTITY_PIGLIN_JEALOUS
     } else if b.has(M::NearestRepellent) {
-        names::sound_event::ENTITY_PIGLIN_RETREAT
+        crate::compat::sound_event::ENTITY_PIGLIN_RETREAT
     } else {
-        names::sound_event::ENTITY_PIGLIN_AMBIENT
+        crate::compat::sound_event::ENTITY_PIGLIN_AMBIENT
     })
 }
 
@@ -630,7 +630,7 @@ pub fn brute_ambient_sound(m: &MobData) -> Option<&'static str> {
     m.brain
         .as_deref()
         .is_some_and(|b| b.is_active(Activity::Idle))
-        .then_some(names::sound_event::ENTITY_PIGLIN_BRUTE_AMBIENT)
+        .then_some(crate::compat::sound_event::ENTITY_PIGLIN_BRUTE_AMBIENT)
 }
 
 /// `PiglinAi.setAngerTarget`.
@@ -925,7 +925,7 @@ fn wants_item(data: Option<&soulshale_gamedata::GameData>, m: &MobData, stack: &
         return not_holding_loved;
     }
     let space = can_add_to_inventory(m, stack);
-    if super::is_item(stack, names::item::GOLD_NUGGET) {
+    if super::is_item(stack, crate::compat::item::GOLD_NUGGET) {
         return space;
     }
     if super::item_in_tag(data, stack.item, soulshale_data::tags::item::PIGLIN_FOOD) {
@@ -981,7 +981,7 @@ fn pick_up_item(t: &mut Tick<'_, '_>, item: EntityId) -> bool {
     let Some(stack) = t.ents.item(item).map(|d| d.stack.clone()) else {
         return false;
     };
-    let taken = if super::is_item(&stack, names::item::GOLD_NUGGET) {
+    let taken = if super::is_item(&stack, crate::compat::item::GOLD_NUGGET) {
         equipment::take(t, item, stack.count);
         stack
     } else {
@@ -1089,7 +1089,7 @@ fn barter_items(t: &mut Tick<'_, '_>) -> Vec<ItemStack> {
     let Some(data) = t.level.game_data() else {
         return Vec::new();
     };
-    let table = names::loot_table::GAMEPLAY_PIGLIN_BARTERING;
+    let table = crate::compat::loot_table::GAMEPLAY_PIGLIN_BARTERING;
     let Some(this) = crate::mob::attack::facts(t.level.game_data(), t.ents, t.id) else {
         return Vec::new();
     };

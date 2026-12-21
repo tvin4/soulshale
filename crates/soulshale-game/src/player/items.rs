@@ -36,7 +36,7 @@ pub fn instrument(
         let data = game_data?;
         let id = *data
             .holder_set(
-                names::registry::INSTRUMENT,
+                crate::compat::registry::INSTRUMENT,
                 names::instrument::PONDER_GOAT_HORN,
             )
             .first()?;
@@ -227,7 +227,7 @@ pub fn use_item(
             env.out,
             Some(player),
             pos,
-            names::sound_event::ITEM_SPYGLASS_USE,
+            crate::compat::sound_event::ITEM_SPYGLASS_USE,
             SoundSource::Players,
             1.0,
             1.0,
@@ -328,7 +328,7 @@ fn use_empty_map(
         ents,
         None,
         player,
-        names::sound_event::UI_CARTOGRAPHY_TABLE_TAKE_RESULT,
+        crate::compat::sound_event::UI_CARTOGRAPHY_TABLE_TAKE_RESULT,
         SoundSource::Players,
         1.0,
         1.0,
@@ -461,7 +461,7 @@ pub fn bundle_use_tick(
         env.out,
         Some(player),
         pos,
-        names::sound_event::ITEM_BUNDLE_REMOVE_ONE,
+        crate::compat::sound_event::ITEM_BUNDLE_REMOVE_ONE,
         SoundSource::Players,
         0.8,
         pitch,
@@ -479,7 +479,7 @@ pub fn bundle_use_tick(
             f64::from(at.y) + 0.5,
             f64::from(at.z) + 0.5,
         ),
-        names::sound_event::ITEM_BUNDLE_DROP_CONTENTS,
+        crate::compat::sound_event::ITEM_BUNDLE_DROP_CONTENTS,
         SoundSource::Players,
         0.8,
         pitch,

@@ -344,7 +344,7 @@ fn tick_air(t: &mut Tick<'_, '_>) {
             let bonus = crate::mob::equipment::attribute(
                 level_data,
                 m,
-                names::attribute::OXYGEN_BONUS,
+                crate::compat::attribute::OXYGEN_BONUS,
                 0.0,
                 0.0,
                 1024.0,
@@ -773,7 +773,7 @@ fn block_jump_factor(t: &Tick<'_, '_>) -> f32 {
 fn block_speed_factor(t: &Tick<'_, '_>) -> f32 {
     let state = t.level.block(t.block_pos());
     let here = state.block().info().speed_factor;
-    let water = super::is_water(state) && state.block().name() == names::block::WATER;
+    let water = super::is_water(state) && state.block().name() == crate::compat::block::WATER;
     let factor = if water || t.env.facts.is_bubble_column(state) || here != 1.0 {
         here
     } else {
@@ -789,7 +789,7 @@ fn block_speed_factor(t: &Tick<'_, '_>) -> f32 {
     let efficiency = super::equipment::attribute(
         t.level.game_data(),
         m,
-        names::attribute::MOVEMENT_EFFICIENCY,
+        crate::compat::attribute::MOVEMENT_EFFICIENCY,
         m.attrs.movement_efficiency,
         0.0,
         1.0,
@@ -970,11 +970,11 @@ pub(super) fn check_fall_damage(
                 }
                 Landing::Honey => {
                     // `HoneyBlock.fallOn`.
-                    kinds::play_sound(t, names::sound_event::BLOCK_HONEY_BLOCK_SLIDE, 1.0, 1.0);
+                    kinds::play_sound(t, crate::compat::sound_event::BLOCK_HONEY_BLOCK_SLIDE, 1.0, 1.0);
                     let id = t.id;
                     entity_event(t, id, 54);
                     if cause_fall_damage(t, distance, 0.2) && t.exists() {
-                        kinds::play_sound(t, names::sound_event::BLOCK_HONEY_BLOCK_FALL, 0.5, 0.75);
+                        kinds::play_sound(t, crate::compat::sound_event::BLOCK_HONEY_BLOCK_FALL, 0.5, 0.75);
                     }
                 }
                 Landing::Stalagmite => {
@@ -1038,7 +1038,7 @@ fn fall_particles(t: &mut Tick<'_, '_>, distance: f64, on_state: BlockState, on_
     }
     let scale = (f64::from(0.2_f32) + f64::from(power) / 15.0).min(2.5);
     let count = (150.0 * scale) as i32;
-    let mut particle = crate::level::particles::simple(names::particle_type::BLOCK);
+    let mut particle = crate::level::particles::simple(crate::compat::particle_type::BLOCK);
     soulshale_protocol::codec::write_varint(&mut particle.options, i32::from(on_state.0));
     t.cx.send_particles(
         particle,

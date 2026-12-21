@@ -367,7 +367,7 @@ pub fn is_map_item(item: u16) -> bool {
             .entries
             .iter()
             .enumerate()
-            .filter(|(_, name)| name.ends_with("_map") && **name != names::item::MAP)
+            .filter(|(_, name)| name.ends_with("_map") && **name != crate::compat::item::MAP)
             .filter_map(|(id, _)| u16::try_from(id).ok())
             .collect()
     })

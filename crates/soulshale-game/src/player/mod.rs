@@ -278,7 +278,7 @@ impl PlayerData {
             crate::inventory_events::equipment_changed(
                 hooks,
                 uuid,
-                names::entity_type::PLAYER,
+                crate::compat::entity_type::PLAYER,
                 &slots,
             );
         }
@@ -430,7 +430,7 @@ pub fn pick_event(
     }
     let mut event = crate::hooks::Event {
         entity: player,
-        entity_type: names::entity_type::PLAYER.to_owned(),
+        entity_type: crate::compat::entity_type::PLAYER.to_owned(),
         player,
         item: crate::hooks::item_snbt(stack),
         flags: u32::from(include_data),

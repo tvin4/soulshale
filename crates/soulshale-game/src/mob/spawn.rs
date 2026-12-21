@@ -1025,7 +1025,7 @@ pub fn cat_spawner_tick(
     }
     let mut in_hut = false;
     structures.structures_at(level, pos, |name, in_piece, _| {
-        in_hut |= in_piece && name == names::worldgen::structure::SWAMP_HUT;
+        in_hut |= in_piece && name == soulshale_data::names::worldgen::structure::SWAMP_HUT;
     });
     if !in_hut {
         return;

@@ -106,7 +106,7 @@ impl FamilyHooks for Hooks {
     fn death_sound(_data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
         if m.kind == Kind::EnderDragon {
             // The dragon has no own death sound (`GENERIC_DEATH`).
-            return names::sound_event::ENTITY_GENERIC_DEATH;
+            return crate::compat::sound_event::ENTITY_GENERIC_DEATH;
         }
         boss::guardian::sound_variant(m, m.kind.default_sound(DefaultSound::Death))
     }

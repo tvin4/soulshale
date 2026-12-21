@@ -200,7 +200,7 @@ pub fn float_tick(level: &Level, id: EntityId) -> Option<FloatTick> {
     } else {
         crate::mob::attack::player_data_attribute(
             player,
-            names::attribute::GRAVITY,
+            crate::compat::attribute::GRAVITY,
             PLAYER_GRAVITY,
             -1.0,
             1.0,

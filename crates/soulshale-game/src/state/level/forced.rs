@@ -80,9 +80,9 @@ impl ForcedChunks {
 pub const SAVED_DATA: &str = "minecraft:chunk_tickets";
 
 /// `TicketType.FORCED`.
-const FORCED_TYPE: &str = names::ticket_type::FORCED;
+const FORCED_TYPE: &str = crate::compat::ticket_type::FORCED;
 /// `TicketType.PORTAL`, the other ticket type Vanilla persists.
-const PORTAL_TYPE: &str = names::ticket_type::PORTAL;
+const PORTAL_TYPE: &str = crate::compat::ticket_type::PORTAL;
 
 /// A saved `portal` ticket: it keeps its chunks loaded for `ticks_left` more ticks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

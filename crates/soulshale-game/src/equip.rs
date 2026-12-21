@@ -149,21 +149,21 @@ fn mob_equip_sound(m: &MobData, slot: EquipmentSlot, e: &Equippable) -> Option<S
 /// `Saddleable.getSaddleEquipSound`, `None` for mobs that are not `Saddleable`.
 fn saddle_equip_sound(m: &MobData) -> Option<&'static str> {
     Some(match m.kind {
-        Kind::Pig => names::sound_event::ENTITY_PIG_SADDLE,
-        Kind::Strider => names::sound_event::ENTITY_STRIDER_SADDLE,
-        Kind::Camel => names::sound_event::ENTITY_CAMEL_SADDLE,
-        Kind::CamelHusk => names::sound_event::ENTITY_CAMEL_HUSK_SADDLE,
+        Kind::Pig => crate::compat::sound_event::ENTITY_PIG_SADDLE,
+        Kind::Strider => crate::compat::sound_event::ENTITY_STRIDER_SADDLE,
+        Kind::Camel => crate::compat::sound_event::ENTITY_CAMEL_SADDLE,
+        Kind::CamelHusk => crate::compat::sound_event::ENTITY_CAMEL_HUSK_SADDLE,
         Kind::Nautilus | Kind::ZombieNautilus if m.fluids.eye_in_water => {
-            names::sound_event::ITEM_NAUTILUS_SADDLE_UNDERWATER_EQUIP
+            crate::compat::sound_event::ITEM_NAUTILUS_SADDLE_UNDERWATER_EQUIP
         }
-        Kind::Nautilus | Kind::ZombieNautilus => names::sound_event::ITEM_NAUTILUS_SADDLE_EQUIP,
+        Kind::Nautilus | Kind::ZombieNautilus => crate::compat::sound_event::ITEM_NAUTILUS_SADDLE_EQUIP,
         Kind::Horse
         | Kind::Donkey
         | Kind::Mule
         | Kind::Llama
         | Kind::TraderLlama
         | Kind::SkeletonHorse
-        | Kind::ZombieHorse => names::sound_event::ENTITY_HORSE_SADDLE,
+        | Kind::ZombieHorse => crate::compat::sound_event::ENTITY_HORSE_SADDLE,
         _ => return None,
     })
 }

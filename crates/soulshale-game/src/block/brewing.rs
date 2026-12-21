@@ -115,7 +115,7 @@ fn fuel_values(level: &mut Level, pos: BlockPos, stack: &ItemStack) -> (i32, f32
                     uses
                 }
                 // Data without the provider registry (unit tests): Vanilla's default.
-                None if id == names::context_int_provider::BREWING_USES_DEFAULT => FUEL_USES,
+                None if id == crate::compat::context_int_provider::BREWING_USES_DEFAULT => FUEL_USES,
                 None => 0,
             },
         },

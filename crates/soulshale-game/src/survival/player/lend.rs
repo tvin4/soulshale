@@ -248,7 +248,7 @@ pub fn regain(
             hooks,
             world,
             uuid,
-            names::entity_type::PLAYER,
+            crate::compat::entity_type::PLAYER,
             amount,
             reason,
         )

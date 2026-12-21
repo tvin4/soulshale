@@ -362,7 +362,7 @@ pub fn use_on(
             entity_pos.x,
             entity_pos.y,
             entity_pos.z,
-            super::hanging::sound_id(names::sound_event::ENTITY_CUSHION_BREAK),
+            super::hanging::sound_id(crate::compat::sound_event::ENTITY_CUSHION_BREAK),
             crate::output::SOUND_NEUTRAL,
             1.0,
             1.0,
@@ -379,7 +379,7 @@ pub fn use_on(
         entity_pos.x,
         entity_pos.y,
         entity_pos.z,
-        super::hanging::sound_id(names::sound_event::ENTITY_CUSHION_PLACE),
+        super::hanging::sound_id(crate::compat::sound_event::ENTITY_CUSHION_PLACE),
         crate::output::SOUND_BLOCKS,
         0.75,
         0.8,
@@ -422,7 +422,7 @@ pub fn interact(
             ents,
             env,
             id,
-            names::sound_event::ENTITY_CUSHION_SIT,
+            crate::compat::sound_event::ENTITY_CUSHION_SIT,
             1.0,
             1.0,
         );
@@ -438,7 +438,7 @@ pub fn passenger_left(ents: &Entities, env: &mut Env<'_>, id: EntityId) {
             ents,
             env,
             id,
-            names::sound_event::ENTITY_CUSHION_GET_UP,
+            crate::compat::sound_event::ENTITY_CUSHION_GET_UP,
             1.0,
             1.0,
         );
@@ -515,7 +515,7 @@ pub fn drop_item(ents: &Entities, env: &mut Env<'_>, id: EntityId, caused_by: Op
         ents,
         env,
         id,
-        names::sound_event::ENTITY_CUSHION_BREAK,
+        crate::compat::sound_event::ENTITY_CUSHION_BREAK,
         1.0,
         1.0,
     );
@@ -528,7 +528,7 @@ pub fn drop_item(ents: &Entities, env: &mut Env<'_>, id: EntityId, caused_by: Op
         ))
         .map_or(0, |b| i32::from(b.default_state().0));
         let kind = soulshale_data::registry::PARTICLE_TYPE
-            .id(names::registry::BLOCK)
+            .id(crate::compat::registry::BLOCK)
             .map_or(0, i32::from);
         let mut options = Vec::new();
         soulshale_protocol::codec::write_varint(&mut options, wool);

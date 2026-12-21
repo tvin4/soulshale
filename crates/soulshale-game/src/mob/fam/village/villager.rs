@@ -119,19 +119,19 @@ pub fn secondary_poi(p: u16, state: BlockState) -> bool {
 /// `workSound`.
 pub fn work_sound(p: u16) -> Option<&'static str> {
     Some(match profession_name(p) {
-        "armorer" => names::sound_event::ENTITY_VILLAGER_WORK_ARMORER,
-        "butcher" => names::sound_event::ENTITY_VILLAGER_WORK_BUTCHER,
-        "cartographer" => names::sound_event::ENTITY_VILLAGER_WORK_CARTOGRAPHER,
-        "cleric" => names::sound_event::ENTITY_VILLAGER_WORK_CLERIC,
-        "farmer" => names::sound_event::ENTITY_VILLAGER_WORK_FARMER,
-        "fisherman" => names::sound_event::ENTITY_VILLAGER_WORK_FISHERMAN,
-        "fletcher" => names::sound_event::ENTITY_VILLAGER_WORK_FLETCHER,
-        "leatherworker" => names::sound_event::ENTITY_VILLAGER_WORK_LEATHERWORKER,
-        "librarian" => names::sound_event::ENTITY_VILLAGER_WORK_LIBRARIAN,
-        "mason" => names::sound_event::ENTITY_VILLAGER_WORK_MASON,
-        "shepherd" => names::sound_event::ENTITY_VILLAGER_WORK_SHEPHERD,
-        "toolsmith" => names::sound_event::ENTITY_VILLAGER_WORK_TOOLSMITH,
-        "weaponsmith" => names::sound_event::ENTITY_VILLAGER_WORK_WEAPONSMITH,
+        "armorer" => crate::compat::sound_event::ENTITY_VILLAGER_WORK_ARMORER,
+        "butcher" => crate::compat::sound_event::ENTITY_VILLAGER_WORK_BUTCHER,
+        "cartographer" => crate::compat::sound_event::ENTITY_VILLAGER_WORK_CARTOGRAPHER,
+        "cleric" => crate::compat::sound_event::ENTITY_VILLAGER_WORK_CLERIC,
+        "farmer" => crate::compat::sound_event::ENTITY_VILLAGER_WORK_FARMER,
+        "fisherman" => crate::compat::sound_event::ENTITY_VILLAGER_WORK_FISHERMAN,
+        "fletcher" => crate::compat::sound_event::ENTITY_VILLAGER_WORK_FLETCHER,
+        "leatherworker" => crate::compat::sound_event::ENTITY_VILLAGER_WORK_LEATHERWORKER,
+        "librarian" => crate::compat::sound_event::ENTITY_VILLAGER_WORK_LIBRARIAN,
+        "mason" => crate::compat::sound_event::ENTITY_VILLAGER_WORK_MASON,
+        "shepherd" => crate::compat::sound_event::ENTITY_VILLAGER_WORK_SHEPHERD,
+        "toolsmith" => crate::compat::sound_event::ENTITY_VILLAGER_WORK_TOOLSMITH,
+        "weaponsmith" => crate::compat::sound_event::ENTITY_VILLAGER_WORK_WEAPONSMITH,
         _ => return None,
     })
 }
@@ -144,13 +144,13 @@ fn type_id(name: &str) -> u16 {
 
 /// The plains villager type id (`VillagerData.DEFAULT_TYPE`).
 pub fn plains() -> u16 {
-    type_id(names::worldgen::biome::PLAINS)
+    type_id(soulshale_data::names::worldgen::biome::PLAINS)
 }
 
 /// The biome name at `pos` (`level.getBiome(pos)`).
 pub fn biome_at(level: &crate::state::Level, pos: BlockPos) -> String {
     level.climate().map_or_else(
-        || names::worldgen::biome::PLAINS.to_owned(),
+        || soulshale_data::names::worldgen::biome::PLAINS.to_owned(),
         |c| c.biomes.get(level.biome(pos)).name.clone(),
     )
 }

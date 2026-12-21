@@ -209,7 +209,7 @@ fn apply_summon(level: &mut Level, a: &EnchantAction, summon: &Summon) -> Option
         summon
             .entities
             .iter()
-            .flat_map(|e| d.holder_set(names::registry::ENTITY_TYPE, e))
+            .flat_map(|e| d.holder_set(crate::compat::registry::ENTITY_TYPE, e))
             .filter_map(|id| u16::try_from(id).ok())
             .filter_map(|id| soulshale_data::registry::ENTITY_TYPE.name(id))
             .map(str::to_owned)
@@ -241,7 +241,7 @@ fn apply_summon(level: &mut Level, a: &EnchantAction, summon: &Summon) -> Option
     // `snapTo(..., wrapDegrees(level.getRandom().nextFloat() * 360), 0)`.
     let yaw =
         soulshale_base::math::wrap_degrees_f(RandomSource::next_float(level.random()) * 360.0);
-    if kind == names::entity_type::LIGHTNING_BOLT {
+    if kind == crate::compat::entity_type::LIGHTNING_BOLT {
         if !Game::may_strike(
             level,
             a.pos,
@@ -311,7 +311,7 @@ fn apply_explode(level: &mut Level, a: &EnchantAction, e: &Explode) {
         let mut ids: Vec<u16> = level.game_data().map_or_else(Vec::new, |d| {
             entries
                 .iter()
-                .flat_map(|x| d.holder_set(names::registry::BLOCK, x))
+                .flat_map(|x| d.holder_set(crate::compat::registry::BLOCK, x))
                 .filter_map(|id| u16::try_from(id).ok())
                 .collect()
         });
@@ -488,7 +488,7 @@ impl BlockTestExt for BlockTest {
                     .all(|z| (min[1]..=max[1]).all(|y| t.test(level, pos.offset(x, y, z))))
             }),
             BlockTest::MatchingBiomes(entries) => {
-                const BIOME: &str = names::registry::WORLDGEN_BIOME;
+                const BIOME: &str = crate::compat::registry::WORLDGEN_BIOME;
                 let Some(name) = level
                     .climate()
                     .map(|c| c.biomes.get(level.biome(pos)).name.clone())

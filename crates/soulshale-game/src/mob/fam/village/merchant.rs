@@ -124,9 +124,9 @@ fn trade_sets(m: &MobData) -> Vec<String> {
     // `WanderingTrader.updateTrades`.
     if m.kind == Kind::WanderingTrader {
         return vec![
-            names::trade_set::WANDERING_TRADER_BUYING.into(),
-            names::trade_set::WANDERING_TRADER_UNCOMMON.into(),
-            names::trade_set::WANDERING_TRADER_COMMON.into(),
+            crate::compat::trade_set::WANDERING_TRADER_BUYING.into(),
+            crate::compat::trade_set::WANDERING_TRADER_UNCOMMON.into(),
+            crate::compat::trade_set::WANDERING_TRADER_COMMON.into(),
         ];
     }
     let v = &state(m).villager;
@@ -693,10 +693,10 @@ fn sound_in_level(level: &mut Level, id: EntityId, sound: &str) {
 /// `getTradeUpdatedSound(valid)`.
 fn trade_updated_sound(kind: Kind, valid: bool) -> &'static str {
     match (kind, valid) {
-        (Kind::WanderingTrader, true) => names::sound_event::ENTITY_WANDERING_TRADER_YES,
-        (Kind::WanderingTrader, false) => names::sound_event::ENTITY_WANDERING_TRADER_NO,
-        (_, true) => names::sound_event::ENTITY_VILLAGER_YES,
-        (_, false) => names::sound_event::ENTITY_VILLAGER_NO,
+        (Kind::WanderingTrader, true) => crate::compat::sound_event::ENTITY_WANDERING_TRADER_YES,
+        (Kind::WanderingTrader, false) => crate::compat::sound_event::ENTITY_WANDERING_TRADER_NO,
+        (_, true) => crate::compat::sound_event::ENTITY_VILLAGER_YES,
+        (_, false) => crate::compat::sound_event::ENTITY_VILLAGER_NO,
     }
 }
 
@@ -849,7 +849,7 @@ pub fn set_unhappy(ents: &mut Entities, env: &mut Env<'_>, id: EntityId) {
     if let Some(m) = ents.mob_mut(id) {
         state_mut(m).merchant.unhappy_counter = 40;
     }
-    crate::mob::combat::mob_sound(ents, env, id, names::sound_event::ENTITY_VILLAGER_NO);
+    crate::mob::combat::mob_sound(ents, env, id, crate::compat::sound_event::ENTITY_VILLAGER_NO);
 }
 
 /// `Villager.mobInteract` / `WanderingTrader.mobInteract`: opens the trading screen.
@@ -1017,10 +1017,10 @@ pub fn ambient_sound(m: &MobData) -> &'static str {
     let trading =
         state(m).merchant.trading_player.is_some() || state(m).merchant.remote_trade.is_some();
     match (m.kind, trading) {
-        (Kind::WanderingTrader, true) => names::sound_event::ENTITY_WANDERING_TRADER_TRADE,
-        (Kind::WanderingTrader, false) => names::sound_event::ENTITY_WANDERING_TRADER_AMBIENT,
-        (_, true) => names::sound_event::ENTITY_VILLAGER_TRADE,
-        (_, false) => names::sound_event::ENTITY_VILLAGER_AMBIENT,
+        (Kind::WanderingTrader, true) => crate::compat::sound_event::ENTITY_WANDERING_TRADER_TRADE,
+        (Kind::WanderingTrader, false) => crate::compat::sound_event::ENTITY_WANDERING_TRADER_AMBIENT,
+        (_, true) => crate::compat::sound_event::ENTITY_VILLAGER_TRADE,
+        (_, false) => crate::compat::sound_event::ENTITY_VILLAGER_AMBIENT,
     }
 }
 

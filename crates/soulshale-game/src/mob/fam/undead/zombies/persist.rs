@@ -163,7 +163,7 @@ pub fn save_attributes(m: &MobData, out: &mut Compound) {
         ));
     }
     let base = unbake(a.follow_range, d.follow_range, follow);
-    list.push(attribute_tag(names::attribute::FOLLOW_RANGE, base, &mods));
+    list.push(attribute_tag(crate::compat::attribute::FOLLOW_RANGE, base, &mods));
     let base = unbake(
         a.knockback_resistance,
         d.knockback_resistance,
@@ -175,7 +175,7 @@ pub fn save_attributes(m: &MobData, out: &mut Compound) {
         "add_value",
     )];
     list.push(attribute_tag(
-        names::attribute::KNOCKBACK_RESISTANCE,
+        crate::compat::attribute::KNOCKBACK_RESISTANCE,
         base,
         if z.knockback_bonus == 0.0 { &[] } else { &mods },
     ));
@@ -188,7 +188,7 @@ pub fn save_attributes(m: &MobData, out: &mut Compound) {
     if z.leader_health != 0.0 || base.to_bits() != d.max_health.to_bits() {
         let mods = [(leader, z.leader_health, "add_multiplied_total")];
         let mods: &[_] = if z.leader_health == 0.0 { &[] } else { &mods };
-        list.push(attribute_tag(names::attribute::MAX_HEALTH, base, mods));
+        list.push(attribute_tag(crate::compat::attribute::MAX_HEALTH, base, mods));
     }
     // `LivingEntity.aiStep`'s `removeFrost` from the first tick on, `setBaby` at once.
     if m.tick_count > 0 || m.baby || z.speed_instance {
@@ -198,7 +198,7 @@ pub fn save_attributes(m: &MobData, out: &mut Compound) {
         } else {
             a.movement_speed
         };
-        list.push(attribute_tag(names::attribute::MOVEMENT_SPEED, base, &[]));
+        list.push(attribute_tag(crate::compat::attribute::MOVEMENT_SPEED, base, &[]));
     }
     let charge = -f64::from(0.05_f32);
     let mut mods = Vec::new();
@@ -212,7 +212,7 @@ pub fn save_attributes(m: &MobData, out: &mut Compound) {
         mods.push(("minecraft:reinforcement_callee_charge", charge, "add_value"));
     }
     list.push(attribute_tag(
-        names::attribute::SPAWN_REINFORCEMENTS,
+        crate::compat::attribute::SPAWN_REINFORCEMENTS,
         z.reinforcement_base,
         &mods,
     ));
@@ -287,7 +287,7 @@ pub fn load_attributes(m: &mut MobData, tag: &Compound) {
     };
     for t in &l.0 {
         if let Tag::Compound(c) = t
-            && c.get("id").and_then(Tag::as_str) == Some(names::attribute::SPAWN_REINFORCEMENTS)
+            && c.get("id").and_then(Tag::as_str) == Some(crate::compat::attribute::SPAWN_REINFORCEMENTS)
             && let Some(v) = attribute_value(c)
         {
             let z = zs_mut(m);

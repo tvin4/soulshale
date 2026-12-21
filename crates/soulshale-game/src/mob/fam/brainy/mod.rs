@@ -463,7 +463,7 @@ impl FamilyHooks for Hooks {
             Kind::Zoglin => Some(hoglin::zoglin_ambient_sound(m)),
             Kind::Goat => Some(goat::sound(m, "ambient")),
             Kind::Axolotl => Some(axolotl::ambient_sound(m)),
-            Kind::Frog => Some(names::sound_event::ENTITY_FROG_AMBIENT),
+            Kind::Frog => Some(crate::compat::sound_event::ENTITY_FROG_AMBIENT),
             Kind::Tadpole => None,
             Kind::Armadillo => armadillo::ambient_sound(m),
             Kind::Sniffer => sniffer::ambient_sound(m),
@@ -474,7 +474,7 @@ impl FamilyHooks for Hooks {
     fn hurt_sound(_data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
         match m.kind {
             Kind::Goat => goat::sound(m, "hurt"),
-            Kind::Tadpole => names::sound_event::ENTITY_TADPOLE_HURT,
+            Kind::Tadpole => crate::compat::sound_event::ENTITY_TADPOLE_HURT,
             Kind::Armadillo => armadillo::hurt_sound(m),
             _ => m.kind.default_sound(DefaultSound::Hurt),
         }
@@ -574,7 +574,7 @@ impl FamilyHooks for Hooks {
         let tags = crate::block::block_tags();
         match kind {
             // `checkPiglinSpawnRules`, `checkHoglinSpawnRules`.
-            Kind::Piglin | Kind::Hoglin => below.block().name() != names::block::NETHER_WART_BLOCK,
+            Kind::Piglin | Kind::Hoglin => below.block().name() != crate::compat::block::NETHER_WART_BLOCK,
             Kind::PiglinBrute | Kind::Zoglin => {
                 crate::mob::spawn::default_spawn_rules(kind, level, env, pos, random, reason)
             }
@@ -857,7 +857,7 @@ impl FamilyHooks for Hooks {
             // `PiglinBrute.wantsToPickUp`: golden axes only.
             Kind::PiglinBrute => {
                 let rules = crate::mob::equipment::PickupRules {
-                    wants: |_, _, s| is_item(s, names::item::GOLDEN_AXE),
+                    wants: |_, _, s| is_item(s, crate::compat::item::GOLDEN_AXE),
                     preferred_weapon: None,
                 };
                 crate::mob::equipment::pick_up_items(t, &rules, None, (1.0, 0.0, 1.0));

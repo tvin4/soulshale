@@ -371,7 +371,7 @@ pub trait GameHooks<C: WorldTypes = World>: Sync {
             world,
             Event {
                 entity: shooter,
-                entity_type: names::entity_type::PLAYER.to_owned(),
+                entity_type: crate::compat::entity_type::PLAYER.to_owned(),
                 key: projectile_type.to_owned(),
                 ..Event::new(EventKind::PlayerLaunchProjectile)
             },
@@ -425,7 +425,7 @@ pub trait GameHooks<C: WorldTypes = World>: Sync {
         }
         let mut ev = Event {
             entity: player,
-            entity_type: names::entity_type::PLAYER.to_owned(),
+            entity_type: crate::compat::entity_type::PLAYER.to_owned(),
             cause,
             other: catch.hook,
             source: catch.caught,
@@ -452,7 +452,7 @@ pub trait GameHooks<C: WorldTypes = World>: Sync {
             world,
             Event {
                 entity: sheep,
-                entity_type: names::entity_type::SHEEP.to_owned(),
+                entity_type: crate::compat::entity_type::SHEEP.to_owned(),
                 player,
                 key: color.to_owned(),
                 ..Event::new(EventKind::SheepDyeWool)

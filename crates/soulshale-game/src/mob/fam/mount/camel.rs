@@ -127,25 +127,25 @@ fn full_stand_tick(now: i64) -> i64 {
 
 pub fn ambient_sound(m: &MobData) -> &'static str {
     if m.kind == Kind::CamelHusk {
-        names::sound_event::ENTITY_CAMEL_HUSK_AMBIENT
+        crate::compat::sound_event::ENTITY_CAMEL_HUSK_AMBIENT
     } else {
-        names::sound_event::ENTITY_CAMEL_AMBIENT
+        crate::compat::sound_event::ENTITY_CAMEL_AMBIENT
     }
 }
 
 fn sound(m: &MobData, what: &str) -> &'static str {
     let husk = m.kind == Kind::CamelHusk;
     match (husk, what) {
-        (false, "dash") => names::sound_event::ENTITY_CAMEL_DASH,
-        (true, "dash") => names::sound_event::ENTITY_CAMEL_HUSK_DASH,
-        (false, "dash_ready") => names::sound_event::ENTITY_CAMEL_DASH_READY,
-        (true, "dash_ready") => names::sound_event::ENTITY_CAMEL_HUSK_DASH_READY,
-        (false, "sit") => names::sound_event::ENTITY_CAMEL_SIT,
-        (true, "sit") => names::sound_event::ENTITY_CAMEL_HUSK_SIT,
-        (false, "stand") => names::sound_event::ENTITY_CAMEL_STAND,
-        (true, "stand") => names::sound_event::ENTITY_CAMEL_HUSK_STAND,
-        (false, _) => names::sound_event::ENTITY_CAMEL_EAT,
-        (true, _) => names::sound_event::ENTITY_CAMEL_HUSK_EAT,
+        (false, "dash") => crate::compat::sound_event::ENTITY_CAMEL_DASH,
+        (true, "dash") => crate::compat::sound_event::ENTITY_CAMEL_HUSK_DASH,
+        (false, "dash_ready") => crate::compat::sound_event::ENTITY_CAMEL_DASH_READY,
+        (true, "dash_ready") => crate::compat::sound_event::ENTITY_CAMEL_HUSK_DASH_READY,
+        (false, "sit") => crate::compat::sound_event::ENTITY_CAMEL_SIT,
+        (true, "sit") => crate::compat::sound_event::ENTITY_CAMEL_HUSK_SIT,
+        (false, "stand") => crate::compat::sound_event::ENTITY_CAMEL_STAND,
+        (true, "stand") => crate::compat::sound_event::ENTITY_CAMEL_HUSK_STAND,
+        (false, _) => crate::compat::sound_event::ENTITY_CAMEL_EAT,
+        (true, _) => crate::compat::sound_event::ENTITY_CAMEL_HUSK_EAT,
     }
 }
 

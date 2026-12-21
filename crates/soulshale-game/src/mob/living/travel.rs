@@ -262,7 +262,7 @@ fn travel_in_fluid(t: &mut Tick<'_, '_>, input: Vec3) {
         let mut walker = super::super::equipment::attribute(
             t.level.game_data(),
             m,
-            names::attribute::WATER_MOVEMENT_EFFICIENCY,
+            crate::compat::attribute::WATER_MOVEMENT_EFFICIENCY,
             m.attrs.water_movement_efficiency,
             0.0,
             1.0,
@@ -623,7 +623,7 @@ fn restitute_after_collisions(
                     f64::from(pos.y) + 0.5,
                     f64::from(pos.z) + 0.5,
                 ),
-                names::sound_event::BLOCK_SHELF_MUSHROOM_BOUNCE,
+                crate::compat::sound_event::BLOCK_SHELF_MUSHROOM_BOUNCE,
                 soulshale_protocol::packets::play::clientbound::SoundSource::Blocks,
                 1.0,
                 1.0,
@@ -669,7 +669,7 @@ pub(crate) fn entity_bounciness(kind: super::super::Kind) -> f64 {
     let info = kind.type_id().info();
     let Some(id) = ATTRIBUTES
         .iter()
-        .position(|a| a.name == names::attribute::BOUNCINESS)
+        .position(|a| a.name == crate::compat::attribute::BOUNCINESS)
     else {
         return 0.0;
     };

@@ -77,153 +77,153 @@ pub fn finalize_spawn(m: &mut MobData, _ctx: &mut SpawnContext<'_>) {
 
 /// `MOB_SOUND_MAP`: the imitable mob kinds and their imitated sounds.
 const MOB_SOUNDS: &[(Kind, &str)] = &[
-    (Kind::Blaze, names::sound_event::ENTITY_PARROT_IMITATE_BLAZE),
+    (Kind::Blaze, crate::compat::sound_event::ENTITY_PARROT_IMITATE_BLAZE),
     (
         Kind::Bogged,
-        names::sound_event::ENTITY_PARROT_IMITATE_BOGGED,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_BOGGED,
     ),
     (
         Kind::Breeze,
-        names::sound_event::ENTITY_PARROT_IMITATE_BREEZE,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_BREEZE,
     ),
     (
         Kind::CamelHusk,
-        names::sound_event::ENTITY_PARROT_IMITATE_CAMEL_HUSK,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_CAMEL_HUSK,
     ),
     (
         Kind::CaveSpider,
-        names::sound_event::ENTITY_PARROT_IMITATE_SPIDER,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_SPIDER,
     ),
     (
         Kind::Creaking,
-        names::sound_event::ENTITY_PARROT_IMITATE_CREAKING,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_CREAKING,
     ),
     (
         Kind::Creeper,
-        names::sound_event::ENTITY_PARROT_IMITATE_CREEPER,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_CREEPER,
     ),
     (
         Kind::Drowned,
-        names::sound_event::ENTITY_PARROT_IMITATE_DROWNED,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_DROWNED,
     ),
     (
         Kind::ElderGuardian,
-        names::sound_event::ENTITY_PARROT_IMITATE_ELDER_GUARDIAN,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_ELDER_GUARDIAN,
     ),
     (
         Kind::EnderDragon,
-        names::sound_event::ENTITY_PARROT_IMITATE_ENDER_DRAGON,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_ENDER_DRAGON,
     ),
     (
         Kind::Endermite,
-        names::sound_event::ENTITY_PARROT_IMITATE_ENDERMITE,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_ENDERMITE,
     ),
     (
         Kind::Evoker,
-        names::sound_event::ENTITY_PARROT_IMITATE_EVOKER,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_EVOKER,
     ),
     (
         Kind::Frostbite,
-        names::sound_event::ENTITY_PARROT_IMITATE_FROSTBITE,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_FROSTBITE,
     ),
-    (Kind::Ghast, names::sound_event::ENTITY_PARROT_IMITATE_GHAST),
+    (Kind::Ghast, crate::compat::sound_event::ENTITY_PARROT_IMITATE_GHAST),
     (Kind::HappyGhast, "minecraft:intentionally_empty"),
     (
         Kind::Guardian,
-        names::sound_event::ENTITY_PARROT_IMITATE_GUARDIAN,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_GUARDIAN,
     ),
     (
         Kind::Hoglin,
-        names::sound_event::ENTITY_PARROT_IMITATE_HOGLIN,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_HOGLIN,
     ),
-    (Kind::Husk, names::sound_event::ENTITY_PARROT_IMITATE_HUSK),
+    (Kind::Husk, crate::compat::sound_event::ENTITY_PARROT_IMITATE_HUSK),
     (
         Kind::Illusioner,
-        names::sound_event::ENTITY_PARROT_IMITATE_ILLUSIONER,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_ILLUSIONER,
     ),
     (
         Kind::MagmaCube,
-        names::sound_event::ENTITY_PARROT_IMITATE_MAGMA_CUBE,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_MAGMA_CUBE,
     ),
     (
         Kind::Parched,
-        names::sound_event::ENTITY_PARROT_IMITATE_PARCHED,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_PARCHED,
     ),
     (
         Kind::Phantom,
-        names::sound_event::ENTITY_PARROT_IMITATE_PHANTOM,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_PHANTOM,
     ),
     (
         Kind::Piglin,
-        names::sound_event::ENTITY_PARROT_IMITATE_PIGLIN,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_PIGLIN,
     ),
     (
         Kind::PiglinBrute,
-        names::sound_event::ENTITY_PARROT_IMITATE_PIGLIN_BRUTE,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_PIGLIN_BRUTE,
     ),
     (
         Kind::Pillager,
-        names::sound_event::ENTITY_PARROT_IMITATE_PILLAGER,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_PILLAGER,
     ),
     (
         Kind::Ravager,
-        names::sound_event::ENTITY_PARROT_IMITATE_RAVAGER,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_RAVAGER,
     ),
     (
         Kind::Shulker,
-        names::sound_event::ENTITY_PARROT_IMITATE_SHULKER,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_SHULKER,
     ),
     (
         Kind::Silverfish,
-        names::sound_event::ENTITY_PARROT_IMITATE_SILVERFISH,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_SILVERFISH,
     ),
     (
         Kind::Skeleton,
-        names::sound_event::ENTITY_PARROT_IMITATE_SKELETON,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_SKELETON,
     ),
-    (Kind::Slime, names::sound_event::ENTITY_PARROT_IMITATE_SLIME),
+    (Kind::Slime, crate::compat::sound_event::ENTITY_PARROT_IMITATE_SLIME),
     (
         Kind::Spider,
-        names::sound_event::ENTITY_PARROT_IMITATE_SPIDER,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_SPIDER,
     ),
-    (Kind::Stray, names::sound_event::ENTITY_PARROT_IMITATE_STRAY),
-    (Kind::Vex, names::sound_event::ENTITY_PARROT_IMITATE_VEX),
+    (Kind::Stray, crate::compat::sound_event::ENTITY_PARROT_IMITATE_STRAY),
+    (Kind::Vex, crate::compat::sound_event::ENTITY_PARROT_IMITATE_VEX),
     (
         Kind::Vindicator,
-        names::sound_event::ENTITY_PARROT_IMITATE_VINDICATOR,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_VINDICATOR,
     ),
     (
         Kind::Warden,
-        names::sound_event::ENTITY_PARROT_IMITATE_WARDEN,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_WARDEN,
     ),
-    (Kind::Witch, names::sound_event::ENTITY_PARROT_IMITATE_WITCH),
+    (Kind::Witch, crate::compat::sound_event::ENTITY_PARROT_IMITATE_WITCH),
     (
         Kind::Wither,
-        names::sound_event::ENTITY_PARROT_IMITATE_WITHER,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_WITHER,
     ),
     (
         Kind::WitherSkeleton,
-        names::sound_event::ENTITY_PARROT_IMITATE_WITHER_SKELETON,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_WITHER_SKELETON,
     ),
     (
         Kind::Zoglin,
-        names::sound_event::ENTITY_PARROT_IMITATE_ZOGLIN,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_ZOGLIN,
     ),
     (
         Kind::Zombie,
-        names::sound_event::ENTITY_PARROT_IMITATE_ZOMBIE,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_ZOMBIE,
     ),
     (
         Kind::ZombieHorse,
-        names::sound_event::ENTITY_PARROT_IMITATE_ZOMBIE_HORSE,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_ZOMBIE_HORSE,
     ),
     (
         Kind::ZombieNautilus,
-        names::sound_event::ENTITY_PARROT_IMITATE_ZOMBIE_NAUTILUS,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_ZOMBIE_NAUTILUS,
     ),
     (
         Kind::ZombieVillager,
-        names::sound_event::ENTITY_PARROT_IMITATE_ZOMBIE_VILLAGER,
+        crate::compat::sound_event::ENTITY_PARROT_IMITATE_ZOMBIE_VILLAGER,
     ),
 ];
 
@@ -245,7 +245,7 @@ pub fn ambient(difficulty: Difficulty, random: &mut impl RandomSource) -> &'stat
         let i = usize::try_from(random.next_int_bounded(n)).unwrap_or(0);
         return MOB_SOUNDS[i].1;
     }
-    names::sound_event::ENTITY_PARROT_AMBIENT
+    crate::compat::sound_event::ENTITY_PARROT_AMBIENT
 }
 
 /// `Parrot.aiStep`: imitating nearby hostiles, the slow fall while flapping.
@@ -337,7 +337,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         let pitch = ix.ents.mob_mut(ix.target).map_or(1.0, |m| {
             1.0 + (m.random.next_float() - m.random.next_float()) * 0.2
         });
-        super::sound(ix, names::sound_event::ENTITY_PARROT_EAT, 1.0, pitch);
+        super::sound(ix, crate::compat::sound_event::ENTITY_PARROT_EAT, 1.0, pitch);
         let owner = super::player_uuid(ix);
         let tamed = ix
             .ents

@@ -184,7 +184,7 @@ fn base_inner(
         })
     {
         v.components.push((
-            names::data_component_type::VILLAGER_VARIANT,
+            crate::compat::data_component_type::VILLAGER_VARIANT,
             villager.to_owned(),
         ));
     }
@@ -196,7 +196,7 @@ fn base_inner(
     }
     v.living = matches!(
         v.kind,
-        names::entity_type::ARMOR_STAND | names::entity_type::MANNEQUIN
+        crate::compat::entity_type::ARMOR_STAND | crate::compat::entity_type::MANNEQUIN
     );
     if let Some(m) = ents.mob(id) {
         v.living = true;
@@ -235,13 +235,13 @@ fn base_inner(
             let tag = Game::save_mob(data, &e, m);
             if let Some(variant) = tag.get("variant").and_then(soulshale_nbt::Tag::as_str) {
                 let name: &'static str = match m.kind {
-                    Kind::Cat => names::data_component_type::CAT_VARIANT,
-                    Kind::Wolf => names::data_component_type::WOLF_VARIANT,
-                    Kind::Frog => names::data_component_type::FROG_VARIANT,
-                    Kind::Pig => names::data_component_type::PIG_VARIANT,
-                    Kind::Cow => names::data_component_type::COW_VARIANT,
-                    Kind::Chicken => names::data_component_type::CHICKEN_VARIANT,
-                    _ => names::data_component_type::ZOMBIE_NAUTILUS_VARIANT,
+                    Kind::Cat => crate::compat::data_component_type::CAT_VARIANT,
+                    Kind::Wolf => crate::compat::data_component_type::WOLF_VARIANT,
+                    Kind::Frog => crate::compat::data_component_type::FROG_VARIANT,
+                    Kind::Pig => crate::compat::data_component_type::PIG_VARIANT,
+                    Kind::Cow => crate::compat::data_component_type::COW_VARIANT,
+                    Kind::Chicken => crate::compat::data_component_type::CHICKEN_VARIANT,
+                    _ => crate::compat::data_component_type::ZOMBIE_NAUTILUS_VARIANT,
                 };
                 v.components.push((name, variant.to_owned()));
             }

@@ -633,7 +633,7 @@ fn water_bottle_on_mud(ctx: &mut PlayContext<'_>, click: Click) -> Used {
         let x = f64::from(pos.x) + level.random().next_double();
         let z = f64::from(pos.z) + level.random().next_double();
         level.send_particles(
-            crate::level::particles::simple(names::particle_type::SPLASH),
+            crate::level::particles::simple(crate::compat::particle_type::SPLASH),
             Vec3::new(x, f64::from(pos.y) + 1.0, z),
             1,
             Vec3::ZERO,

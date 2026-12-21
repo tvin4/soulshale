@@ -58,7 +58,7 @@ pub fn finalize_spawn(
 ) {
     m.equipment.set(
         EquipmentSlot::MainHand,
-        equipment::stack(names::item::CROSSBOW),
+        equipment::stack(crate::compat::item::CROSSBOW),
     );
     // `enchantSpawnedWeapon`, then the Piercing chance.
     equipment::enchant_spawned(
@@ -91,7 +91,7 @@ fn enchant_piercing(
         return;
     };
     let mut s = m.equipment.get(EquipmentSlot::MainHand).clone();
-    if crate::item::item_id(&s).name() != names::item::CROSSBOW {
+    if crate::item::item_id(&s).name() != crate::compat::item::CROSSBOW {
         return;
     }
     data.enchanting.enchant_from_provider(
@@ -108,7 +108,7 @@ fn holds_crossbow(m: &MobData) -> bool {
         .iter()
         .any(|&s| {
             let st = m.equipment.get(s);
-            !st.is_empty() && crate::item::item_id(st).name() == names::item::CROSSBOW
+            !st.is_empty() && crate::item::item_id(st).name() == crate::compat::item::CROSSBOW
         })
 }
 

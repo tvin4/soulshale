@@ -43,25 +43,25 @@ fn st(m: &MobData) -> Option<&ArthropodState> {
 
 pub fn ambient_sound(m: &MobData) -> Option<&'static str> {
     Some(match m.kind {
-        Kind::CaveSpider => names::sound_event::ENTITY_SPIDER_AMBIENT,
-        Kind::Silverfish => names::sound_event::ENTITY_SILVERFISH_AMBIENT,
-        _ => names::sound_event::ENTITY_ENDERMITE_AMBIENT,
+        Kind::CaveSpider => crate::compat::sound_event::ENTITY_SPIDER_AMBIENT,
+        Kind::Silverfish => crate::compat::sound_event::ENTITY_SILVERFISH_AMBIENT,
+        _ => crate::compat::sound_event::ENTITY_ENDERMITE_AMBIENT,
     })
 }
 
 pub fn hurt_sound(_data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
     match m.kind {
-        Kind::CaveSpider => names::sound_event::ENTITY_SPIDER_HURT,
-        Kind::Silverfish => names::sound_event::ENTITY_SILVERFISH_HURT,
-        _ => names::sound_event::ENTITY_ENDERMITE_HURT,
+        Kind::CaveSpider => crate::compat::sound_event::ENTITY_SPIDER_HURT,
+        Kind::Silverfish => crate::compat::sound_event::ENTITY_SILVERFISH_HURT,
+        _ => crate::compat::sound_event::ENTITY_ENDERMITE_HURT,
     }
 }
 
 pub fn death_sound(_data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
     match m.kind {
-        Kind::CaveSpider => names::sound_event::ENTITY_SPIDER_DEATH,
-        Kind::Silverfish => names::sound_event::ENTITY_SILVERFISH_DEATH,
-        _ => names::sound_event::ENTITY_ENDERMITE_DEATH,
+        Kind::CaveSpider => crate::compat::sound_event::ENTITY_SPIDER_DEATH,
+        Kind::Silverfish => crate::compat::sound_event::ENTITY_SILVERFISH_DEATH,
+        _ => crate::compat::sound_event::ENTITY_ENDERMITE_DEATH,
     }
 }
 
@@ -77,13 +77,13 @@ pub fn dimensions(_m: &MobData) -> Option<Dimensions> {
 /// `InfestedBlock.isCompatibleHostBlock` and the infested block of a host.
 pub fn infested_of(state: soulshale_data::block::BlockState) -> Option<&'static str> {
     Some(match state.block().name() {
-        names::block::STONE => names::block::INFESTED_STONE,
-        names::block::COBBLESTONE => names::block::INFESTED_COBBLESTONE,
-        names::block::STONE_BRICKS => names::block::INFESTED_STONE_BRICKS,
-        names::block::MOSSY_STONE_BRICKS => names::block::INFESTED_MOSSY_STONE_BRICKS,
-        names::block::CRACKED_STONE_BRICKS => names::block::INFESTED_CRACKED_STONE_BRICKS,
-        names::block::CHISELED_STONE_BRICKS => names::block::INFESTED_CHISELED_STONE_BRICKS,
-        names::block::DEEPSLATE => names::block::INFESTED_DEEPSLATE,
+        crate::compat::block::STONE => crate::compat::block::INFESTED_STONE,
+        crate::compat::block::COBBLESTONE => crate::compat::block::INFESTED_COBBLESTONE,
+        crate::compat::block::STONE_BRICKS => crate::compat::block::INFESTED_STONE_BRICKS,
+        crate::compat::block::MOSSY_STONE_BRICKS => crate::compat::block::INFESTED_MOSSY_STONE_BRICKS,
+        crate::compat::block::CRACKED_STONE_BRICKS => crate::compat::block::INFESTED_CRACKED_STONE_BRICKS,
+        crate::compat::block::CHISELED_STONE_BRICKS => crate::compat::block::INFESTED_CHISELED_STONE_BRICKS,
+        crate::compat::block::DEEPSLATE => crate::compat::block::INFESTED_DEEPSLATE,
         _ => return None,
     })
 }

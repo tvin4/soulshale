@@ -32,7 +32,7 @@ pub fn food_level(
     }
     let mut ev = Event {
         entity: player,
-        entity_type: names::entity_type::PLAYER.to_owned(),
+        entity_type: crate::compat::entity_type::PLAYER.to_owned(),
         value: i64::from(level),
         item: item.map(item_snbt).unwrap_or_default(),
         ..Event::new(EventKind::PlayerFoodLevelChange)
@@ -453,7 +453,7 @@ pub fn entity_drop_item(
         entity: dropper,
         entity_type: kind.name().to_owned(),
         other: item,
-        other_type: names::entity_type::ITEM.to_owned(),
+        other_type: crate::compat::entity_type::ITEM.to_owned(),
         key: stack.name().to_owned(),
         ..Event::new(EventKind::EntityDropItem)
     };

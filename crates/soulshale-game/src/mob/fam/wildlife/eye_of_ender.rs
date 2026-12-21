@@ -93,7 +93,7 @@ pub fn use_item(
         env.out,
         None,
         pos,
-        names::sound_event::ENTITY_ENDER_EYE_LAUNCH,
+        crate::compat::sound_event::ENTITY_ENDER_EYE_LAUNCH,
         SoundSource::Neutral,
         1.0,
         pitch,
@@ -171,7 +171,7 @@ fn nearest_stronghold(level: &Level, ents: &Entities, pos: Vec3) -> Option<Block
     crate::level::locate::nearest_named(
         level,
         crate::hooks::HookWorld::split(level, ents),
-        &[names::worldgen::structure::STRONGHOLD],
+        &[soulshale_data::names::worldgen::structure::STRONGHOLD],
         BlockPos::containing(pos.x, pos.y, pos.z),
         crate::level::locate::MAX_STRUCTURE_SEARCH_RADIUS,
     )
@@ -201,7 +201,7 @@ pub(super) fn tick(t: &mut MissileTick<'_, '_>) {
         t.env.out,
         None,
         new_pos,
-        names::sound_event::ENTITY_ENDER_EYE_DEATH,
+        crate::compat::sound_event::ENTITY_ENDER_EYE_DEATH,
         SoundSource::Neutral,
         1.0,
         1.0,

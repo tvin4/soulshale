@@ -104,10 +104,10 @@ pub(super) fn finalize_spawn(
         kinds::finalize_spawn(data, &mut rider, &mut inner, &mut m.random);
         rider.equipment.set(
             EquipmentSlot::MainHand,
-            equipment::stack(names::item::WARPED_FUNGUS_ON_A_STICK),
+            equipment::stack(crate::compat::item::WARPED_FUNGUS_ON_A_STICK),
         );
         m.equipment
-            .set(EquipmentSlot::Saddle, equipment::stack(names::item::SADDLE));
+            .set(EquipmentSlot::Saddle, equipment::stack(crate::compat::item::SADDLE));
         m.equipment.set_guaranteed_drop(EquipmentSlot::Saddle);
         ctx.extra.push(ExtraMob {
             mob: rider,
@@ -152,7 +152,7 @@ fn set_suffocating(t: &mut Tick<'_, '_>, on: bool) {
 pub(super) fn before_tick(t: &mut Tick<'_, '_>) {
     let id = t.id;
     if is_tempted(t.mob_ref()) && t.mob().random.next_int_bounded(140) == 0 {
-        combat::mob_sound(t.ents, t.env, id, names::sound_event::ENTITY_STRIDER_HAPPY);
+        combat::mob_sound(t.ents, t.env, id, crate::compat::sound_event::ENTITY_STRIDER_HAPPY);
     } else if crate::mob::animal::is_panicking(t.mob_ref())
         && t.mob().random.next_int_bounded(60) == 0
     {
@@ -160,7 +160,7 @@ pub(super) fn before_tick(t: &mut Tick<'_, '_>) {
             t.ents,
             t.env,
             id,
-            names::sound_event::ENTITY_STRIDER_RETREAT,
+            crate::compat::sound_event::ENTITY_STRIDER_RETREAT,
         );
     }
     if t.mob_ref().no_ai {
@@ -228,7 +228,7 @@ pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
                 ix.ents,
                 ix.env,
                 ix.target,
-                names::sound_event::ENTITY_STRIDER_EAT,
+                crate::compat::sound_event::ENTITY_STRIDER_EAT,
                 soulshale_protocol::packets::play::clientbound::SoundSource::Neutral,
                 pitch,
             );
@@ -239,7 +239,7 @@ pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
     let Some(m) = ix.ents.mob(ix.target) else {
         return Interaction::Pass;
     };
-    if crate::item::item_id(ix.stack).name() == names::item::SADDLE
+    if crate::item::item_id(ix.stack).name() == crate::compat::item::SADDLE
         && m.is_alive()
         && !m.baby
         && !saddled
@@ -254,7 +254,7 @@ pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             ix.ents,
             ix.env,
             ix.target,
-            names::sound_event::ENTITY_STRIDER_SADDLE,
+            crate::compat::sound_event::ENTITY_STRIDER_SADDLE,
             soulshale_protocol::packets::play::clientbound::SoundSource::Neutral,
             1.0,
         );

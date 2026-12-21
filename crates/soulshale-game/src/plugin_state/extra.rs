@@ -134,17 +134,17 @@ pub use crate::state::plugin_state::default_gravity;
 /// `getAirDrag` of a type that is no living entity.
 pub fn default_air_drag(kind: soulshale_data::entity::EntityTypeId) -> f32 {
     match kind.name() {
-        names::entity_type::LLAMA_SPIT
-        | names::entity_type::SNOWBALL
-        | names::entity_type::ICE_BALL
-        | names::entity_type::EGG
-        | names::entity_type::ENDER_PEARL
-        | names::entity_type::EXPERIENCE_BOTTLE
-        | names::entity_type::SPLASH_POTION
-        | names::entity_type::LINGERING_POTION
-        | names::entity_type::ARROW
-        | names::entity_type::SPECTRAL_ARROW
-        | names::entity_type::TRIDENT => 0.99,
+        crate::compat::entity_type::LLAMA_SPIT
+        | crate::compat::entity_type::SNOWBALL
+        | crate::compat::entity_type::ICE_BALL
+        | crate::compat::entity_type::EGG
+        | crate::compat::entity_type::ENDER_PEARL
+        | crate::compat::entity_type::EXPERIENCE_BOTTLE
+        | crate::compat::entity_type::SPLASH_POTION
+        | crate::compat::entity_type::LINGERING_POTION
+        | crate::compat::entity_type::ARROW
+        | crate::compat::entity_type::SPECTRAL_ARROW
+        | crate::compat::entity_type::TRIDENT => 0.99,
         name if name.ends_with("minecart") => 0.95,
         name if name.ends_with("boat") || name.ends_with("raft") => 1.0,
         _ => 0.98,

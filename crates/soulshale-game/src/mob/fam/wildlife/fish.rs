@@ -245,10 +245,10 @@ pub(super) fn flop(t: &mut Tick<'_, '_>) {
         core.set_flags(EntityFlags::HAS_IMPULSE, true);
     }
     let sound = match t.mob_ref().kind {
-        Kind::Cod => names::sound_event::ENTITY_COD_FLOP,
-        Kind::Salmon => names::sound_event::ENTITY_SALMON_FLOP,
-        Kind::Pufferfish => names::sound_event::ENTITY_PUFFER_FISH_FLOP,
-        _ => names::sound_event::ENTITY_TROPICAL_FISH_FLOP,
+        Kind::Cod => crate::compat::sound_event::ENTITY_COD_FLOP,
+        Kind::Salmon => crate::compat::sound_event::ENTITY_SALMON_FLOP,
+        Kind::Pufferfish => crate::compat::sound_event::ENTITY_PUFFER_FISH_FLOP,
+        _ => crate::compat::sound_event::ENTITY_TROPICAL_FISH_FLOP,
     };
     let id = t.id;
     combat::mob_sound(t.ents, t.env, id, sound);
@@ -555,8 +555,8 @@ fn set_puff_state(t: &mut Tick<'_, '_>, state: i32) {
 /// The puff state step of `Pufferfish.tick`: the counters advance; returns the new state and
 /// its sound when the state changes.
 pub(crate) fn puff_transition(s: &mut super::State) -> Option<(i32, &'static str)> {
-    const UP: &str = names::sound_event::ENTITY_PUFFER_FISH_BLOW_UP;
-    const OUT: &str = names::sound_event::ENTITY_PUFFER_FISH_BLOW_OUT;
+    const UP: &str = crate::compat::sound_event::ENTITY_PUFFER_FISH_BLOW_UP;
+    const OUT: &str = crate::compat::sound_event::ENTITY_PUFFER_FISH_BLOW_OUT;
     let mut change = None;
     if s.inflate_counter > 0 {
         if s.puff_state == 0 {
@@ -635,7 +635,7 @@ pub(super) fn puffer_ai_step(t: &mut Tick<'_, '_>) {
             if !is_player {
                 crate::mob::kinds::play_sound(
                     t,
-                    names::sound_event::ENTITY_PUFFER_FISH_STING,
+                    crate::compat::sound_event::ENTITY_PUFFER_FISH_STING,
                     1.0,
                     1.0,
                 );
@@ -659,10 +659,10 @@ pub(super) fn puffer_ai_step(t: &mut Tick<'_, '_>) {
 /// The bucket item of a fish kind.
 fn bucket_item(kind: Kind) -> &'static str {
     match kind {
-        Kind::Cod => names::item::COD_BUCKET,
-        Kind::Salmon => names::item::SALMON_BUCKET,
-        Kind::Pufferfish => names::item::PUFFERFISH_BUCKET,
-        _ => names::item::TROPICAL_FISH_BUCKET,
+        Kind::Cod => crate::compat::item::COD_BUCKET,
+        Kind::Salmon => crate::compat::item::SALMON_BUCKET,
+        Kind::Pufferfish => crate::compat::item::PUFFERFISH_BUCKET,
+        _ => crate::compat::item::TROPICAL_FISH_BUCKET,
     }
 }
 
@@ -685,7 +685,7 @@ pub(super) fn bucket_stack(m: &MobData, flags: soulshale_world::entity::EntityFl
     let s = st(m);
     match m.kind {
         Kind::Salmon => {
-            if let Some(id) = component(names::data_component_type::SALMON_SIZE) {
+            if let Some(id) = component(crate::compat::data_component_type::SALMON_SIZE) {
                 stack.set_component(id, varint_value(s.variant));
             }
         }
@@ -693,15 +693,15 @@ pub(super) fn bucket_stack(m: &MobData, flags: soulshale_world::entity::EntityFl
             let v = s.variant;
             for (name, value) in [
                 (
-                    names::data_component_type::TROPICAL_FISH_PATTERN,
+                    crate::compat::data_component_type::TROPICAL_FISH_PATTERN,
                     v & 0xFFFF,
                 ),
                 (
-                    names::data_component_type::TROPICAL_FISH_BASE_COLOR,
+                    crate::compat::data_component_type::TROPICAL_FISH_BASE_COLOR,
                     v >> 16 & 0xFF,
                 ),
                 (
-                    names::data_component_type::TROPICAL_FISH_PATTERN_COLOR,
+                    crate::compat::data_component_type::TROPICAL_FISH_PATTERN_COLOR,
                     v >> 24 & 0xFF,
                 ),
             ] {
@@ -717,7 +717,7 @@ pub(super) fn bucket_stack(m: &MobData, flags: soulshale_world::entity::EntityFl
 
 /// `AbstractFish.mobInteract`: `Bucketable.bucketMobPickup` with a water bucket.
 pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
-    if crate::item::item_id(ix.stack).name() != names::item::WATER_BUCKET {
+    if crate::item::item_id(ix.stack).name() != crate::compat::item::WATER_BUCKET {
         return Interaction::Pass;
     }
     let Some(m) = ix.ents.mob(ix.target).filter(|m| m.is_alive()) else {
@@ -740,7 +740,7 @@ pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             ix.env.out,
             None,
             pos,
-            names::sound_event::ITEM_BUCKET_FILL_FISH,
+            crate::compat::sound_event::ITEM_BUCKET_FILL_FISH,
             source,
             1.0,
             1.0,

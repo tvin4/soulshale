@@ -116,7 +116,7 @@ pub fn before_tick(t: &mut Tick<'_, '_>) {
                     t.ents,
                     t.env,
                     id,
-                    names::sound_event::ENTITY_POLAR_BEAR_WARNING,
+                    crate::compat::sound_event::ENTITY_POLAR_BEAR_WARNING,
                 );
                 st_mut(t.mob()).warning_sound_ticks = 40;
             }

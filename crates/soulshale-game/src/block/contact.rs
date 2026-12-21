@@ -153,7 +153,7 @@ pub fn honey_effect(
             env.out,
             None,
             pos,
-            names::sound_event::BLOCK_HONEY_BLOCK_SLIDE,
+            crate::compat::sound_event::BLOCK_HONEY_BLOCK_SLIDE,
             soulshale_protocol::packets::play::clientbound::SoundSource::Neutral,
             1.0,
             1.0,

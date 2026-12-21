@@ -91,9 +91,9 @@ pub struct Actor {
 
 /// The mining attributes [`destroy_progress`] reads, in the order of [`OwnMining`].
 pub(super) const MINING_ATTRIBUTES: [&str; 3] = [
-    names::attribute::MINING_EFFICIENCY,
-    names::attribute::BLOCK_BREAK_SPEED,
-    names::attribute::SUBMERGED_MINING_SPEED,
+    crate::compat::attribute::MINING_EFFICIENCY,
+    crate::compat::attribute::BLOCK_BREAK_SPEED,
+    crate::compat::attribute::SUBMERGED_MINING_SPEED,
 ];
 
 /// Per mining attribute (`mining_efficiency`, `block_break_speed`, `submerged_mining_speed`):
@@ -151,8 +151,8 @@ pub fn interaction_ranges(
         item::attribute_value(base, &modifiers, 0.0, 64.0)
     };
     (
-        range(names::attribute::BLOCK_INTERACTION_RANGE, 4.5, 0.5),
-        range(names::attribute::ENTITY_INTERACTION_RANGE, 3.0, 2.0),
+        range(crate::compat::attribute::BLOCK_INTERACTION_RANGE, 4.5, 0.5),
+        range(crate::compat::attribute::ENTITY_INTERACTION_RANGE, 3.0, 2.0),
     )
 }
 
@@ -263,7 +263,7 @@ impl<'a> PlayContext<'a> {
         }
         let mut event = crate::hooks::Event {
             entity: self.actor.uuid,
-            entity_type: names::entity_type::PLAYER.to_owned(),
+            entity_type: crate::compat::entity_type::PLAYER.to_owned(),
             ..crate::hooks::Event::new(kind)
         };
         fill(self, &mut event);

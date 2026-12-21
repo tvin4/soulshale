@@ -80,7 +80,7 @@ impl CloudData {
         }
         if self.dragon_breath {
             let mut p = Compound::new();
-            p.insert("type", Tag::String(names::item::DRAGON_BREATH.into()));
+            p.insert("type", Tag::String(crate::compat::item::DRAGON_BREATH.into()));
             p.insert("power", Tag::Float(1.0));
             out.insert("custom_particle", Tag::Compound(p));
         }
@@ -111,7 +111,7 @@ impl CloudData {
         let dragon_breath = matches!(
             tag.get("custom_particle"),
             Some(Tag::Compound(p))
-                if matches!(p.get("type"), Some(Tag::String(s)) if s == names::particle_type::DRAGON_BREATH)
+                if matches!(p.get("type"), Some(Tag::String(s)) if s == crate::compat::particle_type::DRAGON_BREATH)
         );
         let contents = match tag.get("potion_contents") {
             Some(Tag::Compound(c)) => PotionContents::from_nbt(c),
@@ -195,7 +195,7 @@ pub fn potion_hit(
         level, ents, env, cx, projectile, owner, &contents, potion_box, center,
     );
     let lingering =
-        soulshale_data::registry::ITEM.name(stack.item) == Some(names::item::LINGERING_POTION);
+        soulshale_data::registry::ITEM.name(stack.item) == Some(crate::compat::item::LINGERING_POTION);
     if contents.has_effects() {
         if lingering {
             let at = hit_entity
@@ -314,7 +314,7 @@ fn affect_entities_around(
                 env.out,
                 None,
                 pos,
-                names::sound_event::ENTITY_GENERIC_EXTINGUISH_FIRE,
+                crate::compat::sound_event::ENTITY_GENERIC_EXTINGUISH_FIRE,
                 source,
                 0.7,
                 1.6 + d * 0.4,

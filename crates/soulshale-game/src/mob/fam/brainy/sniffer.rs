@@ -148,19 +148,19 @@ fn sniffer_state(m: &MobData) -> u8 {
 pub fn transition_to(t: &mut Tick<'_, '_>, s: u8) {
     match s {
         FEELING_HAPPY => {
-            crate::mob::kinds::play_sound(t, names::sound_event::ENTITY_SNIFFER_HAPPY, 1.0, 1.0);
+            crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_SNIFFER_HAPPY, 1.0, 1.0);
         }
         SCENTING => {
             let pitch = if t.mob_ref().baby { 1.3 } else { 1.0 };
             crate::mob::kinds::play_sound(
                 t,
-                names::sound_event::ENTITY_SNIFFER_SCENTING,
+                crate::compat::sound_event::ENTITY_SNIFFER_SCENTING,
                 1.0,
                 pitch,
             );
         }
         SNIFFING => {
-            crate::mob::kinds::play_sound(t, names::sound_event::ENTITY_SNIFFER_SNIFFING, 1.0, 1.0);
+            crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_SNIFFER_SNIFFING, 1.0, 1.0);
         }
         DIGGING => {
             let at = t.mob_ref().tick_count + 120;
@@ -170,7 +170,7 @@ pub fn transition_to(t: &mut Tick<'_, '_>, s: u8) {
         RISING => {
             crate::mob::kinds::play_sound(
                 t,
-                names::sound_event::ENTITY_SNIFFER_DIGGING_STOP,
+                crate::compat::sound_event::ENTITY_SNIFFER_DIGGING_STOP,
                 1.0,
                 1.0,
             );
@@ -364,7 +364,7 @@ pub fn before_tick(t: &mut Tick<'_, '_>) {
         && state(t.mob_ref()).drop_seed_at_tick == t.mob_ref().tick_count
     {
         let head = head_block(t);
-        let items = super::gift_loot(t, names::loot_table::GAMEPLAY_SNIFFER_DIGGING);
+        let items = super::gift_loot(t, crate::compat::loot_table::GAMEPLAY_SNIFFER_DIGGING);
         let dropper = Some((t.core().uuid(), t.core().kind()));
         for stack in items {
             let (uuid, y_rot, velocity, item_random) =
@@ -380,7 +380,7 @@ pub fn before_tick(t: &mut Tick<'_, '_>) {
                 stack,
             });
         }
-        crate::mob::kinds::play_sound(t, names::sound_event::ENTITY_SNIFFER_DROP_SEED, 1.0, 1.0);
+        crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_SNIFFER_DROP_SEED, 1.0, 1.0);
     }
 }
 
@@ -395,7 +395,7 @@ pub fn update_activity(t: &mut Tick<'_, '_>) {
 
 pub fn ambient_sound(m: &MobData) -> Option<&'static str> {
     (!matches!(sniffer_state(m), DIGGING | SEARCHING))
-        .then_some(names::sound_event::ENTITY_SNIFFER_IDLE)
+        .then_some(crate::compat::sound_event::ENTITY_SNIFFER_IDLE)
 }
 
 /// `Sniffer.spawnChildFromBreeding`: a sniffer egg instead of a baby.
@@ -403,7 +403,7 @@ pub fn spawn_child_from_breeding(t: &mut Tick<'_, '_>, partner: EntityId) {
     super::finalize_child_from_breeding(t, partner);
     let r = &mut t.mob().random;
     let pitch = (r.next_float() - r.next_float()) * 0.2 + 0.5;
-    crate::mob::kinds::play_sound(t, names::sound_event::BLOCK_SNIFFER_EGG_PLOP, 1.0, pitch);
+    crate::mob::kinds::play_sound(t, crate::compat::sound_event::BLOCK_SNIFFER_EGG_PLOP, 1.0, pitch);
     let (uuid, y_rot, velocity, item_random) = crate::seeds::new_item_entity(&t.level.seeds);
     let pos = t.pos();
     t.env.out.push(crate::output::Effect::DropItem {
@@ -414,7 +414,7 @@ pub fn spawn_child_from_breeding(t: &mut Tick<'_, '_>, partner: EntityId) {
         velocity,
         y_rot,
         pickup_delay: 10,
-        stack: crate::mob::equipment::stack(names::item::SNIFFER_EGG),
+        stack: crate::mob::equipment::stack(crate::compat::item::SNIFFER_EGG),
     });
 }
 
@@ -439,7 +439,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             ix.ents,
             None,
             ix.target,
-            names::sound_event::ENTITY_SNIFFER_EAT,
+            crate::compat::sound_event::ENTITY_SNIFFER_EAT,
             soulshale_protocol::packets::play::clientbound::SoundSource::Neutral,
             1.0,
             pitch,

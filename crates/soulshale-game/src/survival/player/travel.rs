@@ -123,14 +123,14 @@ pub(super) fn fall_flying_collisions(
     };
     // `getFallDamageSound((int) damage)`.
     let sound = if damage as i32 > 4 {
-        names::sound_event::ENTITY_PLAYER_BIG_FALL
+        crate::compat::sound_event::ENTITY_PLAYER_BIG_FALL
     } else {
-        names::sound_event::ENTITY_PLAYER_SMALL_FALL
+        crate::compat::sound_event::ENTITY_PLAYER_SMALL_FALL
     };
     // `Player.playSound`: everyone near but the player hears it.
     let (id, pos) = (entity.as_ref().id(), entity.as_ref().pos());
     super::player_sound(env, id, pos, sound);
-    let source = DamageSource::of(env.types.named(names::damage_type::FLY_INTO_WALL));
+    let source = DamageSource::of(env.types.named(crate::compat::damage_type::FLY_INTO_WALL));
     hurt(entity, player, env, source, damage);
 }
 
@@ -315,7 +315,7 @@ pub(super) fn player_water_slow_down(player: &PlayerData, flags: EntityFlags) ->
     };
     let mut walker = Game::player_data_attribute(
         player,
-        names::attribute::WATER_MOVEMENT_EFFICIENCY,
+        crate::compat::attribute::WATER_MOVEMENT_EFFICIENCY,
         0.0,
         0.0,
         1.0,
@@ -511,7 +511,7 @@ pub(super) fn restitute_after_collisions(
     let own = if crouching {
         0.0
     } else {
-        Game::player_data_attribute(player, names::attribute::BOUNCINESS, 0.0, 0.0, 1.0)
+        Game::player_data_attribute(player, crate::compat::attribute::BOUNCINESS, 0.0, 0.0, 1.0)
     };
     let current = entity.as_ref().velocity();
     let mut v = current;
@@ -587,7 +587,7 @@ pub(super) fn java_equal(a: f64, b: f64) -> bool {
 pub(super) fn knockback_resistance(player: &PlayerData) -> f64 {
     Game::player_data_attribute(
         player,
-        names::attribute::KNOCKBACK_RESISTANCE,
+        crate::compat::attribute::KNOCKBACK_RESISTANCE,
         0.0,
         0.0,
         1.0,

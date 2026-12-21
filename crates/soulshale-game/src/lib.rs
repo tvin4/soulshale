@@ -90,6 +90,7 @@ pub mod trident;
 pub mod vehicle;
 
 mod actions;
+mod compat;
 mod bed_rules;
 mod clipping;
 mod contact_blocks;

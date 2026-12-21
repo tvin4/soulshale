@@ -399,7 +399,7 @@ impl ActiveEffects {
             let info = e.effect.info();
             match info.particle {
                 Particle::EntityEffect => {
-                    write_varint(out, particle_id(names::particle_type::ENTITY_EFFECT));
+                    write_varint(out, particle_id(crate::compat::particle_type::ENTITY_EFFECT));
                     // `ColorParticleOption`: ARGB with alpha 38 when ambient.
                     let alpha: u32 = if e.ambient { 38 } else { 255 };
                     let rgb = u32::from_ne_bytes(info.color.to_ne_bytes()) & 0x00FF_FFFF;

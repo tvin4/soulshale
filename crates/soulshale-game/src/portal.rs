@@ -280,7 +280,7 @@ pub fn entered(
         hooks,
         world,
         entity,
-        names::entity_type::PLAYER,
+        crate::compat::entity_type::PLAYER,
         portals,
     );
     let slot = crate::hooks::EventKind::EntityPortalEnter;

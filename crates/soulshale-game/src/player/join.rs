@@ -360,7 +360,7 @@ pub fn team_display_name(
     }
     .click(ClickEvent::SuggestCommand(format!("/tell {name} ")))
     .hover(HoverEvent::ShowEntity {
-        id: names::entity_type::PLAYER.into(),
+        id: crate::compat::entity_type::PLAYER.into(),
         uuid,
         name: Some(Component::text(name)),
     })

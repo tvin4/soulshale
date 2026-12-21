@@ -48,7 +48,7 @@ pub fn item(item: u16) -> Particle {
     write_varint(&mut options, 0);
     write_varint(&mut options, 0);
     Particle {
-        kind: kind(names::particle_type::ITEM),
+        kind: kind(crate::compat::particle_type::ITEM),
         options,
     }
 }
@@ -73,7 +73,7 @@ pub fn trail(target: Vec3, color: i32, duration: i32) -> Particle {
     options.extend_from_slice(&color.to_be_bytes());
     write_varint(&mut options, duration);
     Particle {
-        kind: kind(names::particle_type::TRAIL),
+        kind: kind(crate::compat::particle_type::TRAIL),
         options,
     }
 }
@@ -90,7 +90,7 @@ pub fn vibration_to_block(
     options.extend_from_slice(&destination.as_long().to_be_bytes());
     write_varint(&mut options, arrival_in_ticks);
     Particle {
-        kind: kind(names::particle_type::VIBRATION),
+        kind: kind(crate::compat::particle_type::VIBRATION),
         options,
     }
 }
@@ -105,7 +105,7 @@ pub fn vibration_to_entity(network_id: i32, y_offset: f32, arrival_in_ticks: i32
     options.extend_from_slice(&y_offset.to_be_bytes());
     write_varint(&mut options, arrival_in_ticks);
     Particle {
-        kind: kind(names::particle_type::VIBRATION),
+        kind: kind(crate::compat::particle_type::VIBRATION),
         options,
     }
 }
@@ -128,7 +128,7 @@ pub fn reaches_a_player(entities: &crate::state::Entities, pos: Vec3) -> bool {
 /// (`RandomizationType.ALTERNATIVE`: one particle, these speeds).
 pub fn snowflake(pos: Vec3, x_speed: f32, z_speed: f32) -> LevelParticles {
     LevelParticles {
-        particle: simple(names::particle_type::SNOWFLAKE),
+        particle: simple(crate::compat::particle_type::SNOWFLAKE),
         override_limiter: false,
         always_show: false,
         x: pos.x,
@@ -248,14 +248,14 @@ pub fn bubble_column_particles(level: &mut Level, pos: soulshale_base::BlockPos)
             y,
             z + level.random().next_double(),
         );
-        level.send_particles(simple(names::particle_type::SPLASH), at, 1, Vec3::ZERO, 1.0);
+        level.send_particles(simple(crate::compat::particle_type::SPLASH), at, 1, Vec3::ZERO, 1.0);
         let at = Vec3::new(
             x + level.random().next_double(),
             y,
             z + level.random().next_double(),
         );
         level.send_particles(
-            simple(names::particle_type::BUBBLE),
+            simple(crate::compat::particle_type::BUBBLE),
             at,
             1,
             Vec3::new(0.0, 0.01, 0.0),

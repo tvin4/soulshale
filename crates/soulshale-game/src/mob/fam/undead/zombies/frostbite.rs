@@ -178,7 +178,7 @@ pub fn frostbite_throw(t: &mut Tick<'_, '_>, target: EntityId) {
     data.random_state = own.state();
     crate::mob::missile::spawn_shot(t, start, velocity, rot, data);
     let pitch = 0.4 / (t.mob().random.next_float() * 0.4 + 0.8);
-    sound(t, names::sound_event::ENTITY_FROSTBITE_THROW, 1.0, pitch);
+    sound(t, crate::compat::sound_event::ENTITY_FROSTBITE_THROW, 1.0, pitch);
     crate::mob::brain::behavior::swing_for_attack(t);
 }
 

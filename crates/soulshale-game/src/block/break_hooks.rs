@@ -182,7 +182,7 @@ pub fn has_enchantment_tag(
     };
     let Some(members) = data
         .registry_tags
-        .get(names::registry::ENCHANTMENT)
+        .get(crate::compat::registry::ENCHANTMENT)
         .and_then(|t| t.get(tag))
     else {
         return false;

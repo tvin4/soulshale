@@ -100,7 +100,7 @@ pub fn player_throw(
         env.out,
         None,
         pos,
-        names::sound_event::ENTITY_WIND_CHARGE_THROW,
+        crate::compat::sound_event::ENTITY_WIND_CHARGE_THROW,
         soulshale_protocol::packets::play::clientbound::SoundSource::Neutral,
         0.5,
         pitch,
@@ -345,7 +345,7 @@ fn on_hit_entity(t: &mut MissileTick<'_, '_>, target: EntityId, owner: Option<En
             p.survival.last_hurt_mob = living.then_some((target, p.survival.tick_count));
         }
     }
-    let kind = t.env.types.named(names::entity_type::WIND_CHARGE);
+    let kind = t.env.types.named(crate::compat::entity_type::WIND_CHARGE);
     let mut source = DamageSource::of(kind);
     source.direct = Some(t.id);
     source.cause = owner;
@@ -394,13 +394,13 @@ fn burst(t: &mut MissileTick<'_, '_>, pos: Vec3) {
         .missile(t.id)
         .is_some_and(|d| d.kind == MissileKind::BreezeWindCharge);
     let (radius, knockback, sound) = if breeze {
-        (3.0, 1.0, names::sound_event::ENTITY_BREEZE_WIND_BURST)
+        (3.0, 1.0, crate::compat::sound_event::ENTITY_BREEZE_WIND_BURST)
     } else {
         // `Optional.of(1.22F)`: a float.
         (
             1.2,
             f64::from(1.22_f32),
-            names::sound_event::ENTITY_WIND_CHARGE_WIND_BURST,
+            crate::compat::sound_event::ENTITY_WIND_CHARGE_WIND_BURST,
         )
     };
     let id = t.id;

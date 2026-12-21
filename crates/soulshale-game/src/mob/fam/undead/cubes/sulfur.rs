@@ -103,7 +103,7 @@ pub fn prime(
     if let Some(mut e) = ents.store.get_mut(id) {
         e.mark_data_dirty();
     }
-    crate::mob::combat::mob_sound(ents, env, id, names::sound_event::ENTITY_TNT_PRIMED);
+    crate::mob::combat::mob_sound(ents, env, id, crate::compat::sound_event::ENTITY_TNT_PRIMED);
     crate::mob::animal::entity_game_event(
         ents,
         env,
@@ -182,9 +182,9 @@ pub fn sulfur_hurt(
                 ents.store.get(d).is_some_and(|e| {
                     matches!(
                         e.kind().name(),
-                        names::entity_type::ARROW
-                            | names::entity_type::SPECTRAL_ARROW
-                            | names::entity_type::TRIDENT
+                        crate::compat::entity_type::ARROW
+                            | crate::compat::entity_type::SPECTRAL_ARROW
+                            | crate::compat::entity_type::TRIDENT
                     ) && e
                         .flags()
                         .contains(soulshale_world::entity::EntityFlags::ON_FIRE)

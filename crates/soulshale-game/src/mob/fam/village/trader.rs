@@ -268,9 +268,9 @@ fn drink_sound(t: &mut Tick<'_, '_>, held: &ItemStack) {
     // `Consumable.emitParticlesAndSounds` of a drink: `Mth.randomBetween(random, 0.9F, 1.0F)`.
     let pitch = t.mob().random.next_float() * (1.0_f32 - 0.9) + 0.9;
     let sound = if held.item == soulshale_data::item::ids::MILK_BUCKET.0 {
-        names::sound_event::ENTITY_WANDERING_TRADER_DRINK_MILK
+        crate::compat::sound_event::ENTITY_WANDERING_TRADER_DRINK_MILK
     } else {
-        names::sound_event::ENTITY_WANDERING_TRADER_DRINK_POTION
+        crate::compat::sound_event::ENTITY_WANDERING_TRADER_DRINK_POTION
     };
     crate::mob::fam::brainy::sound_at(t, sound, SoundSource::Neutral, 0.5, pitch);
 }
@@ -311,10 +311,10 @@ impl FamilyHooks for Hooks {
         Some(merchant::ambient_sound(m))
     }
     fn hurt_sound(_data: Option<&soulshale_gamedata::GameData>, _m: &MobData) -> &'static str {
-        names::sound_event::ENTITY_WANDERING_TRADER_HURT
+        crate::compat::sound_event::ENTITY_WANDERING_TRADER_HURT
     }
     fn death_sound(_data: Option<&soulshale_gamedata::GameData>, _m: &MobData) -> &'static str {
-        names::sound_event::ENTITY_WANDERING_TRADER_DEATH
+        crate::compat::sound_event::ENTITY_WANDERING_TRADER_DEATH
     }
     fn experience_reward(_m: &mut MobData) -> i32 {
         0
@@ -502,8 +502,8 @@ impl FamilyHooks for Hooks {
                 crate::mob::equipment::broadcast(t);
                 state_mut(t.mob()).trader.use_remaining = 0;
                 let sound = match drink {
-                    Drink::Invisibility => names::sound_event::ENTITY_WANDERING_TRADER_DISAPPEARED,
-                    Drink::Milk => names::sound_event::ENTITY_WANDERING_TRADER_REAPPEARED,
+                    Drink::Invisibility => crate::compat::sound_event::ENTITY_WANDERING_TRADER_DISAPPEARED,
+                    Drink::Milk => crate::compat::sound_event::ENTITY_WANDERING_TRADER_REAPPEARED,
                 };
                 let pitch = t.mob().random.next_float() * 0.2 + 0.9;
                 crate::mob::fam::brainy::sound_at(t, sound, SoundSource::Neutral, 1.0, pitch);

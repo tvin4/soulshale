@@ -149,12 +149,12 @@ pub fn consume_teleport(
         );
         let (sound, source) = if fox {
             (
-                names::sound_event::ENTITY_FOX_TELEPORT,
+                crate::compat::sound_event::ENTITY_FOX_TELEPORT,
                 SoundSource::Neutral,
             )
         } else {
             (
-                names::sound_event::ITEM_CHORUS_FRUIT_TELEPORT,
+                crate::compat::sound_event::ITEM_CHORUS_FRUIT_TELEPORT,
                 SoundSource::Players,
             )
         };

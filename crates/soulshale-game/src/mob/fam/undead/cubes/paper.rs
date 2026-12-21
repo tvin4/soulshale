@@ -73,7 +73,7 @@ pub fn swallow(t: &mut Tick<'_, '_>, stack: &ItemStack) -> bool {
         t.env.out,
         None,
         pos,
-        names::sound_event::ENTITY_SULFUR_CUBE_ABSORB,
+        crate::compat::sound_event::ENTITY_SULFUR_CUBE_ABSORB,
         soulshale_protocol::packets::play::clientbound::SoundSource::Neutral,
         1.0,
         1.0,

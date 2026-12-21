@@ -214,7 +214,7 @@ pub(super) fn set_held(t: &mut Tick<'_, '_>, stack: ItemStack, drop_chance: f32)
 fn use_composter(t: &mut Tick<'_, '_>, pos: BlockPos) {
     const COMPOSTABLE: [u16; 2] = [items::WHEAT_SEEDS.0, items::BEETROOT_SEEDS.0];
     let mut state = t.level.block(pos);
-    if state.block().name() != names::block::COMPOSTER {
+    if state.block().name() != crate::compat::block::COMPOSTER {
         return;
     }
     // `makeBread`.
@@ -260,7 +260,7 @@ fn use_composter(t: &mut Tick<'_, '_>, pos: BlockPos) {
         t.cx.actions
             .push(WorldAction::SetBlock(pos, state, crate::level::update::ALL));
         crate::mob::living::post_game_event(t, events.block_change, center, Some(state));
-        play_block_sound(t, pos, names::sound_event::BLOCK_COMPOSTER_EMPTY, false);
+        play_block_sound(t, pos, crate::compat::sound_event::BLOCK_COMPOSTER_EMPTY, false);
     }
     let mut total = 20;
     let mut seen = [0i32; 2];
@@ -459,7 +459,7 @@ pub fn behavior_tick(t: &mut Tick<'_, '_>, b: &mut Behavior, now: i64) {
 /// `CelebrateVillagersSurvivedRaid.tick`: sounds and fireworks.
 fn celebrate_tick(t: &mut Tick<'_, '_>) {
     if t.mob().random.next_int_bounded(100) == 0 {
-        v::make_sound(t, names::sound_event::ENTITY_VILLAGER_CELEBRATE);
+        v::make_sound(t, crate::compat::sound_event::ENTITY_VILLAGER_CELEBRATE);
     }
     if t.mob().random.next_int_bounded(200) == 0 && no_blocks_above(t, t.block_pos()) {
         // A rocket of a random dye colour and flight duration from the eyes.
@@ -534,7 +534,7 @@ fn harvest_tick(
                 );
                 let event = crate::game_events::events().block_place;
                 crate::mob::living::post_game_event(t, event, center, Some(place));
-                play_block_sound(t, p, names::sound_event::ITEM_CROP_PLANT, true);
+                play_block_sound(t, p, crate::compat::sound_event::ITEM_CROP_PLANT, true);
                 let inv = &mut state_mut(t.mob()).merchant.inventory;
                 inv[i].shrink(1);
                 if inv[i].is_empty() {
@@ -603,11 +603,11 @@ fn find_items_to_display(t: &mut Tick<'_, '_>, player: EntityId, look_time: &mut
 /// `GiveGiftToHero.throwGift`.
 fn throw_gift(t: &mut Tick<'_, '_>, hero: EntityId) {
     let table = if t.mob_ref().baby {
-        names::loot_table::GAMEPLAY_HERO_OF_THE_VILLAGE_BABY_GIFT.to_owned()
+        crate::compat::loot_table::GAMEPLAY_HERO_OF_THE_VILLAGE_BABY_GIFT.to_owned()
     } else {
         match prof(t) {
             profession::NONE | profession::NITWIT => {
-                names::loot_table::GAMEPLAY_HERO_OF_THE_VILLAGE_UNEMPLOYED_GIFT.to_owned()
+                crate::compat::loot_table::GAMEPLAY_HERO_OF_THE_VILLAGE_UNEMPLOYED_GIFT.to_owned()
             }
             p => format!(
                 "minecraft:gameplay/hero_of_the_village/{}_gift",

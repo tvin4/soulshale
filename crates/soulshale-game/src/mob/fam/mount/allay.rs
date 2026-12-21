@@ -70,9 +70,9 @@ pub fn init(m: &mut MobData) {
 
 pub fn ambient_sound(m: &MobData) -> &'static str {
     if m.equipment.get(EquipmentSlot::MainHand).is_empty() {
-        names::sound_event::ENTITY_ALLAY_AMBIENT_WITHOUT_ITEM
+        crate::compat::sound_event::ENTITY_ALLAY_AMBIENT_WITHOUT_ITEM
     } else {
-        names::sound_event::ENTITY_ALLAY_AMBIENT_WITH_ITEM
+        crate::compat::sound_event::ENTITY_ALLAY_AMBIENT_WITH_ITEM
     }
 }
 
@@ -310,7 +310,7 @@ fn should_stop_dancing(t: &Tick<'_, '_>, a: &Allay) -> bool {
         f64::from(j.z) + 0.5,
     );
     center.distance_to_sqr(t.pos()) >= JUKEBOX_RADIUS * JUKEBOX_RADIUS
-        || t.level.block(j).block().name() != names::block::JUKEBOX
+        || t.level.block(j).block().name() != crate::compat::block::JUKEBOX
 }
 
 /// Paper's `startDancing()` (`on`: dances without a jukebox) and `stopDancing()` (the
@@ -518,7 +518,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
     if a.dancing && duplicates && a.duplication_cooldown == 0 {
         duplicate(ix);
         animal::entity_event(ix.ents, ix.env, ix.target, 18);
-        sound_for_player(ix, names::sound_event::BLOCK_AMETHYST_BLOCK_CHIME);
+        sound_for_player(ix, crate::compat::sound_event::BLOCK_AMETHYST_BLOCK_CHIME);
         animal::use_item(ix.ents, ix.player, ix.hand);
         return Interaction::Success;
     }
@@ -530,7 +530,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             super::ai::set_liked_player(m, uuid);
         }
         animal::use_item(ix.ents, ix.player, ix.hand);
-        sound_for_player(ix, names::sound_event::ENTITY_ALLAY_ITEM_GIVEN);
+        sound_for_player(ix, crate::compat::sound_event::ENTITY_ALLAY_ITEM_GIVEN);
         broadcast_equipment(ix.ents, ix.env, ix.target);
         return Interaction::Success;
     }
@@ -544,7 +544,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
                 .set(EquipmentSlot::MainHand, ItemStack::default());
             std::mem::take(&mut *allay_mut(m).inventory)
         });
-        sound_for_player(ix, names::sound_event::ENTITY_ALLAY_ITEM_TAKEN);
+        sound_for_player(ix, crate::compat::sound_event::ENTITY_ALLAY_ITEM_TAKEN);
         // `swing(MAIN_HAND, itemInHand.getInteractAnimation())`: no Vanilla item has an
         // `interact_animation`, so the default whack.
         crate::mob::brain::behavior::send_swing_of(

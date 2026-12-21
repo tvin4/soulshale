@@ -121,7 +121,7 @@ pub fn bind_player_mobs(
             set_leashed_to(ents, env, m, knot);
         }
     }
-    entity_sound(ents, env, knot, names::sound_event::ITEM_LEAD_TIED);
+    entity_sound(ents, env, knot, crate::compat::sound_event::ITEM_LEAD_TIED);
     crate::output::game_event(
         env.out,
         crate::game_events::events().block_attach,

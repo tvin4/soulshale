@@ -148,45 +148,45 @@ pub fn ambient_sound(_m: &MobData) -> Option<&'static str> {
 
 pub fn hurt_sound(_data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
     match (m.kind, is_tiny(m)) {
-        (Kind::Slime, true) => names::sound_event::ENTITY_SLIME_HURT_SMALL,
-        (Kind::Slime, false) => names::sound_event::ENTITY_SLIME_HURT,
-        (Kind::MagmaCube, true) => names::sound_event::ENTITY_MAGMA_CUBE_HURT_SMALL,
-        (Kind::MagmaCube, false) => names::sound_event::ENTITY_MAGMA_CUBE_HURT,
-        (_, true) => names::sound_event::ENTITY_SMALL_SULFUR_CUBE_HURT,
-        (_, false) => names::sound_event::ENTITY_SULFUR_CUBE_HURT,
+        (Kind::Slime, true) => crate::compat::sound_event::ENTITY_SLIME_HURT_SMALL,
+        (Kind::Slime, false) => crate::compat::sound_event::ENTITY_SLIME_HURT,
+        (Kind::MagmaCube, true) => crate::compat::sound_event::ENTITY_MAGMA_CUBE_HURT_SMALL,
+        (Kind::MagmaCube, false) => crate::compat::sound_event::ENTITY_MAGMA_CUBE_HURT,
+        (_, true) => crate::compat::sound_event::ENTITY_SMALL_SULFUR_CUBE_HURT,
+        (_, false) => crate::compat::sound_event::ENTITY_SULFUR_CUBE_HURT,
     }
 }
 
 pub fn death_sound(_data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
     match (m.kind, is_tiny(m)) {
-        (Kind::Slime, true) => names::sound_event::ENTITY_SLIME_DEATH_SMALL,
-        (Kind::Slime, false) => names::sound_event::ENTITY_SLIME_DEATH,
-        (Kind::MagmaCube, true) => names::sound_event::ENTITY_MAGMA_CUBE_DEATH_SMALL,
-        (Kind::MagmaCube, false) => names::sound_event::ENTITY_MAGMA_CUBE_DEATH,
-        (_, true) => names::sound_event::ENTITY_SMALL_SULFUR_CUBE_DEATH,
-        (_, false) => names::sound_event::ENTITY_SULFUR_CUBE_DEATH,
+        (Kind::Slime, true) => crate::compat::sound_event::ENTITY_SLIME_DEATH_SMALL,
+        (Kind::Slime, false) => crate::compat::sound_event::ENTITY_SLIME_DEATH,
+        (Kind::MagmaCube, true) => crate::compat::sound_event::ENTITY_MAGMA_CUBE_DEATH_SMALL,
+        (Kind::MagmaCube, false) => crate::compat::sound_event::ENTITY_MAGMA_CUBE_DEATH,
+        (_, true) => crate::compat::sound_event::ENTITY_SMALL_SULFUR_CUBE_DEATH,
+        (_, false) => crate::compat::sound_event::ENTITY_SULFUR_CUBE_DEATH,
     }
 }
 
 fn squish_sound(m: &MobData) -> &'static str {
     match (m.kind, is_tiny(m)) {
-        (Kind::Slime, true) => names::sound_event::ENTITY_SLIME_SQUISH_SMALL,
-        (Kind::Slime, false) => names::sound_event::ENTITY_SLIME_SQUISH,
-        (Kind::MagmaCube, true) => names::sound_event::ENTITY_MAGMA_CUBE_SQUISH_SMALL,
-        (Kind::MagmaCube, false) => names::sound_event::ENTITY_MAGMA_CUBE_SQUISH,
-        (_, true) => names::sound_event::ENTITY_SMALL_SULFUR_CUBE_SQUISH,
-        (_, false) if has_body_item(m) => names::sound_event::ENTITY_SULFUR_CUBE_BOUNCE,
-        (_, false) => names::sound_event::ENTITY_SULFUR_CUBE_SQUISH,
+        (Kind::Slime, true) => crate::compat::sound_event::ENTITY_SLIME_SQUISH_SMALL,
+        (Kind::Slime, false) => crate::compat::sound_event::ENTITY_SLIME_SQUISH,
+        (Kind::MagmaCube, true) => crate::compat::sound_event::ENTITY_MAGMA_CUBE_SQUISH_SMALL,
+        (Kind::MagmaCube, false) => crate::compat::sound_event::ENTITY_MAGMA_CUBE_SQUISH,
+        (_, true) => crate::compat::sound_event::ENTITY_SMALL_SULFUR_CUBE_SQUISH,
+        (_, false) if has_body_item(m) => crate::compat::sound_event::ENTITY_SULFUR_CUBE_BOUNCE,
+        (_, false) => crate::compat::sound_event::ENTITY_SULFUR_CUBE_SQUISH,
     }
 }
 
 fn jump_sound(m: &MobData) -> &'static str {
     match (m.kind, is_tiny(m)) {
-        (Kind::Slime, true) => names::sound_event::ENTITY_SLIME_JUMP_SMALL,
-        (Kind::Slime, false) => names::sound_event::ENTITY_SLIME_JUMP,
-        (Kind::MagmaCube, _) => names::sound_event::ENTITY_MAGMA_CUBE_JUMP,
-        (_, true) => names::sound_event::ENTITY_SMALL_SULFUR_CUBE_JUMP,
-        (_, false) => names::sound_event::ENTITY_SULFUR_CUBE_JUMP,
+        (Kind::Slime, true) => crate::compat::sound_event::ENTITY_SLIME_JUMP_SMALL,
+        (Kind::Slime, false) => crate::compat::sound_event::ENTITY_SLIME_JUMP,
+        (Kind::MagmaCube, _) => crate::compat::sound_event::ENTITY_MAGMA_CUBE_JUMP,
+        (_, true) => crate::compat::sound_event::ENTITY_SMALL_SULFUR_CUBE_JUMP,
+        (_, false) => crate::compat::sound_event::ENTITY_SULFUR_CUBE_JUMP,
     }
 }
 
@@ -423,7 +423,7 @@ fn deal_damage(t: &mut Tick<'_, '_>, target: EntityId) {
     {
         let r = &mut t.mob().random;
         let pitch = (r.next_float() - r.next_float()) * 0.2 + 1.0;
-        sound(t, names::sound_event::ENTITY_SLIME_ATTACK, 1.0, pitch);
+        sound(t, crate::compat::sound_event::ENTITY_SLIME_ATTACK, 1.0, pitch);
         crate::mob::attack::post_attack_effects(t.level, t.ents, t.env, t.cx, target, &source);
     }
 }

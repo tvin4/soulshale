@@ -212,9 +212,9 @@ fn set_statue_name(level: &mut crate::state::Level, pos: BlockPos, name: Option<
         level.block_entity_mut(pos)
     {
         let mut components = c.take().map(|b| *b).unwrap_or_default();
-        components.remove(names::data_component_type::CUSTOM_NAME);
+        components.remove(crate::compat::data_component_type::CUSTOM_NAME);
         if let Some(tag) = name.and_then(nbt::component_tag) {
-            components.insert(names::data_component_type::CUSTOM_NAME, tag);
+            components.insert(crate::compat::data_component_type::CUSTOM_NAME, tag);
         }
         *c = (!components.is_empty()).then(|| Box::new(components));
         level.block_entity_changed(pos);

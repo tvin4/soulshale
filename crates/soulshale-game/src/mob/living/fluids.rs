@@ -93,10 +93,10 @@ fn water_splash_effect(t: &mut Tick<'_, '_>) {
     let (speed, pitch) = water_splash_draws(&mut t.mob().random, v, width, 0.2);
     let kind = t.mob_ref().kind;
     let sound = match kind {
-        super::super::Kind::Axolotl if speed < 0.25 => names::sound_event::ENTITY_AXOLOTL_SPLASH,
-        super::super::Kind::Dolphin if speed < 0.25 => names::sound_event::ENTITY_DOLPHIN_SPLASH,
-        _ if speed < 0.25 && hostile_swimmer(kind) => names::sound_event::ENTITY_HOSTILE_SPLASH,
-        _ => names::sound_event::ENTITY_GENERIC_SPLASH,
+        super::super::Kind::Axolotl if speed < 0.25 => crate::compat::sound_event::ENTITY_AXOLOTL_SPLASH,
+        super::super::Kind::Dolphin if speed < 0.25 => crate::compat::sound_event::ENTITY_DOLPHIN_SPLASH,
+        _ if speed < 0.25 && hostile_swimmer(kind) => crate::compat::sound_event::ENTITY_HOSTILE_SPLASH,
+        _ => crate::compat::sound_event::ENTITY_GENERIC_SPLASH,
     };
     kinds::play_sound(t, sound, speed, pitch);
     let pos = t.pos();
@@ -327,7 +327,7 @@ pub fn fluid_flow(
             // `IceBlock` (ice, frosted ice, brittle ice) never counts.
             if matches!(
                 state.block().name(),
-                names::block::ICE | names::block::FROSTED_ICE | names::block::BRITTLE_ICE
+                crate::compat::block::ICE | crate::compat::block::FROSTED_ICE | crate::compat::block::BRITTLE_ICE
             ) {
                 return false;
             }
@@ -353,7 +353,7 @@ fn blocks_fluid_flow(state: BlockState) -> bool {
     if name.ends_with("_sign") {
         return true;
     }
-    if block == soulshale_data::block::ids::COBWEB || name == names::block::BAMBOO_SAPLING {
+    if block == soulshale_data::block::ids::COBWEB || name == crate::compat::block::BAMBOO_SAPLING {
         return false;
     }
     state.has(soulshale_data::block::flags::SOLID)

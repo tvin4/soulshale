@@ -386,21 +386,21 @@ impl FamilyHooks for Hooks {
         let s = st(m);
         match m.kind {
             Kind::Pufferfish | Kind::IronGolem | Kind::Bee => None,
-            Kind::Mooshroom => Some(names::sound_event::ENTITY_COW_AMBIENT),
+            Kind::Mooshroom => Some(crate::compat::sound_event::ENTITY_COW_AMBIENT),
             Kind::Dolphin => Some(if m.fluids.in_water() {
-                names::sound_event::ENTITY_DOLPHIN_AMBIENT_WATER
+                crate::compat::sound_event::ENTITY_DOLPHIN_AMBIENT_WATER
             } else {
-                names::sound_event::ENTITY_DOLPHIN_AMBIENT
+                crate::compat::sound_event::ENTITY_DOLPHIN_AMBIENT
             }),
             Kind::Turtle => (!m.fluids.in_water() && !m.baby && m.vertical_collision)
-                .then_some(names::sound_event::ENTITY_TURTLE_AMBIENT_LAND),
+                .then_some(crate::compat::sound_event::ENTITY_TURTLE_AMBIENT_LAND),
             Kind::Strider => (!crate::mob::animal::is_panicking(m) && !strider::is_tempted(m))
-                .then_some(names::sound_event::ENTITY_STRIDER_AMBIENT),
+                .then_some(crate::compat::sound_event::ENTITY_STRIDER_AMBIENT),
             // `Bat.getAmbientSound`: a resting bat squeaks one time in four.
             Kind::Bat => {
                 let resting = s.resting;
                 (!resting || m.random.next_int_bounded(4) == 0)
-                    .then_some(names::sound_event::ENTITY_BAT_AMBIENT)
+                    .then_some(crate::compat::sound_event::ENTITY_BAT_AMBIENT)
             }
             _ => Some(m.kind.default_sound(DefaultSound::Ambient)),
         }
@@ -408,18 +408,18 @@ impl FamilyHooks for Hooks {
 
     fn hurt_sound(_data: Option<&GameData>, m: &MobData) -> &'static str {
         match m.kind {
-            Kind::Pufferfish => names::sound_event::ENTITY_PUFFER_FISH_HURT,
-            Kind::Mooshroom => names::sound_event::ENTITY_COW_HURT,
-            Kind::Turtle if m.baby => names::sound_event::ENTITY_TURTLE_HURT_BABY,
+            Kind::Pufferfish => crate::compat::sound_event::ENTITY_PUFFER_FISH_HURT,
+            Kind::Mooshroom => crate::compat::sound_event::ENTITY_COW_HURT,
+            Kind::Turtle if m.baby => crate::compat::sound_event::ENTITY_TURTLE_HURT_BABY,
             _ => m.kind.default_sound(DefaultSound::Hurt),
         }
     }
 
     fn death_sound(_data: Option<&GameData>, m: &MobData) -> &'static str {
         match m.kind {
-            Kind::Pufferfish => names::sound_event::ENTITY_PUFFER_FISH_DEATH,
-            Kind::Mooshroom => names::sound_event::ENTITY_COW_DEATH,
-            Kind::Turtle if m.baby => names::sound_event::ENTITY_TURTLE_DEATH_BABY,
+            Kind::Pufferfish => crate::compat::sound_event::ENTITY_PUFFER_FISH_DEATH,
+            Kind::Mooshroom => crate::compat::sound_event::ENTITY_COW_DEATH,
+            Kind::Turtle if m.baby => crate::compat::sound_event::ENTITY_TURTLE_DEATH_BABY,
             _ => m.kind.default_sound(DefaultSound::Death),
         }
     }
@@ -783,7 +783,7 @@ impl FamilyHooks for Hooks {
                 if r {
                     crate::mob::kinds::play_sound(
                         t,
-                        names::sound_event::ENTITY_DOLPHIN_ATTACK,
+                        crate::compat::sound_event::ENTITY_DOLPHIN_ATTACK,
                         1.0,
                         1.0,
                     );

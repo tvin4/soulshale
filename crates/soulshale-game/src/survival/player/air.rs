@@ -17,7 +17,7 @@ pub(super) fn decrease(
     air: i32,
 ) -> i32 {
     let bonus =
-        Game::equipment_attribute(data, &player.inventory, names::attribute::OXYGEN_BONUS, 0.0);
+        Game::equipment_attribute(data, &player.inventory, crate::compat::attribute::OXYGEN_BONUS, 0.0);
     if bonus > 0.0 && player.survival.random.next_double() >= 1.0 / (bonus + 1.0) {
         air
     } else {

@@ -129,25 +129,25 @@ pub fn register_goals(m: &mut MobData) {
 
 pub fn ambient_sound(m: &MobData) -> &'static str {
     if m.baby {
-        names::sound_event::ENTITY_GHASTLING_AMBIENT
+        crate::compat::sound_event::ENTITY_GHASTLING_AMBIENT
     } else {
-        names::sound_event::ENTITY_HAPPY_GHAST_AMBIENT
+        crate::compat::sound_event::ENTITY_HAPPY_GHAST_AMBIENT
     }
 }
 
 pub fn hurt_sound(m: &MobData) -> &'static str {
     if m.baby {
-        names::sound_event::ENTITY_GHASTLING_HURT
+        crate::compat::sound_event::ENTITY_GHASTLING_HURT
     } else {
-        names::sound_event::ENTITY_HAPPY_GHAST_HURT
+        crate::compat::sound_event::ENTITY_HAPPY_GHAST_HURT
     }
 }
 
 pub fn death_sound(m: &MobData) -> &'static str {
     if m.baby {
-        names::sound_event::ENTITY_GHASTLING_DEATH
+        crate::compat::sound_event::ENTITY_GHASTLING_DEATH
     } else {
-        names::sound_event::ENTITY_HAPPY_GHAST_DEATH
+        crate::compat::sound_event::ENTITY_HAPPY_GHAST_DEATH
     }
 }
 
@@ -291,7 +291,7 @@ pub fn add_passenger(
             ents,
             env,
             id,
-            names::sound_event::ENTITY_HAPPY_GHAST_HARNESS_GOGGLES_DOWN,
+            crate::compat::sound_event::ENTITY_HAPPY_GHAST_HARNESS_GOGGLES_DOWN,
             SoundSource::Neutral,
             1.0,
         );
@@ -322,7 +322,7 @@ pub fn passenger_removed(
             ents,
             env,
             id,
-            names::sound_event::ENTITY_HAPPY_GHAST_HARNESS_GOGGLES_UP,
+            crate::compat::sound_event::ENTITY_HAPPY_GHAST_HARNESS_GOGGLES_UP,
             SoundSource::Neutral,
             1.0,
         );

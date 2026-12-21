@@ -53,7 +53,7 @@ impl Default for Jigsaw {
             name: EMPTY.to_owned(),
             target: EMPTY.to_owned(),
             pool: EMPTY.to_owned(),
-            final_state: names::block::AIR.to_owned(),
+            final_state: crate::compat::block::AIR.to_owned(),
             joint: Joint::Rollable,
             placement_priority: 0,
             selection_priority: 0,
@@ -84,7 +84,7 @@ impl Jigsaw {
         self.name = identifier_or(nbt, "name");
         self.target = identifier_or(nbt, "target");
         self.pool = identifier_or(nbt, "pool");
-        string_or(nbt, "final_state", names::block::AIR).clone_into(&mut self.final_state);
+        string_or(nbt, "final_state", crate::compat::block::AIR).clone_into(&mut self.final_state);
         self.joint = nbt
             .get("joint")
             .and_then(Tag::as_str)
@@ -160,7 +160,7 @@ pub fn handle_generate(level: &mut Level, p: &JigsawGenerate, editor: &Editor<'_
         return;
     };
     let generator = generation.terrain();
-    if !wgp::has_entry(&packs, names::registry::WORLDGEN_TEMPLATE_POOL, &pool) {
+    if !wgp::has_entry(&packs, crate::compat::registry::WORLDGEN_TEMPLATE_POOL, &pool) {
         return;
     }
     let height = soulshale_worldgen::structure::LevelHeight {

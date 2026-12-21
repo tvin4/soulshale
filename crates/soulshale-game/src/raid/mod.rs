@@ -453,7 +453,7 @@ impl Raid {
             let z3 = p.z + 13.0 / dist * (raid.z - p.z);
             if dist <= 64.0 || self.bar.players().contains(&id) {
                 let packet = SharedPacket::of(&Sound::at(
-                    crate::output::sound_event(names::sound_event::EVENT_RAID_HORN),
+                    crate::output::sound_event(crate::compat::sound_event::EVENT_RAID_HORN),
                     SoundSource::Neutral,
                     x3,
                     p.y,
@@ -1073,14 +1073,14 @@ pub fn apply_raid_buffs(
                     None
                 };
                 if let Some(provider) = provider {
-                    let mut crossbow = crate::mob::equipment::stack(names::item::CROSSBOW);
+                    let mut crossbow = crate::mob::equipment::stack(crate::compat::item::CROSSBOW);
                     enchant_from(data, m, &mut crossbow, provider, special_multiplier);
                     m.equipment.set(EquipmentSlot::MainHand, crossbow);
                 }
             }
         }
         Kind::Vindicator => {
-            let mut axe = crate::mob::equipment::stack(names::item::IRON_AXE);
+            let mut axe = crate::mob::equipment::stack(crate::compat::item::IRON_AXE);
             let enchant = m.random.next_float() <= raid.enchant_odds();
             if enchant {
                 let provider = if wave > num_groups(Difficulty::Normal) {

@@ -103,7 +103,7 @@ pub fn arrow_of(
 ) -> (soulshale_data::entity::EntityTypeId, crate::item::ItemStack) {
     let mut item = ammo.clone();
     item.count = 1;
-    let kind = if crate::item::item_id(ammo).name() == names::item::SPECTRAL_ARROW {
+    let kind = if crate::item::item_id(ammo).name() == crate::compat::item::SPECTRAL_ARROW {
         entity_ids::SPECTRAL_ARROW
     } else {
         entity_ids::ARROW
@@ -338,7 +338,7 @@ pub fn skeleton_shoot(t: &mut Tick<'_, '_>, target: EntityId, power: f32) {
     run_projectile_spawned(t.level, t.ents, t.env, t.cx);
     let m = t.mob();
     let pitch = 1.0 / (m.random.next_float() * 0.4 + 0.8);
-    super::kinds::play_sound(t, names::sound_event::ENTITY_SKELETON_SHOOT, 1.0, pitch);
+    super::kinds::play_sound(t, crate::compat::sound_event::ENTITY_SKELETON_SHOOT, 1.0, pitch);
 }
 
 /// `Entity.canBeHitByProjectile` (alive and `isPickable`): living entities but marker armor
@@ -657,10 +657,10 @@ fn bubble_column_particles(random: &mut LegacyRandom, cx: &mut MobContext, pos: 
     let (x, y, z) = (f64::from(pos.x), f64::from(pos.y + 1), f64::from(pos.z));
     for _ in 0..2 {
         let at = Vec3::new(x + random.next_double(), y, z + random.next_double());
-        cx.send_particles(simple(names::particle_type::SPLASH), at, 1, Vec3::ZERO, 1.0);
+        cx.send_particles(simple(crate::compat::particle_type::SPLASH), at, 1, Vec3::ZERO, 1.0);
         let at = Vec3::new(x + random.next_double(), y, z + random.next_double());
         cx.send_particles(
-            simple(names::particle_type::BUBBLE),
+            simple(crate::compat::particle_type::BUBBLE),
             at,
             1,
             Vec3::new(0.0, 0.01, 0.0),
@@ -744,7 +744,7 @@ fn fire_effects(
             env.out,
             None,
             to,
-            names::sound_event::ENTITY_GENERIC_EXTINGUISH_FIRE,
+            crate::compat::sound_event::ENTITY_GENERIC_EXTINGUISH_FIRE,
             SoundSource::Neutral,
             0.7,
             pitch,
@@ -770,9 +770,9 @@ pub fn is_arrow_or_wind_charge(ents: &Entities, id: EntityId) -> bool {
 
 fn hit_sound(a: &ArrowData) -> &'static str {
     if a.crossbow_sound {
-        names::sound_event::ITEM_CROSSBOW_HIT
+        crate::compat::sound_event::ITEM_CROSSBOW_HIT
     } else {
-        names::sound_event::ENTITY_ARROW_HIT
+        crate::compat::sound_event::ENTITY_ARROW_HIT
     }
 }
 

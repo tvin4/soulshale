@@ -194,8 +194,8 @@ fn use_held(
         } else {
             Used::Pass
         }
-    } else if name == names::item::CARROT_ON_A_STICK
-        || name == names::item::WARPED_FUNGUS_ON_A_STICK
+    } else if name == crate::compat::item::CARROT_ON_A_STICK
+        || name == crate::compat::item::WARPED_FUNGUS_ON_A_STICK
     {
         // `FoodOnAStickItem.use`: `SUCCESS_SERVER` after a boost, else the use is counted and it
         // passes.
@@ -242,10 +242,10 @@ fn use_held(
             kind,
         );
         Used::Success
-    } else if name == names::item::WIND_CHARGE {
+    } else if name == crate::compat::item::WIND_CHARGE {
         crate::mob::fam::mount::wind::player_throw(ents, env, network_ids, player, &mut stack);
         Used::Success
-    } else if name == names::item::ENDER_EYE {
+    } else if name == crate::compat::item::ENDER_EYE {
         crate::mob::fam::wildlife::eye_of_ender::use_item(
             level,
             ents,
@@ -255,9 +255,9 @@ fn use_held(
             hand,
             &mut stack,
         )
-    } else if name == names::item::FIREWORK_ROCKET {
+    } else if name == crate::compat::item::FIREWORK_ROCKET {
         crate::firework::use_while_gliding(ents, env, network_ids, player, &mut stack, hand)
-    } else if name == names::item::FISHING_ROD {
+    } else if name == crate::compat::item::FISHING_ROD {
         // The rod stays in the hand while it is used (`shouldStopFishing` looks at the hands).
         put_back(ents, player, hand, stack.clone());
         let used =
@@ -323,15 +323,15 @@ fn swing_after_use(
 /// ::projectile_launch`].
 fn launched_projectile(stack: &ItemStack) -> Option<&'static str> {
     Some(match item::item_id(stack).name() {
-        names::item::SNOWBALL => names::item::SNOWBALL,
-        names::item::ICE_BALL => names::item::ICE_BALL,
-        names::item::EGG | names::item::BLUE_EGG | names::item::BROWN_EGG => names::item::EGG,
-        names::item::EXPERIENCE_BOTTLE => names::item::EXPERIENCE_BOTTLE,
-        names::item::ENDER_PEARL => names::item::ENDER_PEARL,
-        names::item::WIND_CHARGE => names::item::WIND_CHARGE,
-        names::item::ENDER_EYE => names::entity_type::EYE_OF_ENDER,
-        names::entity_type::SPLASH_POTION => names::entity_type::SPLASH_POTION,
-        names::entity_type::LINGERING_POTION => names::entity_type::LINGERING_POTION,
+        crate::compat::item::SNOWBALL => crate::compat::item::SNOWBALL,
+        crate::compat::item::ICE_BALL => crate::compat::item::ICE_BALL,
+        crate::compat::item::EGG | crate::compat::item::BLUE_EGG | crate::compat::item::BROWN_EGG => crate::compat::item::EGG,
+        crate::compat::item::EXPERIENCE_BOTTLE => crate::compat::item::EXPERIENCE_BOTTLE,
+        crate::compat::item::ENDER_PEARL => crate::compat::item::ENDER_PEARL,
+        crate::compat::item::WIND_CHARGE => crate::compat::item::WIND_CHARGE,
+        crate::compat::item::ENDER_EYE => crate::compat::entity_type::EYE_OF_ENDER,
+        crate::compat::entity_type::SPLASH_POTION => crate::compat::entity_type::SPLASH_POTION,
+        crate::compat::entity_type::LINGERING_POTION => crate::compat::entity_type::LINGERING_POTION,
         _ => return None,
     })
 }
@@ -340,9 +340,9 @@ fn launched_projectile(stack: &ItemStack) -> Option<&'static str> {
 pub fn uses_entities_on_block(stack: &ItemStack) -> bool {
     let name = item::item_id(stack).name();
     name.ends_with("_spawn_egg")
-        || name == names::item::LEAD
+        || name == crate::compat::item::LEAD
         || name.ends_with("minecart")
-        || name == names::item::FIREWORK_ROCKET
+        || name == crate::compat::item::FIREWORK_ROCKET
 }
 
 /// `useItemOn` with spawn eggs, leads, minecarts and rockets (`location` is the clicked point).
@@ -369,7 +369,7 @@ pub fn use_item_on(
         .is_some_and(|p| p.game_mode == GameMode::Creative);
     let before = stack.clone();
     // `LeadItem.useOn` is `SUCCESS_SERVER`, the others `SUCCESS`.
-    let lead = item::item_id(&stack).name() == names::item::LEAD;
+    let lead = item::item_id(&stack).name() == crate::compat::item::LEAD;
     let egg = animal::spawn_egg_type(&stack);
     let used = if let Some(kind) = egg.and_then(crate::mob::Kind::of) {
         animal::use_spawn_egg_on(
@@ -400,7 +400,7 @@ pub fn use_item_on(
         )
     } else if lead {
         tame::use_lead_on_fence(level, ents, env, player, pos)
-    } else if item::item_id(&stack).name() == names::item::FIREWORK_ROCKET {
+    } else if item::item_id(&stack).name() == crate::compat::item::FIREWORK_ROCKET {
         crate::firework::use_on(ents, env, network_ids, player, &mut stack, face, location)
     } else {
         let placed = crate::minecart::use_item_on(

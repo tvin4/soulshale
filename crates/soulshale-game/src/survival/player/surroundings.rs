@@ -116,9 +116,9 @@ fn water_splash(entity: &EntityMut<'_>, player: &mut PlayerData, env: &mut Env<'
     let speed =
         ((v.x * v.x * point_two + v.y * v.y + v.z * v.z * point_two).sqrt() as f32 * 0.2).min(1.0);
     let sound = if speed < 0.25 {
-        names::sound_event::ENTITY_PLAYER_SPLASH
+        crate::compat::sound_event::ENTITY_PLAYER_SPLASH
     } else {
-        names::sound_event::ENTITY_PLAYER_SPLASH_HIGH_SPEED
+        crate::compat::sound_event::ENTITY_PLAYER_SPLASH_HIGH_SPEED
     };
     let r = &mut player.survival.random;
     let pitch = 1.0 + (r.next_float() - r.next_float()) * 0.4;
@@ -274,7 +274,7 @@ fn honey_slide(
     crate::advancements::tracking::reset_fall_distance(player);
     // `maybeDoSlideEffects` (the level random).
     if env.random.next_int_bounded(5) == 0 {
-        player_sound(env, id, p, names::sound_event::BLOCK_HONEY_BLOCK_SLIDE);
+        player_sound(env, id, p, crate::compat::sound_event::BLOCK_HONEY_BLOCK_SLIDE);
     }
     if env.random.next_int_bounded(5) == 0 {
         env.out.push(Effect::Tracking {
@@ -441,7 +441,7 @@ fn apply_step(
                 env.out,
                 None,
                 pos,
-                names::sound_event::ENTITY_GENERIC_BURN,
+                crate::compat::sound_event::ENTITY_GENERIC_BURN,
                 SoundSource::Players,
                 0.4,
                 pitch,
@@ -481,7 +481,7 @@ fn melt_snow_allowed(
         crate::hook_events::change_block(
             hooks,
             world,
-            (uuid, names::entity_type::PLAYER),
+            (uuid, crate::compat::entity_type::PLAYER),
             snow,
             air,
         )
@@ -606,7 +606,7 @@ pub(super) fn apply_block_effects(
         // ([`event_world`]).
         let uuid = entity.as_ref().uuid();
         event_world(env, entity, player, |hooks, world| {
-            let player_type = names::entity_type::PLAYER;
+            let player_type = crate::compat::entity_type::PLAYER;
             let veto = crate::gameplay_actions::inside_veto(hooks, world, uuid, player_type);
             blocks::inside_walk(access, facts, way, &path, ahead, veto, each)
         })
@@ -725,7 +725,7 @@ fn extinguish_sound(player: &mut PlayerData, env: &mut Env<'_>, id: EntityId, po
         env.out,
         Some(id),
         pos,
-        names::sound_event::ENTITY_GENERIC_EXTINGUISH_FIRE,
+        crate::compat::sound_event::ENTITY_GENERIC_EXTINGUISH_FIRE,
         SoundSource::Players,
         0.7,
         pitch,
@@ -743,7 +743,7 @@ fn combust(
     by: Combuster,
 ) {
     let ticks = if crate::hook_events::wants_combust(env.hooks) {
-        let me = (entity.as_ref().uuid(), names::entity_type::PLAYER);
+        let me = (entity.as_ref().uuid(), crate::compat::entity_type::PLAYER);
         event_world(env, entity, player, |hooks, world| {
             crate::hook_events::combust_ticks(hooks, world, me, ticks, by)
         })
@@ -762,7 +762,7 @@ fn ignite_for_ticks(
     ticks: i32,
 ) {
     let burning =
-        Game::equipment_attribute(data, &player.inventory, names::attribute::BURNING_TIME, 1.0);
+        Game::equipment_attribute(data, &player.inventory, crate::compat::attribute::BURNING_TIME, 1.0);
     let ticks = Game::burning_ticks(ticks, burning);
     let s = &mut player.survival;
     if s.fire_ticks < ticks {

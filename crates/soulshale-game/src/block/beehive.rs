@@ -696,7 +696,7 @@ pub fn release_bees_and_reset_honey_level(
 
 /// The honeycomb a full hive drops (`minecraft:harvest/beehive`).
 fn honeycomb_drops(level: &mut Level, state: BlockState) -> Vec<ItemStack> {
-    const TABLE: &str = names::loot_table::HARVEST_BEEHIVE;
+    const TABLE: &str = crate::compat::loot_table::HARVEST_BEEHIVE;
     if !level.game_data().is_some_and(|d| d.loot.has_table(TABLE)) {
         return vec![ItemStack::new(items::HONEYCOMB.0, 3)];
     }
@@ -706,7 +706,7 @@ fn honeycomb_drops(level: &mut Level, state: BlockState) -> Vec<ItemStack> {
 /// `dropHoneycomb`: the drops of `minecraft:harvest/beehive` (three honeycombs; without the
 /// table, unit tests, those three).
 pub fn drop_honeycomb(level: &mut Level, pos: BlockPos, state: BlockState) {
-    const TABLE: &str = names::loot_table::HARVEST_BEEHIVE;
+    const TABLE: &str = crate::compat::loot_table::HARVEST_BEEHIVE;
     if !level.game_data().is_some_and(|d| d.loot.has_table(TABLE)) {
         super::drops::pop_resource(level, pos, ItemStack::new(items::HONEYCOMB.0, 3));
         return;
@@ -830,7 +830,7 @@ pub fn player_destroy(
     };
     let prevents = level.game_data().is_some_and(|d| {
         let set = d.holder_set(
-            names::registry::ENCHANTMENT,
+            crate::compat::registry::ENCHANTMENT,
             "#minecraft:prevents_bee_spawns_when_mining",
         );
         crate::item::enchantments(tool)

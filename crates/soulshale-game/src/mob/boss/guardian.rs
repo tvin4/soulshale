@@ -70,19 +70,19 @@ pub fn sound_variant(m: &MobData, sound: &'static str) -> &'static str {
         return sound;
     }
     match sound {
-        names::sound_event::ENTITY_GUARDIAN_AMBIENT => {
-            names::sound_event::ENTITY_GUARDIAN_AMBIENT_LAND
+        crate::compat::sound_event::ENTITY_GUARDIAN_AMBIENT => {
+            crate::compat::sound_event::ENTITY_GUARDIAN_AMBIENT_LAND
         }
-        names::sound_event::ENTITY_GUARDIAN_HURT => names::sound_event::ENTITY_GUARDIAN_HURT_LAND,
-        names::sound_event::ENTITY_GUARDIAN_DEATH => names::sound_event::ENTITY_GUARDIAN_DEATH_LAND,
-        names::sound_event::ENTITY_ELDER_GUARDIAN_AMBIENT => {
-            names::sound_event::ENTITY_ELDER_GUARDIAN_AMBIENT_LAND
+        crate::compat::sound_event::ENTITY_GUARDIAN_HURT => crate::compat::sound_event::ENTITY_GUARDIAN_HURT_LAND,
+        crate::compat::sound_event::ENTITY_GUARDIAN_DEATH => crate::compat::sound_event::ENTITY_GUARDIAN_DEATH_LAND,
+        crate::compat::sound_event::ENTITY_ELDER_GUARDIAN_AMBIENT => {
+            crate::compat::sound_event::ENTITY_ELDER_GUARDIAN_AMBIENT_LAND
         }
-        names::sound_event::ENTITY_ELDER_GUARDIAN_HURT => {
-            names::sound_event::ENTITY_ELDER_GUARDIAN_HURT_LAND
+        crate::compat::sound_event::ENTITY_ELDER_GUARDIAN_HURT => {
+            crate::compat::sound_event::ENTITY_ELDER_GUARDIAN_HURT_LAND
         }
-        names::sound_event::ENTITY_ELDER_GUARDIAN_DEATH => {
-            names::sound_event::ENTITY_ELDER_GUARDIAN_DEATH_LAND
+        crate::compat::sound_event::ENTITY_ELDER_GUARDIAN_DEATH => {
+            crate::compat::sound_event::ENTITY_ELDER_GUARDIAN_DEATH_LAND
         }
         other => other,
     }
@@ -891,7 +891,7 @@ pub fn death_loot(m: &mut MobData, killed_by_player: bool) -> Vec<crate::item::I
         counts.push(count);
     };
     push(
-        names::item::PRISMARINE_SHARD,
+        crate::compat::item::PRISMARINE_SHARD,
         r.next_int_between_inclusive(0, 2),
     );
     // Cod (smelted when burning), prismarine crystals or nothing.
@@ -900,42 +900,42 @@ pub fn death_loot(m: &mut MobData, killed_by_player: bool) -> Vec<crate::item::I
     if roll < cod {
         push(
             if on_fire {
-                names::item::COOKED_COD
+                crate::compat::item::COOKED_COD
             } else {
-                names::item::COD
+                crate::compat::item::COD
             },
             1,
         );
     } else if roll < cod + 2 {
-        push(names::item::PRISMARINE_CRYSTALS, 1);
+        push(crate::compat::item::PRISMARINE_CRYSTALS, 1);
     }
     if elder && killed_by_player {
-        push(names::item::WET_SPONGE, 1);
+        push(crate::compat::item::WET_SPONGE, 1);
     }
     // A fish of `gameplay/fishing/fish` (2.5 % when killed by a player).
     if killed_by_player && r.next_float() < 0.025 {
         let roll = r.next_int_bounded(100);
         let fish = if roll < 60 {
             if on_fire {
-                names::item::COOKED_COD
+                crate::compat::item::COOKED_COD
             } else {
-                names::item::COD
+                crate::compat::item::COD
             }
         } else if roll < 85 {
             if on_fire {
-                names::item::COOKED_SALMON
+                crate::compat::item::COOKED_SALMON
             } else {
-                names::item::SALMON
+                crate::compat::item::SALMON
             }
         } else if roll < 87 {
-            names::item::TROPICAL_FISH
+            crate::compat::item::TROPICAL_FISH
         } else {
-            names::item::PUFFERFISH
+            crate::compat::item::PUFFERFISH
         };
         push(fish, 1);
     }
     if elder && r.next_int_bounded(5) >= 4 {
-        push(names::item::TIDE_ARMOR_TRIM_SMITHING_TEMPLATE, 1);
+        push(crate::compat::item::TIDE_ARMOR_TRIM_SMITHING_TEMPLATE, 1);
     }
     names
         .into_iter()

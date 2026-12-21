@@ -56,7 +56,7 @@ pub fn fireworks(stack: &ItemStack) -> (i32, usize) {
             return (0, 0);
         }
     }
-    if crate::item::item_id(stack).name() == names::item::FIREWORK_ROCKET {
+    if crate::item::item_id(stack).name() == crate::compat::item::FIREWORK_ROCKET {
         (1, 0)
     } else {
         (0, 0)
@@ -277,7 +277,7 @@ pub fn use_while_gliding(
             ents,
             None,
             player,
-            names::sound_event::ITEM_LEAD_BREAK,
+            crate::compat::sound_event::ITEM_LEAD_BREAK,
             SoundSource::Neutral,
             1.0,
             1.0,
@@ -351,7 +351,7 @@ pub(crate) fn hand_angle(ents: &Entities, player: EntityId) -> Vec3 {
         return Vec3::ZERO;
     };
     let is_rocket = |s: &ItemStack| {
-        !s.is_empty() && crate::item::item_id(s).name() == names::item::FIREWORK_ROCKET
+        !s.is_empty() && crate::item::item_id(s).name() == crate::compat::item::FIREWORK_ROCKET
     };
     let only_off = is_rocket(&p.inventory.offhand) && !is_rocket(p.inventory.selected_item());
     let right = (p.client.main_hand == crate::state::player::MainHand::Right) != only_off;
@@ -493,7 +493,7 @@ pub fn tick(t: &mut MissileTick<'_, '_>) {
             t.env.out,
             None,
             at,
-            names::sound_event::ENTITY_FIREWORK_ROCKET_LAUNCH,
+            crate::compat::sound_event::ENTITY_FIREWORK_ROCKET_LAUNCH,
             SoundSource::Ambient,
             3.0,
             1.0,
@@ -866,7 +866,7 @@ pub fn load(d: &mut MissileData, tag: &Compound) {
     d.ints[LIFETIME] = int("LifeTime");
     *d.item = match tag.get("FireworksItem") {
         Some(Tag::Compound(c)) => soulshale_item::item_nbt::stack_from_nbt(c),
-        _ => crate::mob::equipment::stack(names::entity_type::FIREWORK_ROCKET),
+        _ => crate::mob::equipment::stack(crate::compat::entity_type::FIREWORK_ROCKET),
     };
     d.ints[SHOT_AT_ANGLE] = i32::from(tag.get_bool_or("ShotAtAngle", false));
 }

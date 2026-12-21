@@ -25,7 +25,7 @@ pub fn can_use(
     stack: &ItemStack,
     baby: bool,
 ) -> bool {
-    Some(stack.item) == soulshale_data::registry::ITEM.id(names::item::GOLDEN_DANDELION)
+    Some(stack.item) == soulshale_data::registry::ITEM.id(crate::compat::item::GOLDEN_DANDELION)
         && baby
         && m.age_lock_timer == 0
         && !crate::status::entity_in_tag(
@@ -70,9 +70,9 @@ pub fn toggle(
         f64::from(b.z) + 0.5,
     );
     let sound = if locked {
-        names::sound_event::ITEM_GOLDEN_DANDELION_USE
+        crate::compat::sound_event::ITEM_GOLDEN_DANDELION_USE
     } else {
-        names::sound_event::ITEM_GOLDEN_DANDELION_UNUSE
+        crate::compat::sound_event::ITEM_GOLDEN_DANDELION_UNUSE
     };
     let seed = crate::output::sound_seed(env.seeds);
     crate::output::play_sound(
@@ -143,9 +143,9 @@ pub fn tick(t: &mut Tick<'_, '_>) {
         let z = p.z + w * (2.0 * r.next_double() - 1.0);
         let at = Vec3::new(x, y + h + if locked { f64::from(0.2_f32) } else { 0.0 }, z);
         let name = if locked {
-            names::particle_type::PAUSE_MOB_GROWTH
+            crate::compat::particle_type::PAUSE_MOB_GROWTH
         } else {
-            names::particle_type::RESET_MOB_GROWTH
+            crate::compat::particle_type::RESET_MOB_GROWTH
         };
         let particle = crate::level::particles::simple(name);
         t.cx.send_particles(particle, at, 1, Vec3::ZERO, 0.0);

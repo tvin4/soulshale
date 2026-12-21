@@ -209,14 +209,14 @@ pub fn breed_offspring(
 pub fn sound(m: &MobData, what: &str) -> &'static str {
     let screaming = state(m).screaming;
     match (what, screaming) {
-        ("ambient", false) => names::sound_event::ENTITY_GOAT_AMBIENT,
-        ("ambient", true) => names::sound_event::ENTITY_GOAT_SCREAMING_AMBIENT,
-        ("hurt", false) => names::sound_event::ENTITY_GOAT_HURT,
-        ("hurt", true) => names::sound_event::ENTITY_GOAT_SCREAMING_HURT,
-        ("death", false) => names::sound_event::ENTITY_GOAT_DEATH,
-        ("death", true) => names::sound_event::ENTITY_GOAT_SCREAMING_DEATH,
-        (_, false) => names::sound_event::ENTITY_GOAT_AMBIENT,
-        (_, true) => names::sound_event::ENTITY_GOAT_SCREAMING_AMBIENT,
+        ("ambient", false) => crate::compat::sound_event::ENTITY_GOAT_AMBIENT,
+        ("ambient", true) => crate::compat::sound_event::ENTITY_GOAT_SCREAMING_AMBIENT,
+        ("hurt", false) => crate::compat::sound_event::ENTITY_GOAT_HURT,
+        ("hurt", true) => crate::compat::sound_event::ENTITY_GOAT_SCREAMING_HURT,
+        ("death", false) => crate::compat::sound_event::ENTITY_GOAT_DEATH,
+        ("death", true) => crate::compat::sound_event::ENTITY_GOAT_SCREAMING_DEATH,
+        (_, false) => crate::compat::sound_event::ENTITY_GOAT_AMBIENT,
+        (_, true) => crate::compat::sound_event::ENTITY_GOAT_SCREAMING_AMBIENT,
     }
 }
 
@@ -247,12 +247,12 @@ pub fn ai_step(t: &mut Tick<'_, '_>) {
 pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
     let name = crate::item::item_id(ix.stack).name();
     let baby = ix.ents.mob(ix.target).is_some_and(|m| m.baby);
-    if name == names::item::BUCKET && !baby {
+    if name == crate::compat::item::BUCKET && !baby {
         let screaming = ix.ents.mob(ix.target).is_some_and(|m| state(m).screaming);
         let sound = if screaming {
-            names::sound_event::ENTITY_GOAT_SCREAMING_MILK
+            crate::compat::sound_event::ENTITY_GOAT_SCREAMING_MILK
         } else {
-            names::sound_event::ENTITY_GOAT_MILK
+            crate::compat::sound_event::ENTITY_GOAT_MILK
         };
         if let Some(pos) = ix.ents.store.get(ix.player).map(|e| e.pos()) {
             let seed = crate::output::sound_seed(&ix.level.seeds);
@@ -267,7 +267,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
                 seed,
             );
         }
-        crate::mob::animal::fill_held_pub(ix, names::item::MILK_BUCKET);
+        crate::mob::animal::fill_held_pub(ix, crate::compat::item::MILK_BUCKET);
         return Interaction::Success;
     }
     let food = crate::mob::animal::is_food(ix.level.game_data(), Kind::Goat, ix.stack.item);
@@ -275,9 +275,9 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
     if r.consumes() && food {
         let screaming = ix.ents.mob(ix.target).is_some_and(|m| state(m).screaming);
         let sound = if screaming {
-            names::sound_event::ENTITY_GOAT_SCREAMING_EAT
+            crate::compat::sound_event::ENTITY_GOAT_SCREAMING_EAT
         } else {
-            names::sound_event::ENTITY_GOAT_EAT
+            crate::compat::sound_event::ENTITY_GOAT_EAT
         };
         if ix.ents.store.get(ix.target).is_some() {
             let pitch = 0.8 + ix.env.random.next_float() * 0.4;
@@ -406,7 +406,7 @@ pub fn check(b: &mut Behavior, t: &mut Tick<'_, '_>) -> bool {
     match b {
         Behavior::Ram { .. } => brain_ref(t).has(M::RamTarget),
         Behavior::LongJump { jumper, .. } => {
-            let honey = t.level.block(t.block_pos()).block().name() == names::block::HONEY_BLOCK;
+            let honey = t.level.block(t.block_pos()).block().name() == crate::compat::block::HONEY_BLOCK;
             let f = t.mob_ref().fluids;
             let ok = t.on_ground() && !f.in_water() && !f.in_lava() && !honey;
             if !ok {
@@ -567,10 +567,10 @@ pub fn tick(b: &mut Behavior, t: &mut Tick<'_, '_>, now: i64) {
                     brain::brain(t).set(M::LongJumpMidJump, MemValue::Bool(true));
                     let sound = match *jumper {
                         Jumper::Goat if screaming(t) => {
-                            names::sound_event::ENTITY_GOAT_SCREAMING_LONG_JUMP
+                            crate::compat::sound_event::ENTITY_GOAT_SCREAMING_LONG_JUMP
                         }
-                        Jumper::Goat => names::sound_event::ENTITY_GOAT_LONG_JUMP,
-                        Jumper::Frog => names::sound_event::ENTITY_FROG_LONG_JUMP,
+                        Jumper::Goat => crate::compat::sound_event::ENTITY_GOAT_LONG_JUMP,
+                        Jumper::Frog => crate::compat::sound_event::ENTITY_FROG_LONG_JUMP,
                     };
                     super::entity_sound_at(t, sound, SoundSource::Neutral, 1.0, 1.0);
                 }
@@ -597,8 +597,8 @@ pub fn stop(b: &mut Behavior, t: &mut Tick<'_, '_>, _now: i64) {
                 let v = t.velocity();
                 t.set_velocity(v.multiply(f64::from(0.1_f32), 1.0, f64::from(0.1_f32)));
                 let sound = match *jumper {
-                    Jumper::Goat => names::sound_event::ENTITY_GOAT_STEP,
-                    Jumper::Frog => names::sound_event::ENTITY_FROG_STEP,
+                    Jumper::Goat => crate::compat::sound_event::ENTITY_GOAT_STEP,
+                    Jumper::Frog => crate::compat::sound_event::ENTITY_FROG_STEP,
                 };
                 super::entity_sound_at(t, sound, SoundSource::Neutral, 2.0, 1.0);
             }
@@ -706,9 +706,9 @@ fn prepare_ram_tick(
                 MemValue::Vec3(Vec3::new(c.x + sx, c.y, c.z + sz)),
             );
             let sound = if screaming(t) {
-                names::sound_event::ENTITY_GOAT_SCREAMING_PREPARE_RAM
+                crate::compat::sound_event::ENTITY_GOAT_SCREAMING_PREPARE_RAM
             } else {
-                names::sound_event::ENTITY_GOAT_PREPARE_RAM
+                crate::compat::sound_event::ENTITY_GOAT_PREPARE_RAM
             };
             let pitch = crate::mob::combat::voice_pitch(t.mob());
             super::entity_sound_at(t, sound, SoundSource::Neutral, 1.0, pitch);
@@ -736,14 +736,14 @@ fn ram_tick(t: &mut Tick<'_, '_>, direction: Vec3) {
         }
     }
     let impact = if screaming(t) {
-        names::sound_event::ENTITY_GOAT_SCREAMING_RAM_IMPACT
+        crate::compat::sound_event::ENTITY_GOAT_SCREAMING_RAM_IMPACT
     } else {
-        names::sound_event::ENTITY_GOAT_RAM_IMPACT
+        crate::compat::sound_event::ENTITY_GOAT_RAM_IMPACT
     };
     if let Some(target) = target {
         let damage = t.mob_ref().attrs.attack_damage as f32;
         // `noAggroMobAttack`.
-        let kind = t.env.types.named(names::damage_type::MOB_ATTACK_NO_AGGRO);
+        let kind = t.env.types.named(crate::compat::damage_type::MOB_ATTACK_NO_AGGRO);
         let source = crate::mob::combat::entity_source(t.ents, kind, t.id, t.id);
         if crate::mob::combat::hurt(t.level, t.ents, t.env, t.cx, target, source, damage) {
             crate::mob::attack::post_attack_effects(t.level, t.ents, t.env, t.cx, target, &source);
@@ -777,7 +777,7 @@ fn ram_tick(t: &mut Tick<'_, '_>, direction: Vec3) {
         if drop_horn(t) {
             super::entity_sound_at(
                 t,
-                names::sound_event::ENTITY_GOAT_HORN_BREAK,
+                crate::compat::sound_event::ENTITY_GOAT_HORN_BREAK,
                 SoundSource::Neutral,
                 1.0,
                 1.0,
@@ -1103,13 +1103,13 @@ fn create_horn(
     uuid: u128,
     screaming: bool,
 ) -> crate::item::ItemStack {
-    let mut stack = crate::mob::equipment::stack(names::item::GOAT_HORN);
+    let mut stack = crate::mob::equipment::stack(crate::compat::item::GOAT_HORN);
     let tag = if screaming {
         "#minecraft:screaming_goat_horns"
     } else {
         "#minecraft:regular_goat_horns"
     };
-    let Some(ids) = data.map(|d| d.holder_set(names::registry::INSTRUMENT, tag)) else {
+    let Some(ids) = data.map(|d| d.holder_set(crate::compat::registry::INSTRUMENT, tag)) else {
         return stack;
     };
     if ids.is_empty() {

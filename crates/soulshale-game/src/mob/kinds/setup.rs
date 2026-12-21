@@ -310,7 +310,7 @@ fn finalize_spawn_inner(
             equipment::populate_default_armor(m, difficulty, ctx.special_multiplier);
             m.equipment.set(
                 crate::item::EquipmentSlot::MainHand,
-                equipment::stack(names::item::BOW),
+                equipment::stack(crate::compat::item::BOW),
             );
             equipment::populate_default_enchantments(data, m, ctx.special_multiplier);
             fam::undead::skeletons::reassess_weapon_goal(m, difficulty);
@@ -437,9 +437,9 @@ pub fn halloween_head(m: &mut MobData) {
         && m.random.next_float() < 0.25
     {
         let head = if m.random.next_float() < 0.1 {
-            names::item::JACK_O_LANTERN
+            crate::compat::item::JACK_O_LANTERN
         } else {
-            names::item::CARVED_PUMPKIN
+            crate::compat::item::CARVED_PUMPKIN
         };
         m.equipment.set(EquipmentSlot::Head, equipment::stack(head));
         m.equipment.set_drop_chance(EquipmentSlot::Head, 0.0);

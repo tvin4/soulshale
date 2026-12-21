@@ -280,14 +280,14 @@ pub fn behavior_start(t: &mut Tick<'_, '_>, b: &mut Behavior, now: i64) {
         }
         Behavior::Emerging => {
             set_pose(t, Pose::Emerging);
-            sound(t, names::sound_event::ENTITY_WARDEN_EMERGE, 5.0, 1.0);
+            sound(t, crate::compat::sound_event::ENTITY_WARDEN_EMERGE, 5.0, 1.0);
         }
         Behavior::Digging => {
             if t.on_ground() {
                 set_pose(t, Pose::Digging);
-                sound(t, names::sound_event::ENTITY_WARDEN_DIG, 5.0, 1.0);
+                sound(t, crate::compat::sound_event::ENTITY_WARDEN_DIG, 5.0, 1.0);
             } else {
-                sound(t, names::sound_event::ENTITY_WARDEN_AGITATED, 5.0, 1.0);
+                sound(t, crate::compat::sound_event::ENTITY_WARDEN_AGITATED, 5.0, 1.0);
                 behavior_stop(t, b, now);
             }
         }
@@ -317,9 +317,9 @@ pub fn behavior_start(t: &mut Tick<'_, '_>, b: &mut Behavior, now: i64) {
                 SONIC_BOOM_SOUND_DELAY,
             );
             super::entity_event(t.ents, t.env, id, 62);
-            sound(t, names::sound_event::ENTITY_WARDEN_SONIC_CHARGE, 3.0, 1.0);
+            sound(t, crate::compat::sound_event::ENTITY_WARDEN_SONIC_CHARGE, 3.0, 1.0);
         }
-        Behavior::Sniffing => sound(t, names::sound_event::ENTITY_WARDEN_SNIFF, 5.0, 1.0),
+        Behavior::Sniffing => sound(t, crate::compat::sound_event::ENTITY_WARDEN_SNIFF, 5.0, 1.0),
         _ => {}
     }
 }
@@ -335,7 +335,7 @@ pub fn behavior_tick(t: &mut Tick<'_, '_>, b: &mut Behavior, _now: i64) {
                     MemValue::Unit,
                     i64::from(ROAR_DURATION - 25),
                 );
-                sound(t, names::sound_event::ENTITY_WARDEN_ROAR, 3.0, 1.0);
+                sound(t, crate::compat::sound_event::ENTITY_WARDEN_ROAR, 3.0, 1.0);
             }
         }
         Behavior::SonicBoom => sonic_boom_tick(t),
@@ -504,7 +504,7 @@ pub fn behavior_trigger(t: &mut Tick<'_, '_>, b: &mut Behavior, _now: i64) -> bo
             // `Warden.doHurtTarget`.
             super::entity_event(t.ents, t.env, id, 4);
             let pitch = voice_pitch(t.ents, id);
-            let impact = names::sound_event::ENTITY_WARDEN_ATTACK_IMPACT;
+            let impact = crate::compat::sound_event::ENTITY_WARDEN_ATTACK_IMPACT;
             sound(t, impact, 10.0, pitch);
             set_sonic_boom_cooldown(brain(t), 40);
             combat::mob_attack(t.level.game_data(), t, target);
@@ -585,10 +585,10 @@ fn sonic_boom_tick(t: &mut Tick<'_, '_>) {
     let steps = len.floor() as i32 + 7;
     for i in 1..steps {
         let at = source + n * f64::from(i);
-        let boom = crate::level::particles::simple(names::particle_type::SONIC_BOOM);
+        let boom = crate::level::particles::simple(crate::compat::particle_type::SONIC_BOOM);
         t.cx.send_particles(boom, at, 1, Vec3::ZERO, 0.0);
     }
-    sound(t, names::sound_event::ENTITY_WARDEN_SONIC_BOOM, 3.0, 1.0);
+    sound(t, crate::compat::sound_event::ENTITY_WARDEN_SONIC_BOOM, 3.0, 1.0);
     let damage = crate::state::damage::DamageSource {
         kind: t.env.types.sonic_boom,
         cause: Some(id),

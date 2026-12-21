@@ -233,7 +233,7 @@ fn sound_set(
     let i = (vi * 2 + usize::from(baby)) * 7 + si;
     table
         .get(i)
-        .map_or(names::sound_event::ENTITY_WOLF_AMBIENT, String::as_str)
+        .map_or(crate::compat::sound_event::ENTITY_WOLF_AMBIENT, String::as_str)
 }
 
 /// `getAmbientSound`: growls when angry, whines when hurt and tame, pants.
@@ -257,7 +257,7 @@ pub fn ambient_sound(
 /// `getHurtSound`: the armour sound when the armour takes the hit.
 pub fn hurt_sound(data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
     if wearing_armor(m) {
-        names::sound_event::ITEM_WOLF_ARMOR_DAMAGE
+        crate::compat::sound_event::ITEM_WOLF_ARMOR_DAMAGE
     } else {
         sound_set(data, m, "hurt")
     }
@@ -268,7 +268,7 @@ pub fn death_sound(data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> 
 }
 
 fn wearing_armor(m: &MobData) -> bool {
-    item_name(m.equipment.get(EquipmentSlot::Body)) == names::item::WOLF_ARMOR
+    item_name(m.equipment.get(EquipmentSlot::Body)) == crate::compat::item::WOLF_ARMOR
 }
 
 /// `Wolf.tick` after `super.tick()`: wet fur and shaking (the shake sound, and the splash
@@ -292,7 +292,7 @@ pub fn after_tick(t: &mut Tick<'_, '_>) {
                 let r = &mut t.mob().random;
                 (r.next_float() - r.next_float()) * 0.2 + 1.0
             };
-            crate::mob::kinds::play_sound(t, names::sound_event::ENTITY_WOLF_SHAKE, 0.4, pitch);
+            crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_WOLF_SHAKE, 0.4, pitch);
         }
         let s = st_mut(t.mob());
         let old = s.shake_anim;
@@ -394,7 +394,7 @@ pub fn hurt_filter(h: &mut Hurt<'_, '_>, amount: f32) -> Option<f32> {
             h.ents,
             h.env,
             h.target,
-            names::sound_event::ITEM_WOLF_ARMOR_CRACK,
+            crate::compat::sound_event::ITEM_WOLF_ARMOR_CRACK,
             soulshale_protocol::packets::play::clientbound::SoundSource::Neutral,
             1.0,
         );
@@ -434,7 +434,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             return super::animal_interact(ix);
         }
         let wearing = !m.equipment.get(EquipmentSlot::Body).is_empty();
-        if item_name(ix.stack) == names::item::WOLF_ARMOR && !wearing && owned && !baby {
+        if item_name(ix.stack) == crate::compat::item::WOLF_ARMOR && !wearing && owned && !baby {
             let one = ix.stack.with_count(1);
             consume(ix);
             if let Some(m) = ix.ents.mob_mut(ix.target) {
@@ -442,7 +442,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
                 m.equipment.set_guaranteed_drop(EquipmentSlot::Body);
             }
             super::horse::send_equipment(ix);
-            sound(ix, names::sound_event::ITEM_ARMOR_EQUIP_WOLF, 1.0, 1.0);
+            sound(ix, crate::compat::sound_event::ITEM_ARMOR_EQUIP_WOLF, 1.0, 1.0);
             return Interaction::Success;
         }
         let m = ix.ents.mob(ix.target).map(|m| {
@@ -456,10 +456,10 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             && !armor.is_empty()
             && owned
             && crate::item::damage(&armor) > 0
-            && item_name(ix.stack) == names::item::ARMADILLO_SCUTE
+            && item_name(ix.stack) == crate::compat::item::ARMADILLO_SCUTE
         {
             consume(ix);
-            sound(ix, names::sound_event::ITEM_WOLF_ARMOR_REPAIR, 1.0, 1.0);
+            sound(ix, crate::compat::sound_event::ITEM_WOLF_ARMOR_REPAIR, 1.0, 1.0);
             let mut armor = armor;
             let unit = (crate::item::max_damage(&armor) as f32 * 0.125) as i32;
             let d = (crate::item::damage(&armor) - unit).max(0);
@@ -483,7 +483,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         return r;
     }
     let angry = m.anger_end > 0 && m.anger_end > ix.env.game_time;
-    if item_name(ix.stack) == names::item::BONE && !angry {
+    if item_name(ix.stack) == crate::compat::item::BONE && !angry {
         consume(ix);
         let owner = super::player_uuid(ix);
         let tamed = ix
@@ -531,7 +531,7 @@ pub fn encode(w: &mut DataWriter<'_>, m: &MobData) {
 /// `Wolf.addAdditionalSaveData`.
 pub fn save(m: &MobData, out: &mut Compound) {
     out.insert("CollarColor", i8::try_from(st(m).collar).unwrap_or(14));
-    let v = variants::entry_name(names::registry::WOLF_VARIANT, m.variant, || {
+    let v = variants::entry_name(crate::compat::registry::WOLF_VARIANT, m.variant, || {
         let v = VARIANT_NAMES
             .get(usize::try_from(m.variant).unwrap_or(3))
             .copied()
@@ -542,7 +542,7 @@ pub fn save(m: &MobData, out: &mut Compound) {
     crate::mob::common::save_anger(m, out);
     let sound = st(m).sound_variant;
     let sv = variants::entry_name(
-        names::registry::WOLF_SOUND_VARIANT,
+        crate::compat::registry::WOLF_SOUND_VARIANT,
         i32::from(sound),
         || {
             let sv = SOUND_NAMES
@@ -558,7 +558,7 @@ pub fn save(m: &MobData, out: &mut Compound) {
 /// `Wolf.readAdditionalSaveData`.
 pub fn load(m: &mut MobData, tag: &Compound) {
     if let Some(v) = super::string(tag, "variant")
-        && let Some(i) = variants::entry_id(names::registry::WOLF_VARIANT, v, |v| {
+        && let Some(i) = variants::entry_id(crate::compat::registry::WOLF_VARIANT, v, |v| {
             VARIANT_NAMES.iter().position(|n| *n == v)
         })
     {
@@ -582,7 +582,7 @@ pub fn load(m: &mut MobData, tag: &Compound) {
         m.health = m.health.min(m.max_health());
     }
     if let Some(v) = super::string(tag, "sound_variant")
-        && let Some(i) = variants::entry_id(names::registry::WOLF_SOUND_VARIANT, v, |v| {
+        && let Some(i) = variants::entry_id(crate::compat::registry::WOLF_SOUND_VARIANT, v, |v| {
             SOUND_NAMES.iter().position(|n| *n == v)
         })
     {
@@ -601,7 +601,7 @@ pub fn spawn_rules(level: &Level, pos: BlockPos, reason: SpawnReason) -> bool {
 /// The things a wolf begs for: bones and its food.
 fn interesting(data: Option<&soulshale_gamedata::GameData>, pd: &crate::state::PlayerData) -> bool {
     super::holds(pd, |s| {
-        item_name(s) == names::item::BONE || crate::mob::fam::is_food(data, Kind::Wolf, s.item)
+        item_name(s) == crate::compat::item::BONE || crate::mob::fam::is_food(data, Kind::Wolf, s.item)
     })
 }
 

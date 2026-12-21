@@ -335,10 +335,10 @@ pub fn save_full(
 /// the player's own list lacks them.
 fn add_player_attributes(out: &mut Compound, kind: EntityTypeId) {
     const CREATED: [&str; 4] = [
-        names::attribute::ENTITY_INTERACTION_RANGE,
-        names::attribute::MOVEMENT_SPEED,
-        names::attribute::WAYPOINT_TRANSMIT_RANGE,
-        names::attribute::BLOCK_INTERACTION_RANGE,
+        crate::compat::attribute::ENTITY_INTERACTION_RANGE,
+        crate::compat::attribute::MOVEMENT_SPEED,
+        crate::compat::attribute::WAYPOINT_TRANSMIT_RANGE,
+        crate::compat::attribute::BLOCK_INTERACTION_RANGE,
     ];
     let mut list = match out.remove("attributes") {
         Some(Tag::List(List(l))) => l,

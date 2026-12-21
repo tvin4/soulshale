@@ -132,7 +132,7 @@ pub(super) fn ai_step(t: &mut Tick<'_, '_>, grown: bool) {
         }
     }
     if grown && t.env.rules.bool(Rule::MOB_DROPS) {
-        let scute = crate::mob::equipment::stack(names::item::TURTLE_SCUTE);
+        let scute = crate::mob::equipment::stack(crate::compat::item::TURTLE_SCUTE);
         crate::mob::equipment::spawn_at_location(t, scute, 0.0);
     }
 }
@@ -469,7 +469,7 @@ pub(super) fn tick(t: &mut Tick<'_, '_>, g: &mut Goal) {
                     t.env.out,
                     None,
                     pos,
-                    names::sound_event::ENTITY_TURTLE_LAY_EGG,
+                    crate::compat::sound_event::ENTITY_TURTLE_LAY_EGG,
                     soulshale_protocol::packets::play::clientbound::SoundSource::Blocks,
                     0.3,
                     pitch,

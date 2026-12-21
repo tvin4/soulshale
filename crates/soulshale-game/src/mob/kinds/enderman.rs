@@ -239,7 +239,7 @@ fn teleport_to(
                 env.out,
                 None,
                 at,
-                names::sound_event::ENTITY_ENDERMAN_TELEPORT,
+                crate::compat::sound_event::ENTITY_ENDERMAN_TELEPORT,
                 silent.1,
                 1.0,
                 1.0,

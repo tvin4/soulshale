@@ -151,7 +151,7 @@ impl Clocks {
     pub fn overworld_ticks(&self) -> i64 {
         self.clocks
             .iter()
-            .find(|c| c.id == names::world_clock::OVERWORLD)
+            .find(|c| c.id == crate::compat::world_clock::OVERWORLD)
             .map_or(0, |c| c.total_ticks)
     }
 

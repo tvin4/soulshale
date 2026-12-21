@@ -839,10 +839,10 @@ fn trim_path(t: &mut Tick<'_, '_>) {
 fn is_cauldron(state: BlockState) -> bool {
     matches!(
         state.block().name(),
-        names::block::CAULDRON
-            | names::block::WATER_CAULDRON
-            | names::block::LAVA_CAULDRON
-            | names::block::POWDER_SNOW_CAULDRON
+        crate::compat::block::CAULDRON
+            | crate::compat::block::WATER_CAULDRON
+            | crate::compat::block::LAVA_CAULDRON
+            | crate::compat::block::POWDER_SNOW_CAULDRON
     )
 }
 

@@ -903,7 +903,7 @@ fn set_air(entity: &mut EntityMut<'_>, player: &mut PlayerData, env: &mut Env<'_
     let uuid = entity.as_ref().uuid();
     let kind = kind_of(action::AIR_CHANGE);
     let air = event_world_if(env, entity, player, kind, Some(air), |hooks, world| {
-        let f = Action::new(action::AIR_CHANGE, uuid, names::entity_type::PLAYER)
+        let f = Action::new(action::AIR_CHANGE, uuid, crate::compat::entity_type::PLAYER)
             .value(i64::from(air))
             .fire(hooks, world);
         (!f.cancelled).then(|| i32::try_from(f.value).unwrap_or(air))

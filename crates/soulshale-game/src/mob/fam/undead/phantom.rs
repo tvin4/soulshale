@@ -72,15 +72,15 @@ pub fn set_size(m: &mut MobData, size: i32) {
 // --- Properties -------------------------------------------------------------------------
 
 pub fn ambient_sound(_m: &MobData) -> Option<&'static str> {
-    Some(names::sound_event::ENTITY_PHANTOM_AMBIENT)
+    Some(crate::compat::sound_event::ENTITY_PHANTOM_AMBIENT)
 }
 
 pub fn hurt_sound(_data: Option<&soulshale_gamedata::GameData>, _m: &MobData) -> &'static str {
-    names::sound_event::ENTITY_PHANTOM_HURT
+    crate::compat::sound_event::ENTITY_PHANTOM_HURT
 }
 
 pub fn death_sound(_data: Option<&soulshale_gamedata::GameData>, _m: &MobData) -> &'static str {
-    names::sound_event::ENTITY_PHANTOM_DEATH
+    crate::compat::sound_event::ENTITY_PHANTOM_DEATH
 }
 
 pub fn experience_reward(m: &mut MobData) -> i32 {
@@ -509,7 +509,7 @@ pub fn goal_tick(t: &mut Tick<'_, '_>, g: &mut Goal) {
                     let secs = 8 + t.mob().random.next_int_bounded(4);
                     *next_sweep = goals::reduced(secs * 20);
                     let pitch = 0.95 + t.mob().random.next_float() * 0.1;
-                    sound(t, names::sound_event::ENTITY_PHANTOM_SWOOP, 10.0, pitch);
+                    sound(t, crate::compat::sound_event::ENTITY_PHANTOM_SWOOP, 10.0, pitch);
                 }
             }
         }

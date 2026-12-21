@@ -78,20 +78,20 @@ pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         return Interaction::Pass;
     };
     let (baby, variant, stew) = (m.baby, st(m).variant, st(m).stew_effects);
-    if name == names::item::BOWL && !baby {
+    if name == crate::compat::item::BOWL && !baby {
         let (mut stack, sound) = match stew {
             Some((effect, duration)) => {
-                let mut s = crate::mob::equipment::stack(names::item::SUSPICIOUS_STEW);
+                let mut s = crate::mob::equipment::stack(crate::compat::item::SUSPICIOUS_STEW);
                 if let Some(id) = soulshale_data::registry::DATA_COMPONENT_TYPE
-                    .id(names::data_component_type::SUSPICIOUS_STEW_EFFECTS)
+                    .id(crate::compat::data_component_type::SUSPICIOUS_STEW_EFFECTS)
                 {
                     s.set_component(id, stew_component(effect, duration));
                 }
-                (s, names::sound_event::ENTITY_MOOSHROOM_SUSPICIOUS_MILK)
+                (s, crate::compat::sound_event::ENTITY_MOOSHROOM_SUSPICIOUS_MILK)
             }
             None => (
-                crate::mob::equipment::stack(names::item::MUSHROOM_STEW),
-                names::sound_event::ENTITY_MOOSHROOM_MILK,
+                crate::mob::equipment::stack(crate::compat::item::MUSHROOM_STEW),
+                crate::compat::sound_event::ENTITY_MOOSHROOM_MILK,
             ),
         };
         if let Some(m) = ix.ents.mob_mut(ix.target) {
@@ -102,7 +102,7 @@ pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         sound_at(ix.ents, ix.env, ix.target, sound, SoundSource::Neutral, 1.0);
         return Interaction::Success;
     }
-    if name == names::item::SHEARS && !baby && crate::gameplay_actions::shear_ok(ix) {
+    if name == crate::compat::item::SHEARS && !baby && crate::gameplay_actions::shear_ok(ix) {
         shear(
             ix.level,
             ix.ents,
@@ -135,12 +135,12 @@ pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         {
             let (particle, count) = if stew.is_some() {
                 (
-                    crate::level::particles::simple(names::particle_type::SMOKE),
+                    crate::level::particles::simple(crate::compat::particle_type::SMOKE),
                     2,
                 )
             } else {
                 (
-                    crate::level::particles::spell(names::particle_type::EFFECT, -1, 1.0),
+                    crate::level::particles::spell(crate::compat::particle_type::EFFECT, -1, 1.0),
                     4,
                 )
             };
@@ -166,7 +166,7 @@ pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
                 ix.ents,
                 ix.env,
                 ix.target,
-                names::sound_event::ENTITY_MOOSHROOM_EAT,
+                crate::compat::sound_event::ENTITY_MOOSHROOM_EAT,
                 SoundSource::Neutral,
                 1.0,
             );
@@ -174,14 +174,14 @@ pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         return Interaction::Success;
     }
     // `AbstractCow.mobInteract`: milk.
-    if name == names::item::BUCKET && !baby {
+    if name == crate::compat::item::BUCKET && !baby {
         if let Some(pos) = ix.ents.store.get(ix.player).map(|e| e.pos()) {
             let seed = crate::output::sound_seed(&ix.level.seeds);
             crate::output::play_sound(
                 ix.env.out,
                 None,
                 pos,
-                names::sound_event::ENTITY_COW_MILK,
+                crate::compat::sound_event::ENTITY_COW_MILK,
                 SoundSource::Players,
                 1.0,
                 1.0,
@@ -193,7 +193,7 @@ pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             ix.env,
             ix.player,
             ix.hand,
-            crate::mob::equipment::stack(names::item::MILK_BUCKET),
+            crate::mob::equipment::stack(crate::compat::item::MILK_BUCKET),
         );
         return Interaction::Success;
     }
@@ -216,7 +216,7 @@ pub(crate) fn shear(
         ents,
         None,
         target,
-        names::sound_event::ENTITY_MOOSHROOM_SHEAR,
+        crate::compat::sound_event::ENTITY_MOOSHROOM_SHEAR,
         source,
         1.0,
         1.0,
@@ -270,7 +270,7 @@ pub(crate) fn shear(
         crate::mob::conversion::finish_in(ents, env, &mut cx.actions, target, id, flags);
     }
     cx.send_particles(
-        crate::level::particles::simple(names::particle_type::EXPLOSION),
+        crate::level::particles::simple(crate::compat::particle_type::EXPLOSION),
         pos + Vec3::new(0.0, height * 0.5, 0.0),
         1,
         Vec3::ZERO,
@@ -278,7 +278,7 @@ pub(crate) fn shear(
     );
     // `shearing/mooshroom` (five mushrooms of its colour): one item entity per item.
     let params = crate::mob::fam::brainy::InteractionParams::Shearing(tool);
-    let table = names::loot_table::SHEARING_MOOSHROOM;
+    let table = crate::compat::loot_table::SHEARING_MOOSHROOM;
     let drops = crate::mob::fam::brainy::interaction_loot(
         level, ents, env.types, env.random, target, table, &params,
     );
@@ -334,7 +334,7 @@ pub(super) fn thunder_hit(h: &mut Hurt<'_, '_>) {
             h.env.out,
             None,
             pos,
-            names::sound_event::ENTITY_MOOSHROOM_CONVERT,
+            crate::compat::sound_event::ENTITY_MOOSHROOM_CONVERT,
             SoundSource::Neutral,
             2.0,
             1.0,

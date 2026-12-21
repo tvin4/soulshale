@@ -137,9 +137,9 @@ pub(super) fn after_hurt(h: &mut Hurt<'_, '_>) {
     // `spawnInk`: the squirt, then 30 ink particles shot backwards.
     let glow = m.kind == Kind::GlowSquid;
     let sound = if glow {
-        names::sound_event::ENTITY_GLOW_SQUID_SQUIRT
+        crate::compat::sound_event::ENTITY_GLOW_SQUID_SQUIRT
     } else {
-        names::sound_event::ENTITY_SQUID_SQUIRT
+        crate::compat::sound_event::ENTITY_SQUID_SQUIRT
     };
     combat::mob_sound(h.ents, h.env, h.target, sound);
     let Some(pos) = h.ents.store.get(h.target).map(|e| e.pos()) else {
@@ -156,9 +156,9 @@ pub(super) fn after_hurt(h: &mut Hurt<'_, '_>) {
     let origin = rotate(Vec3::new(0.0, -1.0, 0.0)) + pos;
     let scale = if m.baby { 0.1_f32 } else { 0.3 };
     let particle = if glow {
-        names::particle_type::GLOW_SQUID_INK
+        crate::compat::particle_type::GLOW_SQUID_INK
     } else {
-        names::particle_type::SQUID_INK
+        crate::compat::particle_type::SQUID_INK
     };
     for _ in 0..30 {
         let r = &mut m.random;

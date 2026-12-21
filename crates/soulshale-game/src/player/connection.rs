@@ -1088,7 +1088,7 @@ impl Connection {
                 })
             };
             let before = match name {
-                names::item::WRITTEN_BOOK | names::block_entity_type::LECTERN => {
+                crate::compat::item::WRITTEN_BOOK | names::block_entity_type::LECTERN => {
                     [had_book(at), had_book(placed)]
                 }
                 _ => [false; 2],
@@ -1105,7 +1105,7 @@ impl Connection {
                 }),
             );
             // `LecternBlockEntity.setBook` resolves a written book for the player.
-            if name == names::item::WRITTEN_BOOK
+            if name == crate::compat::item::WRITTEN_BOOK
                 && !before[0]
                 && let Some(level) = play.level.level_mut()
                 && let Some(crate::level::BlockEntity::Lectern(l)) = level.block_entity(at)
@@ -1303,18 +1303,18 @@ fn clone_item(block: soulshale_data::block::BlockId) -> u16 {
     }
     let name = block.name();
     let mapped = match name {
-        names::block::ATTACHED_PUMPKIN_STEM | names::block::PUMPKIN_STEM => {
-            names::item::PUMPKIN_SEEDS
+        crate::compat::block::ATTACHED_PUMPKIN_STEM | crate::compat::block::PUMPKIN_STEM => {
+            crate::compat::item::PUMPKIN_SEEDS
         }
-        names::block::ATTACHED_MELON_STEM | names::block::MELON_STEM => names::item::MELON_SEEDS,
-        names::block::BAMBOO_SAPLING => names::item::BAMBOO,
-        names::block::KELP_PLANT => names::item::KELP,
-        names::block::WEEPING_VINES_PLANT => names::item::WEEPING_VINES,
-        names::block::TWISTING_VINES_PLANT => names::item::TWISTING_VINES,
-        names::block::CAVE_VINES | names::block::CAVE_VINES_PLANT => names::item::GLOW_BERRIES,
-        names::block::TALL_SEAGRASS => names::item::SEAGRASS,
-        names::block::POTTED_AZALEA_BUSH => names::item::AZALEA,
-        names::block::POTTED_FLOWERING_AZALEA_BUSH => names::item::FLOWERING_AZALEA,
+        crate::compat::block::ATTACHED_MELON_STEM | crate::compat::block::MELON_STEM => crate::compat::item::MELON_SEEDS,
+        crate::compat::block::BAMBOO_SAPLING => crate::compat::item::BAMBOO,
+        crate::compat::block::KELP_PLANT => crate::compat::item::KELP,
+        crate::compat::block::WEEPING_VINES_PLANT => crate::compat::item::WEEPING_VINES,
+        crate::compat::block::TWISTING_VINES_PLANT => crate::compat::item::TWISTING_VINES,
+        crate::compat::block::CAVE_VINES | crate::compat::block::CAVE_VINES_PLANT => crate::compat::item::GLOW_BERRIES,
+        crate::compat::block::TALL_SEAGRASS => crate::compat::item::SEAGRASS,
+        crate::compat::block::POTTED_AZALEA_BUSH => crate::compat::item::AZALEA,
+        crate::compat::block::POTTED_FLOWERING_AZALEA_BUSH => crate::compat::item::FLOWERING_AZALEA,
         _ => match name.strip_prefix("minecraft:potted_") {
             Some(plant) => {
                 return soulshale_data::block::BlockId::by_name(plant)

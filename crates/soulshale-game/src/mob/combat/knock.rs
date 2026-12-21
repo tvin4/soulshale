@@ -89,7 +89,7 @@ pub fn apply_knockback_by(
         super::super::equipment::attribute(
             data,
             m,
-            names::attribute::KNOCKBACK_RESISTANCE,
+            crate::compat::attribute::KNOCKBACK_RESISTANCE,
             base,
             0.0,
             1.0,

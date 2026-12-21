@@ -21,7 +21,7 @@ pub(crate) fn fire_events(events: &mut StatEvents, player: u128, mut fire: impl 
     events.fire_with(|stat, value, extra| {
         let mut ev = Event {
             entity: player,
-            entity_type: names::entity_type::PLAYER.to_owned(),
+            entity_type: crate::compat::entity_type::PLAYER.to_owned(),
             key: stat.name(),
             value,
             extra,

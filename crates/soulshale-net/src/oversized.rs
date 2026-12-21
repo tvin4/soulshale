@@ -70,9 +70,13 @@ fn slot_by_slot(body: &[u8]) -> Option<Vec<Vec<u8>>> {
             item,
         }));
     }
-    out.push(encode_body(&cb::SetCursorItem {
+    let carried = encode_body(&cb::ContainerSetSlot {
+        container_id: -1,
+        state_id: 0,
+        slot: -1,
         item: content.carried,
-    }));
+    });
+    out.push(carried);
     Some(out)
 }
 

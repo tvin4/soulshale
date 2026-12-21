@@ -264,11 +264,11 @@ fn mob_visibility(
                 .name(stack.item)
                 .unwrap_or("")
             {
-                names::item::SKELETON_SKULL => &[names::entity_type::SKELETON],
-                names::item::ZOMBIE_HEAD => &[names::entity_type::ZOMBIE],
-                names::item::CREEPER_HEAD => &[names::entity_type::CREEPER],
-                names::item::PIGLIN_HEAD => {
-                    &[names::entity_type::PIGLIN, names::entity_type::PIGLIN_BRUTE]
+                crate::compat::item::SKELETON_SKULL => &[crate::compat::entity_type::SKELETON],
+                crate::compat::item::ZOMBIE_HEAD => &[crate::compat::entity_type::ZOMBIE],
+                crate::compat::item::CREEPER_HEAD => &[crate::compat::entity_type::CREEPER],
+                crate::compat::item::PIGLIN_HEAD => {
+                    &[crate::compat::entity_type::PIGLIN, crate::compat::entity_type::PIGLIN_BRUTE]
                 }
                 _ => &[],
             };

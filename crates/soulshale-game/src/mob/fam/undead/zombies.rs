@@ -106,44 +106,44 @@ pub fn baby_speed(m: &mut MobData, baby: bool) {
 
 pub fn ambient_sound(m: &MobData) -> Option<&'static str> {
     Some(match m.kind {
-        Kind::Husk => names::sound_event::ENTITY_HUSK_AMBIENT,
-        Kind::Frostbite => names::sound_event::ENTITY_FROSTBITE_AMBIENT,
-        Kind::Drowned if m.fluids.in_water() => names::sound_event::ENTITY_DROWNED_AMBIENT_WATER,
-        Kind::Drowned => names::sound_event::ENTITY_DROWNED_AMBIENT,
-        Kind::ZombieVillager => names::sound_event::ENTITY_ZOMBIE_VILLAGER_AMBIENT,
+        Kind::Husk => crate::compat::sound_event::ENTITY_HUSK_AMBIENT,
+        Kind::Frostbite => crate::compat::sound_event::ENTITY_FROSTBITE_AMBIENT,
+        Kind::Drowned if m.fluids.in_water() => crate::compat::sound_event::ENTITY_DROWNED_AMBIENT_WATER,
+        Kind::Drowned => crate::compat::sound_event::ENTITY_DROWNED_AMBIENT,
+        Kind::ZombieVillager => crate::compat::sound_event::ENTITY_ZOMBIE_VILLAGER_AMBIENT,
         // `isAngry`: an anger end time is set (it is reset when the anger ends).
         Kind::ZombifiedPiglin if m.anger_end > 0 => {
-            names::sound_event::ENTITY_ZOMBIFIED_PIGLIN_ANGRY
+            crate::compat::sound_event::ENTITY_ZOMBIFIED_PIGLIN_ANGRY
         }
-        Kind::ZombifiedPiglin => names::sound_event::ENTITY_ZOMBIFIED_PIGLIN_AMBIENT,
+        Kind::ZombifiedPiglin => crate::compat::sound_event::ENTITY_ZOMBIFIED_PIGLIN_AMBIENT,
         _ => return None,
     })
 }
 
 pub fn hurt_sound(_data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
     match m.kind {
-        Kind::Husk => names::sound_event::ENTITY_HUSK_HURT,
-        Kind::Frostbite => names::sound_event::ENTITY_FROSTBITE_HURT,
-        Kind::Drowned if m.fluids.in_water() => names::sound_event::ENTITY_DROWNED_HURT_WATER,
-        Kind::Drowned => names::sound_event::ENTITY_DROWNED_HURT,
-        Kind::ZombieVillager => names::sound_event::ENTITY_ZOMBIE_VILLAGER_HURT,
-        Kind::ZombifiedPiglin => names::sound_event::ENTITY_ZOMBIFIED_PIGLIN_HURT,
+        Kind::Husk => crate::compat::sound_event::ENTITY_HUSK_HURT,
+        Kind::Frostbite => crate::compat::sound_event::ENTITY_FROSTBITE_HURT,
+        Kind::Drowned if m.fluids.in_water() => crate::compat::sound_event::ENTITY_DROWNED_HURT_WATER,
+        Kind::Drowned => crate::compat::sound_event::ENTITY_DROWNED_HURT,
+        Kind::ZombieVillager => crate::compat::sound_event::ENTITY_ZOMBIE_VILLAGER_HURT,
+        Kind::ZombifiedPiglin => crate::compat::sound_event::ENTITY_ZOMBIFIED_PIGLIN_HURT,
         // `Giant` keeps `Monster.getHurtSound`.
-        Kind::Giant => names::sound_event::ENTITY_HOSTILE_HURT,
-        _ => names::sound_event::ENTITY_GENERIC_HURT,
+        Kind::Giant => crate::compat::sound_event::ENTITY_HOSTILE_HURT,
+        _ => crate::compat::sound_event::ENTITY_GENERIC_HURT,
     }
 }
 
 pub fn death_sound(_data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
     match m.kind {
-        Kind::Husk => names::sound_event::ENTITY_HUSK_DEATH,
-        Kind::Frostbite => names::sound_event::ENTITY_FROSTBITE_DEATH,
-        Kind::Drowned if m.fluids.in_water() => names::sound_event::ENTITY_DROWNED_DEATH_WATER,
-        Kind::Drowned => names::sound_event::ENTITY_DROWNED_DEATH,
-        Kind::ZombieVillager => names::sound_event::ENTITY_ZOMBIE_VILLAGER_DEATH,
-        Kind::ZombifiedPiglin => names::sound_event::ENTITY_ZOMBIFIED_PIGLIN_DEATH,
-        Kind::Giant => names::sound_event::ENTITY_HOSTILE_DEATH,
-        _ => names::sound_event::ENTITY_GENERIC_DEATH,
+        Kind::Husk => crate::compat::sound_event::ENTITY_HUSK_DEATH,
+        Kind::Frostbite => crate::compat::sound_event::ENTITY_FROSTBITE_DEATH,
+        Kind::Drowned if m.fluids.in_water() => crate::compat::sound_event::ENTITY_DROWNED_DEATH_WATER,
+        Kind::Drowned => crate::compat::sound_event::ENTITY_DROWNED_DEATH,
+        Kind::ZombieVillager => crate::compat::sound_event::ENTITY_ZOMBIE_VILLAGER_DEATH,
+        Kind::ZombifiedPiglin => crate::compat::sound_event::ENTITY_ZOMBIFIED_PIGLIN_DEATH,
+        Kind::Giant => crate::compat::sound_event::ENTITY_HOSTILE_DEATH,
+        _ => crate::compat::sound_event::ENTITY_GENERIC_DEATH,
     }
 }
 
@@ -238,7 +238,7 @@ pub fn cold_variant_rules(
         return can_spawn;
     }
     let mut sky = BlockPos::new(pos.x, pos.y + 1, pos.z);
-    while level.block(sky).block().name() == names::block::POWDER_SNOW {
+    while level.block(sky).block().name() == crate::compat::block::POWDER_SNOW {
         sky = BlockPos::new(sky.x, sky.y + 1, sky.z);
     }
     can_spawn
@@ -264,7 +264,7 @@ pub fn check_spawn_rules(
                 .block(BlockPos::new(pos.x, pos.y - 1, pos.z))
                 .block()
                 .name()
-                != names::block::NETHER_WART_BLOCK
+                != crate::compat::block::NETHER_WART_BLOCK
         }
         _ => monster_rules(kind, level, env, pos, random, reason),
     }
@@ -639,7 +639,7 @@ pub fn drowned_throw_trident(t: &mut Tick<'_, '_>, target: EntityId, _power: f32
         uncertainty,
     );
     let pitch = 1.0 / (t.mob().random.next_float() * 0.4 + 0.8);
-    sound(t, names::sound_event::ENTITY_DROWNED_SHOOT, 1.0, pitch);
+    sound(t, crate::compat::sound_event::ENTITY_DROWNED_SHOOT, 1.0, pitch);
 }
 
 /// `closeToNextPos`: the path's target is within 2 blocks.
@@ -698,7 +698,7 @@ fn piglin_server_ai_step(t: &mut Tick<'_, '_>) {
                 let pitch = crate::mob::combat::voice_pitch(t.mob()) * 1.8;
                 sound(
                     t,
-                    names::sound_event::ENTITY_ZOMBIFIED_PIGLIN_ANGRY,
+                    crate::compat::sound_event::ENTITY_ZOMBIFIED_PIGLIN_ANGRY,
                     volume,
                     pitch,
                 );
@@ -971,7 +971,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         return Interaction::Pass;
     };
     if m.kind != Kind::ZombieVillager
-        || crate::item::item_id(ix.stack).name() != names::item::GOLDEN_APPLE
+        || crate::item::item_id(ix.stack).name() != crate::compat::item::GOLDEN_APPLE
     {
         return Interaction::Pass;
     }
@@ -1090,7 +1090,7 @@ fn zombie_wants(
     riding_baby: bool,
     s: &ItemStack,
 ) -> bool {
-    crate::item::item_id(s).name() != names::item::GLOW_INK_SAC
+    crate::item::item_id(s).name() != crate::compat::item::GLOW_INK_SAC
         && zombie_can_hold(data, riding_baby, s)
 }
 

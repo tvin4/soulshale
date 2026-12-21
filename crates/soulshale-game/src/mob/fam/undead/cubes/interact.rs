@@ -42,7 +42,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
                 ix.env.out,
                 None,
                 pos,
-                names::sound_event::ENTITY_SMALL_SULFUR_CUBE_EAT,
+                crate::compat::sound_event::ENTITY_SMALL_SULFUR_CUBE_EAT,
                 soulshale_protocol::packets::play::clientbound::SoundSource::Neutral,
                 1.0,
                 1.0,
@@ -59,7 +59,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
     if can_explode(m)
         && matches!(
             name,
-            names::item::FLINT_AND_STEEL | names::item::FIRE_CHARGE
+            crate::compat::item::FLINT_AND_STEEL | crate::compat::item::FIRE_CHARGE
         )
     {
         if !ix.level.settings.tnt_explodes {
@@ -76,10 +76,10 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             f64::from(b.y) + 0.5,
             f64::from(b.z) + 0.5,
         );
-        let (sound, source, pitch) = if name == names::item::FLINT_AND_STEEL {
+        let (sound, source, pitch) = if name == crate::compat::item::FLINT_AND_STEEL {
             let source = soulshale_protocol::packets::play::clientbound::SoundSource::Players;
             (
-                names::sound_event::ITEM_FLINTANDSTEEL_USE,
+                crate::compat::sound_event::ITEM_FLINTANDSTEEL_USE,
                 source,
                 ix.env.random.next_float() * 0.4 + 0.8,
             )
@@ -87,14 +87,14 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             let (a, b) = (ix.env.random.next_float(), ix.env.random.next_float());
             let source = soulshale_protocol::packets::play::clientbound::SoundSource::Blocks;
             (
-                names::sound_event::ITEM_FIRECHARGE_USE,
+                crate::compat::sound_event::ITEM_FIRECHARGE_USE,
                 source,
                 (a - b) * 0.2 + 1.0,
             )
         };
         let seed = crate::output::sound_seed(&ix.level.seeds);
         crate::output::play_sound(ix.env.out, None, at, sound, source, 1.0, pitch, seed);
-        if name == names::item::FLINT_AND_STEEL {
+        if name == crate::compat::item::FLINT_AND_STEEL {
             crate::mob::animal::hurt_held(ix.ents, ix.env, ix.player, ix.hand, 1);
         } else {
             crate::mob::animal::use_item(ix.ents, ix.player, ix.hand);
@@ -107,7 +107,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         .store
         .get(ix.target)
         .map_or(0.0, |e| f64::from(e.dims().height));
-    if name == names::item::SHEARS && has_body_item(m) && crate::gameplay_actions::shear_ok(ix) {
+    if name == crate::compat::item::SHEARS && has_body_item(m) && crate::gameplay_actions::shear_ok(ix) {
         // `shear`: the block pops out at the passenger point.
         let sheared = crate::state::advancements::trigger::TriggerKind::PLAYER_SHEARED_EQUIPMENT;
         let award = crate::advancements::view::listens(ix.ents, ix.player, sheared)
@@ -149,10 +149,10 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             m.equipment.set_guaranteed_drop(EquipmentSlot::Body);
         }
         crate::mob::animal::use_item(ix.ents, ix.player, ix.hand);
-        play(ix, pos, names::sound_event::ENTITY_SULFUR_CUBE_ABSORB);
+        play(ix, pos, crate::compat::sound_event::ENTITY_SULFUR_CUBE_ABSORB);
         return Interaction::Success;
     }
-    if name == names::item::BUCKET {
+    if name == crate::compat::item::BUCKET {
         return bucket(ix, pos);
     }
     Interaction::Pass
@@ -214,7 +214,7 @@ pub fn dispense_swallow(level: &mut Level, pos: BlockPos, stack: &mut ItemStack)
                 env.out,
                 None,
                 pos,
-                names::sound_event::ENTITY_SULFUR_CUBE_ABSORB,
+                crate::compat::sound_event::ENTITY_SULFUR_CUBE_ABSORB,
                 soulshale_protocol::packets::play::clientbound::SoundSource::Neutral,
                 1.0,
                 1.0,
@@ -272,7 +272,7 @@ pub(crate) fn shear(
         env.out,
         None,
         pos,
-        names::sound_event::ENTITY_SULFUR_CUBE_EJECT,
+        crate::compat::sound_event::ENTITY_SULFUR_CUBE_EJECT,
         soulshale_protocol::packets::play::clientbound::SoundSource::Neutral,
         1.0,
         1.0,
@@ -311,11 +311,11 @@ fn bucket(ix: &mut Interact<'_, '_>, pos: Vec3) -> Interaction {
         .map(|e| e.flags())
         .unwrap_or_default();
     let (mut stack, mut data) =
-        crate::mob::fam::bucket_default(m, flags, names::item::SULFUR_CUBE_BUCKET);
+        crate::mob::fam::bucket_default(m, flags, crate::compat::item::SULFUR_CUBE_BUCKET);
     let body = m.equipment.get(EquipmentSlot::Body);
     if !body.is_empty()
         && let Some(id) = soulshale_data::registry::DATA_COMPONENT_TYPE
-            .id(names::data_component_type::SULFUR_CUBE_CONTENT)
+            .id(crate::compat::data_component_type::SULFUR_CUBE_CONTENT)
     {
         let mut bytes = Vec::new();
         body.encode_template(&mut bytes);
@@ -327,7 +327,7 @@ fn bucket(ix: &mut Interact<'_, '_>, pos: Vec3) -> Interaction {
     if !ix.bucket_allowed(&stack) {
         return Interaction::Consume;
     }
-    play(ix, pos, names::sound_event::ITEM_BUCKET_FILL_SULFUR_CUBE);
+    play(ix, pos, crate::compat::sound_event::ITEM_BUCKET_FILL_SULFUR_CUBE);
     crate::mob::animal::filled_bucket(ix.ents, ix.player, &stack);
     crate::mob::animal::fill_held_unlimited(ix.ents, ix.env, ix.player, ix.hand, stack);
     crate::mob::tame::drop_leash(ix.ents, ix.env, ix.target, true);
@@ -368,7 +368,7 @@ pub fn pick_up_items(t: &mut Tick<'_, '_>) {
         let m = t.mob();
         m.equipment.set(EquipmentSlot::Body, one);
         m.equipment.set_guaranteed_drop(EquipmentSlot::Body);
-        sound(t, names::sound_event::ENTITY_SULFUR_CUBE_ABSORB, 1.0, 1.0);
+        sound(t, crate::compat::sound_event::ENTITY_SULFUR_CUBE_ABSORB, 1.0, 1.0);
         equipment::take(t, id, 1);
         break;
     }

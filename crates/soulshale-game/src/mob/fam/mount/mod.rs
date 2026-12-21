@@ -251,8 +251,8 @@ impl FamilyHooks for Hooks {
 
     fn hurt_sound(_data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
         match m.kind {
-            Kind::Camel => names::sound_event::ENTITY_CAMEL_HURT,
-            Kind::CamelHusk => names::sound_event::ENTITY_CAMEL_HUSK_HURT,
+            Kind::Camel => crate::compat::sound_event::ENTITY_CAMEL_HURT,
+            Kind::CamelHusk => crate::compat::sound_event::ENTITY_CAMEL_HUSK_HURT,
             Kind::HappyGhast => ghast::hurt_sound(m),
             Kind::Nautilus | Kind::ZombieNautilus => nautilus::sound(m, "hurt"),
             Kind::CopperGolem => copper_golem::sound(m, "hurt"),
@@ -263,8 +263,8 @@ impl FamilyHooks for Hooks {
 
     fn death_sound(_data: Option<&soulshale_gamedata::GameData>, m: &MobData) -> &'static str {
         match m.kind {
-            Kind::Camel => names::sound_event::ENTITY_CAMEL_DEATH,
-            Kind::CamelHusk => names::sound_event::ENTITY_CAMEL_HUSK_DEATH,
+            Kind::Camel => crate::compat::sound_event::ENTITY_CAMEL_DEATH,
+            Kind::CamelHusk => crate::compat::sound_event::ENTITY_CAMEL_HUSK_DEATH,
             Kind::HappyGhast => ghast::death_sound(m),
             Kind::Nautilus | Kind::ZombieNautilus => nautilus::sound(m, "death"),
             Kind::CopperGolem => copper_golem::sound(m, "death"),
@@ -472,7 +472,7 @@ impl FamilyHooks for Hooks {
 
     fn on_fall_damage(t: &mut Tick<'_, '_>, distance: f64) {
         if t.mob_ref().kind == Kind::Breeze && distance > 3.0 {
-            crate::mob::kinds::play_sound(t, names::sound_event::ENTITY_BREEZE_LAND, 1.0, 1.0);
+            crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_BREEZE_LAND, 1.0, 1.0);
         }
     }
 

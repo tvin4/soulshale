@@ -174,22 +174,22 @@ pub(crate) fn save_origin(origin: Option<Vec3>, out: &mut Compound) {
 /// `getDefaultGravity` of a type without a gravity attribute (living entities have one).
 pub fn default_gravity(kind: soulshale_data::entity::EntityTypeId) -> f64 {
     match kind.name() {
-        names::entity_type::EXPERIENCE_ORB
-        | names::entity_type::FISHING_BOBBER
-        | names::entity_type::SNOWBALL
-        | names::entity_type::ICE_BALL
-        | names::entity_type::EGG
-        | names::entity_type::ENDER_PEARL => 0.03,
-        names::entity_type::ARROW
-        | names::entity_type::SPECTRAL_ARROW
-        | names::entity_type::TRIDENT
-        | names::entity_type::SPLASH_POTION
-        | names::entity_type::LINGERING_POTION => 0.05,
-        names::entity_type::EXPERIENCE_BOTTLE => 0.07,
-        names::entity_type::LLAMA_SPIT => 0.06,
+        crate::compat::entity_type::EXPERIENCE_ORB
+        | crate::compat::entity_type::FISHING_BOBBER
+        | crate::compat::entity_type::SNOWBALL
+        | crate::compat::entity_type::ICE_BALL
+        | crate::compat::entity_type::EGG
+        | crate::compat::entity_type::ENDER_PEARL => 0.03,
+        crate::compat::entity_type::ARROW
+        | crate::compat::entity_type::SPECTRAL_ARROW
+        | crate::compat::entity_type::TRIDENT
+        | crate::compat::entity_type::SPLASH_POTION
+        | crate::compat::entity_type::LINGERING_POTION => 0.05,
+        crate::compat::entity_type::EXPERIENCE_BOTTLE => 0.07,
+        crate::compat::entity_type::LLAMA_SPIT => 0.06,
         name if matches!(
             name,
-            names::entity_type::ITEM | names::entity_type::TNT | names::entity_type::FALLING_BLOCK
+            crate::compat::entity_type::ITEM | crate::compat::entity_type::TNT | crate::compat::entity_type::FALLING_BLOCK
         ) || name.ends_with("minecart")
             || name.ends_with("boat")
             || name.ends_with("raft") =>

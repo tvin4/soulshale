@@ -103,7 +103,7 @@ pub fn move_control(t: &mut Tick<'_, '_>) {
     st_mut(t.mob()).float_duration += extra;
     let travel = t.mob_ref().move_ctl.wanted - t.pos();
     if crate::mob::fam::mount::ghast::can_reach(t, travel, false) {
-        let speed = attr_default(t.mob_ref().kind, names::attribute::FLYING_SPEED);
+        let speed = attr_default(t.mob_ref().kind, crate::compat::attribute::FLYING_SPEED);
         let v = t.velocity() + travel.normalize() * (speed * 5.0 / 3.0);
         t.set_velocity(v);
     } else {
@@ -176,7 +176,7 @@ pub fn shoot_tick(t: &mut Tick<'_, '_>, charge_time: &mut i32) {
             }
             let mut d = MissileData::new(MissileKind::Fireball);
             d.explosion_power = st(t.mob_ref()).explosion_power;
-            *d.item = super::super::super::equipment::stack(names::item::FIRE_CHARGE);
+            *d.item = super::super::super::equipment::stack(crate::compat::item::FIRE_CHARGE);
             // `new LargeFireball(level, ghast, direction.normalize(), power)` normalizes again.
             let dir = Vec3::new(xd, yd, zd).normalize().normalize();
             let velocity = dir * d.acceleration;

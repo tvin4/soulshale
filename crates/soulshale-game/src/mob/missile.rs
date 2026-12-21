@@ -486,7 +486,7 @@ pub fn reverse(
         ents,
         None,
         deflector,
-        names::sound_event::ENTITY_BREEZE_DEFLECT,
+        crate::compat::sound_event::ENTITY_BREEZE_DEFLECT,
         soulshale_protocol::packets::play::clientbound::SoundSource::Hostile,
         1.0,
         1.0,
@@ -716,14 +716,14 @@ fn read(
 /// `EyeOfEnder`).
 fn default_item(kind: MissileKind) -> Option<&'static str> {
     Some(match kind {
-        MissileKind::Snowball => names::entity_type::SNOWBALL,
-        MissileKind::IceBall => names::entity_type::ICE_BALL,
-        MissileKind::EnderPearl => names::entity_type::ENDER_PEARL,
-        MissileKind::Egg => names::entity_type::EGG,
-        MissileKind::ExperienceBottle => names::entity_type::EXPERIENCE_BOTTLE,
-        MissileKind::EyeOfEnder => names::item::ENDER_EYE,
-        MissileKind::SplashPotion => names::entity_type::SPLASH_POTION,
-        MissileKind::LingeringPotion => names::entity_type::LINGERING_POTION,
+        MissileKind::Snowball => crate::compat::entity_type::SNOWBALL,
+        MissileKind::IceBall => crate::compat::entity_type::ICE_BALL,
+        MissileKind::EnderPearl => crate::compat::entity_type::ENDER_PEARL,
+        MissileKind::Egg => crate::compat::entity_type::EGG,
+        MissileKind::ExperienceBottle => crate::compat::entity_type::EXPERIENCE_BOTTLE,
+        MissileKind::EyeOfEnder => crate::compat::item::ENDER_EYE,
+        MissileKind::SplashPotion => crate::compat::entity_type::SPLASH_POTION,
+        MissileKind::LingeringPotion => crate::compat::entity_type::LINGERING_POTION,
         _ => return None,
     })
 }

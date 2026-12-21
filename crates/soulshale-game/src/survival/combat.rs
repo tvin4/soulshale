@@ -28,16 +28,16 @@ impl FallLocation {
     /// `blockToFallLocation` by block name.
     pub fn of_block(name: &str, is_trapdoor: bool) -> FallLocation {
         match name {
-            names::block::LADDER => FallLocation::Ladder,
+            crate::compat::block::LADDER => FallLocation::Ladder,
             _ if is_trapdoor => FallLocation::Ladder,
-            names::block::VINE => FallLocation::Vines,
-            names::block::WEEPING_VINES | names::block::WEEPING_VINES_PLANT => {
+            crate::compat::block::VINE => FallLocation::Vines,
+            crate::compat::block::WEEPING_VINES | crate::compat::block::WEEPING_VINES_PLANT => {
                 FallLocation::WeepingVines
             }
-            names::block::TWISTING_VINES | names::block::TWISTING_VINES_PLANT => {
+            crate::compat::block::TWISTING_VINES | crate::compat::block::TWISTING_VINES_PLANT => {
                 FallLocation::TwistingVines
             }
-            names::block::SCAFFOLDING => FallLocation::Scaffolding,
+            crate::compat::block::SCAFFOLDING => FallLocation::Scaffolding,
             _ => FallLocation::OtherClimbable,
         }
     }

@@ -878,7 +878,7 @@ fn projectile_range(t: &Tick<'_, '_>) -> Option<f64> {
         return None;
     }
     let name = crate::item::item_id(held).name();
-    (m.kind == Kind::Piglin && name == names::item::CROSSBOW).then_some(8.0)
+    (m.kind == Kind::Piglin && name == crate::compat::item::CROSSBOW).then_some(8.0)
 }
 
 /// `BehaviorUtils.isWithinAttackRange(body, target, margin)`.

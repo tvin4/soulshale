@@ -113,7 +113,7 @@ fn dried_ghast_tick(level: &mut Level, state: BlockState, pos: BlockPos) {
     }
     level.play_entity_sound(
         id,
-        names::sound_event::ENTITY_GHASTLING_SPAWN,
+        crate::compat::sound_event::ENTITY_GHASTLING_SPAWN,
         soulshale_protocol::packets::play::clientbound::SoundSource::Blocks,
         1.0,
         1.0,

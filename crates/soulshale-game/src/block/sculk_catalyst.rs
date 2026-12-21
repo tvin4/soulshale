@@ -255,7 +255,7 @@ fn bloom(level: &mut Level, pos: BlockPos) {
     level.set_block_and_update(pos, state.set(BLOOM, true));
     level.schedule_block_tick(pos, state.block(), PULSE_TICKS);
     level.send_particles(
-        crate::particles::simple(names::particle_type::SCULK_SOUL),
+        crate::particles::simple(crate::compat::particle_type::SCULK_SOUL),
         soulshale_base::Vec3::new(
             f64::from(pos.x) + 0.5,
             f64::from(pos.y) + 1.15,

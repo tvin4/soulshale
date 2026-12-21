@@ -397,7 +397,7 @@ fn run_player_effect(
             let ticks = (seconds.calculate(level) * 20.0).floor() as i32;
             let burning = crate::mob::attack::player_data_attribute(
                 l.player,
-                names::attribute::BURNING_TIME,
+                crate::compat::attribute::BURNING_TIME,
                 1.0,
                 0.0,
                 1024.0,

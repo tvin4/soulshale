@@ -96,36 +96,36 @@ pub fn stack(name: &str) -> ItemStack {
 /// `Mob.getEquipmentForSlot(slot, type)`: leather, copper, gold, chain, iron, diamond.
 pub fn equipment_for_slot(slot: EquipmentSlot, armor_type: i32) -> Option<&'static str> {
     const HEAD: [&str; 6] = [
-        names::item::LEATHER_HELMET,
-        names::item::COPPER_HELMET,
-        names::item::GOLDEN_HELMET,
-        names::item::CHAINMAIL_HELMET,
-        names::item::IRON_HELMET,
-        names::item::DIAMOND_HELMET,
+        crate::compat::item::LEATHER_HELMET,
+        crate::compat::item::COPPER_HELMET,
+        crate::compat::item::GOLDEN_HELMET,
+        crate::compat::item::CHAINMAIL_HELMET,
+        crate::compat::item::IRON_HELMET,
+        crate::compat::item::DIAMOND_HELMET,
     ];
     const CHEST: [&str; 6] = [
-        names::item::LEATHER_CHESTPLATE,
-        names::item::COPPER_CHESTPLATE,
-        names::item::GOLDEN_CHESTPLATE,
-        names::item::CHAINMAIL_CHESTPLATE,
-        names::item::IRON_CHESTPLATE,
-        names::item::DIAMOND_CHESTPLATE,
+        crate::compat::item::LEATHER_CHESTPLATE,
+        crate::compat::item::COPPER_CHESTPLATE,
+        crate::compat::item::GOLDEN_CHESTPLATE,
+        crate::compat::item::CHAINMAIL_CHESTPLATE,
+        crate::compat::item::IRON_CHESTPLATE,
+        crate::compat::item::DIAMOND_CHESTPLATE,
     ];
     const LEGS: [&str; 6] = [
-        names::item::LEATHER_LEGGINGS,
-        names::item::COPPER_LEGGINGS,
-        names::item::GOLDEN_LEGGINGS,
-        names::item::CHAINMAIL_LEGGINGS,
-        names::item::IRON_LEGGINGS,
-        names::item::DIAMOND_LEGGINGS,
+        crate::compat::item::LEATHER_LEGGINGS,
+        crate::compat::item::COPPER_LEGGINGS,
+        crate::compat::item::GOLDEN_LEGGINGS,
+        crate::compat::item::CHAINMAIL_LEGGINGS,
+        crate::compat::item::IRON_LEGGINGS,
+        crate::compat::item::DIAMOND_LEGGINGS,
     ];
     const FEET: [&str; 6] = [
-        names::item::LEATHER_BOOTS,
-        names::item::COPPER_BOOTS,
-        names::item::GOLDEN_BOOTS,
-        names::item::CHAINMAIL_BOOTS,
-        names::item::IRON_BOOTS,
-        names::item::DIAMOND_BOOTS,
+        crate::compat::item::LEATHER_BOOTS,
+        crate::compat::item::COPPER_BOOTS,
+        crate::compat::item::GOLDEN_BOOTS,
+        crate::compat::item::CHAINMAIL_BOOTS,
+        crate::compat::item::IRON_BOOTS,
+        crate::compat::item::DIAMOND_BOOTS,
     ];
     let i = usize::try_from(armor_type).ok()?;
     // The switch falls through to the next slot for unknown types.
@@ -291,14 +291,14 @@ pub fn can_replace_current_item(
         if curse {
             return false;
         }
-        let armor = |s| approximate(data, m.attrs.armor, s, slot, names::attribute::ARMOR);
+        let armor = |s| approximate(data, m.attrs.armor, s, slot, crate::compat::attribute::ARMOR);
         let tough = |s| {
             approximate(
                 data,
                 m.attrs.armor_toughness,
                 s,
                 slot,
-                names::attribute::ARMOR_TOUGHNESS,
+                crate::compat::attribute::ARMOR_TOUGHNESS,
             )
         };
         let (na, ca) = (armor(new), armor(current));
@@ -332,7 +332,7 @@ pub fn can_replace_current_item(
             m.attrs.attack_damage,
             s,
             slot,
-            names::attribute::ATTACK_DAMAGE,
+            crate::compat::attribute::ATTACK_DAMAGE,
         )
     };
     let (nd, cd) = (damage(new), damage(current));

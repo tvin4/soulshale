@@ -52,7 +52,7 @@ pub fn shear_off_all_leash_connections(
         env.out,
         None,
         at,
-        names::sound_event::ITEM_SHEARS_SNIP,
+        crate::compat::sound_event::ITEM_SHEARS_SNIP,
         source,
         1.0,
         1.0,

@@ -29,8 +29,8 @@ use crate::state::Entities;
 use soulshale_gamedata::enchant::FloatRandom;
 pub use soulshale_item::components::{charged, set_charged};
 
-pub const CROSSBOW: &str = names::item::CROSSBOW;
-const FIREWORK_ROCKET: &str = names::item::FIREWORK_ROCKET;
+pub const CROSSBOW: &str = crate::compat::item::CROSSBOW;
+const FIREWORK_ROCKET: &str = crate::compat::item::FIREWORK_ROCKET;
 /// `MAX_CHARGE_DURATION` in seconds.
 const MAX_CHARGE_DURATION: f32 = 1.25;
 /// `ARROW_POWER`.
@@ -52,7 +52,7 @@ fn is_firework(stack: &ItemStack) -> bool {
 pub fn is_arrow(data: Option<&soulshale_gamedata::GameData>, stack: &ItemStack) -> bool {
     !stack.is_empty()
         && data.map_or_else(
-            || item::item_id(stack).name() == names::item::ARROW,
+            || item::item_id(stack).name() == crate::compat::item::ARROW,
             |d| d.tags.item(stack.item, soulshale_data::tags::item::ARROWS),
         )
 }
@@ -104,9 +104,9 @@ pub fn sounds(data: Option<&soulshale_gamedata::GameData>, crossbow: &ItemStack)
         };
     }
     Sounds {
-        start: Some(names::sound_event::ITEM_CROSSBOW_LOADING_START.to_owned()),
-        mid: Some(names::sound_event::ITEM_CROSSBOW_LOADING_MIDDLE.to_owned()),
-        end: Some(names::sound_event::ITEM_CROSSBOW_LOADING_END.to_owned()),
+        start: Some(crate::compat::sound_event::ITEM_CROSSBOW_LOADING_START.to_owned()),
+        mid: Some(crate::compat::sound_event::ITEM_CROSSBOW_LOADING_MIDDLE.to_owned()),
+        end: Some(crate::compat::sound_event::ITEM_CROSSBOW_LOADING_END.to_owned()),
     }
 }
 
@@ -219,7 +219,7 @@ pub fn mob_projectile(
         main.clone()
     } else {
         soulshale_data::registry::ITEM
-            .id(names::item::ARROW)
+            .id(crate::compat::item::ARROW)
             .map_or(ItemStack::EMPTY, |a| ItemStack::new(a, 1))
     }
 }
@@ -495,7 +495,7 @@ pub fn shoot(
             out,
             None,
             shooter.pos,
-            names::sound_event::ITEM_CROSSBOW_SHOOT,
+            crate::compat::sound_event::ITEM_CROSSBOW_SHOOT,
             shooter.source,
             1.0,
             pitch,

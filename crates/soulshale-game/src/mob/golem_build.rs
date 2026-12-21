@@ -248,7 +248,7 @@ fn copper_chest_of(block: BlockId) -> Option<BlockId> {
         "waxed_copper_block" => "waxed_copper_chest".to_owned(),
         other => format!("{other}_chest"),
     };
-    BlockId::by_name(&chest).or_else(|| BlockId::by_name(names::block::COPPER_CHEST))
+    BlockId::by_name(&chest).or_else(|| BlockId::by_name(crate::compat::block::COPPER_CHEST))
 }
 
 /// `spawnGolemInWorld`: clears the pattern, adds the golem at `spawn` and updates the

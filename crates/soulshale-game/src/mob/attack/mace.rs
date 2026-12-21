@@ -52,7 +52,7 @@ pub(super) fn mace_bonus(
 
 /// `MaceItem.canSmashAttack` with a mace: falling more than 1.5 blocks, not gliding.
 pub fn can_smash_attack(ents: &Entities, attacker: EntityId, weapon: &ItemStack) -> bool {
-    if weapon.is_empty() || item::item_id(weapon).name() != names::item::MACE {
+    if weapon.is_empty() || item::item_id(weapon).name() != crate::compat::item::MACE {
         return false;
     }
     let gliding = ents
@@ -125,12 +125,12 @@ pub(super) fn mace_hurt_enemy(
     }
     let sound = if t_on_ground {
         if fall_distance > 5.0 {
-            names::sound_event::ITEM_MACE_SMASH_GROUND_HEAVY
+            crate::compat::sound_event::ITEM_MACE_SMASH_GROUND_HEAVY
         } else {
-            names::sound_event::ITEM_MACE_SMASH_GROUND
+            crate::compat::sound_event::ITEM_MACE_SMASH_GROUND
         }
     } else {
-        names::sound_event::ITEM_MACE_SMASH_AIR
+        crate::compat::sound_event::ITEM_MACE_SMASH_AIR
     };
     player_sound(env, apos, sound);
     // `knockback`: the dust (level event 2013) and the push.

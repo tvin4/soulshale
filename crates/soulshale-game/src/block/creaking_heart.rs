@@ -369,7 +369,7 @@ fn bind_spawned(level: &mut Level, pos: BlockPos, id: EntityId) {
         });
     }
     level.block_entities.touch(pos.chunk());
-    creaking_sound(level, id, names::sound_event::ENTITY_CREAKING_SPAWN);
+    creaking_sound(level, id, crate::compat::sound_event::ENTITY_CREAKING_SPAWN);
     level.play_block_sound(
         None,
         pos,
@@ -786,7 +786,7 @@ fn emit_particles(level: &mut Level, pos: BlockPos, count: i32, towards_creaking
         let particle = crate::particles::Particle {
             kind: i32::from(
                 soulshale_data::registry::PARTICLE_TYPE
-                    .id(names::particle_type::TRAIL)
+                    .id(crate::compat::particle_type::TRAIL)
                     .unwrap_or(0),
             ),
             options,

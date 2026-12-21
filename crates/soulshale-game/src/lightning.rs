@@ -753,9 +753,9 @@ fn pig_struck(
         |z| {
             // `populateDefaultEquipmentSlots(pig.getRandom(), ...)`.
             let item = if random.next_int_bounded(20) == 0 {
-                names::item::GOLDEN_SPEAR
+                crate::compat::item::GOLDEN_SPEAR
             } else {
-                names::item::GOLDEN_SWORD
+                crate::compat::item::GOLDEN_SWORD
             };
             z.equipment.set(
                 crate::item::EquipmentSlot::MainHand,

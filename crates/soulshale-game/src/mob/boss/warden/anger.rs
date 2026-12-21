@@ -44,17 +44,17 @@ impl AngerLevel {
     /// `getAmbientSound`.
     pub fn ambient_sound(self) -> &'static str {
         match self {
-            AngerLevel::Calm => names::sound_event::ENTITY_WARDEN_AMBIENT,
-            AngerLevel::Agitated => names::sound_event::ENTITY_WARDEN_AGITATED,
-            AngerLevel::Angry => names::sound_event::ENTITY_WARDEN_ANGRY,
+            AngerLevel::Calm => crate::compat::sound_event::ENTITY_WARDEN_AMBIENT,
+            AngerLevel::Agitated => crate::compat::sound_event::ENTITY_WARDEN_AGITATED,
+            AngerLevel::Angry => crate::compat::sound_event::ENTITY_WARDEN_ANGRY,
         }
     }
 
     /// `getListeningSound`.
     pub fn listening_sound(self) -> &'static str {
         match self {
-            AngerLevel::Calm => names::sound_event::ENTITY_WARDEN_LISTENING,
-            _ => names::sound_event::ENTITY_WARDEN_LISTENING_ANGRY,
+            AngerLevel::Calm => crate::compat::sound_event::ENTITY_WARDEN_LISTENING,
+            _ => crate::compat::sound_event::ENTITY_WARDEN_LISTENING_ANGRY,
         }
     }
 }

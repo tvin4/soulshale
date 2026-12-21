@@ -109,7 +109,7 @@ pub fn is_horse(kind: Kind) -> bool {
 /// The registry name of a stack's item (`minecraft:bone`).
 pub fn item_name(stack: &ItemStack) -> &'static str {
     if stack.is_empty() {
-        return names::item::AIR;
+        return crate::compat::item::AIR;
     }
     item::item_id(stack).name()
 }
@@ -283,9 +283,9 @@ pub fn save_attributes(m: &MobData, out: &mut Compound) {
         list.push(Tag::Compound(c));
     };
     let base = m.base_attrs.as_deref().unwrap_or(&m.attrs);
-    push(names::attribute::MAX_HEALTH, base.max_health);
-    push(names::attribute::MOVEMENT_SPEED, base.movement_speed);
-    push(names::attribute::JUMP_STRENGTH, base.jump_strength);
+    push(crate::compat::attribute::MAX_HEALTH, base.max_health);
+    push(crate::compat::attribute::MOVEMENT_SPEED, base.movement_speed);
+    push(crate::compat::attribute::JUMP_STRENGTH, base.jump_strength);
     out.insert("attributes", soulshale_nbt::List(list));
 }
 
@@ -451,16 +451,16 @@ impl FamilyHooks for Hooks {
             k if is_horse(k) => horse::ambient_sound(m),
             Kind::Wolf => wolf::ambient_sound(game_data, m),
             Kind::Cat => feline::cat_ambient_sound(game_data, m),
-            Kind::Ocelot => Some(names::sound_event::ENTITY_OCELOT_AMBIENT),
-            Kind::Parrot => Some(names::sound_event::ENTITY_PARROT_AMBIENT),
+            Kind::Ocelot => Some(crate::compat::sound_event::ENTITY_OCELOT_AMBIENT),
+            Kind::Parrot => Some(crate::compat::sound_event::ENTITY_PARROT_AMBIENT),
             Kind::Fox => fox::ambient_sound(m),
             Kind::Panda => panda::ambient_sound(m),
             Kind::PolarBear => Some(if m.baby {
-                names::sound_event::ENTITY_POLAR_BEAR_AMBIENT_BABY
+                crate::compat::sound_event::ENTITY_POLAR_BEAR_AMBIENT_BABY
             } else {
-                names::sound_event::ENTITY_POLAR_BEAR_AMBIENT
+                crate::compat::sound_event::ENTITY_POLAR_BEAR_AMBIENT
             }),
-            Kind::Rabbit => Some(names::sound_event::ENTITY_RABBIT_AMBIENT),
+            Kind::Rabbit => Some(crate::compat::sound_event::ENTITY_RABBIT_AMBIENT),
             k => Some(k.default_sound(DefaultSound::Ambient)),
         }
     }
@@ -470,8 +470,8 @@ impl FamilyHooks for Hooks {
             k if is_horse(k) => horse::hurt_sound(m),
             Kind::Wolf => wolf::hurt_sound(game_data, m),
             Kind::Cat => feline::cat_sound(game_data, m, "hurt"),
-            Kind::Parrot => names::sound_event::ENTITY_PARROT_HURT,
-            Kind::Panda => names::sound_event::ENTITY_PANDA_HURT,
+            Kind::Parrot => crate::compat::sound_event::ENTITY_PARROT_HURT,
+            Kind::Panda => crate::compat::sound_event::ENTITY_PANDA_HURT,
             k => k.default_sound(DefaultSound::Hurt),
         }
     }

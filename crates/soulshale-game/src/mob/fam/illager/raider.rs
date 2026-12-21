@@ -109,7 +109,7 @@ const OMINOUS_BANNER_LAYERS: [(&str, i32); 8] = [
 /// patterns the loaded registry lacks are left out) hidden from the tooltip, named "Ominous
 /// Banner", uncommon.
 pub fn ominous_banner(game_data: Option<&soulshale_gamedata::GameData>) -> ItemStack {
-    let mut s = equipment::stack(names::item::WHITE_BANNER);
+    let mut s = equipment::stack(crate::compat::item::WHITE_BANNER);
     if s.is_empty() {
         return s;
     }
@@ -127,8 +127,8 @@ pub fn ominous_banner(game_data: Option<&soulshale_gamedata::GameData>) -> ItemS
         }
     }
     if let (Some(display), Some(hidden)) = (
-        reg.id(names::data_component_type::TOOLTIP_DISPLAY),
-        reg.id(names::data_component_type::BANNER_PATTERNS),
+        reg.id(crate::compat::data_component_type::TOOLTIP_DISPLAY),
+        reg.id(crate::compat::data_component_type::BANNER_PATTERNS),
     ) {
         // `TooltipDisplay.DEFAULT.withHidden(BANNER_PATTERNS, true)`: split lines, shown
         // tooltip, one hidden component.
@@ -140,12 +140,12 @@ pub fn ominous_banner(game_data: Option<&soulshale_gamedata::GameData>) -> ItemS
     let mut name = Compound::new();
     name.insert("translate", "block.minecraft.ominous_banner");
     if let (Some(id), Some(value)) = (
-        reg.id(names::data_component_type::ITEM_NAME),
+        reg.id(crate::compat::data_component_type::ITEM_NAME),
         super::super::super::nbt::tag_component(&Tag::Compound(name)),
     ) {
         s.set_component(id, value);
     }
-    if let Some(id) = reg.id(names::data_component_type::RARITY) {
+    if let Some(id) = reg.id(crate::compat::data_component_type::RARITY) {
         s.set_component(id, Box::new([1u8]));
     }
     s
@@ -226,7 +226,7 @@ pub fn finalize_vindicator(
     if st(m).raid.is_none() {
         m.equipment.set(
             EquipmentSlot::MainHand,
-            equipment::stack(names::item::IRON_AXE),
+            equipment::stack(crate::compat::item::IRON_AXE),
         );
     }
     equipment::populate_default_enchantments(data, m, ctx.special_multiplier);
@@ -1033,12 +1033,12 @@ pub fn celebration_can_use(t: &mut Tick<'_, '_>) -> bool {
 /// `Raider.getCelebrateSound`.
 fn celebrate_sound(kind: Kind) -> &'static str {
     match kind {
-        Kind::Pillager => names::sound_event::ENTITY_PILLAGER_CELEBRATE,
-        Kind::Vindicator => names::sound_event::ENTITY_VINDICATOR_CELEBRATE,
-        Kind::Evoker => names::sound_event::ENTITY_EVOKER_CELEBRATE,
-        Kind::Illusioner => names::sound_event::ENTITY_ILLUSIONER_AMBIENT,
-        Kind::Witch => names::sound_event::ENTITY_WITCH_CELEBRATE,
-        _ => names::sound_event::ENTITY_RAVAGER_CELEBRATE,
+        Kind::Pillager => crate::compat::sound_event::ENTITY_PILLAGER_CELEBRATE,
+        Kind::Vindicator => crate::compat::sound_event::ENTITY_VINDICATOR_CELEBRATE,
+        Kind::Evoker => crate::compat::sound_event::ENTITY_EVOKER_CELEBRATE,
+        Kind::Illusioner => crate::compat::sound_event::ENTITY_ILLUSIONER_AMBIENT,
+        Kind::Witch => crate::compat::sound_event::ENTITY_WITCH_CELEBRATE,
+        _ => crate::compat::sound_event::ENTITY_RAVAGER_CELEBRATE,
     }
 }
 

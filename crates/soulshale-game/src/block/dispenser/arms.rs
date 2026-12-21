@@ -60,7 +60,7 @@ pub(super) fn armor_stand(
             at.x,
             at.y,
             at.z,
-            Game::sound_id(names::sound_event::ENTITY_ARMOR_STAND_PLACE),
+            Game::sound_id(crate::compat::sound_event::ENTITY_ARMOR_STAND_PLACE),
             SOUND_BLOCKS,
             0.75,
             0.8,
@@ -352,7 +352,7 @@ pub(super) fn potion(
         let x = f64::from(pos.x) + level.random().next_double();
         let z = f64::from(pos.z) + level.random().next_double();
         let at = soulshale_base::Vec3::new(x, f64::from(pos.y + 1), z);
-        let splash = crate::particles::simple(names::particle_type::SPLASH);
+        let splash = crate::particles::simple(crate::compat::particle_type::SPLASH);
         level.send_particles(splash, at, 1, soulshale_base::Vec3::ZERO, 1.0);
     }
     level.play_block_sound(

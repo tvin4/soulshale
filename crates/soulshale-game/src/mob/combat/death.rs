@@ -376,7 +376,7 @@ fn charged_creeper_heads(
             env,
             target,
             source,
-            soulshale_data::names::loot_table::CHARGED_CREEPER_ROOT,
+            crate::compat::loot_table::CHARGED_CREEPER_ROOT,
             0,
         )
         .unwrap_or_default();
@@ -707,7 +707,7 @@ pub fn create_wither_rose(
         ));
         return;
     }
-    let Some(item) = soulshale_data::registry::ITEM.id(soulshale_data::names::item::WITHER_ROSE)
+    let Some(item) = soulshale_data::registry::ITEM.id(crate::compat::item::WITHER_ROSE)
     else {
         return;
     };

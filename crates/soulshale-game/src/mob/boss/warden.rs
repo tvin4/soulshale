@@ -508,7 +508,7 @@ fn on_receive_vibration(
             ents,
             env,
             id,
-            names::sound_event::ENTITY_WARDEN_TENDRIL_CLICKS,
+            crate::compat::sound_event::ENTITY_WARDEN_TENDRIL_CLICKS,
             5.0,
             pitch,
         );
@@ -843,7 +843,7 @@ pub fn after_hurt(ents: &mut Entities, env: &mut Env<'_>, target: EntityId, sour
 pub fn death_loot(m: &mut MobData, killed_by_player: bool) -> Vec<crate::item::ItemStack> {
     let _ = (m, killed_by_player);
     soulshale_data::registry::ITEM
-        .id(names::item::SCULK_CATALYST)
+        .id(crate::compat::item::SCULK_CATALYST)
         .map(|id| vec![crate::item::ItemStack::new(id, 1)])
         .unwrap_or_default()
 }

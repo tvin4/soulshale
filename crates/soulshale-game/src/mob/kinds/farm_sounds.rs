@@ -21,10 +21,10 @@ pub(super) fn farm_sound_set(
                     concat!("minecraft:entity.", $p, ".eat"),
                 ],)*
                 _ => [
-                    names::sound_event::ENTITY_PIG_AMBIENT,
-                    names::sound_event::ENTITY_PIG_HURT,
-                    names::sound_event::ENTITY_PIG_DEATH,
-                    names::sound_event::ENTITY_PIG_EAT,
+                    crate::compat::sound_event::ENTITY_PIG_AMBIENT,
+                    crate::compat::sound_event::ENTITY_PIG_HURT,
+                    crate::compat::sound_event::ENTITY_PIG_DEATH,
+                    crate::compat::sound_event::ENTITY_PIG_EAT,
                 ],
             }
         };
@@ -36,7 +36,7 @@ pub(super) fn farm_sound_set(
             .filter(|s| !s.is_empty())
     });
     if let [Some(a), Some(h), Some(d), e] = data {
-        return [a, h, d, e.unwrap_or(names::sound_event::ENTITY_PIG_EAT)];
+        return [a, h, d, e.unwrap_or(crate::compat::sound_event::ENTITY_PIG_EAT)];
     }
     let v = sound_variant_names(m.kind)
         .get(usize::from(m.sound_variant))

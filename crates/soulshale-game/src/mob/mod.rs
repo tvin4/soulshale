@@ -207,25 +207,25 @@ impl Attrs {
     pub fn of(kind: EntityTypeId) -> Attrs {
         let value = |name: &str| type_attribute(kind, name);
         Attrs {
-            max_health: value(names::attribute::MAX_HEALTH),
-            movement_speed: value(names::attribute::MOVEMENT_SPEED),
-            flying_speed: value(names::attribute::FLYING_SPEED),
-            follow_range: value(names::attribute::FOLLOW_RANGE),
-            attack_damage: value(names::attribute::ATTACK_DAMAGE),
-            attack_knockback: value(names::attribute::ATTACK_KNOCKBACK),
-            armor: value(names::attribute::ARMOR),
-            armor_toughness: value(names::attribute::ARMOR_TOUGHNESS),
-            knockback_resistance: value(names::attribute::KNOCKBACK_RESISTANCE),
-            step_height: value(names::attribute::STEP_HEIGHT),
-            jump_strength: value(names::attribute::JUMP_STRENGTH),
-            gravity: value(names::attribute::GRAVITY),
-            safe_fall_distance: value(names::attribute::SAFE_FALL_DISTANCE),
-            fall_damage_multiplier: value(names::attribute::FALL_DAMAGE_MULTIPLIER),
-            water_movement_efficiency: value(names::attribute::WATER_MOVEMENT_EFFICIENCY),
-            movement_efficiency: value(names::attribute::MOVEMENT_EFFICIENCY),
-            friction_modifier: value(names::attribute::FRICTION_MODIFIER),
-            air_drag_modifier: value(names::attribute::AIR_DRAG_MODIFIER),
-            explosion_knockback_resistance: value(names::attribute::EXPLOSION_KNOCKBACK_RESISTANCE),
+            max_health: value(crate::compat::attribute::MAX_HEALTH),
+            movement_speed: value(crate::compat::attribute::MOVEMENT_SPEED),
+            flying_speed: value(crate::compat::attribute::FLYING_SPEED),
+            follow_range: value(crate::compat::attribute::FOLLOW_RANGE),
+            attack_damage: value(crate::compat::attribute::ATTACK_DAMAGE),
+            attack_knockback: value(crate::compat::attribute::ATTACK_KNOCKBACK),
+            armor: value(crate::compat::attribute::ARMOR),
+            armor_toughness: value(crate::compat::attribute::ARMOR_TOUGHNESS),
+            knockback_resistance: value(crate::compat::attribute::KNOCKBACK_RESISTANCE),
+            step_height: value(crate::compat::attribute::STEP_HEIGHT),
+            jump_strength: value(crate::compat::attribute::JUMP_STRENGTH),
+            gravity: value(crate::compat::attribute::GRAVITY),
+            safe_fall_distance: value(crate::compat::attribute::SAFE_FALL_DISTANCE),
+            fall_damage_multiplier: value(crate::compat::attribute::FALL_DAMAGE_MULTIPLIER),
+            water_movement_efficiency: value(crate::compat::attribute::WATER_MOVEMENT_EFFICIENCY),
+            movement_efficiency: value(crate::compat::attribute::MOVEMENT_EFFICIENCY),
+            friction_modifier: value(crate::compat::attribute::FRICTION_MODIFIER),
+            air_drag_modifier: value(crate::compat::attribute::AIR_DRAG_MODIFIER),
+            explosion_knockback_resistance: value(crate::compat::attribute::EXPLOSION_KNOCKBACK_RESISTANCE),
         }
     }
 }
@@ -251,7 +251,7 @@ pub fn tempt_range(kind: EntityTypeId) -> f64 {
         (0..soulshale_data::entity::ENTITY_TYPES.len())
             .map(|i| {
                 let id = EntityTypeId(u16::try_from(i).unwrap_or(u16::MAX));
-                type_attribute(id, names::attribute::TEMPT_RANGE)
+                type_attribute(id, crate::compat::attribute::TEMPT_RANGE)
             })
             .collect()
     });

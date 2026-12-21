@@ -518,7 +518,7 @@ pub fn pick_result(ents: &Entities, id: EntityId) -> Option<ItemStack> {
         } else {
             f.item.clone()
         }),
-        DecorData::Painting(_) => stack_of(names::item::PAINTING),
+        DecorData::Painting(_) => stack_of(crate::compat::item::PAINTING),
         DecorData::Cushion(c) => stack_of(&cushion::item_name(c.color)),
         _ => None,
     }
@@ -964,22 +964,22 @@ pub fn break_in_level(level: &mut Level, id: EntityId) {
                 items.push(f.item.clone());
             }
             let s = if kind == ids::GLOW_ITEM_FRAME {
-                names::sound_event::ENTITY_GLOW_ITEM_FRAME_BREAK
+                crate::compat::sound_event::ENTITY_GLOW_ITEM_FRAME_BREAK
             } else {
-                names::sound_event::ENTITY_ITEM_FRAME_BREAK
+                crate::compat::sound_event::ENTITY_ITEM_FRAME_BREAK
             };
             (s, items, Some(f.attached.direction))
         }
         DecorData::Painting(p) => (
-            names::sound_event::ENTITY_PAINTING_BREAK,
-            stack_of(names::item::PAINTING)
+            crate::compat::sound_event::ENTITY_PAINTING_BREAK,
+            stack_of(crate::compat::item::PAINTING)
                 .map(|s| with_name(s, name.as_deref()))
                 .into_iter()
                 .collect(),
             Some(p.attached.direction),
         ),
         DecorData::Cushion(c) => (
-            names::sound_event::ENTITY_CUSHION_BREAK,
+            crate::compat::sound_event::ENTITY_CUSHION_BREAK,
             stack_of(&cushion::item_name(c.color))
                 .map(|s| with_name(s, name.as_deref()))
                 .into_iter()

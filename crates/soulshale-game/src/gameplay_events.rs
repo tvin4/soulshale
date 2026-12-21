@@ -25,7 +25,7 @@ pub fn exhaustion(
     }
     let mut ev = Event {
         entity: player,
-        entity_type: names::entity_type::PLAYER.to_owned(),
+        entity_type: crate::compat::entity_type::PLAYER.to_owned(),
         cause: reason,
         amount: f64::from(amount),
         ..Event::new(EventKind::EntityExhaustion)
@@ -64,7 +64,7 @@ impl<'a> ItemOwner<'a> {
             hooks,
             world,
             uuid,
-            kind: names::entity_type::PLAYER,
+            kind: crate::compat::entity_type::PLAYER,
         }
     }
 
@@ -88,7 +88,7 @@ impl<'a> ItemOwner<'a> {
     }
 
     fn is_player(&self) -> bool {
-        self.kind == names::entity_type::PLAYER
+        self.kind == crate::compat::entity_type::PLAYER
     }
 }
 
@@ -175,7 +175,7 @@ pub fn item_mend(
     }
     let mut ev = Event {
         entity: player,
-        entity_type: names::entity_type::PLAYER.to_owned(),
+        entity_type: crate::compat::entity_type::PLAYER.to_owned(),
         other: orb,
         item: item_snbt(stack),
         cause: slot,
@@ -209,7 +209,7 @@ pub fn level_change(hooks: &dyn GameHooks, world: HookWorld<'_>, player: u128, o
     }
     let mut ev = Event {
         entity: player,
-        entity_type: names::entity_type::PLAYER.to_owned(),
+        entity_type: crate::compat::entity_type::PLAYER.to_owned(),
         value: i64::from(old),
         extra: i64::from(new),
         ..Event::new(EventKind::PlayerLevelChange)
@@ -442,7 +442,7 @@ pub fn player_event(
     }
     let mut event = crate::hooks::Event {
         entity: player,
-        entity_type: names::entity_type::PLAYER.to_owned(),
+        entity_type: crate::compat::entity_type::PLAYER.to_owned(),
         ..crate::hooks::Event::new(kind)
     };
     fill(&mut event);

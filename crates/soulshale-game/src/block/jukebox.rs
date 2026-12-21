@@ -411,7 +411,7 @@ fn song_tick(level: &mut Level, pos: BlockPos, state: BlockState) {
             f64::from(pos.z) + 0.5,
         );
         level.send_particles(
-            crate::particles::simple(names::particle_type::NOTE),
+            crate::particles::simple(crate::compat::particle_type::NOTE),
             at,
             0,
             Vec3::new(f64::from(color), 0.0, 0.0),

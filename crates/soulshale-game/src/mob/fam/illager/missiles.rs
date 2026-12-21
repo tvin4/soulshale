@@ -312,7 +312,7 @@ fn fireball_hit(t: &mut MissileTick<'_, '_>, d: &MissileData, hit: Hit, at: Vec3
     hit_block(t, hit);
     redirect(t, d, hit);
     let me = t.id;
-    let fireball = t.env.types.named(names::entity_type::FIREBALL);
+    let fireball = t.env.types.named(crate::compat::entity_type::FIREBALL);
     match hit {
         Hit::Entity(target, _) => {
             let src = source(t.ents, fireball, me, d);
@@ -625,14 +625,14 @@ fn bullet_hit(t: &mut MissileTick<'_, '_>, d: &MissileData, hit: Hit) {
         }
         Hit::Block(..) => {
             let pos = t.ents.store.get(me).map_or(Vec3::ZERO, |e| e.pos());
-            let explosion = crate::level::particles::simple(names::particle_type::EXPLOSION);
+            let explosion = crate::level::particles::simple(crate::compat::particle_type::EXPLOSION);
             t.cx.send_particles(explosion, pos, 2, Vec3::new(0.2, 0.2, 0.2), 0.0);
             let seed = crate::output::sound_seed(&t.level.seeds);
             crate::output::play_sound(
                 t.env.out,
                 None,
                 pos,
-                names::sound_event::ENTITY_SHULKER_BULLET_HIT,
+                crate::compat::sound_event::ENTITY_SHULKER_BULLET_HIT,
                 soulshale_protocol::packets::play::clientbound::SoundSource::Hostile,
                 1.0,
                 1.0,
@@ -660,13 +660,13 @@ pub fn hurt_bullet(
         env.out,
         None,
         pos,
-        names::sound_event::ENTITY_SHULKER_BULLET_HURT,
+        crate::compat::sound_event::ENTITY_SHULKER_BULLET_HURT,
         soulshale_protocol::packets::play::clientbound::SoundSource::Hostile,
         1.0,
         1.0,
         crate::output::sound_seed(env.seeds),
     );
-    let crit = crate::level::particles::simple(names::particle_type::CRIT);
+    let crit = crate::level::particles::simple(crate::compat::particle_type::CRIT);
     cx.send_particles(crit, pos, 15, Vec3::new(0.2, 0.2, 0.2), 0.0);
     if let Some(d) = ents.missile_mut(id) {
         d.removed = true;
@@ -1011,7 +1011,7 @@ pub fn load(d: &mut MissileData, tag: &Compound) {
             d.acceleration = double("acceleration_power").unwrap_or(0.1);
             d.explosion_power = int("ExplosionPower").unwrap_or(1);
             if d.item.is_empty() {
-                *d.item = super::super::super::equipment::stack(names::item::FIRE_CHARGE);
+                *d.item = super::super::super::equipment::stack(crate::compat::item::FIRE_CHARGE);
             }
         }
         MissileKind::ShulkerBullet => {
@@ -1081,7 +1081,7 @@ pub fn attacked_by_player(t: &mut MissileTick<'_, '_>, player: EntityId) {
             t.env.out,
             None,
             ppos,
-            names::sound_event::ENTITY_PLAYER_ATTACK_NODAMAGE,
+            crate::compat::sound_event::ENTITY_PLAYER_ATTACK_NODAMAGE,
             soulshale_protocol::packets::play::clientbound::SoundSource::Players,
             1.0,
             1.0,
@@ -1116,13 +1116,13 @@ pub fn attacked_by_player(t: &mut MissileTick<'_, '_>, player: EntityId) {
         t.env.out,
         None,
         pos,
-        names::sound_event::ENTITY_SHULKER_BULLET_HURT,
+        crate::compat::sound_event::ENTITY_SHULKER_BULLET_HURT,
         soulshale_protocol::packets::play::clientbound::SoundSource::Hostile,
         1.0,
         1.0,
         seed,
     );
-    let crit = crate::level::particles::simple(names::particle_type::CRIT);
+    let crit = crate::level::particles::simple(crate::compat::particle_type::CRIT);
     t.cx.send_particles(crit, pos, 15, Vec3::new(0.2, 0.2, 0.2), 0.0);
     // `destroy`: discarded with an `ENTITY_DAMAGE` game event.
     let event = crate::game_events::events().entity_damage;

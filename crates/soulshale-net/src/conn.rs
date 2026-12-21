@@ -969,7 +969,6 @@ impl Conn {
         }
         let shared = Arc::clone(&self.shared);
         let mut threshold = self.shared.config.compression_threshold;
-        let before_key_exchange = self.before_key_exchange();
         // Set by a plugin while the hello passed the packet listeners; none after this.
         let given = self.login_profile.close();
         let profile = if let Some(profile) = self.vouched.clone() {
@@ -996,10 +995,8 @@ impl Conn {
                 profile.name
             );
             profile
-        } else if shared.keys.is_some() && before_key_exchange {
-            self.legacy_encrypted_login(hello.name).await?
         } else if shared.keys.is_some() {
-            self.encrypted_login(hello.name).await?
+            self.legacy_encrypted_login(hello.name).await?
         } else {
             log::debug!("{}: offline-mode login of {}", self.shown(), hello.name);
             GameProfile {
@@ -1010,34 +1007,21 @@ impl Conn {
         };
 
         let (overridden, profile) = self.verify_login(profile).await?;
-        // 26.4: `setup_compression` only announces the threshold; both ends turn compression
-        // on after `login_acknowledged` (the flag in `login_finished`).
+        // 1.21.1: the compression threshold goes out, compression turns on at once, then
+        // `login_finished` follows compressed.
         let compress = threshold >= 0 && self.vouched.is_none();
-        // Clients of versions before 26.4 (the multi-version layer) turn compression on as
-        // soon as the threshold arrives.
-        let early = compress && before_key_exchange;
         if compress {
             self.out.send(&login::SetupCompression { threshold });
-        }
-        if early {
             self.compress(threshold);
         }
         self.out.send(&login::LoginFinished {
             profile: profile.clone(),
-            session_id: self.shared.session_id,
-            options: if compress {
-                login::options::COMPRESSION
-            } else {
-                0
-            },
+            strict_error_handling: false,
         });
         // Answers to requests we never send are protocol errors, like in Vanilla.
         match self.recv(ServerboundLogin::decode).await? {
             ServerboundLogin::LoginAcknowledged(_) => {}
             other => return Err(unexpected_login(&other, "unexpected login packet")),
-        }
-        if compress && !early {
-            self.compress(threshold);
         }
         log::info!(
             "{} ({}) logged in from {}",
@@ -1046,51 +1030,6 @@ impl Conn {
             self.shown()
         );
         Ok((profile, overridden))
-    }
-
-    /// The online-mode login of 26.4 (`ServerLoginPacketListenerImpl.handleHello` to
-    /// `handleOptionsEnabled`): X25519 key exchange, the client's integrity proof, the session
-    /// server join with the authentication digest, then encryption on both ends once the
-    /// client confirmed `apply_options`.
-    async fn encrypted_login(&mut self, name: String) -> Result<GameProfile> {
-        // The exchange is bound to the client's protocol number (a translated 26.4 client's).
-        let exchange = soulshale_protocol::session::Exchange::server(self.client_protocol(), true)
-            .map_err(|_| Error::Invalid("key exchange"))?;
-        self.out.send(&login::KeyRequest {
-            salt: exchange.salt(),
-            server_id: soulshale_protocol::session::SERVER_NAME.to_owned(),
-            server_key: RawBytes(exchange.public_key().to_vec()),
-            should_authenticate: true,
-        });
-        // The client asks the session server now; open our connection to it meanwhile.
-        let auth = Arc::clone(&self.shared.authenticator);
-        drop(tokio::task::spawn_blocking(move || auth.prepare()));
-        let key = match self.recv(ServerboundLogin::decode).await? {
-            ServerboundLogin::Key(key) => key,
-            other => return Err(unexpected_login(&other, "expected key")),
-        };
-        let keys = exchange
-            .finish(&key.client_key.0, &name)
-            .map_err(|_| Error::Invalid("client key"))?;
-        if !keys.verify_integrity(&key.signature.0) {
-            log::warn!("{}: key signature mismatch", self.shown());
-            return Err(Error::Invalid("key signature").into());
-        }
-        let profile = self.authenticate(name, keys.auth_digest()).await?;
-        self.out.send(&login::ApplyOptions {
-            options: login::options::ENCRYPTION,
-        });
-        match self.recv(ServerboundLogin::decode).await? {
-            ServerboundLogin::OptionsApplied(_) => {}
-            other => return Err(unexpected_login(&other, "expected options_applied")),
-        }
-        let (s2c, c2s) = keys.ivs();
-        if let Source::Tcp { decoder, .. } = &mut self.source {
-            decoder.enable_encryption_iv(keys.client_to_server(), &c2s);
-        }
-        self.out
-            .control(Out::Encryption(*keys.server_to_client(), s2c));
-        Ok(profile)
     }
 
     async fn authenticate(&mut self, name: String, hash: String) -> Result<GameProfile> {
@@ -1177,9 +1116,6 @@ impl Conn {
                     self.out.send_shared(&data.tags);
                     task = self.next_task(Task::KnownPacks, &info);
                 }
-                ServerboundConfiguration::AcceptCodeOfConduct(_) if task == Task::CodeOfConduct => {
-                    task = self.next_task(Task::CodeOfConduct, &info);
-                }
                 ServerboundConfiguration::ResourcePack(p) => {
                     self.resource_pack_answer(p.action)?;
                     if task == Task::ResourcePack && is_terminal(p.action) {
@@ -1201,10 +1137,8 @@ impl Conn {
                 }
                 // `handleCookieResponse`: the server never asks for cookies.
                 ServerboundConfiguration::CookieResponse(_) => return Err(unexpected_query()),
-                ServerboundConfiguration::Pong(_)
-                | ServerboundConfiguration::CustomClickAction(_) => {}
+                ServerboundConfiguration::Pong(_) => {}
                 ServerboundConfiguration::SelectKnownPacks(_)
-                | ServerboundConfiguration::AcceptCodeOfConduct(_)
                 | ServerboundConfiguration::FinishConfiguration(_) => {
                     return Err(Error::Invalid("unexpected configuration packet").into());
                 }
@@ -1237,26 +1171,11 @@ impl Conn {
         self.out.send_shared(&data.select_known_packs);
     }
 
-    /// Starts the configuration task after `done` and returns it: the code of conduct, the
-    /// resource pack, then joining (`finish_configuration`).
+    /// Starts the configuration task after `done` and returns it: the resource pack, then
+    /// joining (`finish_configuration`). 1.21.1 has no code of conduct task.
     fn next_task(&mut self, done: Task, info: &ClientInfo) -> Task {
         let config = &self.shared.config;
-        // Clients of the multi-version layer older than 1.21.9 cannot show (or accept) it.
-        let shows_conduct = self
-            .adapter
-            .as_ref()
-            .is_none_or(|a| a.version().has_code_of_conduct());
-        if done < Task::CodeOfConduct && !config.code_of_conduct.is_empty() && shows_conduct {
-            let text = config
-                .code_of_conduct
-                .get(&info.language.to_lowercase())
-                .or_else(|| config.code_of_conduct.get("en_us"))
-                .or_else(|| config.code_of_conduct.values().next())
-                .cloned()
-                .unwrap_or_default();
-            self.out.send(&cfg::clientbound::CodeOfConduct { text });
-            return Task::CodeOfConduct;
-        }
+        let _ = info;
         if done < Task::ResourcePack
             && let Some(pack) = &config.resource_pack
         {
@@ -1309,8 +1228,6 @@ impl Conn {
 enum Task {
     /// `SynchronizeRegistriesTask`: the answer to `select_known_packs`.
     KnownPacks,
-    /// `ServerCodeOfConductConfigurationTask`.
-    CodeOfConduct,
     /// `ServerResourcePackConfigurationTask`.
     ResourcePack,
     /// Plugins keep the client in configuration (Paper's configuration tasks).

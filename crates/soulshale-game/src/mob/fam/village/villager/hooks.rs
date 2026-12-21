@@ -50,9 +50,9 @@ impl FamilyHooks for Hooks {
         if is_sleeping(m) {
             None
         } else if state(m).merchant.trading_player.is_some() {
-            Some(names::sound_event::ENTITY_VILLAGER_TRADE)
+            Some(crate::compat::sound_event::ENTITY_VILLAGER_TRADE)
         } else {
-            Some(names::sound_event::ENTITY_VILLAGER_AMBIENT)
+            Some(crate::compat::sound_event::ENTITY_VILLAGER_AMBIENT)
         }
     }
     fn experience_reward(_m: &mut MobData) -> i32 {
@@ -101,7 +101,7 @@ impl FamilyHooks for Hooks {
         if !vs(m).data_finalized {
             let biome = ctx
                 .biome
-                .map_or(names::worldgen::biome::PLAINS, |b| &*b.name);
+                .map_or(soulshale_data::names::worldgen::biome::PLAINS, |b| &*b.name);
             let ty = crate::mob::fam::undead::zombies::villager_type_of_biome(biome);
             let v = vs_mut(m);
             v.villager_type = type_id(ty);

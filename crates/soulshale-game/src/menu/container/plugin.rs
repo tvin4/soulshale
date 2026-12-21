@@ -177,33 +177,33 @@ pub fn click(
 /// The menu type of a plugin menu (`menu_open`) by its `minecraft:menu` name.
 pub fn plugin_kind(name: &str) -> Option<MenuKind> {
     Some(match name {
-        names::menu::GENERIC_9X1 => MenuKind::Generic { rows: 1 },
-        names::menu::GENERIC_9X2 => MenuKind::Generic { rows: 2 },
-        names::menu::GENERIC_9X3 => MenuKind::Generic { rows: 3 },
-        names::menu::GENERIC_9X4 => MenuKind::Generic { rows: 4 },
-        names::menu::GENERIC_9X5 => MenuKind::Generic { rows: 5 },
-        names::menu::GENERIC_9X6 => MenuKind::Generic { rows: 6 },
-        names::menu::JUKEBOX => MenuKind::Jukebox,
-        names::menu::GENERIC_3X3 => MenuKind::Dispenser,
-        names::menu::CRAFTER_3X3 => MenuKind::Crafter,
-        names::recipe::FURNACE => MenuKind::Furnace(crate::recipe::CookingKind::Smelting),
-        names::recipe::SMOKER => MenuKind::Furnace(crate::recipe::CookingKind::Smoking),
-        names::recipe::BLAST_FURNACE => MenuKind::Furnace(crate::recipe::CookingKind::Blasting),
-        names::menu::BREWING_STAND => MenuKind::BrewingStand,
-        names::menu::LECTERN => MenuKind::Lectern,
-        names::menu::BEACON => MenuKind::Beacon,
-        names::menu::ENCHANTMENT => MenuKind::Enchantment,
-        names::menu::HOPPER => MenuKind::Hopper,
-        names::menu::SHULKER_BOX => MenuKind::ShulkerBox,
+        crate::compat::menu::GENERIC_9X1 => MenuKind::Generic { rows: 1 },
+        crate::compat::menu::GENERIC_9X2 => MenuKind::Generic { rows: 2 },
+        crate::compat::menu::GENERIC_9X3 => MenuKind::Generic { rows: 3 },
+        crate::compat::menu::GENERIC_9X4 => MenuKind::Generic { rows: 4 },
+        crate::compat::menu::GENERIC_9X5 => MenuKind::Generic { rows: 5 },
+        crate::compat::menu::GENERIC_9X6 => MenuKind::Generic { rows: 6 },
+        crate::compat::menu::JUKEBOX => MenuKind::Jukebox,
+        crate::compat::menu::GENERIC_3X3 => MenuKind::Dispenser,
+        crate::compat::menu::CRAFTER_3X3 => MenuKind::Crafter,
+        crate::compat::recipe::FURNACE => MenuKind::Furnace(crate::recipe::CookingKind::Smelting),
+        crate::compat::recipe::SMOKER => MenuKind::Furnace(crate::recipe::CookingKind::Smoking),
+        crate::compat::recipe::BLAST_FURNACE => MenuKind::Furnace(crate::recipe::CookingKind::Blasting),
+        crate::compat::menu::BREWING_STAND => MenuKind::BrewingStand,
+        crate::compat::menu::LECTERN => MenuKind::Lectern,
+        crate::compat::menu::BEACON => MenuKind::Beacon,
+        crate::compat::menu::ENCHANTMENT => MenuKind::Enchantment,
+        crate::compat::menu::HOPPER => MenuKind::Hopper,
+        crate::compat::menu::SHULKER_BOX => MenuKind::ShulkerBox,
         // Workstations that need no block (Paper's `MenuType.create`): they work as at a block
         // and give their inputs back when they close.
-        names::menu::ANVIL => MenuKind::Anvil,
-        names::menu::CRAFTING => MenuKind::Crafting,
-        names::menu::GRINDSTONE => MenuKind::Grindstone,
-        names::menu::STONECUTTER => MenuKind::Stonecutter,
-        names::menu::SMITHING => MenuKind::Smithing,
-        names::menu::LOOM => MenuKind::Loom,
-        names::menu::CARTOGRAPHY_TABLE => MenuKind::CartographyTable,
+        crate::compat::menu::ANVIL => MenuKind::Anvil,
+        crate::compat::menu::CRAFTING => MenuKind::Crafting,
+        crate::compat::menu::GRINDSTONE => MenuKind::Grindstone,
+        crate::compat::menu::STONECUTTER => MenuKind::Stonecutter,
+        crate::compat::menu::SMITHING => MenuKind::Smithing,
+        crate::compat::menu::LOOM => MenuKind::Loom,
+        crate::compat::menu::CARTOGRAPHY_TABLE => MenuKind::CartographyTable,
         _ => return None,
     })
 }
@@ -288,7 +288,7 @@ pub fn open_bound(
     pos: BlockPos,
 ) -> Option<i32> {
     let request = bound_request(level, Some(player), name, title, pos)?;
-    let ender = name == names::block::ENDER_CHEST;
+    let ender = name == crate::compat::block::ENDER_CHEST;
     let kind = request.menu;
     with_player(level, player, |inv, level, who, _, drops, sink| {
         open_with(inv, level, request, who, drops, sink, ender.then(Vec::new));
@@ -305,7 +305,7 @@ pub(super) fn bound_request(
     title: Component,
     pos: BlockPos,
 ) -> Option<MenuRequest> {
-    let ender = name == names::block::ENDER_CHEST;
+    let ender = name == crate::compat::block::ENDER_CHEST;
     let request = if ender {
         MenuRequest {
             player,
@@ -318,16 +318,16 @@ pub(super) fn bound_request(
     } else {
         let state = level.loaded_block(pos)?;
         let kind = match name {
-            names::menu::ENCHANTMENT => Some(MenuKind::Enchantment),
+            crate::compat::menu::ENCHANTMENT => Some(MenuKind::Enchantment),
             _ => plugin_kind(name),
         };
         let special = match (name, level.block_entity(pos)) {
-            (names::menu::GENERIC_9X3, Some(crate::level::BlockEntity::Container(c)))
+            (crate::compat::menu::GENERIC_9X3, Some(crate::level::BlockEntity::Container(c)))
                 if c.items.len() == 27 =>
             {
                 Some(MenuKind::Generic { rows: 3 })
             }
-            (names::menu::CRAFTER_3X3, Some(crate::level::BlockEntity::Crafter(_))) => {
+            (crate::compat::menu::CRAFTER_3X3, Some(crate::level::BlockEntity::Crafter(_))) => {
                 Some(MenuKind::Crafter)
             }
             (names::block_entity_type::LECTERN, Some(crate::level::BlockEntity::Lectern(l)))
@@ -588,7 +588,7 @@ pub fn open_player_storage(
         return open_bound(
             level,
             player,
-            names::block::ENDER_CHEST,
+            crate::compat::block::ENDER_CHEST,
             title,
             BlockPos::default(),
         );

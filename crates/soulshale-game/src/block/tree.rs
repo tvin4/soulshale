@@ -47,72 +47,72 @@ struct Grower {
 fn grower(block: BlockId) -> Option<&'static Grower> {
     static OAK: Grower = Grower {
         trees: &[
-            (names::worldgen::feature::OAK, 9),
-            (names::worldgen::feature::FANCY_OAK, 1),
+            (crate::compat::configured_feature::OAK, 9),
+            (crate::compat::configured_feature::FANCY_OAK, 1),
         ],
         mega_trees: &[],
         flower_trees: &[
-            (names::worldgen::feature::OAK_BEES_005, 9),
-            (names::worldgen::feature::FANCY_OAK_BEES_005, 1),
+            (crate::compat::configured_feature::OAK_BEES_005, 9),
+            (crate::compat::configured_feature::FANCY_OAK_BEES_005, 1),
         ],
     };
     static SPRUCE: Grower = Grower {
-        trees: &[(names::worldgen::feature::SPRUCE, 1)],
+        trees: &[(crate::compat::configured_feature::SPRUCE, 1)],
         mega_trees: &[
-            (names::worldgen::feature::MEGA_SPRUCE, 1),
-            (names::worldgen::feature::MEGA_PINE, 1),
+            (crate::compat::configured_feature::MEGA_SPRUCE, 1),
+            (crate::compat::configured_feature::MEGA_PINE, 1),
         ],
         flower_trees: &[],
     };
     static BIRCH: Grower = Grower {
-        trees: &[(names::worldgen::feature::BIRCH, 1)],
+        trees: &[(crate::compat::configured_feature::BIRCH, 1)],
         mega_trees: &[],
-        flower_trees: &[(names::worldgen::feature::BIRCH_BEES_005, 1)],
+        flower_trees: &[(crate::compat::configured_feature::BIRCH_BEES_005, 1)],
     };
     static JUNGLE: Grower = Grower {
-        trees: &[(names::worldgen::feature::JUNGLE_TREE_NO_VINE, 1)],
-        mega_trees: &[(names::worldgen::feature::MEGA_JUNGLE_TREE, 1)],
+        trees: &[(crate::compat::configured_feature::JUNGLE_TREE_NO_VINE, 1)],
+        mega_trees: &[(crate::compat::configured_feature::MEGA_JUNGLE_TREE, 1)],
         flower_trees: &[],
     };
     static ACACIA: Grower = Grower {
-        trees: &[(names::worldgen::feature::ACACIA, 1)],
+        trees: &[(crate::compat::configured_feature::ACACIA, 1)],
         mega_trees: &[],
         flower_trees: &[],
     };
     static CHERRY: Grower = Grower {
-        trees: &[(names::worldgen::feature::CHERRY, 1)],
+        trees: &[(crate::compat::configured_feature::CHERRY, 1)],
         mega_trees: &[],
-        flower_trees: &[(names::worldgen::feature::CHERRY_BEES_005, 1)],
+        flower_trees: &[(crate::compat::configured_feature::CHERRY_BEES_005, 1)],
     };
     static DARK_OAK: Grower = Grower {
         trees: &[],
-        mega_trees: &[(names::worldgen::feature::DARK_OAK, 1)],
+        mega_trees: &[(crate::compat::configured_feature::DARK_OAK, 1)],
         flower_trees: &[],
     };
     static PALE_OAK: Grower = Grower {
         trees: &[],
-        mega_trees: &[(names::worldgen::feature::PALE_OAK_BONEMEAL, 1)],
+        mega_trees: &[(crate::compat::configured_feature::PALE_OAK_BONEMEAL, 1)],
         flower_trees: &[],
     };
     static MANGROVE: Grower = Grower {
         trees: &[
-            (names::worldgen::feature::MANGROVE, 15),
-            (names::worldgen::feature::TALL_MANGROVE, 85),
+            (crate::compat::configured_feature::MANGROVE, 15),
+            (crate::compat::configured_feature::TALL_MANGROVE, 85),
         ],
         mega_trees: &[],
         flower_trees: &[],
     };
     static POPLAR: Grower = Grower {
         trees: &[
-            (names::worldgen::feature::RED_POPLAR, 1),
-            (names::worldgen::feature::ORANGE_POPLAR, 1),
-            (names::worldgen::feature::YELLOW_POPLAR, 1),
+            (crate::compat::configured_feature::RED_POPLAR, 1),
+            (crate::compat::configured_feature::ORANGE_POPLAR, 1),
+            (crate::compat::configured_feature::YELLOW_POPLAR, 1),
         ],
         mega_trees: &[],
         flower_trees: &[],
     };
     static AZALEA: Grower = Grower {
-        trees: &[(names::worldgen::feature::AZALEA_TREE, 1)],
+        trees: &[(crate::compat::configured_feature::AZALEA_TREE, 1)],
         mega_trees: &[],
         flower_trees: &[],
     };
@@ -136,22 +136,22 @@ pub use crate::state::block::tree::TreeFeatures;
 
 /// The feature types of the configured features plugins place (`World.generateTree`).
 const PLUGIN_FEATURE_TYPES: [&str; 5] = [
-    names::worldgen::feature_type::TREE,
-    names::worldgen::feature_type::HUGE_FUNGUS,
-    names::worldgen::feature_type::HUGE_RED_MUSHROOM,
-    names::worldgen::feature_type::HUGE_BROWN_MUSHROOM,
-    names::worldgen::feature_type::CHORUS_PLANT,
+    soulshale_data::names::worldgen::feature_type::TREE,
+    soulshale_data::names::worldgen::feature_type::HUGE_FUNGUS,
+    soulshale_data::names::worldgen::feature_type::HUGE_RED_MUSHROOM,
+    soulshale_data::names::worldgen::feature_type::HUGE_BROWN_MUSHROOM,
+    soulshale_data::names::worldgen::feature_type::CHORUS_PLANT,
 ];
 
 /// The configured features bone meal places besides trees.
 pub const BONEMEAL_FEATURES: [&str; 7] = [
-    names::worldgen::feature::CRIMSON_FUNGUS_PLANTED,
-    names::worldgen::feature::WARPED_FUNGUS_PLANTED,
-    names::worldgen::feature::HUGE_BROWN_MUSHROOM,
-    names::worldgen::feature::HUGE_RED_MUSHROOM,
-    names::worldgen::feature::MOSS_PATCH_BONEMEAL,
-    names::worldgen::feature::PALE_MOSS_PATCH_BONEMEAL,
-    names::worldgen::feature::NYLIUM_BONEMEAL,
+    crate::compat::configured_feature::CRIMSON_FUNGUS_PLANTED,
+    crate::compat::configured_feature::WARPED_FUNGUS_PLANTED,
+    crate::compat::configured_feature::HUGE_BROWN_MUSHROOM,
+    crate::compat::configured_feature::HUGE_RED_MUSHROOM,
+    crate::compat::configured_feature::MOSS_PATCH_BONEMEAL,
+    crate::compat::configured_feature::PALE_MOSS_PATCH_BONEMEAL,
+    crate::compat::configured_feature::NYLIUM_BONEMEAL,
 ];
 
 impl TreeFeatures {
@@ -282,7 +282,7 @@ impl TreeFeatures {
             }
         }
         for entry in packs
-            .registry(names::registry::WORLDGEN_FEATURE)
+            .registry(crate::compat::registry::WORLDGEN_FEATURE)
             .map_or(&[][..], |r| r.entries())
         {
             let tree_like =
@@ -304,7 +304,7 @@ impl TreeFeatures {
         }
         let grass_bonemeal = parser
             .placed(&serde_json::Value::String(
-                names::worldgen::placed_feature::GRASS_BONEMEAL.to_owned(),
+                soulshale_data::names::worldgen::placed_feature::GRASS_BONEMEAL.to_owned(),
             ))
             .ok();
         let biome_flowers = biome_flower_features(packs, biomes, &mut parser);
@@ -333,11 +333,11 @@ fn biome_flower_features(
     parser: &mut FeatureParser<'_>,
 ) -> Vec<Vec<FeatureId>> {
     let tag: Vec<String> = packs
-        .tags(names::registry::WORLDGEN_FEATURE)
+        .tags(crate::compat::registry::WORLDGEN_FEATURE)
         .and_then(|t| t.get(soulshale_data::tags::feature::CAN_SPAWN_FROM_BONE_MEAL.name()))
         .cloned()
         .unwrap_or_default();
-    let placed_registry = packs.registry(names::registry::WORLDGEN_PLACED_FEATURE);
+    let placed_registry = packs.registry(crate::compat::registry::WORLDGEN_PLACED_FEATURE);
     let mut out = Vec::with_capacity(biomes.all().len());
     for biome in biomes.all() {
         let mut list = Vec::new();
@@ -349,7 +349,7 @@ fn biome_flower_features(
                     .collect(),
                 serde_json::Value::String(s) => match HolderSetRef::parse(s) {
                     HolderSetRef::Tag(t) => packs
-                        .tags(names::registry::WORLDGEN_PLACED_FEATURE)
+                        .tags(crate::compat::registry::WORLDGEN_PLACED_FEATURE)
                         .and_then(|tags| tags.get(&*t))
                         .cloned()
                         .unwrap_or_default(),

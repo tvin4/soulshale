@@ -254,7 +254,7 @@ impl Level {
         }
         // `EXPLOSION_KNOCKBACK_RESISTANCE` of any living entity, with its equipment (Blast
         // Protection).
-        let name = names::attribute::EXPLOSION_KNOCKBACK_RESISTANCE;
+        let name = crate::compat::attribute::EXPLOSION_KNOCKBACK_RESISTANCE;
         let resistance = match mob {
             Some(m) => Game::attribute(
                 self.game_data(),

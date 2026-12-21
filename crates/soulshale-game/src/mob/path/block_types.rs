@@ -56,19 +56,19 @@ fn never_pathfindable(state: BlockState) -> bool {
         | Class::Speleothem => true,
         _ => matches!(
             block.name(),
-            names::block::BREWING_STAND
-                | names::block::ENCHANTING_TABLE
-                | names::block::CAULDRON
-                | names::block::WATER_CAULDRON
-                | names::block::LAVA_CAULDRON
-                | names::block::POWDER_SNOW_CAULDRON
-                | names::block::COMPOSTER
-                | names::block::DRAGON_EGG
-                | names::block::MUD
-                | names::block::SOUL_SAND
-                | names::block::RESPAWN_ANCHOR
-                | names::block::DRIED_GHAST
-                | names::block::SNIFFER_EGG
+            crate::compat::block::BREWING_STAND
+                | crate::compat::block::ENCHANTING_TABLE
+                | crate::compat::block::CAULDRON
+                | crate::compat::block::WATER_CAULDRON
+                | crate::compat::block::LAVA_CAULDRON
+                | crate::compat::block::POWDER_SNOW_CAULDRON
+                | crate::compat::block::COMPOSTER
+                | crate::compat::block::DRAGON_EGG
+                | crate::compat::block::MUD
+                | crate::compat::block::SOUL_SAND
+                | crate::compat::block::RESPAWN_ANCHOR
+                | crate::compat::block::DRIED_GHAST
+                | crate::compat::block::SNIFFER_EGG
         ),
     }
 }
@@ -177,7 +177,7 @@ fn compute_state_type(state: BlockState) -> PathType {
         if state.get(OPEN) == Some(true) {
             return PathType::DoorOpen;
         }
-        return if name == names::block::IRON_DOOR {
+        return if name == crate::compat::block::IRON_DOOR {
             PathType::DoorIronClosed
         } else {
             PathType::DoorWoodClosed

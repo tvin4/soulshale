@@ -143,9 +143,9 @@ fn populate_equipment(m: &mut MobData, difficulty: Difficulty, special: f32) {
         Kind::Drowned => {
             if m.random.next_float() > 0.9 {
                 let item = if m.random.next_int_bounded(16) < 10 {
-                    names::item::TRIDENT
+                    crate::compat::item::TRIDENT
                 } else {
-                    names::item::FISHING_ROD
+                    crate::compat::item::FISHING_ROD
                 };
                 m.equipment
                     .set(EquipmentSlot::MainHand, equipment::stack(item));
@@ -153,9 +153,9 @@ fn populate_equipment(m: &mut MobData, difficulty: Difficulty, special: f32) {
         }
         Kind::ZombifiedPiglin => {
             let item = if m.random.next_int_bounded(20) == 0 {
-                names::item::GOLDEN_SPEAR
+                crate::compat::item::GOLDEN_SPEAR
             } else {
-                names::item::GOLDEN_SWORD
+                crate::compat::item::GOLDEN_SWORD
             };
             m.equipment
                 .set(EquipmentSlot::MainHand, equipment::stack(item));
@@ -169,9 +169,9 @@ fn populate_equipment(m: &mut MobData, difficulty: Difficulty, special: f32) {
             };
             if m.random.next_float() < chance {
                 let weapon = match m.random.next_int_bounded(6) {
-                    0 => names::item::IRON_SWORD,
-                    1 => names::item::IRON_SPEAR,
-                    _ => names::item::IRON_SHOVEL,
+                    0 => crate::compat::item::IRON_SWORD,
+                    1 => crate::compat::item::IRON_SPEAR,
+                    _ => crate::compat::item::IRON_SHOVEL,
                 };
                 m.equipment
                     .set(EquipmentSlot::MainHand, equipment::stack(weapon));
@@ -231,7 +231,7 @@ fn finalize_villager_type(m: &mut MobData, ctx: &SpawnContext<'_>) {
     }
     let name = ctx
         .biome
-        .map_or(names::worldgen::biome::PLAINS, |b| &*b.name);
+        .map_or(soulshale_data::names::worldgen::biome::PLAINS, |b| &*b.name);
     let ty = villager_type_of_biome(name);
     let id = soulshale_data::registry::VILLAGER_TYPE.id(ty).unwrap_or(0);
     let z = zs_mut(m);
@@ -243,21 +243,21 @@ fn finalize_villager_type(m: &mut MobData, ctx: &SpawnContext<'_>) {
 pub fn villager_type_of_biome(biome: &str) -> &'static str {
     match biome.strip_prefix("minecraft:").unwrap_or(biome) {
         "badlands" | "desert" | "eroded_badlands" | "wooded_badlands" => {
-            names::worldgen::biome::DESERT
+            soulshale_data::names::worldgen::biome::DESERT
         }
-        "bamboo_jungle" | "jungle" | "sparse_jungle" => names::worldgen::biome::JUNGLE,
-        "savanna_plateau" | "savanna" | "windswept_savanna" => names::worldgen::biome::SAVANNA,
+        "bamboo_jungle" | "jungle" | "sparse_jungle" => soulshale_data::names::worldgen::biome::JUNGLE,
+        "savanna_plateau" | "savanna" | "windswept_savanna" => soulshale_data::names::worldgen::biome::SAVANNA,
         "deep_frozen_ocean" | "frozen_ocean" | "frozen_river" | "ice_spikes" | "snowy_beach"
         | "snowy_taiga" | "snowy_plains" | "grove" | "snowy_slopes" | "frozen_peaks"
-        | "jagged_peaks" => names::item::SNOW,
-        "swamp" | "mangrove_swamp" => names::worldgen::biome::SWAMP,
+        | "jagged_peaks" => crate::compat::item::SNOW,
+        "swamp" | "mangrove_swamp" => soulshale_data::names::worldgen::biome::SWAMP,
         "old_growth_spruce_taiga"
         | "old_growth_pine_taiga"
         | "windswept_gravelly_hills"
         | "windswept_hills"
         | "taiga"
-        | "windswept_forest" => names::worldgen::biome::TAIGA,
-        _ => names::worldgen::biome::PLAINS,
+        | "windswept_forest" => soulshale_data::names::worldgen::biome::TAIGA,
+        _ => soulshale_data::names::worldgen::biome::PLAINS,
     }
 }
 
@@ -286,7 +286,7 @@ fn husk_finalize(
     }
     m.equipment.set(
         EquipmentSlot::MainHand,
-        equipment::stack(names::item::IRON_SPEAR),
+        equipment::stack(crate::compat::item::IRON_SPEAR),
     );
     let mut camel = MobData::new(Kind::CamelHusk, crate::seeds::new_entity_seed(&ctx.seeds));
     let mut parched = MobData::new(Kind::Parched, crate::seeds::new_entity_seed(&ctx.seeds));
@@ -321,7 +321,7 @@ fn drowned_finalize(
     if m.equipment.get(EquipmentSlot::OffHand).is_empty() && m.random.next_float() < 0.03 {
         m.equipment.set(
             EquipmentSlot::OffHand,
-            equipment::stack(names::item::NAUTILUS_SHELL),
+            equipment::stack(crate::compat::item::NAUTILUS_SHELL),
         );
         m.equipment.set_guaranteed_drop(EquipmentSlot::OffHand);
     }

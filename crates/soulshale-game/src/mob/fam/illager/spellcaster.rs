@@ -183,31 +183,31 @@ fn spell_timing(spell: u8) -> (i32, i32, i32, Option<&'static str>) {
             20,
             100,
             340,
-            Some(names::sound_event::ENTITY_EVOKER_PREPARE_SUMMON),
+            Some(crate::compat::sound_event::ENTITY_EVOKER_PREPARE_SUMMON),
         ),
         spell::FANGS => (
             20,
             40,
             100,
-            Some(names::sound_event::ENTITY_EVOKER_PREPARE_ATTACK),
+            Some(crate::compat::sound_event::ENTITY_EVOKER_PREPARE_ATTACK),
         ),
         spell::WOLOLO => (
             40,
             60,
             140,
-            Some(names::sound_event::ENTITY_EVOKER_PREPARE_WOLOLO),
+            Some(crate::compat::sound_event::ENTITY_EVOKER_PREPARE_WOLOLO),
         ),
         spell::DISAPPEAR => (
             20,
             20,
             340,
-            Some(names::sound_event::ENTITY_ILLUSIONER_PREPARE_MIRROR),
+            Some(crate::compat::sound_event::ENTITY_ILLUSIONER_PREPARE_MIRROR),
         ),
         _ => (
             20,
             20,
             180,
-            Some(names::sound_event::ENTITY_ILLUSIONER_PREPARE_BLINDNESS),
+            Some(crate::compat::sound_event::ENTITY_ILLUSIONER_PREPARE_BLINDNESS),
         ),
     }
 }
@@ -268,9 +268,9 @@ pub fn tick(t: &mut Tick<'_, '_>, s: &mut UseSpell) {
             }
         }
         let cast = if t.mob_ref().kind == Kind::Evoker {
-            names::sound_event::ENTITY_EVOKER_CAST_SPELL
+            crate::compat::sound_event::ENTITY_EVOKER_CAST_SPELL
         } else {
-            names::sound_event::ENTITY_ILLUSIONER_CAST_SPELL
+            crate::compat::sound_event::ENTITY_ILLUSIONER_CAST_SPELL
         };
         sound(t, cast, 1.0, 1.0);
     }

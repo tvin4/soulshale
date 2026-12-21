@@ -15,7 +15,7 @@ pub(super) fn is_invulnerable_to(player: &PlayerData, env: &Env<'_>, kind: Damag
         return true;
     }
     let t = env.types;
-    if movement.is_changing_dimension() && t.get(kind).id != names::damage_type::ENDER_PEARL {
+    if movement.is_changing_dimension() && t.get(kind).id != crate::compat::damage_type::ENDER_PEARL {
         return true;
     }
     let rules = env.rules;
@@ -244,7 +244,7 @@ impl PlayerHurt {
                     }
                     if took_full {
                         let (id, pos) = (entity.as_ref().id(), entity.as_ref().pos());
-                        player_sound(env, id, pos, names::sound_event::ENTITY_PLAYER_DEATH);
+                        player_sound(env, id, pos, crate::compat::sound_event::ENTITY_PLAYER_DEATH);
                     }
                     let death = Box::new(die_start(entity, player, env));
                     self.stage = HurtStage::Death { tail, death };
@@ -285,7 +285,7 @@ impl PlayerHurt {
                     *damage = hooks.entity_damage(
                         world,
                         uuid,
-                        names::entity_type::PLAYER,
+                        crate::compat::entity_type::PLAYER,
                         damage_type,
                         amount,
                         protection,
@@ -298,7 +298,7 @@ impl PlayerHurt {
                 let saved = hooks.entity_resurrect(
                     world.read(),
                     uuid,
-                    names::entity_type::PLAYER,
+                    crate::compat::entity_type::PLAYER,
                     hand.is_none(),
                 );
                 if !saved {
@@ -720,8 +720,8 @@ fn actually_hurt(
 /// except that broken items lose their modifiers immediately.
 pub fn armor_values(player: &PlayerData) -> (f32, f32) {
     (
-        Game::player_data_attribute(player, names::attribute::ARMOR, 0.0, 0.0, 30.0).floor() as f32,
-        Game::player_data_attribute(player, names::attribute::ARMOR_TOUGHNESS, 0.0, 0.0, 20.0)
+        Game::player_data_attribute(player, crate::compat::attribute::ARMOR, 0.0, 0.0, 30.0).floor() as f32,
+        Game::player_data_attribute(player, crate::compat::attribute::ARMOR_TOUGHNESS, 0.0, 0.0, 20.0)
             as f32,
     )
 }

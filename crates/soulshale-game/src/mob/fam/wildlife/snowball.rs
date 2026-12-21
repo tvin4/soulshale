@@ -268,7 +268,7 @@ pub(crate) fn deflect(t: &mut MissileTick<'_, '_>, by: EntityId) {
 
 /// `damageSources().thrown(projectile, owner)` of the ticking projectile.
 pub(super) fn thrown_source(t: &MissileTick<'_, '_>, owner: Option<EntityId>) -> DamageSource {
-    let kind = t.env.types.named(names::damage_type::THROWN);
+    let kind = t.env.types.named(crate::compat::damage_type::THROWN);
     let mut source = DamageSource::of(kind);
     source.direct = Some(t.id);
     source.cause = owner.filter(|o| t.ents.store.get(*o).is_some());
@@ -342,7 +342,7 @@ fn ball_hit(
             t.env.out,
             None,
             at,
-            names::sound_event::ENTITY_ICE_BALL_BREAK,
+            crate::compat::sound_event::ENTITY_ICE_BALL_BREAK,
             SoundSource::Neutral,
             0.5,
             pitch,
@@ -431,12 +431,12 @@ pub fn thrown_kind(stack: &ItemStack) -> Option<MissileKind> {
         return None;
     }
     match crate::item::item_id(stack).name() {
-        names::entity_type::SNOWBALL => Some(MissileKind::Snowball),
-        names::entity_type::ICE_BALL => Some(MissileKind::IceBall),
-        names::entity_type::EGG | names::item::BLUE_EGG | names::item::BROWN_EGG => {
+        crate::compat::entity_type::SNOWBALL => Some(MissileKind::Snowball),
+        crate::compat::entity_type::ICE_BALL => Some(MissileKind::IceBall),
+        crate::compat::entity_type::EGG | crate::compat::item::BLUE_EGG | crate::compat::item::BROWN_EGG => {
             Some(MissileKind::Egg)
         }
-        names::entity_type::EXPERIENCE_BOTTLE => Some(MissileKind::ExperienceBottle),
+        crate::compat::entity_type::EXPERIENCE_BOTTLE => Some(MissileKind::ExperienceBottle),
         _ => None,
     }
 }
@@ -457,17 +457,17 @@ pub fn player_throw(
         return;
     };
     let (sound, source) = match kind {
-        MissileKind::Egg => (names::sound_event::ENTITY_EGG_THROW, SoundSource::Players),
+        MissileKind::Egg => (crate::compat::sound_event::ENTITY_EGG_THROW, SoundSource::Players),
         MissileKind::IceBall => (
-            names::sound_event::ENTITY_ICE_BALL_THROW,
+            crate::compat::sound_event::ENTITY_ICE_BALL_THROW,
             SoundSource::Players,
         ),
         MissileKind::ExperienceBottle => (
-            names::sound_event::ENTITY_EXPERIENCE_BOTTLE_THROW,
+            crate::compat::sound_event::ENTITY_EXPERIENCE_BOTTLE_THROW,
             SoundSource::Neutral,
         ),
         _ => (
-            names::sound_event::ENTITY_SNOWBALL_THROW,
+            crate::compat::sound_event::ENTITY_SNOWBALL_THROW,
             SoundSource::Neutral,
         ),
     };
@@ -690,15 +690,15 @@ fn egg_variant(item: Option<&ItemStack>) -> i32 {
         return 1;
     };
     if let Some(id) = soulshale_data::registry::DATA_COMPONENT_TYPE
-        .id(names::data_component_type::CHICKEN_VARIANT)
+        .id(crate::compat::data_component_type::CHICKEN_VARIANT)
         && let Some(v) = item.patch().and_then(|p| p.get(id))
         && let Ok(v) = soulshale_protocol::codec::Reader::new(v).varint()
     {
         return v;
     }
     match crate::item::item_id(item).name() {
-        names::item::BLUE_EGG => 0,
-        names::item::BROWN_EGG => 2,
+        crate::compat::item::BLUE_EGG => 0,
+        crate::compat::item::BROWN_EGG => 2,
         _ => 1,
     }
 }
@@ -774,7 +774,7 @@ fn egg_throw_event(
         e.other = egg;
         e.flags = u32::from(hatching);
         e.value = i64::from(if hatching { count } else { 0 });
-        names::item::CHICKEN.clone_into(&mut e.key);
+        crate::compat::item::CHICKEN.clone_into(&mut e.key);
     }) else {
         return unchanged;
     };

@@ -43,7 +43,7 @@ pub(super) fn dye_sheep(
         ents,
         Some(player),
         target,
-        names::sound_event::ITEM_DYE_USE,
+        crate::compat::sound_event::ITEM_DYE_USE,
         SoundSource::Players,
         1.0,
         1.0,

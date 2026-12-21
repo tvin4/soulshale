@@ -8,7 +8,7 @@ pub(crate) fn mob_arrow(
     use crate::effect::potion::PotionContents;
     let mut item = crate::item::ItemStack::new(
         soulshale_data::registry::ITEM
-            .id(names::item::ARROW)
+            .id(crate::compat::item::ARROW)
             .unwrap_or(0),
         1,
     );

@@ -47,8 +47,8 @@ pub fn is_thrown_potion(kind: EntityTypeId) -> bool {
 /// The entity type a potion item is thrown as, if it is throwable.
 pub fn kind_of(stack: &ItemStack) -> Option<EntityTypeId> {
     match soulshale_data::registry::ITEM.name(stack.item)? {
-        names::item::SPLASH_POTION => Some(ids::SPLASH_POTION),
-        names::item::LINGERING_POTION => Some(ids::LINGERING_POTION),
+        crate::compat::item::SPLASH_POTION => Some(ids::SPLASH_POTION),
+        crate::compat::item::LINGERING_POTION => Some(ids::LINGERING_POTION),
         _ => None,
     }
 }
@@ -113,12 +113,12 @@ pub fn throw(
     let eye = crate::player_size::player_eye_height(ents, thrower);
     let (sound, source) = if kind == ids::SPLASH_POTION {
         (
-            names::sound_event::ENTITY_SPLASH_POTION_THROW,
+            crate::compat::sound_event::ENTITY_SPLASH_POTION_THROW,
             SoundSource::Players,
         )
     } else {
         (
-            names::sound_event::ENTITY_LINGERING_POTION_THROW,
+            crate::compat::sound_event::ENTITY_LINGERING_POTION_THROW,
             SoundSource::Neutral,
         )
     };
@@ -433,7 +433,7 @@ fn douse_fire(t: &mut SpecialTick<'_, '_>, pos: BlockPos, owner: Option<EntityId
                 f64::from(pos.y) + 0.5,
                 f64::from(pos.z) + 0.5,
             ),
-            names::sound_event::BLOCK_CANDLE_EXTINGUISH,
+            crate::compat::sound_event::BLOCK_CANDLE_EXTINGUISH,
             SoundSource::Blocks,
             1.0,
             1.0,
@@ -505,9 +505,9 @@ pub fn load(kind: EntityTypeId, tag: &Compound) -> ThrownPotion {
     };
     let stack = if stack.is_empty() {
         let name = if kind == ids::LINGERING_POTION {
-            names::item::LINGERING_POTION
+            crate::compat::item::LINGERING_POTION
         } else {
-            names::item::SPLASH_POTION
+            crate::compat::item::SPLASH_POTION
         };
         ItemStack::new(soulshale_data::registry::ITEM.id(name).unwrap_or(0), 1)
     } else {

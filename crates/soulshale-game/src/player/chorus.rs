@@ -152,7 +152,7 @@ pub fn teleport_randomly(
         env.out,
         None,
         to,
-        names::sound_event::ITEM_CHORUS_FRUIT_TELEPORT,
+        crate::compat::sound_event::ITEM_CHORUS_FRUIT_TELEPORT,
         SoundSource::Players,
         1.0,
         1.0,

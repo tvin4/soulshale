@@ -482,7 +482,7 @@ pub fn attack_interaction(
                 env.out,
                 None,
                 p,
-                names::sound_event::ENTITY_PLAYER_ATTACK_NODAMAGE,
+                crate::compat::sound_event::ENTITY_PLAYER_ATTACK_NODAMAGE,
                 SoundSource::Players,
                 1.0,
                 1.0,

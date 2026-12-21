@@ -257,7 +257,7 @@ pub fn attack_strength_delay(ents: &Entities, player: EntityId) -> f32 {
     let speed = player_attribute(
         ents,
         player,
-        names::attribute::ATTACK_SPEED,
+        crate::compat::attribute::ATTACK_SPEED,
         4.0,
         0.0,
         1024.0,
@@ -276,7 +276,7 @@ pub fn attack_strength_scale(ents: &Entities, player: EntityId, a: f32) -> f32 {
 
 /// Attack strength while a player is handling its own packets outside the entity store.
 pub fn survival_attack_strength(s: &crate::survival::Survival, a: f32) -> f32 {
-    let speed = survival_attribute(s, names::attribute::ATTACK_SPEED, 4.0, 0.0, 1024.0);
+    let speed = survival_attribute(s, crate::compat::attribute::ATTACK_SPEED, 4.0, 0.0, 1024.0);
     let delay = (1.0 / speed * 20.0) as f32;
     ((s.attack_ticker as f32 + a) / delay).clamp(0.0, 1.0)
 }
@@ -408,7 +408,7 @@ pub(crate) fn deflect_projectile(
         return false;
     }
     if let Some(pos) = ents.store.get(player).map(|e| e.pos()) {
-        player_sound(env, pos, names::sound_event::ENTITY_PLAYER_ATTACK_NODAMAGE);
+        player_sound(env, pos, crate::compat::sound_event::ENTITY_PLAYER_ATTACK_NODAMAGE);
     }
     true
 }
@@ -481,7 +481,7 @@ fn prepare_attack(
     let base = player_attribute(
         ents,
         attacker,
-        names::attribute::ATTACK_DAMAGE,
+        crate::compat::attribute::ATTACK_DAMAGE,
         1.0,
         0.0,
         2048.0,
@@ -496,7 +496,7 @@ fn prepare_attack(
     {
         kind
     } else if smash {
-        env.types.named(names::item::MACE)
+        env.types.named(crate::compat::item::MACE)
     } else {
         env.types.player_attack
     };
@@ -658,7 +658,7 @@ fn prepare_hit(
         player_sound(
             env,
             ppos,
-            names::sound_event::ENTITY_PLAYER_ATTACK_KNOCKBACK,
+            crate::compat::sound_event::ENTITY_PLAYER_ATTACK_KNOCKBACK,
         );
     }
     base_damage += mace_bonus(ents, env, attacker, target, &weapon, &source, fall_distance);
@@ -684,7 +684,7 @@ fn prepare_hit(
         let speed = player_attribute(
             ents,
             attacker,
-            names::attribute::MOVEMENT_SPEED,
+            crate::compat::attribute::MOVEMENT_SPEED,
             0.1,
             0.0,
             1024.0,
@@ -777,14 +777,14 @@ fn finish_hit(
     let combat = combat_data(env.data);
     let (enchants, tags): (&Enchantments, &dyn EntityTags) = (&combat.enchants, combat);
     if !hurt {
-        player_sound(env, ppos, names::sound_event::ENTITY_PLAYER_ATTACK_NODAMAGE);
+        player_sound(env, ppos, crate::compat::sound_event::ENTITY_PLAYER_ATTACK_NODAMAGE);
         return;
     }
     // `getKnockback`: the attack knockback attribute through the enchantments, halved.
     let kb_base = player_attribute(
         ents,
         attacker,
-        names::attribute::ATTACK_KNOCKBACK,
+        crate::compat::attribute::ATTACK_KNOCKBACK,
         0.0,
         0.0,
         5.0,
@@ -811,7 +811,7 @@ fn finish_hit(
     }
     let network_id = ents.store.get(target).map_or(0, |e| e.network_id().0);
     if crit {
-        player_sound(env, ppos, names::sound_event::ENTITY_PLAYER_ATTACK_CRIT);
+        player_sound(env, ppos, crate::compat::sound_event::ENTITY_PLAYER_ATTACK_CRIT);
         animate(env, target, network_id, CRITICAL_HIT);
     }
     if !crit && !sweep {
@@ -819,9 +819,9 @@ fn finish_hit(
             env,
             ppos,
             if full {
-                names::sound_event::ENTITY_PLAYER_ATTACK_STRONG
+                crate::compat::sound_event::ENTITY_PLAYER_ATTACK_STRONG
             } else {
-                names::sound_event::ENTITY_PLAYER_ATTACK_WEAK
+                crate::compat::sound_event::ENTITY_PLAYER_ATTACK_WEAK
             },
         );
     }
@@ -881,7 +881,7 @@ pub(crate) fn damage_stats_and_hearts(
             let (pos, height) = (e.pos(), f64::from(e.dims().height));
             let count = (f64::from(damage) * 0.5) as i32;
             cx.send_particles(
-                crate::level::particles::simple(names::particle_type::DAMAGE_INDICATOR),
+                crate::level::particles::simple(crate::compat::particle_type::DAMAGE_INDICATOR),
                 Vec3::new(pos.x, pos.y + height * 0.5, pos.z),
                 count,
                 Vec3::new(0.1, 0.0, 0.1),
@@ -927,7 +927,7 @@ pub(crate) fn knockback_resistance(ents: &Entities, id: EntityId) -> f64 {
     player_attribute(
         ents,
         id,
-        names::attribute::KNOCKBACK_RESISTANCE,
+        crate::compat::attribute::KNOCKBACK_RESISTANCE,
         0.0,
         0.0,
         1.0,
@@ -1031,11 +1031,11 @@ fn sweep_attack(
         return;
     };
     let y_rot = ents.store.get(attacker).map_or(0.0, |e| e.rot().y_rot);
-    player_sound(env, ppos, names::sound_event::ENTITY_PLAYER_ATTACK_SWEEP);
+    player_sound(env, ppos, crate::compat::sound_event::ENTITY_PLAYER_ATTACK_SWEEP);
     let ratio = player_attribute(
         ents,
         attacker,
-        names::attribute::SWEEPING_DAMAGE_RATIO,
+        crate::compat::attribute::SWEEPING_DAMAGE_RATIO,
         0.0,
         0.0,
         1.0,
@@ -1100,7 +1100,7 @@ fn sweep_attack(
         .get(attacker)
         .map_or(0.0, |e| f64::from(e.dims().height));
     cx.send_particles(
-        crate::level::particles::simple(names::particle_type::SWEEP_ATTACK),
+        crate::level::particles::simple(crate::compat::particle_type::SWEEP_ATTACK),
         Vec3::new(ppos.x + dx, ppos.y + height * 0.5, ppos.z + dz),
         0,
         Vec3::new(dx, 0.0, dz),
@@ -1194,11 +1194,11 @@ pub fn post_attack(
 /// The burst sounds of the `explode` effects as static names.
 pub(crate) fn static_sound(sound: &str) -> &'static str {
     match sound {
-        names::sound_event::ENTITY_WIND_CHARGE_WIND_BURST => {
-            names::sound_event::ENTITY_WIND_CHARGE_WIND_BURST
+        crate::compat::sound_event::ENTITY_WIND_CHARGE_WIND_BURST => {
+            crate::compat::sound_event::ENTITY_WIND_CHARGE_WIND_BURST
         }
-        names::sound_event::ENTITY_GENERIC_EXPLODE => names::sound_event::ENTITY_GENERIC_EXPLODE,
-        _ => names::sound_event::ENTITY_WIND_CHARGE_WIND_BURST,
+        crate::compat::sound_event::ENTITY_GENERIC_EXPLODE => crate::compat::sound_event::ENTITY_GENERIC_EXPLODE,
+        _ => crate::compat::sound_event::ENTITY_WIND_CHARGE_WIND_BURST,
     }
 }
 
@@ -1344,7 +1344,7 @@ pub fn ignite(
             e.mark_data_dirty();
         }
     } else if ents.player(id).is_some() {
-        let burning = player_attribute(ents, id, names::attribute::BURNING_TIME, 1.0, 0.0, 1024.0);
+        let burning = player_attribute(ents, id, crate::compat::attribute::BURNING_TIME, 1.0, 0.0, 1024.0);
         let ticks = burning_ticks(ticks, burning);
         if let Some(p) = ents.player_mut(id) {
             if p.survival.fire_ticks < ticks {
@@ -1369,7 +1369,7 @@ pub fn ignite_mob(
     ticks: i32,
 ) -> bool {
     let burning =
-        super::equipment::attribute(data, m, names::attribute::BURNING_TIME, 1.0, 0.0, 1024.0);
+        super::equipment::attribute(data, m, crate::compat::attribute::BURNING_TIME, 1.0, 0.0, 1024.0);
     let ticks = burning_ticks(ticks, burning);
     if m.fire_ticks < ticks {
         m.fire_ticks = ticks;

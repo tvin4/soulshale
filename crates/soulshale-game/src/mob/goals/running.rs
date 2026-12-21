@@ -374,7 +374,7 @@ pub(crate) fn tick(t: &mut Tick<'_, '_>, g: &mut Goal) {
                     set_target_why(t, Some(id), target_reason::CLOSEST_PLAYER);
                     state.target_mob = Some(id);
                     *pending = None;
-                    kinds::play_sound(t, names::sound_event::ENTITY_ENDERMAN_STARE, 2.5, 1.0);
+                    kinds::play_sound(t, crate::compat::sound_event::ENTITY_ENDERMAN_STARE, 2.5, 1.0);
                 }
             } else if let Some(target) = state.target_mob
                 && t.ents.vehicle_of(t.id).is_none()

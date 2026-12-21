@@ -108,7 +108,7 @@ pub(super) fn after_tick(t: &mut Tick<'_, '_>) {
     st_mut(t.mob()).moistness -= 1;
     t.core_mut().mark_data_dirty();
     if st(t.mob_ref()).moistness <= 0 {
-        let kind = t.env.types.named(names::damage_type::DRY_OUT);
+        let kind = t.env.types.named(crate::compat::damage_type::DRY_OUT);
         let source = crate::state::damage::DamageSource::of(kind);
         living::hurt_self(t, source, 1.0);
         if !t.exists() {
@@ -150,7 +150,7 @@ pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
             ix.ents,
             ix.env,
             ix.target,
-            names::sound_event::ENTITY_DOLPHIN_EAT,
+            crate::compat::sound_event::ENTITY_DOLPHIN_EAT,
             soulshale_protocol::packets::play::clientbound::SoundSource::Neutral,
             1.0,
         );
@@ -513,10 +513,10 @@ pub(super) fn can_use(t: &mut Tick<'_, '_>, g: &mut Goal) -> bool {
 /// The structures of the tag `#minecraft:dolphin_located` (`#ocean_ruin` and `#shipwreck`) of
 /// the Vanilla data pack.
 const DOLPHIN_LOCATED: &[&str] = &[
-    names::worldgen::structure::OCEAN_RUIN_COLD,
-    names::worldgen::structure::OCEAN_RUIN_WARM,
-    names::worldgen::structure::SHIPWRECK,
-    names::worldgen::structure::SHIPWRECK_BEACHED,
+    soulshale_data::names::worldgen::structure::OCEAN_RUIN_COLD,
+    soulshale_data::names::worldgen::structure::OCEAN_RUIN_WARM,
+    soulshale_data::names::worldgen::structure::SHIPWRECK,
+    soulshale_data::names::worldgen::structure::SHIPWRECK_BEACHED,
 ];
 
 /// `player.addEffect(new MobEffectInstance(DOLPHINS_GRACE, 100), dolphin)`.
@@ -641,7 +641,7 @@ pub(super) fn start(t: &mut Tick<'_, '_>, g: &mut Goal) {
         Goal::DolphinMoveToItem { cooldown } => {
             if let Some((_, pos)) = first_item(t) {
                 nav::move_to_entity(t, pos, 1, f64::from(1.2_f32));
-                kinds::play_sound(t, names::sound_event::ENTITY_DOLPHIN_PLAY, 1.0, 1.0);
+                kinds::play_sound(t, crate::compat::sound_event::ENTITY_DOLPHIN_PLAY, 1.0, 1.0);
             }
             *cooldown = 0;
         }
@@ -724,7 +724,7 @@ pub(super) fn tick(t: &mut Tick<'_, '_>, g: &mut Goal) {
                 *breached = is_water(t.level.block(t.block_pos()));
             }
             if *breached && !already {
-                kinds::play_sound(t, names::sound_event::ENTITY_DOLPHIN_JUMP, 1.0, 1.0);
+                kinds::play_sound(t, crate::compat::sound_event::ENTITY_DOLPHIN_JUMP, 1.0, 1.0);
             }
             let v = t.velocity();
             let rot = t.core().rot();

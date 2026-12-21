@@ -255,7 +255,7 @@ pub fn use_on(
             at.x,
             at.y,
             at.z,
-            super::hanging::sound_id(names::sound_event::ENTITY_ARMOR_STAND_PLACE),
+            super::hanging::sound_id(crate::compat::sound_event::ENTITY_ARMOR_STAND_PLACE),
             crate::output::SOUND_BLOCKS,
             0.75,
             0.8,
@@ -522,7 +522,7 @@ pub fn interact(
         return Interaction::Pass;
     }
     let stack = crate::mob::animal::held(ents, player, hand);
-    if is_marker(m) || crate::item::item_id(&stack).name() == names::item::NAME_TAG {
+    if is_marker(m) || crate::item::item_id(&stack).name() == crate::compat::item::NAME_TAG {
         return Interaction::Pass;
     }
     if ents
@@ -886,7 +886,7 @@ fn play_broken_sound(ents: &Entities, env: &mut Env<'_>, id: EntityId) {
             env.out,
             None,
             pos,
-            names::sound_event::ENTITY_ARMOR_STAND_BREAK,
+            crate::compat::sound_event::ENTITY_ARMOR_STAND_BREAK,
             SoundSource::Neutral,
             1.0,
             1.0,
@@ -901,7 +901,7 @@ fn breaking_particles(ents: &Entities, env: &mut Env<'_>, id: EntityId) {
     };
     let (pos, dims) = (e.pos(), e.dims());
     let kind = soulshale_data::registry::PARTICLE_TYPE
-        .id(names::registry::BLOCK)
+        .id(crate::compat::registry::BLOCK)
         .map_or(0, i32::from);
     let mut options = Vec::new();
     soulshale_protocol::codec::write_varint(
@@ -957,7 +957,7 @@ fn broken_by_player(ents: &mut Entities, env: &mut Env<'_>, id: EntityId) {
     let p = e.pos();
     let block = soulshale_base::BlockPos::containing(p.x, p.y, p.z);
     let name = ents.mob(id).and_then(|m| m.custom_name.clone());
-    if let Some(item) = super::stack_of(names::item::ARMOR_STAND) {
+    if let Some(item) = super::stack_of(crate::compat::item::ARMOR_STAND) {
         pop_resource(env, block, super::with_name(item, name.as_deref()));
     }
     broken_by_anything(ents, env, id);

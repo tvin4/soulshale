@@ -212,7 +212,7 @@ fn extinguish_sound(t: &mut Tick<'_, '_>) {
         let pitch = 1.6 + (r.next_float() - r.next_float()) * 0.4;
         kinds::play_sound(
             t,
-            names::sound_event::ENTITY_GENERIC_EXTINGUISH_FIRE,
+            crate::compat::sound_event::ENTITY_GENERIC_EXTINGUISH_FIRE,
             0.7,
             pitch,
         );
@@ -384,7 +384,7 @@ fn apply_step(
         // The pitch comes from the mob's own random, drawn only for a sound that plays.
         if hurt_self(t, source, 4.0) && !t.mob_ref().silent {
             let pitch = 2.0 + t.mob().random.next_float() * 0.4;
-            kinds::play_sound(t, names::sound_event::ENTITY_GENERIC_BURN, 0.4, pitch);
+            kinds::play_sound(t, crate::compat::sound_event::ENTITY_GENERIC_BURN, 0.4, pitch);
         }
     }
     if !t.exists() {
@@ -542,7 +542,7 @@ pub fn freeze_for_ticks(t: &mut Tick<'_, '_>, ticks: i32) {
 }
 
 /// `SPEED_MODIFIER_POWDER_SNOW_ID`.
-const POWDER_SNOW_SPEED: &str = names::block::POWDER_SNOW;
+const POWDER_SNOW_SPEED: &str = crate::compat::block::POWDER_SNOW;
 
 /// `HoneyBlock.entityInside`: a mob sliding down the side of a honey block.
 fn honey_slide(t: &mut Tick<'_, '_>, pos: BlockPos) {
@@ -572,7 +572,7 @@ fn honey_slide(t: &mut Tick<'_, '_>, pos: BlockPos) {
     t.mob().fall_distance = 0.0;
     // `maybeDoSlideEffects`: living entities.
     if t.env.random.next_int_bounded(5) == 0 {
-        kinds::play_sound(t, names::sound_event::BLOCK_HONEY_BLOCK_SLIDE, 1.0, 1.0);
+        kinds::play_sound(t, crate::compat::sound_event::BLOCK_HONEY_BLOCK_SLIDE, 1.0, 1.0);
     }
     if t.env.random.next_int_bounded(5) == 0 {
         let id = t.id;
@@ -611,14 +611,14 @@ fn send_bubble_column_particles(t: &mut Tick<'_, '_>, pos: BlockPos) {
             y,
             z + t.env.random.next_double(),
         );
-        t.cx.send_particles(simple(names::particle_type::SPLASH), at, 1, Vec3::ZERO, 1.0);
+        t.cx.send_particles(simple(crate::compat::particle_type::SPLASH), at, 1, Vec3::ZERO, 1.0);
         let at = Vec3::new(
             x + t.env.random.next_double(),
             y,
             z + t.env.random.next_double(),
         );
         t.cx.send_particles(
-            simple(names::particle_type::BUBBLE),
+            simple(crate::compat::particle_type::BUBBLE),
             at,
             1,
             Vec3::new(0.0, 0.01, 0.0),

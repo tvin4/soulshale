@@ -297,19 +297,19 @@ fn on_reached_interaction(
     let (golem_state, sound) = match reached {
         Reached::PickupItem => (
             GolemState::GettingItem,
-            names::sound_event::ENTITY_COPPER_GOLEM_NO_ITEM_GET,
+            crate::compat::sound_event::ENTITY_COPPER_GOLEM_NO_ITEM_GET,
         ),
         Reached::PickupNoItem => (
             GolemState::GettingNoItem,
-            names::sound_event::ENTITY_COPPER_GOLEM_NO_ITEM_NO_GET,
+            crate::compat::sound_event::ENTITY_COPPER_GOLEM_NO_ITEM_NO_GET,
         ),
         Reached::PlaceItem => (
             GolemState::DroppingItem,
-            names::sound_event::ENTITY_COPPER_GOLEM_ITEM_DROP,
+            crate::compat::sound_event::ENTITY_COPPER_GOLEM_ITEM_DROP,
         ),
         Reached::PlaceNoItem => (
             GolemState::DroppingNoItem,
-            names::sound_event::ENTITY_COPPER_GOLEM_ITEM_NO_DROP,
+            crate::compat::sound_event::ENTITY_COPPER_GOLEM_ITEM_NO_DROP,
         ),
     };
     if ticks == 1 {

@@ -286,7 +286,7 @@ fn pumpkin_use_item_on(
         Direction::North => (0, -1),
         _ => (0, 0),
     };
-    let seeds_list = interact_loot(level, names::loot_table::CARVE_PUMPKIN, state);
+    let seeds_list = interact_loot(level, crate::compat::loot_table::CARVE_PUMPKIN, state);
     let Some(seeds_list) = shear_block_event(level, state, pos, ctx, stack, seeds_list) else {
         return ItemInteraction::Done(Interaction::Pass);
     };
@@ -376,7 +376,7 @@ pub fn cave_vines_use(
     if !state.flag(BERRIES) {
         return Interaction::Pass;
     }
-    let harvest = interact_loot(level, names::loot_table::HARVEST_CAVE_VINE, state);
+    let harvest = interact_loot(level, crate::compat::loot_table::HARVEST_CAVE_VINE, state);
     let Some(harvest) = harvest_event(level, source, hand, pos, harvest) else {
         return Interaction::Pass;
     };
@@ -432,7 +432,7 @@ fn sweet_berry_use_without_item(
     if state.get(AGE).unwrap_or(0) <= 1 {
         return Interaction::Pass;
     }
-    let harvest = interact_loot(level, names::loot_table::HARVEST_SWEET_BERRY_BUSH, state);
+    let harvest = interact_loot(level, crate::compat::loot_table::HARVEST_SWEET_BERRY_BUSH, state);
     let hand = u32::from(!ctx.main_hand);
     let Some(harvest) = harvest_event(level, Some(ctx.player), hand, pos, harvest) else {
         return Interaction::Pass;
