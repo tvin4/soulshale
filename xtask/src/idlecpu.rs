@@ -19,10 +19,10 @@
 //! Linux only. Server folders and logs: `target/idle-cpu/<server>/`.
 
 use std::collections::BTreeMap;
-#[cfg(unix)]
-use std::io::{BufRead as _, BufReader, Write as _};
 #[cfg(not(unix))]
 use std::io::Write as _;
+#[cfg(unix)]
+use std::io::{BufRead as _, BufReader, Write as _};
 use std::net::{Shutdown, TcpStream, UdpSocket};
 #[cfg(unix)]
 use std::os::unix::net::UnixStream;
