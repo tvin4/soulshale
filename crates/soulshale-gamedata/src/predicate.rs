@@ -195,14 +195,14 @@ fn parse_flags(p: &mut EntityPredicate, v: &Value) {
 /// The `components` of an entity predicate: the variants of sheep, mooshrooms and farm animals.
 fn parse_components(p: &mut EntityPredicate, v: &Value) {
     const FARM: [&str; 3] = [
-        names::data_component_type::CHICKEN_VARIANT,
-        names::data_component_type::COW_VARIANT,
-        names::data_component_type::PIG_VARIANT,
+        crate::compat::data_component_type::CHICKEN_VARIANT,
+        crate::compat::data_component_type::COW_VARIANT,
+        crate::compat::data_component_type::PIG_VARIANT,
     ];
-    const MOOSHROOM: &str = names::data_component_type::MOOSHROOM_VARIANT;
+    const MOOSHROOM: &str = crate::compat::data_component_type::MOOSHROOM_VARIANT;
     let known = v.as_object().is_some_and(|c| {
         c.keys().all(|k| {
-            k == names::data_component_type::SHEEP_COLOR
+            k == crate::compat::data_component_type::SHEEP_COLOR
                 || k == MOOSHROOM
                 || FARM.contains(&k.as_str())
         })
@@ -217,7 +217,7 @@ fn parse_components(p: &mut EntityPredicate, v: &Value) {
     });
     p.unsupported |= mooshroom.is_some() && p.mooshroom_variant.is_none();
     p.sheep_color = v
-        .get(names::data_component_type::SHEEP_COLOR)
+        .get(crate::compat::data_component_type::SHEEP_COLOR)
         .and_then(Value::as_str)
         .and_then(dye_id);
     let farm = FARM.iter().find_map(|k| v.get(*k));
@@ -230,7 +230,7 @@ fn parse_components(p: &mut EntityPredicate, v: &Value) {
         }
     });
     p.unsupported |= !known
-        || (v.get(names::data_component_type::SHEEP_COLOR).is_some() && p.sheep_color.is_none())
+        || (v.get(crate::compat::data_component_type::SHEEP_COLOR).is_some() && p.sheep_color.is_none())
         || (farm.is_some() && p.farm_variant.is_none());
 }
 
@@ -339,10 +339,10 @@ impl EntityPredicate {
                     // Only the villager type of the villager trades.
                     let only = v.as_object().is_some_and(|c| {
                         c.keys()
-                            .all(|k| k == names::data_component_type::VILLAGER_VARIANT)
+                            .all(|k| k == crate::compat::data_component_type::VILLAGER_VARIANT)
                     });
                     let variants = v
-                        .get(names::data_component_type::VILLAGER_VARIANT)
+                        .get(crate::compat::data_component_type::VILLAGER_VARIANT)
                         .and_then(villager_types);
                     p.unsupported |= !only || variants.is_none();
                     p.villager_variants = variants;
@@ -442,7 +442,7 @@ impl EntityPredicate {
                 e.movement_block.is_some_and(|state| {
                     data.is_some_and(|d| {
                         blocks.iter().any(|entry| {
-                            d.holder_set(names::registry::BLOCK, entry)
+                            d.holder_set(crate::compat::registry::BLOCK, entry)
                                 .contains(&u32::from(state.block().0))
                         })
                     })

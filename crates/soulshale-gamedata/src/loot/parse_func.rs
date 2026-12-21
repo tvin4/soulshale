@@ -18,11 +18,11 @@ impl Parser<'_> {
         let ty = type_of(o)?;
         let condition = self.opt_cond(o)?;
         let kind = match ty.as_str() {
-            names::loot_function_type::SET_COUNT => FuncKind::SetCount {
+            crate::compat::loot_function_type::SET_COUNT => FuncKind::SetCount {
                 count: self.int_provider(field(o, "count")?)?,
                 add: o.get("add").and_then(Value::as_bool).unwrap_or(false),
             },
-            names::loot_function_type::APPLY_BONUS => {
+            crate::compat::loot_function_type::APPLY_BONUS => {
                 let formula = qualify(string(field(o, "formula")?)?);
                 let parameters = o.get("parameters").map(object).transpose()?;
                 let param = |key: &str| -> Res<&Value> {
@@ -46,15 +46,15 @@ impl Parser<'_> {
                     formula,
                 }
             }
-            names::loot_function_type::EXPLOSION_DECAY => FuncKind::ExplosionDecay,
-            names::loot_function_type::LIMIT_COUNT => {
+            crate::compat::loot_function_type::EXPLOSION_DECAY => FuncKind::ExplosionDecay,
+            crate::compat::loot_function_type::LIMIT_COUNT => {
                 let limit = object(field(o, "limit")?)?;
                 FuncKind::LimitCount {
                     min: limit.get("min").map(|m| self.int_provider(m)).transpose()?,
                     max: limit.get("max").map(|m| self.int_provider(m)).transpose()?,
                 }
             }
-            names::loot_function_type::COPY_STATE => {
+            crate::compat::loot_function_type::COPY_STATE => {
                 let block = block_id(string(field(o, "block")?)?)?;
                 let names = field(o, "properties")?
                     .as_array()
@@ -70,19 +70,19 @@ impl Parser<'_> {
                     .collect();
                 FuncKind::CopyState { properties }
             }
-            names::loot_function_type::SEQUENCE => {
+            crate::compat::loot_function_type::SEQUENCE => {
                 FuncKind::Sequence(self.func_list(field(o, "functions")?)?)
             }
-            names::loot_function_type::DISCARD => FuncKind::Discard,
-            names::loot_function_type::ENCHANTED_COUNT_INCREASE => {
+            crate::compat::loot_function_type::DISCARD => FuncKind::Discard,
+            crate::compat::loot_function_type::ENCHANTED_COUNT_INCREASE => {
                 FuncKind::EnchantedCountIncrease {
                     enchantment: qualify(string(field(o, "enchantment")?)?).into(),
                     count: self.float_provider(field(o, "count")?)?,
                     limit: o.get("limit").map(int).transpose()?.unwrap_or(0),
                 }
             }
-            names::loot_function_type::FURNACE_SMELT => FuncKind::FurnaceSmelt,
-            names::loot_function_type::COPY_COMPONENTS => {
+            crate::compat::loot_function_type::FURNACE_SMELT => FuncKind::FurnaceSmelt,
+            crate::compat::loot_function_type::COPY_COMPONENTS => {
                 let types = |k: &str| -> Res<Option<Box<[u16]>>> {
                     o.get(k)
                         .map(|v| {
@@ -104,7 +104,7 @@ impl Parser<'_> {
                     exclude: types("exclude")?.unwrap_or_default(),
                 }
             }
-            names::loot_function_type::COPY_NAME => {
+            crate::compat::loot_function_type::COPY_NAME => {
                 FuncKind::CopyName(copy_source(string(field(o, "source")?)?, false)?)
             }
             _ => self.func_kind_enchant(o, &ty)?,
@@ -116,8 +116,8 @@ impl Parser<'_> {
     /// modifiers of [`Self::func_typed`].
     fn func_kind_enchant(&mut self, o: &Map<String, Value>, ty: &str) -> Res<FuncKind> {
         Ok(match ty {
-            names::loot_function_type::COPY_CUSTOM_DATA => copy_custom_data_kind(o)?,
-            names::loot_function_type::ENCHANT_RANDOMLY => FuncKind::EnchantRandomly {
+            crate::compat::loot_function_type::COPY_CUSTOM_DATA => copy_custom_data_kind(o)?,
+            crate::compat::loot_function_type::ENCHANT_RANDOMLY => FuncKind::EnchantRandomly {
                 options: o.get("options").map(holder_entries).transpose()?,
                 only_compatible: o
                     .get("only_compatible")
@@ -128,7 +128,7 @@ impl Parser<'_> {
                     .and_then(Value::as_bool)
                     .unwrap_or(false),
             },
-            names::loot_function_type::ENCHANT_WITH_LEVELS => FuncKind::EnchantWithLevels {
+            crate::compat::loot_function_type::ENCHANT_WITH_LEVELS => FuncKind::EnchantWithLevels {
                 levels: self.int_provider(field(o, "levels")?)?,
                 options: o.get("options").map(holder_entries).transpose()?,
                 additional_cost: o
@@ -136,13 +136,13 @@ impl Parser<'_> {
                     .and_then(Value::as_bool)
                     .unwrap_or(false),
             },
-            names::loot_function_type::SET_RANDOM_DYES => {
+            crate::compat::loot_function_type::SET_RANDOM_DYES => {
                 FuncKind::SetRandomDyes(self.int_provider(field(o, "number_of_dyes")?)?)
             }
-            names::loot_function_type::SET_RANDOM_POTION => {
+            crate::compat::loot_function_type::SET_RANDOM_POTION => {
                 FuncKind::SetRandomPotion(o.get("options").map(holder_entries).transpose()?)
             }
-            names::loot_function_type::SET_ENCHANTMENTS => {
+            crate::compat::loot_function_type::SET_ENCHANTMENTS => {
                 let mut enchantments = Vec::new();
                 if let Some(map) = o.get("enchantments") {
                     for (id, level) in object(map)? {
@@ -154,11 +154,11 @@ impl Parser<'_> {
                     add: o.get("add").and_then(Value::as_bool).unwrap_or(false),
                 }
             }
-            names::loot_function_type::SET_DAMAGE => FuncKind::SetDamage {
+            crate::compat::loot_function_type::SET_DAMAGE => FuncKind::SetDamage {
                 damage: self.float_provider(field(o, "damage")?)?,
                 add: o.get("add").and_then(Value::as_bool).unwrap_or(false),
             },
-            names::loot_function_type::SET_NAME => {
+            crate::compat::loot_function_type::SET_NAME => {
                 let target = match o.get("target").and_then(Value::as_str) {
                     None | Some("custom_name") => ids::CUSTOM_NAME,
                     Some("item_name") => ids::ITEM_NAME,
@@ -182,14 +182,14 @@ impl Parser<'_> {
                     entity,
                 }
             }
-            names::loot_function_type::SET_POTION => {
+            crate::compat::loot_function_type::SET_POTION => {
                 let name = qualify(string(field(o, "id")?)?);
                 let id = soulshale_data::registry::POTION
                     .id(&name)
                     .ok_or_else(|| format!("unknown potion {name}"))?;
                 FuncKind::SetPotion(u32::from(id))
             }
-            names::loot_function_type::SET_STEW_EFFECT => {
+            crate::compat::loot_function_type::SET_STEW_EFFECT => {
                 let mut effects = Vec::new();
                 for e in o
                     .get("effects")
@@ -217,10 +217,10 @@ impl Parser<'_> {
                 }
                 FuncKind::SetStewEffect(effects.into())
             }
-            names::loot_function_type::SET_INSTRUMENT => {
+            crate::compat::loot_function_type::SET_INSTRUMENT => {
                 FuncKind::SetInstrument(holder_entries(field(o, "options")?)?)
             }
-            names::loot_function_type::SET_OMINOUS_BOTTLE_AMPLIFIER => {
+            crate::compat::loot_function_type::SET_OMINOUS_BOTTLE_AMPLIFIER => {
                 FuncKind::SetOminousBottleAmplifier(self.int_provider(field(o, "amplifier")?)?)
             }
             _ => self.func_kind_contents(o, ty)?,
@@ -231,7 +231,7 @@ impl Parser<'_> {
     /// and player head modifiers of [`Self::func_typed`].
     fn func_kind_contents(&mut self, o: &Map<String, Value>, ty: &str) -> Res<FuncKind> {
         Ok(match ty {
-            names::loot_function_type::FILTERED => {
+            crate::compat::loot_function_type::FILTERED => {
                 let mark = self.unsupported.len();
                 let filter_json = field(o, "item_filter")?;
                 let filter = self.item_predicate(filter_json)?.map(Box::new);
@@ -252,8 +252,8 @@ impl Parser<'_> {
                     on_fail: on_fail.map(Box::new),
                 }
             }
-            names::loot_function_type::EXPLORATION_MAP => exploration_map_kind(o)?,
-            names::loot_function_type::SET_COMPONENTS => {
+            crate::compat::loot_function_type::EXPLORATION_MAP => exploration_map_kind(o)?,
+            crate::compat::loot_function_type::SET_COMPONENTS => {
                 let mut components = Vec::new();
                 for (key, value) in object(field(o, "components")?)? {
                     let (name, removed) = match key.strip_prefix('!') {
@@ -268,7 +268,7 @@ impl Parser<'_> {
                 }
                 FuncKind::SetComponents(components.into())
             }
-            names::loot_function_type::SET_CUSTOM_DATA => {
+            crate::compat::loot_function_type::SET_CUSTOM_DATA => {
                 let tag = match field(o, "tag")? {
                     Value::String(snbt) => {
                         soulshale_nbt::snbt::parse_compound(snbt).map_err(|e| e.to_string())?
@@ -280,7 +280,7 @@ impl Parser<'_> {
                 };
                 FuncKind::SetCustomData(Box::new(tag))
             }
-            names::loot_function_type::SET_LORE => {
+            crate::compat::loot_function_type::SET_LORE => {
                 let lore = field(o, "lore")?
                     .as_array()
                     .ok_or("`lore` is not a list")?
@@ -297,10 +297,10 @@ impl Parser<'_> {
                     entity,
                 }
             }
-            names::loot_function_type::SET_ITEM => {
+            crate::compat::loot_function_type::SET_ITEM => {
                 FuncKind::SetItem(item_id(string(field(o, "item")?)?)?)
             }
-            names::loot_function_type::SET_ATTRIBUTES => {
+            crate::compat::loot_function_type::SET_ATTRIBUTES => {
                 let modifiers = list(field(o, "modifiers")?)?
                     .iter()
                     .map(|m| {
@@ -326,7 +326,7 @@ impl Parser<'_> {
                     replace: o.get("replace").and_then(Value::as_bool).unwrap_or(true),
                 }
             }
-            names::loot_function_type::SET_CONTENTS => FuncKind::SetContents {
+            crate::compat::loot_function_type::SET_CONTENTS => FuncKind::SetContents {
                 component: container_component(field(o, "component")?)?,
                 entries: list(field(o, "entries")?)?
                     .iter()
@@ -334,11 +334,11 @@ impl Parser<'_> {
                     .map(|(i, e)| self.entry(e).map_err(|e| format!("entries[{i}]: {e}")))
                     .collect::<Res<Box<[_]>>>()?,
             },
-            names::loot_function_type::MODIFY_CONTENTS => FuncKind::ModifyContents {
+            crate::compat::loot_function_type::MODIFY_CONTENTS => FuncKind::ModifyContents {
                 component: container_component(field(o, "component")?)?,
                 modifier: Box::new(self.func(field(o, "modifier")?)?),
             },
-            names::loot_function_type::SET_LOOT_TABLE => {
+            crate::compat::loot_function_type::SET_LOOT_TABLE => {
                 let id = string(field(o, "loot_table_id")?)?;
                 if id.starts_with('#') {
                     return Err("Only tag names supported".into());
@@ -351,7 +351,7 @@ impl Parser<'_> {
                 }
                 FuncKind::SetLootTable(Box::new(soulshale_nbt::Tag::Compound(c)))
             }
-            names::loot_function_type::FILL_PLAYER_HEAD => {
+            crate::compat::loot_function_type::FILL_PLAYER_HEAD => {
                 FuncKind::FillPlayerHead(entity_target(string(field(o, "entity")?)?)?)
             }
             _ => self.func_kind_components(o, ty)?,
@@ -362,7 +362,7 @@ impl Parser<'_> {
     /// tooltip and custom model data), and the unknown ones.
     fn func_kind_components(&mut self, o: &Map<String, Value>, ty: &str) -> Res<FuncKind> {
         Ok(match ty {
-            names::loot_function_type::SET_BOOK_COVER => {
+            crate::compat::loot_function_type::SET_BOOK_COVER => {
                 let mut fields = soulshale_nbt::Compound::new();
                 for key in ["title", "author", "generation"] {
                     if let Some(v) = o.get(key) {
@@ -370,13 +370,13 @@ impl Parser<'_> {
                     }
                 }
                 component_edit(
-                    names::data_component_type::WRITTEN_BOOK_CONTENT,
+                    crate::compat::data_component_type::WRITTEN_BOOK_CONTENT,
                     ComponentEdit::Fields(fields),
                 )?
             }
-            names::loot_function_type::SET_WRITTEN_BOOK_PAGES
-            | names::loot_function_type::SET_WRITABLE_BOOK_PAGES => {
-                let written = ty == names::loot_function_type::SET_WRITTEN_BOOK_PAGES;
+            crate::compat::loot_function_type::SET_WRITTEN_BOOK_PAGES
+            | crate::compat::loot_function_type::SET_WRITABLE_BOOK_PAGES => {
+                let written = ty == crate::compat::loot_function_type::SET_WRITTEN_BOOK_PAGES;
                 let mut fields = soulshale_nbt::Compound::new();
                 if written {
                     // `withReplacedPages`: the pages are no longer resolved.
@@ -384,9 +384,9 @@ impl Parser<'_> {
                 }
                 component_edit(
                     if written {
-                        names::data_component_type::WRITTEN_BOOK_CONTENT
+                        crate::compat::data_component_type::WRITTEN_BOOK_CONTENT
                     } else {
-                        names::data_component_type::WRITABLE_BOOK_CONTENT
+                        crate::compat::data_component_type::WRITABLE_BOOK_CONTENT
                     },
                     ComponentEdit::List {
                         key: "pages",
@@ -397,7 +397,7 @@ impl Parser<'_> {
                     },
                 )?
             }
-            names::loot_function_type::SET_FIREWORKS => {
+            crate::compat::loot_function_type::SET_FIREWORKS => {
                 let mut fields = soulshale_nbt::Compound::new();
                 if let Some(d) = o.get("flight_duration") {
                     // `ExtraCodecs.UNSIGNED_BYTE`, kept as a byte.
@@ -411,7 +411,7 @@ impl Parser<'_> {
                     Some(e) => {
                         let e = object(e)?;
                         component_edit(
-                            names::data_component_type::FIREWORKS,
+                            crate::compat::data_component_type::FIREWORKS,
                             ComponentEdit::List {
                                 key: "explosions",
                                 values: nbt_list(field(e, "values")?)?,
@@ -422,12 +422,12 @@ impl Parser<'_> {
                         )?
                     }
                     None => component_edit(
-                        names::data_component_type::FIREWORKS,
+                        crate::compat::data_component_type::FIREWORKS,
                         ComponentEdit::Fields(fields),
                     )?,
                 }
             }
-            names::loot_function_type::SET_FIREWORK_EXPLOSION => {
+            crate::compat::loot_function_type::SET_FIREWORK_EXPLOSION => {
                 let mut fields = soulshale_nbt::Compound::new();
                 if let Some(v) = o.get("shape") {
                     fields.insert("shape", string(v)?);
@@ -447,12 +447,12 @@ impl Parser<'_> {
                     }
                 }
                 component_edit(
-                    names::data_component_type::FIREWORK_EXPLOSION,
+                    crate::compat::data_component_type::FIREWORK_EXPLOSION,
                     ComponentEdit::Fields(fields),
                 )?
             }
-            names::loot_function_type::SET_BANNER_PATTERN => component_edit(
-                names::data_component_type::BANNER_PATTERNS,
+            crate::compat::loot_function_type::SET_BANNER_PATTERN => component_edit(
+                crate::compat::data_component_type::BANNER_PATTERNS,
                 ComponentEdit::Layers {
                     patterns: nbt_list(field(o, "patterns")?)?,
                     append: field(o, "append")?
@@ -460,7 +460,7 @@ impl Parser<'_> {
                         .ok_or("`append` is not a boolean")?,
                 },
             )?,
-            names::loot_function_type::TOGGLE_TOOLTIPS => {
+            crate::compat::loot_function_type::TOGGLE_TOOLTIPS => {
                 let toggles = object(field(o, "toggles")?)?
                     .iter()
                     .map(|(k, v)| {
@@ -472,11 +472,11 @@ impl Parser<'_> {
                     })
                     .collect::<Res<Box<[_]>>>()?;
                 component_edit(
-                    names::data_component_type::TOOLTIP_DISPLAY,
+                    crate::compat::data_component_type::TOOLTIP_DISPLAY,
                     ComponentEdit::Tooltips(toggles),
                 )?
             }
-            names::loot_function_type::SET_CUSTOM_MODEL_DATA => self.custom_model_data_kind(o)?,
+            crate::compat::loot_function_type::SET_CUSTOM_MODEL_DATA => self.custom_model_data_kind(o)?,
             other => {
                 self.unsupported(format!("modifier {other} (does nothing)"));
                 FuncKind::Noop
@@ -542,7 +542,7 @@ impl Parser<'_> {
             None => None,
         };
         component_edit(
-            names::data_component_type::CUSTOM_MODEL_DATA,
+            crate::compat::data_component_type::CUSTOM_MODEL_DATA,
             ComponentEdit::ModelData {
                 floats,
                 flags,
@@ -579,66 +579,66 @@ impl Parser<'_> {
             None => Ok(IntProvider::Const(0)),
         };
         Ok(match type_of(o)?.as_str() {
-            names::context_float_provider_type::CONSTANT => {
+            crate::compat::context_float_provider_type::CONSTANT => {
                 IntProvider::Const(int(field(o, "value")?)?)
             }
-            names::context_float_provider_type::UNIFORM => {
+            crate::compat::context_float_provider_type::UNIFORM => {
                 IntProvider::Uniform(two(self, "min", "max")?)
             }
-            names::context_int_provider_type::BINOMIAL => IntProvider::Binomial(Box::new((
+            crate::compat::context_int_provider_type::BINOMIAL => IntProvider::Binomial(Box::new((
                 self.int_provider(field(o, "n")?)?,
                 self.float_provider(field(o, "p")?)?,
             ))),
-            ty @ (names::context_float_provider_type::ADD
-            | names::context_float_provider_type::MUL
-            | names::context_float_provider_type::AVG
-            | names::context_float_provider_type::MAX
-            | names::context_float_provider_type::MIN) => {
+            ty @ (crate::compat::context_float_provider_type::ADD
+            | crate::compat::context_float_provider_type::MUL
+            | crate::compat::context_float_provider_type::AVG
+            | crate::compat::context_float_provider_type::MAX
+            | crate::compat::context_float_provider_type::MIN) => {
                 let op = match ty {
-                    names::context_float_provider_type::ADD => Aggregate::Sum,
-                    names::context_float_provider_type::MUL => Aggregate::Product,
-                    names::context_float_provider_type::AVG => Aggregate::Average,
-                    names::context_float_provider_type::MAX => Aggregate::Max,
+                    crate::compat::context_float_provider_type::ADD => Aggregate::Sum,
+                    crate::compat::context_float_provider_type::MUL => Aggregate::Product,
+                    crate::compat::context_float_provider_type::AVG => Aggregate::Average,
+                    crate::compat::context_float_provider_type::MAX => Aggregate::Max,
                     _ => Aggregate::Min,
                 };
                 IntProvider::Aggregate(op, self.int_inputs(field(o, "inputs")?)?)
             }
-            names::context_float_provider_type::ABS => {
+            crate::compat::context_float_provider_type::ABS => {
                 IntProvider::Unary(Unary::Abs, one(self, "input")?)
             }
-            names::context_float_provider_type::NEGATE => {
+            crate::compat::context_float_provider_type::NEGATE => {
                 IntProvider::Unary(Unary::Negate, one(self, "input")?)
             }
-            names::context_float_provider_type::SUB => {
+            crate::compat::context_float_provider_type::SUB => {
                 IntProvider::Binary(Binary::Sub, two(self, "left", "right")?)
             }
-            names::context_float_provider_type::DIV => {
+            crate::compat::context_float_provider_type::DIV => {
                 IntProvider::Binary(Binary::Div, two(self, "left", "right")?)
             }
-            names::context_float_provider_type::MOD => {
+            crate::compat::context_float_provider_type::MOD => {
                 IntProvider::Binary(Binary::Mod, two(self, "left", "right")?)
             }
-            names::context_int_provider_type::FLOOR_DIV => {
+            crate::compat::context_int_provider_type::FLOOR_DIV => {
                 IntProvider::Binary(Binary::FloorDiv, two(self, "left", "right")?)
             }
-            names::context_int_provider_type::FLOOR_MOD => {
+            crate::compat::context_int_provider_type::FLOOR_MOD => {
                 IntProvider::Binary(Binary::FloorMod, two(self, "left", "right")?)
             }
-            names::context_float_provider_type::POW => {
+            crate::compat::context_float_provider_type::POW => {
                 IntProvider::Binary(Binary::Pow, two(self, "base", "exponent")?)
             }
-            names::context_int_provider_type::FROM_FLOAT => {
+            crate::compat::context_int_provider_type::FROM_FLOAT => {
                 IntProvider::FromFloat(Box::new(self.float_provider(field(o, "input")?)?))
             }
-            names::context_int_provider_type::SCORE => IntProvider::Score(Box::new((
+            crate::compat::context_int_provider_type::SCORE => IntProvider::Score(Box::new((
                 score_target(field(o, "target")?)?,
                 string(field(o, "score")?)?.into(),
                 fallback(self)?,
             ))),
-            names::context_float_provider_type::STORAGE => {
+            crate::compat::context_float_provider_type::STORAGE => {
                 IntProvider::Storage(Box::new((stored_number(o)?, fallback(self)?)))
             }
-            names::context_float_provider_type::CONDITIONAL => {
+            crate::compat::context_float_provider_type::CONDITIONAL => {
                 IntProvider::Conditional(Box::new((
                     self.cond(field(o, "condition")?)?,
                     self.int_provider(field(o, "on_true")?)?,
@@ -648,7 +648,7 @@ impl Parser<'_> {
                     },
                 )))
             }
-            names::context_float_provider_type::NUMBER_DISPATCHER => {
+            crate::compat::context_float_provider_type::NUMBER_DISPATCHER => {
                 let cases = list(field(o, "cases")?)?
                     .iter()
                     .map(|c| {
@@ -665,13 +665,13 @@ impl Parser<'_> {
                 };
                 IntProvider::Dispatcher(Box::new((cases, default)))
             }
-            names::context_float_provider_type::WEIGHTED_LIST => {
+            crate::compat::context_float_provider_type::WEIGHTED_LIST => {
                 let (entries, total) =
                     weighted(field(o, "distribution")?, |v| self.int_provider(v))?;
                 IntProvider::Weighted(entries, total)
             }
             // No environment attribute converts to an int (`AttributeType.toInt`).
-            names::context_float_provider_type::ENVIRONMENT_ATTRIBUTE => {
+            crate::compat::context_float_provider_type::ENVIRONMENT_ATTRIBUTE => {
                 let attribute = string(field(o, "attribute")?)?;
                 return Err(format!("{attribute} cannot be converted to an int"));
             }
@@ -732,60 +732,60 @@ impl Parser<'_> {
         let mut unary =
             |op| -> Res<FloatProvider> { Ok(FloatProvider::Unary(op, one(self, "input")?)) };
         Ok(match type_of(o)?.as_str() {
-            names::context_float_provider_type::CONSTANT => {
+            crate::compat::context_float_provider_type::CONSTANT => {
                 FloatProvider::Const(float(field(o, "value")?)?)
             }
-            names::context_float_provider_type::UNIFORM => {
+            crate::compat::context_float_provider_type::UNIFORM => {
                 FloatProvider::Uniform(two(self, "min", "max")?)
             }
-            ty @ (names::context_float_provider_type::ADD
-            | names::context_float_provider_type::MUL
-            | names::context_float_provider_type::AVG
-            | names::context_float_provider_type::MAX
-            | names::context_float_provider_type::MIN
-            | names::context_float_provider_type::LENGTH) => {
+            ty @ (crate::compat::context_float_provider_type::ADD
+            | crate::compat::context_float_provider_type::MUL
+            | crate::compat::context_float_provider_type::AVG
+            | crate::compat::context_float_provider_type::MAX
+            | crate::compat::context_float_provider_type::MIN
+            | crate::compat::context_float_provider_type::LENGTH) => {
                 let op = match ty {
-                    names::context_float_provider_type::ADD => Aggregate::Sum,
-                    names::context_float_provider_type::MUL => Aggregate::Product,
-                    names::context_float_provider_type::AVG => Aggregate::Average,
-                    names::context_float_provider_type::MAX => Aggregate::Max,
-                    names::context_float_provider_type::MIN => Aggregate::Min,
+                    crate::compat::context_float_provider_type::ADD => Aggregate::Sum,
+                    crate::compat::context_float_provider_type::MUL => Aggregate::Product,
+                    crate::compat::context_float_provider_type::AVG => Aggregate::Average,
+                    crate::compat::context_float_provider_type::MAX => Aggregate::Max,
+                    crate::compat::context_float_provider_type::MIN => Aggregate::Min,
                     _ => Aggregate::Length,
                 };
                 FloatProvider::Aggregate(op, self.float_inputs(field(o, "inputs")?)?)
             }
-            names::context_float_provider_type::ABS => unary(Unary::Abs)?,
-            names::context_float_provider_type::NEGATE => unary(Unary::Negate)?,
-            names::context_float_provider_type::CEIL => unary(Unary::Ceil)?,
-            names::context_float_provider_type::FLOOR => unary(Unary::Floor)?,
-            names::context_float_provider_type::ROUND => unary(Unary::Round)?,
-            names::context_float_provider_type::TRUNCATE => unary(Unary::Truncate)?,
-            names::context_float_provider_type::SIN => unary(Unary::Sin)?,
-            names::context_float_provider_type::COS => unary(Unary::Cos)?,
-            names::context_float_provider_type::SQRT => unary(Unary::Sqrt)?,
-            names::context_float_provider_type::SUB => {
+            crate::compat::context_float_provider_type::ABS => unary(Unary::Abs)?,
+            crate::compat::context_float_provider_type::NEGATE => unary(Unary::Negate)?,
+            crate::compat::context_float_provider_type::CEIL => unary(Unary::Ceil)?,
+            crate::compat::context_float_provider_type::FLOOR => unary(Unary::Floor)?,
+            crate::compat::context_float_provider_type::ROUND => unary(Unary::Round)?,
+            crate::compat::context_float_provider_type::TRUNCATE => unary(Unary::Truncate)?,
+            crate::compat::context_float_provider_type::SIN => unary(Unary::Sin)?,
+            crate::compat::context_float_provider_type::COS => unary(Unary::Cos)?,
+            crate::compat::context_float_provider_type::SQRT => unary(Unary::Sqrt)?,
+            crate::compat::context_float_provider_type::SUB => {
                 FloatProvider::Binary(Binary::Sub, two(self, "left", "right")?)
             }
-            names::context_float_provider_type::DIV => {
+            crate::compat::context_float_provider_type::DIV => {
                 FloatProvider::Binary(Binary::Div, two(self, "left", "right")?)
             }
-            names::context_float_provider_type::MOD => {
+            crate::compat::context_float_provider_type::MOD => {
                 FloatProvider::Binary(Binary::Mod, two(self, "left", "right")?)
             }
-            names::context_float_provider_type::POW => {
+            crate::compat::context_float_provider_type::POW => {
                 FloatProvider::Binary(Binary::Pow, two(self, "base", "exponent")?)
             }
-            names::context_float_provider_type::FROM_INT => {
+            crate::compat::context_float_provider_type::FROM_INT => {
                 FloatProvider::FromInt(Box::new(self.int_provider(field(o, "input")?)?))
             }
-            names::context_float_provider_type::STORAGE => FloatProvider::Storage(Box::new((
+            crate::compat::context_float_provider_type::STORAGE => FloatProvider::Storage(Box::new((
                 stored_number(o)?,
                 match o.get("fallback") {
                     Some(f) => self.float_provider(f)?,
                     None => FloatProvider::Const(0.0),
                 },
             ))),
-            names::context_float_provider_type::CONDITIONAL => {
+            crate::compat::context_float_provider_type::CONDITIONAL => {
                 FloatProvider::Conditional(Box::new((
                     self.cond(field(o, "condition")?)?,
                     self.float_provider(field(o, "on_true")?)?,
@@ -795,7 +795,7 @@ impl Parser<'_> {
                     },
                 )))
             }
-            names::context_float_provider_type::NUMBER_DISPATCHER => {
+            crate::compat::context_float_provider_type::NUMBER_DISPATCHER => {
                 let cases = list(field(o, "cases")?)?
                     .iter()
                     .map(|c| {
@@ -812,18 +812,18 @@ impl Parser<'_> {
                 };
                 FloatProvider::Dispatcher(Box::new((cases, default)))
             }
-            names::context_float_provider_type::WEIGHTED_LIST => {
+            crate::compat::context_float_provider_type::WEIGHTED_LIST => {
                 let (entries, total) =
                     weighted(field(o, "distribution")?, |v| self.float_provider(v))?;
                 FloatProvider::Weighted(entries, total)
             }
-            names::context_float_provider_type::ENCHANTMENT_LEVEL => {
+            crate::compat::context_float_provider_type::ENCHANTMENT_LEVEL => {
                 FloatProvider::EnchantmentLevel(Box::new(
                     crate::enchant::LevelBased::parse(field(o, "amount")?)
                         .ok_or_else(|| format!("invalid level based value {}", o["amount"]))?,
                 ))
             }
-            names::context_float_provider_type::ENVIRONMENT_ATTRIBUTE => {
+            crate::compat::context_float_provider_type::ENVIRONMENT_ATTRIBUTE => {
                 let attribute = string(field(o, "attribute")?)?;
                 FloatProvider::Environment(
                     crate::environment::float_attribute(attribute)
@@ -867,7 +867,7 @@ fn copy_custom_data_kind(o: &Map<String, Value>) -> Res<FuncKind> {
                 names::loot_nbt_provider_type::CONTEXT => {
                     nbt_context(string(field(s, "target")?)?)?
                 }
-                names::context_float_provider_type::STORAGE => {
+                crate::compat::context_float_provider_type::STORAGE => {
                     NbtSource::Storage(qualify(string(field(s, "source")?)?).into())
                 }
                 other => return Err(format!("unknown nbt provider {other}")),
@@ -1091,9 +1091,9 @@ fn entity_target(name: &str) -> Res<EntityTarget> {
 /// `charged_projectiles`.
 pub fn container_component(v: &Value) -> Res<u16> {
     match qualify(string(v)?).as_ref() {
-        names::data_component_type::CONTAINER => Ok(ids::CONTAINER),
-        names::data_component_type::BUNDLE_CONTENTS => Ok(ids::BUNDLE_CONTENTS),
-        names::data_component_type::CHARGED_PROJECTILES => Ok(ids::CHARGED_PROJECTILES),
+        crate::compat::data_component_type::CONTAINER => Ok(ids::CONTAINER),
+        crate::compat::data_component_type::BUNDLE_CONTENTS => Ok(ids::BUNDLE_CONTENTS),
+        crate::compat::data_component_type::CHARGED_PROJECTILES => Ok(ids::CHARGED_PROJECTILES),
         _ => Err("No items in component".into()),
     }
 }
@@ -1114,7 +1114,7 @@ fn component_edit(name: &str, edit: ComponentEdit) -> Res<FuncKind> {
         .ok_or_else(|| format!("unknown component {name}"))?;
     let default = match name {
         // `WrittenBookContent.EMPTY`.
-        names::data_component_type::WRITTEN_BOOK_CONTENT => Tag::Compound(
+        crate::compat::data_component_type::WRITTEN_BOOK_CONTENT => Tag::Compound(
             Compound::new()
                 .with("title", Compound::new().with("raw", ""))
                 .with("author", "")
@@ -1123,13 +1123,13 @@ fn component_edit(name: &str, edit: ComponentEdit) -> Res<FuncKind> {
                 .with("resolved", Tag::Byte(1)),
         ),
         // `SetFireworksFunction.DEFAULT_VALUE`.
-        names::data_component_type::FIREWORKS => Tag::Compound(
+        crate::compat::data_component_type::FIREWORKS => Tag::Compound(
             Compound::new()
                 .with("flight_duration", Tag::Byte(0))
                 .with("explosions", Tag::List(List(Vec::new()))),
         ),
         // `SetFireworkExplosionFunction.DEFAULT_VALUE`.
-        names::data_component_type::FIREWORK_EXPLOSION => Tag::Compound(
+        crate::compat::data_component_type::FIREWORK_EXPLOSION => Tag::Compound(
             Compound::new()
                 .with("shape", "small_ball")
                 .with("colors", Tag::IntArray(Vec::new()))
@@ -1137,7 +1137,7 @@ fn component_edit(name: &str, edit: ComponentEdit) -> Res<FuncKind> {
                 .with("has_trail", Tag::Byte(0))
                 .with("has_twinkle", Tag::Byte(0)),
         ),
-        names::data_component_type::BANNER_PATTERNS => Tag::List(List(Vec::new())),
+        crate::compat::data_component_type::BANNER_PATTERNS => Tag::List(List(Vec::new())),
         _ => Tag::Compound(Compound::new()),
     };
     Ok(FuncKind::Edit {
@@ -1225,21 +1225,21 @@ fn weighted<T>(v: &Value, mut parse: impl FnMut(&Value) -> Res<T>) -> Res<Weight
 /// The types of `minecraft:data_component_predicate_type` (component predicates with fields;
 /// other component type names are `AnyValue` checks).
 pub(super) const COMPONENT_PREDICATE_TYPES: [&str; 15] = [
-    names::data_component_type::DAMAGE,
-    names::data_component_type::ENCHANTMENTS,
-    names::data_component_type::STORED_ENCHANTMENTS,
-    names::data_component_type::POTION_CONTENTS,
-    names::data_component_type::CUSTOM_DATA,
-    names::data_component_type::CONTAINER,
-    names::data_component_type::BUNDLE_CONTENTS,
-    names::data_component_type::FIREWORK_EXPLOSION,
-    names::data_component_type::FIREWORKS,
-    names::data_component_type::WRITABLE_BOOK_CONTENT,
-    names::data_component_type::WRITTEN_BOOK_CONTENT,
-    names::data_component_type::ATTRIBUTE_MODIFIERS,
-    names::data_component_type::TRIM,
-    names::data_component_type::JUKEBOX_PLAYABLE,
-    names::data_component_type::VILLAGER_VARIANT,
+    crate::compat::data_component_type::DAMAGE,
+    crate::compat::data_component_type::ENCHANTMENTS,
+    crate::compat::data_component_type::STORED_ENCHANTMENTS,
+    crate::compat::data_component_type::POTION_CONTENTS,
+    crate::compat::data_component_type::CUSTOM_DATA,
+    crate::compat::data_component_type::CONTAINER,
+    crate::compat::data_component_type::BUNDLE_CONTENTS,
+    crate::compat::data_component_type::FIREWORK_EXPLOSION,
+    crate::compat::data_component_type::FIREWORKS,
+    crate::compat::data_component_type::WRITABLE_BOOK_CONTENT,
+    crate::compat::data_component_type::WRITTEN_BOOK_CONTENT,
+    crate::compat::data_component_type::ATTRIBUTE_MODIFIERS,
+    crate::compat::data_component_type::TRIM,
+    crate::compat::data_component_type::JUKEBOX_PLAYABLE,
+    crate::compat::data_component_type::VILLAGER_VARIANT,
 ];
 
 /// A holder set (`RegistryCodecs.holderSet`): `"id"`, `"#tag"` or a list of ids, qualified.

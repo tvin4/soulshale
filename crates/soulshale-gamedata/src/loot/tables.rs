@@ -96,11 +96,11 @@ impl LootTables {
             tags.into_iter().collect::<HashMap<_, _>>()
         };
         let tags = LootTags {
-            predicates: tag_of(names::registry::PREDICATE, &predicate_files),
-            modifiers: tag_of(names::registry::ITEM_MODIFIER, &modifier_files),
-            tables: tag_of(names::registry::LOOT_TABLE, &table_files),
+            predicates: tag_of(crate::compat::registry::PREDICATE, &predicate_files),
+            modifiers: tag_of(crate::compat::registry::ITEM_MODIFIER, &modifier_files),
+            tables: tag_of(crate::compat::registry::LOOT_TABLE, &table_files),
         };
-        let slot_tags = tag_of(names::registry::SLOT_SOURCE, &slot_files);
+        let slot_tags = tag_of(crate::compat::registry::SLOT_SOURCE, &slot_files);
         let mut tables = LootTables::from_all(
             &read_files(&table_files),
             read_files(&predicate_files),
@@ -118,7 +118,7 @@ impl LootTables {
                 Err(e) => {
                     tables
                         .broken
-                        .push(ElementError::new(names::registry::SLOT_SOURCE, &id, e));
+                        .push(ElementError::new(crate::compat::registry::SLOT_SOURCE, &id, e));
                 }
             }
         }
@@ -733,7 +733,7 @@ impl LootTables {
             });
             note(&mut parser, id);
             parsed_predicates.push(cond.unwrap_or_else(|e| {
-                broken.push(ElementError::new(names::registry::PREDICATE, id, e));
+                broken.push(ElementError::new(crate::compat::registry::PREDICATE, id, e));
                 Cond::Const(false)
             }));
         }
@@ -747,7 +747,7 @@ impl LootTables {
             note(&mut parser, id);
             parsed_ints.push(p.unwrap_or_else(|e| {
                 broken.push(ElementError::new(
-                    names::registry::CONTEXT_INT_PROVIDER,
+                    crate::compat::registry::CONTEXT_INT_PROVIDER,
                     id,
                     e,
                 ));
@@ -763,7 +763,7 @@ impl LootTables {
             note(&mut parser, id);
             parsed_floats.push(p.unwrap_or_else(|e| {
                 broken.push(ElementError::new(
-                    names::registry::CONTEXT_FLOAT_PROVIDER,
+                    crate::compat::registry::CONTEXT_FLOAT_PROVIDER,
                     id,
                     e,
                 ));
@@ -778,7 +778,7 @@ impl LootTables {
                 .and_then(|v| parser.func(v));
             note(&mut parser, id);
             parsed_modifiers.push(func.unwrap_or_else(|e| {
-                broken.push(ElementError::new(names::registry::ITEM_MODIFIER, id, e));
+                broken.push(ElementError::new(crate::compat::registry::ITEM_MODIFIER, id, e));
                 Func {
                     condition: None,
                     kind: FuncKind::Noop,
@@ -800,7 +800,7 @@ impl LootTables {
                         parsed_tables.push(table);
                     }
                 }
-                Err(e) => broken.push(ElementError::new(names::registry::LOOT_TABLE, id, e)),
+                Err(e) => broken.push(ElementError::new(crate::compat::registry::LOOT_TABLE, id, e)),
             }
         }
 

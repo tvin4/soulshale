@@ -348,7 +348,7 @@ impl PotionMatch {
                 .ok_or_else(|| format!("unknown potion {p}"));
         }
         let json =
-            serde_json::json!({ "predicates": { names::data_component_type::POTION_CONTENTS: v } });
+            serde_json::json!({ "predicates": { crate::compat::data_component_type::POTION_CONTENTS: v } });
         crate::advancements::predicate::ItemPredicate::parse(&json)
             .map(|p| PotionMatch::Predicate(Box::new(p)))
             .map_err(|e| format!("bad potion_contents: {e}"))
@@ -571,7 +571,7 @@ impl Recipes {
                 Ok(v) => Some((id, v)),
                 Err(e) => {
                     broken.push(crate::registry_errors::ElementError::new(
-                        names::registry::RECIPE,
+                        crate::compat::registry::RECIPE,
                         &id,
                         e,
                     ));
@@ -597,7 +597,7 @@ impl Recipes {
                     recipes
                         .broken
                         .push(crate::registry_errors::ElementError::new(
-                            names::registry::RECIPE,
+                            crate::compat::registry::RECIPE,
                             &id,
                             e,
                         ));
@@ -663,7 +663,7 @@ impl Recipes {
                 };
                 let burn_time = ctx.int(&Value::String((*provider).to_owned()), 0);
                 let speed = ctx.float(
-                    &Value::String(names::context_float_provider::COOKING_SPEED_DEFAULT.to_owned()),
+                    &Value::String(crate::compat::context_float_provider::COOKING_SPEED_DEFAULT.to_owned()),
                     0,
                 );
                 for name in *items {
@@ -1054,31 +1054,10 @@ impl Recipes {
     }
 
     /// The fuel value of `stack` in a furnace; `fast` for blast furnaces and smokers.
+    /// 1.21.1 has no `cooking_fuel` component: the fuel table is built from the item tags.
     pub fn fuel(&self, stack: &ItemStack, fast: bool) -> Option<Fuel> {
-        // `FuelValues.burnDuration`: the stack's own `cooking_fuel` (patched or removed).
-        use soulshale_protocol::components::ids::COOKING_FUEL;
         if stack.is_empty() {
             return None;
-        }
-        if let Some(p) = stack.patch() {
-            if let Some(v) = p.get(COOKING_FUEL) {
-                let mut r = soulshale_protocol::codec::Reader::new(v);
-                let burn = read_resolvable(&mut r, false)?;
-                let speed = read_resolvable(&mut r, true)?;
-                let ctx = ProviderContext {
-                    ints: &self.providers.0,
-                    floats: &self.providers.1,
-                    fast,
-                };
-                return Some(Fuel {
-                    burn_time: ctx.int(&burn, 0),
-                    speed: ctx.float(&speed, 0),
-                })
-                .filter(|f| f.burn_time > 0);
-            }
-            if p.is_removed(COOKING_FUEL) {
-                return None;
-            }
         }
         let table = if fast {
             &self.fuel_fast
@@ -1099,22 +1078,10 @@ impl Recipes {
         .float(v, 0)
     }
 
-    /// `stack.has(DataComponents.COOKING_FUEL)`: the stack's own or its item's fuel component,
-    /// whatever burn time it gives.
+    /// `stack.has(DataComponents.COOKING_FUEL)`: 1.21.1 has no such component; the fuel
+    /// table decides.
     pub fn has_cooking_fuel(&self, stack: &ItemStack) -> bool {
-        use soulshale_protocol::components::ids::COOKING_FUEL;
-        if stack.is_empty() {
-            return false;
-        }
-        if let Some(p) = stack.patch() {
-            if p.get(COOKING_FUEL).is_some() {
-                return true;
-            }
-            if p.is_removed(COOKING_FUEL) {
-                return false;
-            }
-        }
-        self.fuel_normal.contains_key(&stack.item)
+        !stack.is_empty() && self.fuel_normal.contains_key(&stack.item)
     }
 
     /// The smithing property sets: template, base and addition items, sorted.

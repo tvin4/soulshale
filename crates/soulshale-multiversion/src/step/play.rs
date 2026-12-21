@@ -1,8 +1,7 @@
 //! Conversion of clientbound play packets.
 
 use super::{
-    Cx, V1_21, V1_21_2, V1_21_4, V1_21_5, V1_21_6, V1_21_9, V26_1, V26_2, block_kind,
-    modifier_uuid, to_newest,
+    Cx, V1_21, V1_21_2, V1_21_4, V1_21_5, V1_21_6, V1_21_9, V26_1, block_kind, modifier_uuid,
 };
 use crate::Result;
 use crate::chunk;
@@ -102,9 +101,6 @@ impl Cx<'_, '_> {
                 }
                 io::bytes(r, out, 3)?;
                 self.spawn_info(r, out)?;
-                if self.at(V26_2) {
-                    r.skip(1)?;
-                }
                 // Whether chat must be signed: with the server data before 1.20.5.
                 if self.at(V1_20_5) {
                     self.legacy.secure_chat = r.u8()? != 0;
@@ -215,62 +211,28 @@ impl Cx<'_, '_> {
                 }
             }
             Cb::ContainerSetContent => {
-                let cutter = self.cutter_open(r)?;
                 self.container_id(r, out)?;
                 io::varint(r, out)?;
                 let n = io::len(r, 1024, 1)?;
                 io::write_len(out, n);
-                for i in 0..n {
-                    let at = out.len();
+                for _ in 0..n {
                     self.items().stack(r, out)?;
-                    if cutter && i == 0 {
-                        self.regs
-                            .cutter
-                            .set_input(out.get(at..).unwrap_or_default());
-                    }
                 }
                 self.items().stack(r, out)?;
             }
             Cb::ContainerSetSlot => {
-                let cutter = self.cutter_open(r)?;
                 self.container_id(r, out)?;
                 io::varint(r, out)?;
-                let slot = r.clone().take(2)?;
                 io::bytes(r, out, 2)?;
-                let at = out.len();
-                self.items().stack(r, out)?;
-                if cutter && slot == [0, 0] {
-                    self.regs
-                        .cutter
-                        .set_input(out.get(at..).unwrap_or_default());
-                }
-            }
-            // Before 1.21.2 both arrive as `container_set_slot` (`converted`).
-            Cb::SetCursorItem => self.items().stack(r, out)?,
-            Cb::SetPlayerInventory => {
-                io::varint(r, out)?;
                 self.items().stack(r, out)?;
             }
-            Cb::ContainerClose
-            | Cb::ContainerSetData
-            | Cb::HorseScreenOpen
-            | Cb::MountScreenOpen => {
-                if kind == Cb::ContainerClose && self.at(V1_21_2) {
-                    self.regs.cutter.container = None;
-                }
+            Cb::ContainerClose | Cb::ContainerSetData | Cb::HorseScreenOpen => {
                 self.container_id(r, out)?;
                 out.extend_from_slice(r.take_rest());
             }
             Cb::OpenScreen => {
-                let container = io::varint(r, out)?;
+                io::varint(r, out)?;
                 let menu = r.varint()?;
-                if self.at(V1_21_2) {
-                    let newest = to_newest("minecraft:menu", self.next(), menu);
-                    let cutter = newest.and_then(|m| soulshale_data::registry::MENU.name(m));
-                    self.regs.cutter.container =
-                        (cutter == Some("minecraft:stonecutter")).then_some(container);
-                    self.regs.cutter.input = None;
-                }
                 let Some(menu) = t.older("minecraft:menu", menu) else {
                     return Ok(Some(false));
                 };
@@ -305,10 +267,6 @@ impl Cx<'_, '_> {
                     io::bytes(r, out, 1 + 4 * 6)?;
                 }
                 out.extend_from_slice(r.take_rest());
-            }
-            Cb::SetHeldSlot | Cb::SetCarriedItem if self.at(V1_21_4) => {
-                let slot = r.varint()?;
-                out.push(u8::try_from(slot).map_err(|_| Error::Invalid("slot"))?);
             }
             Cb::UpdateAttributes if self.next() < V1_20_5 => {
                 out.extend_from_slice(r.take_rest());
@@ -538,13 +496,8 @@ impl Cx<'_, '_> {
             Cb::MoveVehicle => out.extend_from_slice(r.take_rest()),
             Cb::ProjectilePower if self.at(V1_21) => return Ok(Some(false)),
             Cb::UpdateAdvancements => self.advancements(r, out)?,
-            Cb::UpdateRecipes if self.old() >= V1_21_2 => self.items().update_recipes(r, out)?,
             Cb::UpdateRecipes if self.old() < V1_20_5 => legacy::recipes(&self.items(), r, out)?,
             Cb::UpdateRecipes => self.items().old_recipes(r, out)?,
-            Cb::RecipeBookAdd => self.items().recipe_book_add(r, out)?,
-            Cb::PlaceGhostRecipe if self.old() >= V1_21_2 => {
-                self.items().place_ghost_recipe(r, out)?;
-            }
             _ => return Ok(None),
         }
         Ok(Some(true))
@@ -587,22 +540,8 @@ impl Cx<'_, '_> {
     }
 
     /// Container ids: an unsigned (or, for slots, signed) byte before 1.21.2, a VarInt since.
-    /// Whether the packet's container (next in `r`) is the open stonecutter of a client before
-    /// 1.21.2.
-    fn cutter_open(&self, r: &Reader<'_>) -> Result<bool> {
-        if !self.at(V1_21_2) || self.regs.cutter.container.is_none() {
-            return Ok(false);
-        }
-        Ok(self.regs.cutter.container == Some(r.clone().varint()?))
-    }
-
     fn container_id(&self, r: &mut Reader<'_>, out: &mut Vec<u8>) -> Result<()> {
-        if self.at(V1_21_2) {
-            let id = r.varint()?;
-            out.push(u8::from_ne_bytes(
-                i8::try_from(id).unwrap_or(0).to_ne_bytes(),
-            ));
-        } else if self.next() >= V1_21_2 {
+        if self.next() >= V1_21_2 {
             io::varint(r, out)?;
         } else {
             io::bytes(r, out, 1)?;

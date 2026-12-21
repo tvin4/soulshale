@@ -188,7 +188,7 @@ impl GameData {
             }
             soulshale_data::registry::HolderSetRef::Id(id) => id,
         };
-        if registry == names::registry::ENCHANTMENT {
+        if registry == crate::compat::registry::ENCHANTMENT {
             return self.enchantment_id(&entry).into_iter().collect();
         }
         if let Some(r) = soulshale_data::registry::Registry::by_name(registry) {

@@ -177,7 +177,7 @@ impl BlockPredicate {
             && self
                 .blocks
                 .as_ref()
-                .is_none_or(|b| b.contains(names::registry::BLOCK, state.block().name(), world))
+                .is_none_or(|b| b.contains(crate::compat::registry::BLOCK, state.block().name(), world))
             && self.state.as_ref().is_none_or(|s| s.matches(state))
     }
 
@@ -268,7 +268,7 @@ impl FluidPredicate {
             .unwrap_or(names::fluid::EMPTY);
         self.fluids
             .as_ref()
-            .is_none_or(|f| f.contains(names::registry::FLUID, name, world))
+            .is_none_or(|f| f.contains(crate::compat::registry::FLUID, name, world))
             && self.state.as_ref().is_none_or(|s| {
                 // 26.4 `FlowingFluid.SOURCE` and `LEVEL` (8 for sources) of every fluid but
                 // the empty one.
@@ -378,7 +378,7 @@ impl LocationPredicate {
             let inside = loaded
                 && world
                     .biome(pos)
-                    .is_some_and(|b| biomes.contains(names::registry::WORLDGEN_BIOME, &b, world));
+                    .is_some_and(|b| biomes.contains(crate::compat::registry::WORLDGEN_BIOME, &b, world));
             if !inside {
                 return false;
             }

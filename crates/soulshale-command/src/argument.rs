@@ -83,8 +83,6 @@ pub enum ArgumentType {
     ItemPredicate,
     /// `minecraft:team_color`.
     TeamColor,
-    /// `minecraft:hex_color`.
-    HexColor,
     /// `minecraft:component`.
     Component,
     /// `minecraft:style`.
@@ -121,8 +119,6 @@ pub enum ArgumentType {
     ResourceOrTagKey { registry: &'static str },
     /// `minecraft:resource_key` of a registry.
     ResourceKey { registry: &'static str },
-    /// `minecraft:resource_selector` of a registry.
-    ResourceSelector { registry: &'static str },
     /// `minecraft:template_mirror`.
     TemplateMirror,
     /// `minecraft:template_rotation`.
@@ -135,18 +131,6 @@ pub enum ArgumentType {
     LootPredicate,
     /// `minecraft:loot_modifier`.
     LootModifier,
-    /// `minecraft:context_float_provider` with its loot context key set.
-    ContextFloatProvider { context: &'static str },
-    /// `minecraft:context_int_provider` with its loot context key set.
-    ContextIntProvider { context: &'static str },
-    /// `minecraft:slot_source`.
-    SlotSource,
-    /// `minecraft:dialog`.
-    Dialog,
-    /// `minecraft:feature`.
-    Feature,
-    /// `minecraft:swing_animation`.
-    SwingAnimation,
 }
 
 /// A part of a message that is an entity selector.
@@ -610,30 +594,30 @@ impl ArgumentType {
     pub fn wire(&self) -> Parser {
         let p = |name: &'static str, props: ParserProps| Parser { name, props };
         match self {
-            Self::Bool => Parser::plain(names::command_argument_type::BOOL),
+            Self::Bool => Parser::plain(names::command_argument_type::BRIGADIER_BOOL),
             Self::Float { min, max } => p(
-                names::command_argument_type::FLOAT,
+                names::command_argument_type::BRIGADIER_FLOAT,
                 ParserProps::Float {
                     min: *min,
                     max: *max,
                 },
             ),
             Self::Double { min, max } => p(
-                names::command_argument_type::DOUBLE,
+                names::command_argument_type::BRIGADIER_DOUBLE,
                 ParserProps::Double {
                     min: *min,
                     max: *max,
                 },
             ),
             Self::Integer { min, max } => p(
-                names::command_argument_type::INTEGER,
+                names::command_argument_type::BRIGADIER_INTEGER,
                 ParserProps::Integer {
                     min: *min,
                     max: *max,
                 },
             ),
             Self::Long { min, max } => p(
-                names::command_argument_type::LONG,
+                names::command_argument_type::BRIGADIER_LONG,
                 ParserProps::Long {
                     min: *min,
                     max: *max,
@@ -673,9 +657,12 @@ impl ArgumentType {
             ),
             Self::Uuid => Parser::plain(names::command_argument_type::UUID),
             Self::Identifier => Parser::plain(names::command_argument_type::RESOURCE_LOCATION),
-            // 26.4 dropped the key-only variants; the client checks the same registry.
-            Self::Resource { registry } | Self::ResourceKey { registry } => p(
+            Self::Resource { registry } => p(
                 names::command_argument_type::RESOURCE,
+                registry_props(registry),
+            ),
+            Self::ResourceKey { registry } => p(
+                names::command_argument_type::RESOURCE_KEY,
                 registry_props(registry),
             ),
             Self::EntityAnchor => Parser::plain(names::command_argument_type::ENTITY_ANCHOR),
@@ -685,8 +672,7 @@ impl ArgumentType {
             Self::BlockPredicate => Parser::plain(names::command_argument_type::BLOCK_PREDICATE),
             Self::ItemStack => Parser::plain(names::command_argument_type::ITEM_STACK),
             Self::ItemPredicate => Parser::plain(names::command_argument_type::ITEM_PREDICATE),
-            Self::TeamColor => Parser::plain(names::command_argument_type::TEAM_COLOR),
-            Self::HexColor => Parser::plain(names::command_argument_type::HEX_COLOR),
+            Self::TeamColor => Parser::plain(names::command_argument_type::COLOR),
             Self::Component => Parser::plain(names::command_argument_type::COMPONENT),
             Self::Style => Parser::plain(names::command_argument_type::STYLE),
             Self::Objective => Parser::plain(names::command_argument_type::OBJECTIVE),
@@ -709,12 +695,12 @@ impl ArgumentType {
             Self::ItemSlots => Parser::plain(names::command_argument_type::ITEM_SLOTS),
             Self::Function => Parser::plain(names::command_argument_type::FUNCTION),
             Self::Dimension => Parser::plain(names::command_argument_type::DIMENSION),
-            Self::ResourceOrTag { registry } | Self::ResourceOrTagKey { registry } => p(
+            Self::ResourceOrTag { registry } => p(
                 names::command_argument_type::RESOURCE_OR_TAG,
                 registry_props(registry),
             ),
-            Self::ResourceSelector { registry } => p(
-                names::command_argument_type::RESOURCE_SELECTOR,
+            Self::ResourceOrTagKey { registry } => p(
+                names::command_argument_type::RESOURCE_OR_TAG_KEY,
                 registry_props(registry),
             ),
             Self::TemplateMirror => Parser::plain(names::command_argument_type::TEMPLATE_MIRROR),
@@ -722,32 +708,18 @@ impl ArgumentType {
                 Parser::plain(names::command_argument_type::TEMPLATE_ROTATION)
             }
             Self::Heightmap => Parser::plain(names::command_argument_type::HEIGHTMAP),
-            Self::LootTable { context } => {
-                p(names::registry::LOOT_TABLE, ParserProps::Context(context))
-            }
+            Self::LootTable { context } => p(
+                names::command_argument_type::LOOT_TABLE,
+                ParserProps::Context(context),
+            ),
             Self::LootPredicate => p(
                 names::command_argument_type::LOOT_PREDICATE,
-                ParserProps::Context(names::context_key_set::COMMAND_PREDICATE),
+                ParserProps::Context("minecraft:command"),
             ),
             Self::LootModifier => p(
                 names::command_argument_type::LOOT_MODIFIER,
-                ParserProps::Context(names::context_key_set::COMMAND_MODIFIER),
+                ParserProps::Context("minecraft:command"),
             ),
-            Self::ContextFloatProvider { context } => p(
-                names::command_argument_type::CONTEXT_FLOAT_PROVIDER,
-                ParserProps::Context(context),
-            ),
-            Self::ContextIntProvider { context } => p(
-                names::command_argument_type::CONTEXT_INT_PROVIDER,
-                ParserProps::Context(context),
-            ),
-            Self::SlotSource => p(
-                names::command_argument_type::SLOT_SOURCE,
-                ParserProps::Context(names::context_key_set::COMMAND_SLOT_SOURCE),
-            ),
-            Self::Dialog => Parser::plain(names::command_argument_type::DIALOG),
-            Self::Feature => Parser::plain(names::command_argument_type::FEATURE),
-            Self::SwingAnimation => Parser::plain(names::command_argument_type::SWING_ANIMATION),
         }
     }
 }

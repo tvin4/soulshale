@@ -165,6 +165,14 @@ pub mod ids {
         find(names::data_component_type::ENCHANTMENT_GLINT_OVERRIDE);
     pub const CUSTOM_DATA: u16 = find(names::data_component_type::CUSTOM_DATA);
     pub const BUCKET_ENTITY_DATA: u16 = find(names::data_component_type::BUCKET_ENTITY_DATA);
+    pub const LORE: u16 = find(names::data_component_type::LORE);
+    pub const FIRE_RESISTANT: u16 = find(names::data_component_type::FIRE_RESISTANT);
+    pub const MAP_COLOR: u16 = find(names::data_component_type::MAP_COLOR);
+    pub const CUSTOM_MODEL_DATA: u16 = find(names::data_component_type::CUSTOM_MODEL_DATA);
+    pub const HIDE_ADDITIONAL_TOOLTIP: u16 =
+        find(names::data_component_type::HIDE_ADDITIONAL_TOOLTIP);
+    pub const HIDE_TOOLTIP: u16 = find(names::data_component_type::HIDE_TOOLTIP);
+    pub const CREATIVE_SLOT_LOCK: u16 = find(names::data_component_type::CREATIVE_SLOT_LOCK);
 }
 
 /// Validates one component value: `data` must be exactly one value of the stream codec of

@@ -120,21 +120,6 @@ impl Adapter {
                 sbs.push(sb);
             }
         }
-        // The newest step keeps every item component for its own clients; below it only the
-        // ones the older steps translate survive.
-        if version.protocol <= crate::generated::v26_2::PROTOCOL {
-            let (cb, sb) = crate::v26_2::open(!cbs.is_empty());
-            cbs.push(cb);
-            sbs.push(sb);
-        }
-        if version.protocol <= crate::generated::v26_3::PROTOCOL {
-            let (cb, sb) = crate::v26_3::open(!cbs.is_empty());
-            cbs.push(cb);
-            sbs.push(sb);
-        }
-        let (cb, sb) = crate::v26_4::open();
-        cbs.push(cb);
-        sbs.push(sb);
         let replies = Arc::new(Replies::default());
         Self {
             serverbound: ServerboundHalf {
@@ -479,7 +464,7 @@ impl ClientboundHalf {
         let state = self.state;
         if let Ok(id) = packet_id(body) {
             self.state = match (state, id) {
-                (State::Login, ids::login::clientbound::LOGIN_FINISHED)
+                (State::Login, ids::login::clientbound::GAME_PROFILE)
                 | (State::Play, ids::play::clientbound::START_CONFIGURATION) => {
                     State::Configuration
                 }

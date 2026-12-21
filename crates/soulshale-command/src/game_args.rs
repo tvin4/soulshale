@@ -86,13 +86,9 @@ const STAT_TYPES: [(&str, &str); 9] = [
 /// The registry a `ResourceOrIdArgument` type refers to.
 fn inline_registry(ty: &ArgumentType) -> Option<&'static str> {
     Some(match ty {
-        ArgumentType::LootTable { .. } => names::registry::LOOT_TABLE,
-        ArgumentType::LootPredicate => names::registry::PREDICATE,
-        ArgumentType::LootModifier => names::registry::ITEM_MODIFIER,
-        ArgumentType::ContextFloatProvider { .. } => names::registry::CONTEXT_FLOAT_PROVIDER,
-        ArgumentType::ContextIntProvider { .. } => names::registry::CONTEXT_INT_PROVIDER,
-        ArgumentType::Dialog => names::registry::DIALOG,
-        ArgumentType::Feature => names::registry::WORLDGEN_FEATURE,
+        ArgumentType::LootTable { .. } => "minecraft:loot_table",
+        ArgumentType::LootPredicate => "minecraft:predicate",
+        ArgumentType::LootModifier => "minecraft:item_modifier",
         _ => return None,
     })
 }
@@ -157,19 +153,6 @@ pub(crate) fn parse(
                 }
             }
         }
-        ArgumentType::HexColor => {
-            let text = r.read_unquoted_string();
-            match hex_color(text) {
-                Some(argb) => game(GameValue::HexColor(argb)),
-                None => {
-                    return Err(CommandError::new(
-                        "argument.hexcolor.invalid",
-                        vec![Arg::from(text)],
-                    )
-                    .at(r));
-                }
-            }
-        }
         ArgumentType::Angle => parse_angle(r)?,
         ArgumentType::Swizzle => parse_swizzle(r)?,
         ArgumentType::ItemSlot => {
@@ -189,20 +172,6 @@ pub(crate) fn parse(
             let (name, slots) = read_slot_range(r)?;
             game(GameValue::Slots(name, slots))
         }
-        ArgumentType::SlotSource => {
-            let start = r.cursor();
-            let name = read_word(r);
-            if let Some(slots) = slot_range(name) {
-                game(GameValue::SlotSource(SlotSourceArg::Range(
-                    name.to_owned(),
-                    slots,
-                )))
-            } else {
-                r.set_cursor(start);
-                let value = parse_inline_or_id(r, ctx, names::command_argument_type::SLOT_SOURCE)?;
-                game(GameValue::SlotSource(SlotSourceArg::Source(value)))
-            }
-        }
         ArgumentType::Function => {
             let tag = r.peek_is('#');
             if tag {
@@ -215,7 +184,6 @@ pub(crate) fn parse(
         | ArgumentType::ResourceKey { .. }
         | ArgumentType::TemplateMirror
         | ArgumentType::TemplateRotation
-        | ArgumentType::SwingAnimation
         | ArgumentType::Heightmap => parse_named(ty, r)?,
         ArgumentType::ResourceOrTag { registry } => game(GameValue::ResourceOrTag(
             parse_resource_or_tag(r, ctx, registry, true)?,
@@ -223,15 +191,8 @@ pub(crate) fn parse(
         ArgumentType::ResourceOrTagKey { registry } => game(GameValue::ResourceOrTag(
             parse_resource_or_tag(r, ctx, registry, false)?,
         )),
-        ArgumentType::ResourceSelector { registry } => parse_resource_selector(r, ctx, registry)?,
-        ArgumentType::LootTable { .. }
-        | ArgumentType::LootPredicate
-        | ArgumentType::LootModifier
-        | ArgumentType::ContextFloatProvider { .. }
-        | ArgumentType::ContextIntProvider { .. }
-        | ArgumentType::Dialog
-        | ArgumentType::Feature => {
-            let registry = inline_registry(ty).unwrap_or(names::context_key_set::EMPTY);
+        ArgumentType::LootTable { .. } | ArgumentType::LootPredicate | ArgumentType::LootModifier => {
+            let registry = inline_registry(ty).unwrap_or("");
             let value = parse_inline_or_id(r, ctx, registry)?;
             if let Some(context) = loot_context(ty)
                 && !ctx.source.validates(registry, &value, context)
@@ -506,11 +467,8 @@ fn parse_resource_or_tag(
 /// The loot context key set a `ValidatableResourceOrIdArgument` validates its value in.
 fn loot_context(ty: &ArgumentType) -> Option<&'static str> {
     match ty {
-        ArgumentType::LootTable { context }
-        | ArgumentType::ContextFloatProvider { context }
-        | ArgumentType::ContextIntProvider { context } => Some(context),
-        ArgumentType::LootPredicate => Some(names::context_key_set::COMMAND_PREDICATE),
-        ArgumentType::LootModifier => Some(names::context_key_set::COMMAND_MODIFIER),
+        ArgumentType::LootTable { context } => Some(context),
+        ArgumentType::LootPredicate | ArgumentType::LootModifier => Some("minecraft:command"),
         _ => None,
     }
 }
@@ -794,11 +752,6 @@ pub(crate) fn suggestions(
             let names: Vec<String> = slot_ranges().into_iter().map(|(n, _)| n).collect();
             b.suggest_matching(names.iter().map(String::as_str));
         }
-        ArgumentType::SlotSource => {
-            let names: Vec<String> = slot_ranges().into_iter().map(|(n, _)| n).collect();
-            b.suggest_matching(names.iter().map(String::as_str));
-            suggest_registry(&mut b, ctx, names::registry::SLOT_SOURCE, false, true);
-        }
         ArgumentType::Dimension => {
             let names = ctx.source.dimension_names();
             b.suggest_resource_ids(names.iter().map(String::as_str));
@@ -806,7 +759,7 @@ pub(crate) fn suggestions(
         ArgumentType::ResourceOrTag { registry } | ArgumentType::ResourceOrTagKey { registry } => {
             suggest_registry(&mut b, ctx, registry, true, true);
         }
-        ArgumentType::ResourceKey { registry } | ArgumentType::ResourceSelector { registry } => {
+        ArgumentType::ResourceKey { registry } => {
             suggest_registry(&mut b, ctx, registry, false, true);
         }
         ArgumentType::TemplateMirror => {
@@ -817,9 +770,6 @@ pub(crate) fn suggestions(
         }
         ArgumentType::Heightmap => {
             b.suggest_matching(HEIGHTMAPS.iter().map(|(n, _)| *n));
-        }
-        ArgumentType::SwingAnimation => {
-            b.suggest_matching(SWING_ANIMATIONS);
         }
         ArgumentType::Particle => {
             suggest_registry(&mut b, ctx, names::registry::PARTICLE_TYPE, false, true);

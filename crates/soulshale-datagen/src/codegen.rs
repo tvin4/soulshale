@@ -769,7 +769,7 @@ fn items(data: &Path, regs: &Value) -> Result<String> {
         .collect();
     let mut o = String::from(HEADER);
     o.push_str(
-        "\nuse crate::item::{BlockSet, BlocksAttacksInfo, ConsumableInfo, ConsumeEffectInfo, DamageReductionInfo, EffectInstanceInfo, FoodInfo, ItemId, ItemInfo, ItemModifier, KineticConditionInfo, KineticWeaponInfo, PiercingWeaponInfo, ToolInfo, ToolRule, WeaponInfo};\n\n",
+        "\nuse crate::item::{BlockSet, BlocksAttacksInfo, ConsumableInfo, ConsumeEffectInfo, DamageReductionInfo, EffectInstanceInfo, FoodEffectInfo, FoodInfo, ItemId, ItemInfo, ItemModifier, KineticConditionInfo, KineticWeaponInfo, PiercingWeaponInfo, ToolInfo, ToolRule, WeaponInfo};\n\n",
     );
     let mut rarities: Vec<String> = items
         .iter()
@@ -819,11 +819,15 @@ fn items(data: &Path, regs: &Value) -> Result<String> {
                 .ok_or_else(|| format!("{name}: unknown block {b}"))?
                 .to_string(),
         };
-        // `EquipmentSlot` ordinal of the `minecraft:equippable` slot, 255 without the component.
-        let equip = match c["minecraft:equippable"]["slot"].as_str() {
+        // `EquipmentSlot` ordinal of the `minecraft:equippable` slot (or the 1.21.1
+        // `Equipable` extraction), 255 without one.
+        let equip = match c["minecraft:equippable"]["slot"]
+            .as_str()
+            .or_else(|| it["equip_slot"].as_str())
+        {
             None => 255,
             Some(slot) => [
-                "mainhand", "offhand", "feet", "legs", "chest", "head", "body", "saddle",
+                "mainhand", "offhand", "feet", "legs", "chest", "head", "body",
             ]
             .iter()
             .position(|s| *s == slot)
@@ -841,15 +845,42 @@ fn items(data: &Path, regs: &Value) -> Result<String> {
         };
         let food = match c.get("minecraft:food") {
             None => "None".to_owned(),
-            Some(f) => format!(
-                "Some(FoodInfo {{ nutrition: {}, saturation: {}, can_always_eat: {} }})",
-                f["nutrition"].as_i64().unwrap_or(0),
-                f32_of(&f["saturation"]),
-                f["can_always_eat"].as_bool().unwrap_or(false)
-            ),
+            Some(f) => {
+                let effects = f
+                    .get("effects")
+                    .and_then(Value::as_array)
+                    .map(|list| {
+                        list.iter()
+                            .map(|e| {
+                                let eff = &e["effect"];
+                                format!(
+                                    "FoodEffectInfo {{ effect: EffectInstanceInfo {{ id: {:?}, duration: {}, amplifier: {}, ambient: {}, show_particles: {}, show_icon: {} }}, probability: {} }}",
+                                    eff["id"].as_str().unwrap_or_default(),
+                                    eff["duration"].as_i64().unwrap_or(0),
+                                    eff["amplifier"].as_i64().unwrap_or(0),
+                                    eff["ambient"].as_bool().unwrap_or(false),
+                                    eff["show_particles"].as_bool().unwrap_or(true),
+                                    eff["show_icon"].as_bool().unwrap_or(true),
+                                    e.get("probability").map_or_else(|| "1.0".to_owned(), f32_of),
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    })
+                    .unwrap_or_default();
+                format!(
+                    "Some(FoodInfo {{ nutrition: {}, saturation: {}, can_always_eat: {}, eat_seconds: {}, using_converts_to: {:?}, effects: &[{}] }})",
+                    f["nutrition"].as_i64().unwrap_or(0),
+                    f32_of(&f["saturation"]),
+                    f["can_always_eat"].as_bool().unwrap_or(false),
+                    f.get("eat_seconds").map_or_else(|| "1.6".to_owned(), f32_of),
+                    f["using_converts_to"]["id"].as_str().unwrap_or_default(),
+                    effects
+                )
+            }
         };
         let consumable = match c.get("minecraft:consumable") {
-            None => "None".to_owned(),
+            None => food_consumable(it, c),
             Some(v) => consumable_info(v).map_err(|e| format!("{name}: {e}"))?,
         };
         let blocks_attacks = match c.get("minecraft:blocks_attacks") {
@@ -865,6 +896,7 @@ fn items(data: &Path, regs: &Value) -> Result<String> {
             modifiers.trim_end_matches(", "),
             c["minecraft:use_remainder"]["id"]
                 .as_str()
+                .or_else(|| c["minecraft:food"]["using_converts_to"]["id"].as_str())
                 .unwrap_or_default(),
             c["minecraft:use_cooldown"]
                 .get("seconds")
@@ -879,19 +911,29 @@ fn items(data: &Path, regs: &Value) -> Result<String> {
                 .unwrap_or_default(),
             c["minecraft:equippable"]["equip_sound"]
                 .as_str()
+                .or_else(|| it["equip_sound"].as_str())
                 .unwrap_or("minecraft:item.armor.equip_generic"),
             // `Equippable.swappable` (default true); `allowed_entities` lists only mobs.
-            c.get("minecraft:equippable").is_some()
-                && c["minecraft:equippable"]["swappable"].as_bool() != Some(false)
-                && c["minecraft:equippable"].get("allowed_entities").is_none(),
+            if c.get("minecraft:equippable").is_some() {
+                c["minecraft:equippable"]["swappable"].as_bool() != Some(false)
+                    && c["minecraft:equippable"].get("allowed_entities").is_none()
+            } else {
+                it["equip_swappable"].as_bool().unwrap_or(false)
+            },
             // `Equippable.damageOnHurt` (default true); false without `equippable`.
-            c.get("minecraft:equippable").is_some()
-                && c["minecraft:equippable"]["damage_on_hurt"].as_bool() != Some(false),
-            // `DamageResistant.types`: a damage type tag.
-            c["minecraft:damage_resistant"]["types"]
-                .as_str()
-                .unwrap_or_default()
-                .trim_start_matches('#'),
+            if c.get("minecraft:equippable").is_some() {
+                c["minecraft:equippable"]["damage_on_hurt"].as_bool() != Some(false)
+            } else {
+                it["equip_damage_on_hurt"].as_bool().unwrap_or(false)
+            },
+            // `DamageResistant.types` (26.x) or 1.21.1 `fire_resistant`.
+            if let Some(types) = c["minecraft:damage_resistant"]["types"].as_str() {
+                types.trim_start_matches('#')
+            } else if c.get("minecraft:fire_resistant").is_some() {
+                "minecraft:is_fire"
+            } else {
+                ""
+            },
         );
     }
     o.push_str(&item_lines);
@@ -919,11 +961,10 @@ fn items(data: &Path, regs: &Value) -> Result<String> {
 /// modifier id, amount, operation and slot group ordinals.
 fn item_modifiers(name: &str, c: &Value, attr_ids: &HashMap<&str, usize>) -> Result<String> {
     let mut modifiers = String::new();
-    for m in c["minecraft:attribute_modifiers"]
+    let list = c["minecraft:attribute_modifiers"]
         .as_array()
-        .into_iter()
-        .flatten()
-    {
+        .or_else(|| c["minecraft:attribute_modifiers"]["modifiers"].as_array());
+    for m in list.into_iter().flatten() {
         let attr = m["type"].as_str().unwrap_or_default();
         let attribute = attr_ids
             .get(attr)
@@ -936,7 +977,6 @@ fn item_modifiers(name: &str, c: &Value, attr_ids: &HashMap<&str, usize>) -> Res
         let slot = m["slot"].as_str().unwrap_or("any");
         let slot = [
             "any", "mainhand", "offhand", "hand", "feet", "legs", "chest", "head", "armor", "body",
-            "saddle",
         ]
         .iter()
         .position(|x| *x == slot)
@@ -1324,6 +1364,56 @@ fn consume_effects(v: &Value) -> Result<String> {
         let _ = write!(effects, "{effect}, ");
     }
     Ok(format!("&[{}]", effects.trim_end_matches(", ")))
+}
+
+/// The 1.21.1 consumable defaults: foods and items with an eat/drink use animation.
+fn food_consumable(it: &Value, c: &Value) -> String {
+    let food = c.get("minecraft:food");
+    let anim = it["use_animation"].as_str().unwrap_or(if food.is_some() { "eat" } else { "" });
+    if anim != "eat" && anim != "drink" {
+        return "None".to_owned();
+    }
+    let seconds = match food.and_then(|f| f.get("eat_seconds")) {
+        Some(v) => f32_of(v),
+        None => match it["use_duration"].as_u64() {
+            Some(d) => format!("{:?}", d as f32 / 20.0),
+            None => "1.6".to_owned(),
+        },
+    };
+    let sound = if anim == "drink" {
+        "minecraft:entity.generic.drink"
+    } else {
+        "minecraft:entity.generic.eat"
+    };
+    let effects = food.map(food_possible_effects).unwrap_or_default();
+    format!(
+        "Some(&ConsumableInfo {{ consume_seconds: {seconds}, animation: {anim:?}, sound: {sound:?}, has_consume_particles: true, on_consume_effects: &[{effects}] }})"
+    )
+}
+
+/// 1.21.1 `FoodProperties.effects` as `ConsumeEffectInfo::ApplyEffects` entries.
+fn food_possible_effects(f: &Value) -> String {
+    f.get("effects")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .map(|e| {
+                    let eff = &e["effect"];
+                    format!(
+                        "ConsumeEffectInfo::ApplyEffects {{ effects: &[EffectInstanceInfo {{ id: {:?}, duration: {}, amplifier: {}, ambient: {}, show_particles: {}, show_icon: {} }}], probability: {} }}",
+                        eff["id"].as_str().unwrap_or_default(),
+                        eff["duration"].as_i64().unwrap_or(0),
+                        eff["amplifier"].as_i64().unwrap_or(0),
+                        eff["ambient"].as_bool().unwrap_or(false),
+                        eff["show_particles"].as_bool().unwrap_or(true),
+                        eff["show_icon"].as_bool().unwrap_or(true),
+                        e.get("probability").map_or_else(|| "1.0".to_owned(), f32_of),
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .unwrap_or_default()
 }
 
 /// A `minecraft:consumable` component as a `Some(&ConsumableInfo { .. })` literal.

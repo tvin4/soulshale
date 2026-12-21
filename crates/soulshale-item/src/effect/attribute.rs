@@ -16,43 +16,44 @@ use super::Operation;
 pub struct Attribute(pub u8);
 
 impl Attribute {
-    pub const AIR_DRAG_MODIFIER: Attribute = Attribute(0);
-    pub const ARMOR: Attribute = Attribute(1);
-    pub const ARMOR_TOUGHNESS: Attribute = Attribute(2);
-    pub const ATTACK_DAMAGE: Attribute = Attribute(3);
-    pub const ATTACK_KNOCKBACK: Attribute = Attribute(4);
-    pub const ATTACK_SPEED: Attribute = Attribute(5);
-    pub const EXPLOSION_KNOCKBACK_RESISTANCE: Attribute = Attribute(12);
-    pub const FLYING_SPEED: Attribute = Attribute(15);
-    pub const FRICTION_MODIFIER: Attribute = Attribute(17);
-    pub const MOVEMENT_EFFICIENCY: Attribute = Attribute(25);
-    pub const STEP_HEIGHT: Attribute = Attribute(33);
-    pub const TEMPT_RANGE: Attribute = Attribute(36);
-    pub const WATER_MOVEMENT_EFFICIENCY: Attribute = Attribute(37);
-    pub const BLOCK_BREAK_SPEED: Attribute = Attribute(7);
-    pub const BLOCK_INTERACTION_RANGE: Attribute = Attribute(8);
-    pub const ENTITY_INTERACTION_RANGE: Attribute = Attribute(13);
-    pub const FALL_DAMAGE_MULTIPLIER: Attribute = Attribute(14);
-    pub const FOLLOW_RANGE: Attribute = Attribute(16);
-    pub const GRAVITY: Attribute = Attribute(18);
-    pub const JUMP_STRENGTH: Attribute = Attribute(19);
-    pub const KNOCKBACK_RESISTANCE: Attribute = Attribute(20);
-    pub const LUCK: Attribute = Attribute(21);
-    pub const MAX_ABSORPTION: Attribute = Attribute(22);
-    pub const MAX_HEALTH: Attribute = Attribute(23);
-    pub const MOVEMENT_SPEED: Attribute = Attribute(26);
-    pub const OXYGEN_BONUS: Attribute = Attribute(28);
-    pub const SAFE_FALL_DISTANCE: Attribute = Attribute(29);
-    pub const SCALE: Attribute = Attribute(30);
-    pub const WAYPOINT_TRANSMIT_RANGE: Attribute = Attribute(38);
-    pub const WAYPOINT_RECEIVE_RANGE: Attribute = Attribute(39);
+    pub const ARMOR: Attribute = Attribute(0);
+    pub const ARMOR_TOUGHNESS: Attribute = Attribute(1);
+    pub const ATTACK_DAMAGE: Attribute = Attribute(2);
+    pub const ATTACK_KNOCKBACK: Attribute = Attribute(3);
+    pub const ATTACK_SPEED: Attribute = Attribute(4);
+    pub const BLOCK_BREAK_SPEED: Attribute = Attribute(5);
+    pub const BLOCK_INTERACTION_RANGE: Attribute = Attribute(6);
+    pub const BURNING_TIME: Attribute = Attribute(7);
+    pub const EXPLOSION_KNOCKBACK_RESISTANCE: Attribute = Attribute(8);
+    pub const ENTITY_INTERACTION_RANGE: Attribute = Attribute(9);
+    pub const FALL_DAMAGE_MULTIPLIER: Attribute = Attribute(10);
+    pub const FLYING_SPEED: Attribute = Attribute(11);
+    pub const FOLLOW_RANGE: Attribute = Attribute(12);
+    pub const GRAVITY: Attribute = Attribute(13);
+    pub const JUMP_STRENGTH: Attribute = Attribute(14);
+    pub const KNOCKBACK_RESISTANCE: Attribute = Attribute(15);
+    pub const LUCK: Attribute = Attribute(16);
+    pub const MAX_ABSORPTION: Attribute = Attribute(17);
+    pub const MAX_HEALTH: Attribute = Attribute(18);
+    pub const MINING_EFFICIENCY: Attribute = Attribute(19);
+    pub const MOVEMENT_EFFICIENCY: Attribute = Attribute(20);
+    pub const MOVEMENT_SPEED: Attribute = Attribute(21);
+    pub const OXYGEN_BONUS: Attribute = Attribute(22);
+    pub const SAFE_FALL_DISTANCE: Attribute = Attribute(23);
+    pub const SCALE: Attribute = Attribute(24);
+    pub const SNEAKING_SPEED: Attribute = Attribute(25);
+    pub const SPAWN_REINFORCEMENTS: Attribute = Attribute(26);
+    pub const STEP_HEIGHT: Attribute = Attribute(27);
+    pub const SUBMERGED_MINING_SPEED: Attribute = Attribute(28);
+    pub const SWEEPING_DAMAGE_RATIO: Attribute = Attribute(29);
+    pub const WATER_MOVEMENT_EFFICIENCY: Attribute = Attribute(30);
 
     /// The registry name.
     #[inline]
     pub fn name(self) -> &'static str {
         ATTRIBUTES
             .get(usize::from(self.0))
-            .map_or(names::attribute::LUCK, |a| a.name)
+            .map_or(names::attribute::GENERIC_LUCK, |a| a.name)
     }
 
     /// `Attribute.isClientSyncable`.

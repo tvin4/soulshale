@@ -31,15 +31,15 @@ impl SubPredicate {
         let o = || object(v);
         let set = |o: &Map<String, Value>, k: &str| o.get(k).map(IdSet::parse).transpose();
         Ok(match name {
-            names::data_component_type::DAMAGE => {
+            crate::compat::data_component_type::DAMAGE => {
                 let o = o()?;
                 SubPredicate::Damage {
                     durability: Bounds::field(o, "durability")?,
                     damage: Bounds::field(o, "damage")?,
                 }
             }
-            names::data_component_type::ENCHANTMENTS
-            | names::data_component_type::STORED_ENCHANTMENTS => {
+            crate::compat::data_component_type::ENCHANTMENTS
+            | crate::compat::data_component_type::STORED_ENCHANTMENTS => {
                 let Value::Array(entries) = v else {
                     return Err(format!("{name} is not a list"));
                 };
@@ -52,11 +52,11 @@ impl SubPredicate {
                     });
                 }
                 SubPredicate::Enchantments {
-                    stored: name == names::data_component_type::STORED_ENCHANTMENTS,
+                    stored: name == crate::compat::data_component_type::STORED_ENCHANTMENTS,
                     list,
                 }
             }
-            names::data_component_type::POTION_CONTENTS => {
+            crate::compat::data_component_type::POTION_CONTENTS => {
                 let o = o()?;
                 match o.get("effects") {
                     Some(e) => SubPredicate::PotionEffects(
@@ -66,33 +66,33 @@ impl SubPredicate {
                     None => SubPredicate::Potions(set(o, "potions")?),
                 }
             }
-            names::data_component_type::CONTAINER | names::data_component_type::BUNDLE_CONTENTS => {
+            crate::compat::data_component_type::CONTAINER | crate::compat::data_component_type::BUNDLE_CONTENTS => {
                 SubPredicate::Items {
-                    bundle: name == names::data_component_type::BUNDLE_CONTENTS,
+                    bundle: name == crate::compat::data_component_type::BUNDLE_CONTENTS,
                     items: o()?
                         .get("items")
                         .map(|v| CollectionPredicate::parse(v, ItemPredicate::parse))
                         .transpose()?,
                 }
             }
-            names::data_component_type::CUSTOM_DATA => SubPredicate::CustomData(lenient_nbt(v)?),
-            names::data_component_type::JUKEBOX_PLAYABLE => {
+            crate::compat::data_component_type::CUSTOM_DATA => SubPredicate::CustomData(lenient_nbt(v)?),
+            crate::compat::data_component_type::JUKEBOX_PLAYABLE => {
                 SubPredicate::JukeboxPlayable(set(o()?, "song")?)
             }
-            names::data_component_type::TRIM => {
+            crate::compat::data_component_type::TRIM => {
                 let o = o()?;
                 SubPredicate::Trim {
                     material: set(o, "material")?,
                     pattern: set(o, "pattern")?,
                 }
             }
-            names::data_component_type::VILLAGER_VARIANT => {
+            crate::compat::data_component_type::VILLAGER_VARIANT => {
                 SubPredicate::VillagerVariant(IdSet::parse(v)?)
             }
-            names::data_component_type::FIREWORK_EXPLOSION => {
+            crate::compat::data_component_type::FIREWORK_EXPLOSION => {
                 SubPredicate::FireworkExplosion(ExplosionTest::parse(v)?)
             }
-            names::data_component_type::FIREWORKS => {
+            crate::compat::data_component_type::FIREWORKS => {
                 let o = o()?;
                 SubPredicate::Fireworks(
                     o.get("explosions")
@@ -101,7 +101,7 @@ impl SubPredicate {
                     Bounds::field(o, "flight_duration")?,
                 )
             }
-            names::data_component_type::WRITABLE_BOOK_CONTENT => {
+            crate::compat::data_component_type::WRITABLE_BOOK_CONTENT => {
                 SubPredicate::WritableBook(
                     o()?.get("pages")
                         .map(|p| {
@@ -113,7 +113,7 @@ impl SubPredicate {
                         .transpose()?,
                 )
             }
-            names::data_component_type::WRITTEN_BOOK_CONTENT => {
+            crate::compat::data_component_type::WRITTEN_BOOK_CONTENT => {
                 let o = o()?;
                 SubPredicate::WrittenBook {
                     pages: o
@@ -132,7 +132,7 @@ impl SubPredicate {
                     resolved: o.get("resolved").and_then(Value::as_bool),
                 }
             }
-            names::data_component_type::ATTRIBUTE_MODIFIERS => SubPredicate::AttributeModifiers(
+            crate::compat::data_component_type::ATTRIBUTE_MODIFIERS => SubPredicate::AttributeModifiers(
                 o()?.get("modifiers")
                     .map(|m| CollectionPredicate::parse(m, ModifierTest::parse))
                     .transpose()?,
@@ -149,13 +149,13 @@ impl SubPredicate {
     pub(super) fn matches_entity(&self, e: &EntityView<'_>, world: &dyn World) -> bool {
         match self {
             SubPredicate::CustomData(expected) => e
-                .component(names::data_component_type::CUSTOM_DATA)
+                .component(crate::compat::data_component_type::CUSTOM_DATA)
                 .is_some_and(|actual| soulshale_item::item_nbt::compare_nbt(expected, &actual)),
             SubPredicate::VillagerVariant(types) => holder_name(
-                e.component(names::data_component_type::VILLAGER_VARIANT)
+                e.component(crate::compat::data_component_type::VILLAGER_VARIANT)
                     .as_ref(),
             )
-            .is_some_and(|n| types.contains(names::registry::VILLAGER_TYPE, n, world)),
+            .is_some_and(|n| types.contains(crate::compat::registry::VILLAGER_TYPE, n, world)),
             SubPredicate::Present(t) => soulshale_data::registry::DATA_COMPONENT_TYPE
                 .name(*t)
                 .is_some_and(|n| e.component(n).is_some()),
@@ -210,13 +210,13 @@ impl SubPredicate {
                     contents
                         .potion
                         .and_then(|p| registry::POTION.name(p))
-                        .is_some_and(|n| set.contains(names::registry::POTION, n, world))
+                        .is_some_and(|n| set.contains(crate::compat::registry::POTION, n, world))
                 })
             }
             SubPredicate::CustomData(expected) => {
                 // `CustomData.EMPTY` without the component.
                 let actual = registry::DATA_COMPONENT_TYPE
-                    .id(names::data_component_type::CUSTOM_DATA)
+                    .id(crate::compat::data_component_type::CUSTOM_DATA)
                     .and_then(nbt)
                     .unwrap_or_else(
                         || soulshale_nbt::Tag::Compound(soulshale_nbt::Compound::new()),
@@ -234,7 +234,7 @@ impl SubPredicate {
                             let d = data.as_ref()?;
                             Some(d.jukebox_songs.get(usize::try_from(id).ok()?)?.name.clone())
                         })
-                        .is_some_and(|n| set.contains(names::registry::JUKEBOX_SONG, &n, world))
+                        .is_some_and(|n| set.contains(crate::compat::registry::JUKEBOX_SONG, &n, world))
                 })
             }
             SubPredicate::Trim { material, pattern } => {
@@ -246,17 +246,17 @@ impl SubPredicate {
                         holder_name(trim.get(key)).is_some_and(|n| set.contains(registry, n, world))
                     })
                 };
-                holder_in(material, "material", names::registry::TRIM_MATERIAL)
-                    && holder_in(pattern, "pattern", names::registry::TRIM_PATTERN)
+                holder_in(material, "material", crate::compat::registry::TRIM_MATERIAL)
+                    && holder_in(pattern, "pattern", crate::compat::registry::TRIM_PATTERN)
             }
             SubPredicate::VillagerVariant(types) => {
                 let Some(t) =
-                    registry::DATA_COMPONENT_TYPE.id(names::data_component_type::VILLAGER_VARIANT)
+                    registry::DATA_COMPONENT_TYPE.id(crate::compat::data_component_type::VILLAGER_VARIANT)
                 else {
                     return false;
                 };
                 holder_name(nbt(t).as_ref())
-                    .is_some_and(|n| types.contains(names::registry::VILLAGER_TYPE, n, world))
+                    .is_some_and(|n| types.contains(crate::compat::registry::VILLAGER_TYPE, n, world))
             }
             SubPredicate::Present(t) => effective_component(stack, *t).is_some(),
             SubPredicate::Unsupported => false,
@@ -287,7 +287,7 @@ impl SubPredicate {
                     contents
                         .potion
                         .and_then(|p| registry::POTION.name(p))
-                        .is_some_and(|n| set.contains(names::registry::POTION, n, world))
+                        .is_some_and(|n| set.contains(crate::compat::registry::POTION, n, world))
                 });
                 let all: Vec<EffectView> = contents
                     .all_effects()

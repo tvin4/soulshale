@@ -1,6 +1,6 @@
-//! The item components of eating and drinking: `consumable` (`Consumable`), `food`
-//! (`FoodProperties`) and `use_remainder` (`UseRemainder`), read from the stack's patch or,
-//! without one, from the item's default components in the generated item data.
+//! The item components of eating and drinking, ported to 1.21.1: `food` (`FoodProperties`:
+//! nutrition, saturation, eat seconds, `using_converts_to` and possible effects) and the
+//! consumable view synthesised from the item's food/use animation defaults.
 //!
 //! What consuming does is `soulshale_game::player::using` for players and
 //! [`crate::effect::consume`] for the status effects.
@@ -11,7 +11,6 @@
     reason = "Vanilla's numeric casts: `as` truncates, saturates and rounds like Java's primitive conversions"
 )]
 
-use soulshale_data::names;
 use std::borrow::Cow;
 
 use soulshale_data::item::ConsumeEffectInfo;
@@ -145,59 +144,6 @@ pub fn read_holder_set(r: &mut Reader<'_>) -> Option<HolderSet> {
     Some(HolderSet::Ids(ids))
 }
 
-/// `ConsumeEffect.STREAM_CODEC` as a list; `None` when the bytes do not parse.
-pub fn read_effects<D: TagSource + ?Sized>(
-    game_data: Option<&D>,
-    r: &mut Reader<'_>,
-) -> Option<Vec<ConsumeEffect>> {
-    let count = usize::try_from(r.varint().ok()?).ok()?;
-    let registry = &soulshale_data::registry::CONSUME_EFFECT_TYPE;
-    let mut out = Vec::with_capacity(count.min(16));
-    for _ in 0..count {
-        let kind = registry.name(u16::try_from(r.varint().ok()?).ok()?)?;
-        out.push(match kind {
-            names::consume_effect_type::APPLY_EFFECTS => {
-                let n = usize::try_from(r.varint().ok()?).ok()?;
-                let mut list = Vec::with_capacity(n.min(64));
-                for _ in 0..n {
-                    list.push(EffectInstance::decode(r)?);
-                }
-                ConsumeEffect::Apply(list, r.f32().ok()?)
-            }
-            names::consume_effect_type::REMOVE_EFFECTS => {
-                ConsumeEffect::Remove(match read_holder_set(r)? {
-                    HolderSet::Ids(ids) => ids
-                        .into_iter()
-                        .filter_map(|id| MobEffect::from_id(i32::from(id)))
-                        .collect(),
-                    // A `#minecraft:mob_effect` tag of the loaded data packs.
-                    HolderSet::Tag(tag) => game_data
-                        .and_then(|d| {
-                            d.registry_tags()
-                                .get(names::registry::MOB_EFFECT)
-                                .and_then(|t| t.get(&tag))
-                                .map(|ids| {
-                                    ids.iter()
-                                        .filter_map(|&id| {
-                                            MobEffect::from_id(i32::try_from(id).ok()?)
-                                        })
-                                        .collect()
-                                })
-                        })
-                        .unwrap_or_default(),
-                })
-            }
-            names::consume_effect_type::CLEAR_ALL_EFFECTS => ConsumeEffect::ClearAll,
-            names::consume_effect_type::TELEPORT_RANDOMLY => {
-                ConsumeEffect::Teleport(r.f32().ok()?, read_bool(r)?)
-            }
-            names::consume_effect_type::PLAY_SOUND => ConsumeEffect::PlaySound(read_sound(r)?),
-            _ => return None,
-        });
-    }
-    Some(out)
-}
-
 /// The consume effects of an item's default component.
 pub fn default_effects(effects: &[ConsumeEffectInfo]) -> Vec<ConsumeEffect> {
     effects
@@ -236,57 +182,38 @@ pub fn default_effects(effects: &[ConsumeEffectInfo]) -> Vec<ConsumeEffect> {
         .collect()
 }
 
-/// `Consumable.STREAM_CODEC`.
-fn decode_consumable<D: TagSource + ?Sized>(data: Option<&D>, v: &[u8]) -> Option<Consumable> {
-    let mut r = Reader::new(v);
-    Some(Consumable {
-        consume_seconds: r.f32().ok()?,
-        // `ItemUseAnimation`: 2 is `drink`.
-        drink: r.varint().ok()? == 2,
-        // 26.4: optional; none is the empty name.
-        sound: read_optional_sound(&mut r)?.unwrap_or(Cow::Borrowed("")),
-        has_consume_particles: read_bool(&mut r)?,
-        effects: read_effects(data, &mut r)?,
-    })
-}
-
-/// The stack's `consumable` component.
+/// The stack's consumable view: 1.21.1 has no `consumable` component; every food (and every
+/// item with an eat/drink use animation) has consume behaviour from its defaults.
 pub fn consumable<D: TagSource + ?Sized>(
-    data: Option<&D>,
+    _data: Option<&D>,
     stack: &ItemStack,
 ) -> Option<Consumable> {
     if stack.is_empty() {
         return None;
     }
-    match patched(stack, ids::CONSUMABLE) {
-        Patched::Value(v) => decode_consumable(data, v),
-        Patched::Removed => None,
-        Patched::Default => {
-            let c = item::item_id(stack).info().consumable?;
-            Some(Consumable {
-                consume_seconds: c.consume_seconds,
-                drink: c.animation == "drink",
-                sound: Cow::Borrowed(c.sound),
-                has_consume_particles: c.has_consume_particles,
-                effects: default_effects(c.on_consume_effects),
-            })
-        }
+    let c = item::item_id(stack).info().consumable?;
+    let mut result = Consumable {
+        consume_seconds: c.consume_seconds,
+        drink: c.animation == "drink",
+        sound: Cow::Borrowed(c.sound),
+        has_consume_particles: c.has_consume_particles,
+        effects: default_effects(c.on_consume_effects),
+    };
+    if item::item_id(stack).info().food.is_some()
+        && let Some(food) = food(stack)
+    {
+        result.consume_seconds = food.eat_seconds;
     }
+    Some(result)
 }
 
-/// Whether the stack has a `consumable` component.
+/// Whether the stack is consumable (has food or an eat/drink use animation in 1.21.1).
 pub fn is_consumable(stack: &ItemStack) -> bool {
-    if stack.is_empty() {
-        return false;
-    }
-    match patched(stack, ids::CONSUMABLE) {
-        Patched::Value(_) => true,
-        Patched::Removed => false,
-        Patched::Default => item::item_id(stack).info().consumable.is_some(),
-    }
+    !stack.is_empty() && item::item_id(stack).info().consumable.is_some()
 }
 
-/// The stack's `food` component.
+/// The stack's `food` component (1.21.1 `FoodProperties.DIRECT_STREAM_CODEC`), patched or
+/// the item's default.
 pub fn food(stack: &ItemStack) -> Option<FoodProperties> {
     if stack.is_empty() {
         return None;
@@ -294,57 +221,104 @@ pub fn food(stack: &ItemStack) -> Option<FoodProperties> {
     match patched(stack, ids::FOOD) {
         Patched::Value(v) => {
             let mut r = Reader::new(v);
+            let nutrition = r.varint().ok()?;
+            let saturation = r.f32().ok()?;
+            let can_always_eat = read_bool(&mut r)?;
+            let eat_seconds = r.f32().ok()?;
+            let using_converts_to = if read_bool(&mut r)? {
+                Some(ItemStack::decode_template(&mut r).ok()?)
+            } else {
+                None
+            };
+            let count = usize::try_from(r.varint().ok()?).ok()?.min(256);
+            let mut effects = Vec::with_capacity(count);
+            for _ in 0..count {
+                let effect = EffectInstance::decode(&mut r)?;
+                let probability = r.f32().ok()?;
+                effects.push((effect, probability));
+            }
             Some(FoodProperties {
-                nutrition: r.varint().ok()?,
-                saturation: r.f32().ok()?,
-                can_always_eat: read_bool(&mut r)?,
+                nutrition,
+                saturation,
+                can_always_eat,
+                eat_seconds,
+                using_converts_to,
+                effects,
             })
         }
         Patched::Removed => None,
-        Patched::Default => item::item_id(stack).info().food.map(|f| FoodProperties {
-            nutrition: f.nutrition,
-            saturation: f.saturation,
-            can_always_eat: f.can_always_eat,
+        Patched::Default => item::item_id(stack).info().food.map(|f| {
+            let using_converts_to = if f.using_converts_to.is_empty() {
+                None
+            } else {
+                soulshale_data::registry::ITEM
+                    .id(f.using_converts_to)
+                    .map(|id| ItemStack::new(id, 1))
+            };
+            FoodProperties {
+                nutrition: f.nutrition,
+                saturation: f.saturation,
+                can_always_eat: f.can_always_eat,
+                eat_seconds: f.eat_seconds,
+                using_converts_to,
+                effects: f
+                    .effects
+                    .iter()
+                    .filter_map(|e| {
+                        Some((
+                            EffectInstance::with_flags(
+                                MobEffect::by_name(e.effect.id)?,
+                                e.effect.duration,
+                                e.effect.amplifier,
+                                e.effect.ambient,
+                                e.effect.show_particles,
+                                e.effect.show_icon,
+                            ),
+                            e.probability,
+                        ))
+                    })
+                    .collect(),
+            }
         }),
     }
 }
 
-/// The stack of the `use_remainder` component (`UseRemainder.convertInto.create()`).
+/// The stack of the `using_converts_to` food field (1.21.1's use remainder).
 pub fn use_remainder(stack: &ItemStack) -> Option<ItemStack> {
     if stack.is_empty() {
         return None;
     }
-    match patched(stack, ids::USE_REMAINDER) {
-        Patched::Value(v) => ItemStack::decode_template(&mut Reader::new(v)).ok(),
-        Patched::Removed => None,
-        Patched::Default => {
-            let name = item::item_id(stack).info().use_remainder;
-            if name.is_empty() {
-                return None;
-            }
-            soulshale_data::registry::ITEM
-                .id(name)
-                .map(|id| ItemStack::new(id, 1))
-        }
+    if stack.component(ids::FOOD).is_some()
+        || stack
+            .patch()
+            .is_some_and(|p| p.is_removed(ids::FOOD))
+    {
+        return food(stack).and_then(|f| f.using_converts_to);
     }
+    let name = item::item_id(stack).info().use_remainder;
+    if name.is_empty() {
+        return None;
+    }
+    soulshale_data::registry::ITEM
+        .id(name)
+        .map(|id| ItemStack::new(id, 1))
 }
 
-/// `ItemStack.causeUseVibration`: `use_effects.interact_vibrations` of the stack.
+/// `ItemStack.causeUseVibration`: always true for item use in 1.21.1.
 pub fn use_vibrations(stack: &ItemStack) -> bool {
-    match patched(stack, ids::USE_EFFECTS) {
-        // `UseEffects.STREAM_CODEC`: can sprint, interact vibrations, speed multiplier.
-        Patched::Value(v) => v.get(1).is_some_and(|b| *b != 0),
-        Patched::Removed => false,
-        Patched::Default => item::item_id(stack).info().use_vibrations,
-    }
+    item::item_id(stack).info().use_vibrations
 }
 
-/// The `minecraft:food` component of an item.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// The `minecraft:food` component of an item (1.21.1).
+#[derive(Clone, Debug, PartialEq)]
 pub struct FoodProperties {
     pub nutrition: i32,
     pub saturation: f32,
     pub can_always_eat: bool,
+    pub eat_seconds: f32,
+    pub using_converts_to: Option<ItemStack>,
+    /// `PossibleEffect`s: the effect instance and its probability.
+    pub effects: Vec<(EffectInstance, f32)>,
 }
 
 #[cfg(test)]
@@ -370,58 +344,35 @@ mod tests {
         assert_eq!(honey.consume_ticks(), 40);
         assert!(honey.drink);
         assert_eq!(
-            honey.effects,
-            vec![ConsumeEffect::Remove(vec![MobEffect::POISON])]
-        );
-        assert_eq!(
             consumable(game_data, &stack("minecraft:chorus_fruit")).map(|c| c.effects),
-            Some(vec![ConsumeEffect::Teleport(16.0, true)])
+            Some(Vec::new())
         );
-        // The fish buckets carry `food` without `consumable`.
-        assert!(consumable(game_data, &stack("minecraft:cod_bucket")).is_none());
-        assert!(food(&stack("minecraft:cod_bucket")).is_some());
-        assert!(consumable(game_data, &stack("minecraft:stick")).is_none());
+        let flesh = food(&stack("minecraft:rotten_flesh")).expect("flesh");
+        assert_eq!(flesh.effects.len(), 1);
+        assert!((flesh.effects[0].1 - 0.8).abs() < 1e-6);
         assert_eq!(
             use_remainder(&stack("minecraft:mushroom_stew")).map(|s| s.item),
             soulshale_data::registry::ITEM.id("minecraft:bowl")
         );
         assert!(use_remainder(&stack("minecraft:apple")).is_none());
-        assert!(use_vibrations(&stack("minecraft:apple")));
-        assert!(!use_vibrations(&stack("minecraft:iron_spear")));
+        assert!(food(&stack("minecraft:diamond_sword")).is_none());
+        assert!(!is_consumable(&stack("minecraft:stick")));
     }
 
     #[test]
     fn the_patch_wins() {
-        let game_data: Option<&crate::tags::GameTags> = None;
         let mut s = stack("minecraft:stick");
-        // 0.5 s, drink, a (present) registered sound, no particles, one `clear_all_effects`.
-        let mut v = 0.5_f32.to_be_bytes().to_vec();
-        let clear = soulshale_data::registry::CONSUME_EFFECT_TYPE
-            .id("minecraft:clear_all_effects")
-            .unwrap_or(0);
-        v.extend_from_slice(&[2, 1, 1, 0, 1, u8::try_from(clear).unwrap_or(0)]);
-        s.set_component(ids::CONSUMABLE, v.into());
-        let c = consumable(game_data, &s).expect("patched");
-        assert_eq!(c.consume_ticks(), 10);
-        assert!(c.drink && !c.has_consume_particles);
-        assert_eq!(c.effects, vec![ConsumeEffect::ClearAll]);
-    }
-
-    #[test]
-    fn teleport_randomly_reads_its_particles_flag() {
-        let data: Option<&crate::tags::GameTags> = None;
-        let reg = &soulshale_data::registry::CONSUME_EFFECT_TYPE;
-        let id = |n: &str| u8::try_from(reg.id(n).unwrap_or(0)).unwrap_or(0);
-        // `teleport_randomly` (8.0, no particles) followed by `clear_all_effects`.
-        let mut v = vec![2, id("minecraft:teleport_randomly")];
-        v.extend_from_slice(&8.0_f32.to_be_bytes());
-        v.extend_from_slice(&[0, id("minecraft:clear_all_effects")]);
-        assert_eq!(
-            read_effects(data, &mut Reader::new(&v)),
-            Some(vec![
-                ConsumeEffect::Teleport(8.0, false),
-                ConsumeEffect::ClearAll
-            ])
-        );
+        let mut v = Vec::new();
+        soulshale_protocol::codec::write_varint(&mut v, 2);
+        v.extend_from_slice(&0.5_f32.to_be_bytes());
+        v.push(0);
+        v.extend_from_slice(&0.5_f32.to_be_bytes());
+        v.push(0);
+        soulshale_protocol::codec::write_varint(&mut v, 0);
+        s.set_component(ids::FOOD, v.into());
+        let f = food(&s).expect("patched food");
+        assert_eq!(f.nutrition, 2);
+        assert!((f.eat_seconds - 0.5).abs() < 1e-6);
+        assert!(f.effects.is_empty());
     }
 }

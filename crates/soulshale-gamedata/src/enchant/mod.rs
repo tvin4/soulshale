@@ -231,7 +231,7 @@ impl ValueEffect {
 fn repair_with_xp(json: &Value) -> Option<Vec<ValueEffect>> {
     let list = json
         .get("effects")?
-        .get(names::enchantment_effect_component_type::REPAIR_WITH_XP)?
+        .get(crate::compat::enchantment_effect_component_type::REPAIR_WITH_XP)?
         .as_array()?;
     Some(
         list.iter()
@@ -314,10 +314,10 @@ fn int_range(v: Option<&Value>) -> Option<(i32, i32)> {
     }
     let v = v.get("value").unwrap_or(v);
     match v.get("type").and_then(Value::as_str) {
-        Some(names::context_int_provider_type::CONSTANT | "constant") => {
+        Some(crate::compat::context_int_provider_type::CONSTANT | "constant") => {
             int(v.get("value")).map(|n| (n, n))
         }
-        Some(names::context_int_provider_type::UNIFORM | "uniform") => {
+        Some(crate::compat::context_int_provider_type::UNIFORM | "uniform") => {
             Some((int(v.get("min_inclusive"))?, int(v.get("max_inclusive"))?))
         }
         _ => None,
@@ -590,21 +590,10 @@ impl Enchanting {
             .collect();
     }
 
-    /// `provides_trim_material` of an item: the `trim_material` id.
+    /// `provides_trim_material` of an item: 1.21.1 has no such component; the item table
+    /// decides (`TRIM_MATERIALS`).
     pub fn trim_material(&self, stack: &ItemStack) -> Option<u32> {
-        use soulshale_item::item::{Patched, patched};
-        match patched(
-            stack,
-            soulshale_protocol::components::ids::PROVIDES_TRIM_MATERIAL,
-        ) {
-            // A registry holder (id + 1); an inline material has no registry id.
-            Patched::Value(v) => {
-                let id = soulshale_protocol::codec::Reader::new(v).varint().ok()?;
-                u32::try_from(id.checked_sub(1)?).ok()
-            }
-            Patched::Removed => None,
-            Patched::Default => self.trim_materials.get(&stack.item).copied(),
-        }
+        self.trim_materials.get(&stack.item).copied()
     }
 
     /// The `trim_pattern` id of a pattern name.

@@ -222,7 +222,7 @@ impl<'t> Eval<'t, '_> {
                 let potions: Vec<u32> = match options {
                     Some(options) => options
                         .iter()
-                        .flat_map(|o| (self.ctx.holder_set)(names::registry::POTION, o))
+                        .flat_map(|o| (self.ctx.holder_set)(crate::compat::registry::POTION, o))
                         .collect(),
                     None => (0..soulshale_data::registry::POTION.len())
                         .filter_map(|i| u32::try_from(i).ok())
@@ -252,7 +252,7 @@ impl<'t> Eval<'t, '_> {
                 let mut list = crate::enchant::read(stack.component(component));
                 for (name, level) in enchantments {
                     let value = self.int(game_data, level);
-                    for id in (self.ctx.holder_set)(names::registry::ENCHANTMENT, name) {
+                    for id in (self.ctx.holder_set)(crate::compat::registry::ENCHANTMENT, name) {
                         let current = list.iter().find(|(e, _)| *e == id).map_or(0, |e| e.1);
                         let level = if *add {
                             current.wrapping_add(value)
@@ -337,7 +337,7 @@ impl<'t> Eval<'t, '_> {
             FuncKind::SetInstrument(options) => {
                 let instruments: Vec<u32> = options
                     .iter()
-                    .flat_map(|o| (self.ctx.holder_set)(names::registry::INSTRUMENT, o))
+                    .flat_map(|o| (self.ctx.holder_set)(crate::compat::registry::INSTRUMENT, o))
                     .collect();
                 if instruments.is_empty() {
                     return;
@@ -363,7 +363,7 @@ impl<'t> Eval<'t, '_> {
             FuncKind::SetCustomData(tag) => {
                 // `CustomData.update(CUSTOM_DATA, stack, t -> t.merge(tag))`.
                 let Some(id) = soulshale_protocol::components_nbt::type_by_name(
-                    names::data_component_type::CUSTOM_DATA,
+                    crate::compat::data_component_type::CUSTOM_DATA,
                 ) else {
                     return;
                 };
@@ -398,7 +398,7 @@ impl<'t> Eval<'t, '_> {
         match kind {
             FuncKind::SetLore { lore, mode, .. } => {
                 let Some(id) = soulshale_protocol::components_nbt::type_by_name(
-                    names::data_component_type::LORE,
+                    crate::compat::data_component_type::LORE,
                 ) else {
                     return;
                 };
@@ -501,7 +501,7 @@ impl<'t> Eval<'t, '_> {
     ) {
         match kind {
             FuncKind::SetAttributes { modifiers, replace } => {
-                let name = names::data_component_type::ATTRIBUTE_MODIFIERS;
+                let name = crate::compat::data_component_type::ATTRIBUTE_MODIFIERS;
                 let Some(id) = soulshale_protocol::components_nbt::type_by_name(name) else {
                     return;
                 };
@@ -689,7 +689,7 @@ impl<'t> Eval<'t, '_> {
             return;
         };
         let Some(cid) = soulshale_protocol::components_nbt::type_by_name(
-            names::data_component_type::CUSTOM_DATA,
+            crate::compat::data_component_type::CUSTOM_DATA,
         ) else {
             return;
         };

@@ -61,7 +61,7 @@ impl StatType {
     pub fn name(self) -> &'static str {
         registry::STAT_TYPE
             .name(self.id())
-            .unwrap_or(names::dialog_action_type::CUSTOM)
+            .unwrap_or(crate::compat::dialog_action_type::CUSTOM)
     }
 
     /// The registry of the values (`StatType.getRegistry`).

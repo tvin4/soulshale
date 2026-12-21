@@ -1,5 +1,5 @@
 //! Potions (`Potions`, the `minecraft:potion` registry) and the item components that carry
-//! effects: `potion_contents`, `potion_duration_scale` and `suspicious_stew_effects`.
+//! effects: `potion_contents` and `suspicious_stew_effects`.
 
 use soulshale_data::names;
 use soulshale_protocol::codec::{Reader, write_varint};
@@ -15,7 +15,7 @@ pub const BASE_COLOR: i32 = -13_083_194;
 type E = (MobEffect, i32, i32);
 
 /// `Potions` in registry order: the effects (effect, duration, amplifier) of each potion.
-static POTIONS: [&[E]; 48] = {
+static POTIONS: [&[E]; 46] = {
     use MobEffect as M;
     [
         &[],                                               // water
@@ -64,8 +64,6 @@ static POTIONS: [&[E]; 48] = {
         &[(M::WEAVING, 3600, 0)],                          // weaving
         &[(M::OOZING, 3600, 0)],                           // oozing
         &[(M::INFESTED, 3600, 0)],                         // infested
-        &[(M::FREEZING, 900, 0)],                          // freezing
-        &[(M::FREEZING, 1800, 0)],                         // long_freezing
     ]
 };
 
@@ -87,7 +85,6 @@ pub struct PotionContents {
     pub potion: Option<u16>,
     pub custom_color: Option<i32>,
     pub custom_effects: Vec<EffectInstance>,
-    pub custom_name: Option<String>,
 }
 
 impl PotionContents {
@@ -128,9 +125,6 @@ impl PotionContents {
                 super::instance::list_to_nbt(self.custom_effects.iter()),
             );
         }
-        if let Some(name) = &self.custom_name {
-            c.insert("custom_name", Tag::String(name.clone()));
-        }
         c
     }
 
@@ -145,15 +139,10 @@ impl PotionContents {
             Some(Tag::Int(color)) => Some(*color),
             _ => None,
         };
-        let custom_name = match c.get("custom_name") {
-            Some(Tag::String(name)) => Some(name.clone()),
-            _ => None,
-        };
         PotionContents {
             potion,
             custom_color,
             custom_effects: super::instance::list_from_nbt(c.get("custom_effects")),
-            custom_name,
         }
     }
 
@@ -175,16 +164,10 @@ impl PotionContents {
         for _ in 0..count {
             custom_effects.push(EffectInstance::decode(&mut r)?);
         }
-        let custom_name = if r.u8().ok()? != 0 {
-            Some(r.string(32_767).ok()?.to_owned())
-        } else {
-            None
-        };
         Some(PotionContents {
             potion,
             custom_color,
             custom_effects,
-            custom_name,
         })
     }
 
@@ -211,14 +194,6 @@ impl PotionContents {
         );
         for e in &self.custom_effects {
             e.encode(&mut out);
-        }
-        match &self.custom_name {
-            Some(n) => {
-                out.push(1);
-                write_varint(&mut out, i32::try_from(n.len()).unwrap_or(0));
-                out.extend_from_slice(n.as_bytes());
-            }
-            None => out.push(0),
         }
         out.into_boxed_slice()
     }
@@ -280,9 +255,7 @@ impl PotionContents {
             Some(tags) => tags
                 .get(tag)
                 .is_some_and(|ids| ids.contains(&u32::from(potion))),
-            None => {
-                tag != soulshale_data::tags::potion::TRADEABLE.name() && Some(potion) == water_id()
-            }
+            None => tag != "minecraft:tradeable" && Some(potion) == water_id(),
         }
     }
 }
@@ -318,13 +291,6 @@ pub fn color_of(effects: &[EffectInstance]) -> Option<i32> {
 /// `potion_duration_scale` of a stack: the component, else the item default (0.25 for
 /// lingering potions, 0.125 for tipped arrows, 1 otherwise).
 pub fn duration_scale(stack: &ItemStack) -> f32 {
-    if let Some(bytes) = stack
-        .component(ids::POTION_DURATION_SCALE)
-        .and_then(|b| b.get(..4))
-        .and_then(|b| <[u8; 4]>::try_from(b).ok())
-    {
-        return f32::from_be_bytes(bytes);
-    }
     match soulshale_data::registry::ITEM.name(stack.item) {
         Some(names::item::LINGERING_POTION) => 0.25,
         Some(names::item::TIPPED_ARROW) => 0.125,
@@ -380,7 +346,6 @@ mod tests {
         let mut c = PotionContents::of(31);
         c.custom_effects
             .push(EffectInstance::new(MobEffect::SPEED, 100, 1));
-        c.custom_name = Some("x".into());
         assert_eq!(PotionContents::decode(&c.encode()), Some(c.clone()));
         // Regeneration (13458603) once, speed (3402751) twice.
         let expected = {

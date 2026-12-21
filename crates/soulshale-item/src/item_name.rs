@@ -38,10 +38,7 @@ pub fn description_id(item: u16) -> String {
     let info = ItemId(item).info();
     let path = info.name.rsplit(':').next().unwrap_or("");
     let block_named = (info.block != u16::MAX && BLOCK.name(info.block) == Some(info.name))
-        && !matches!(
-            info.name,
-            names::block::RESIN_CLUMP | names::block::NETHER_WART
-        )
+        && info.name != names::block::NETHER_WART
         || info.name == names::block::AIR;
     if block_named {
         format!("block.minecraft.{path}")
@@ -74,14 +71,12 @@ pub fn item_name(stack: &ItemStack) -> Component {
         items::POTION | items::SPLASH_POTION | items::LINGERING_POTION | items::TIPPED_ARROW
     ) && let Some(bytes) = effective_component(stack, ids::POTION_CONTENTS)
     {
-        // `PotionContents.getName`: the custom name, else the potion's base name.
+        // `PotionContents.getName`: the potion's base name (1.21.1 has no custom name field).
         let contents = crate::effect::potion::PotionContents::decode(&bytes).unwrap_or_default();
-        let suffix = contents.custom_name.unwrap_or_else(|| {
-            contents
-                .potion
-                .and_then(|p| POTION.name(p))
-                .map_or_else(|| "empty".to_owned(), potion_base_name)
-        });
+        let suffix = contents
+            .potion
+            .and_then(|p| POTION.name(p))
+            .map_or_else(|| "empty".to_owned(), potion_base_name);
         return Component::translatable(
             format!("{}.effect.{suffix}", description_id(stack.item)),
             vec![],

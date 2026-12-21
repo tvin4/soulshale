@@ -10,8 +10,47 @@
     reason = "Vanilla's numeric casts: `as` truncates, saturates and rounds like Java's primitive conversions"
 )]
 
+mod attribute {
+    pub const AUDIO_FIREFLY_BUSH_SOUNDS: &str = "minecraft:audio_firefly_bush_sounds";
+    pub const AUDIO_MUSIC_VOLUME: &str = "minecraft:audio_music_volume";
+    pub const GAMEPLAY_BABY_VILLAGER_ACTIVITY: &str = "minecraft:gameplay_baby_villager_activity";
+    pub const GAMEPLAY_BED_RULE: &str = "minecraft:gameplay_bed_rule";
+    pub const GAMEPLAY_BEES_STAY_IN_HIVE: &str = "minecraft:gameplay_bees_stay_in_hive";
+    pub const GAMEPLAY_CAN_PILLAGER_PATROL_SPAWN: &str = "minecraft:gameplay_can_pillager_patrol_spawn";
+    pub const GAMEPLAY_CAN_START_RAID: &str = "minecraft:gameplay_can_start_raid";
+    pub const GAMEPLAY_CAT_WAKING_UP_GIFT_CHANCE: &str = "minecraft:gameplay_cat_waking_up_gift_chance";
+    pub const GAMEPLAY_CREAKING_ACTIVE: &str = "minecraft:gameplay_creaking_active";
+    pub const GAMEPLAY_CREATURE_WORLD_GEN_SPAWN_PROBABILITY: &str = "minecraft:gameplay_creature_world_gen_spawn_probability";
+    pub const GAMEPLAY_EYEBLOSSOM_OPEN: &str = "minecraft:gameplay_eyeblossom_open";
+    pub const GAMEPLAY_FAST_LAVA: &str = "minecraft:gameplay_fast_lava";
+    pub const GAMEPLAY_INCREASED_FIRE_BURNOUT: &str = "minecraft:gameplay_increased_fire_burnout";
+    pub const GAMEPLAY_MONSTERS_BURN: &str = "minecraft:gameplay_monsters_burn";
+    pub const GAMEPLAY_NETHER_PORTAL_SPAWNS_PIGLIN: &str = "minecraft:gameplay_nether_portal_spawns_piglin";
+    pub const GAMEPLAY_PIGLINS_ZOMBIFY: &str = "minecraft:gameplay_piglins_zombify";
+    pub const GAMEPLAY_RESPAWN_ANCHOR_WORKS: &str = "minecraft:gameplay_respawn_anchor_works";
+    pub const GAMEPLAY_SKY_LIGHT_LEVEL: &str = "minecraft:gameplay_sky_light_level";
+    pub const GAMEPLAY_SNOW_GOLEM_MELTS: &str = "minecraft:gameplay_snow_golem_melts";
+    pub const GAMEPLAY_STRAW_BED_RULE: &str = "minecraft:gameplay_straw_bed_rule";
+    pub const GAMEPLAY_SURFACE_SLIME_SPAWN_CHANCE: &str = "minecraft:gameplay_surface_slime_spawn_chance";
+    pub const GAMEPLAY_TURTLE_EGG_HATCH_CHANCE: &str = "minecraft:gameplay_turtle_egg_hatch_chance";
+    pub const GAMEPLAY_VILLAGER_ACTIVITY: &str = "minecraft:gameplay_villager_activity";
+    pub const GAMEPLAY_WATER_EVAPORATES: &str = "minecraft:gameplay_water_evaporates";
+    pub const VISUAL_CLOUD_FOG_END_DISTANCE: &str = "minecraft:visual_cloud_fog_end_distance";
+    pub const VISUAL_CLOUD_HEIGHT: &str = "minecraft:visual_cloud_height";
+    pub const VISUAL_FOG_END_DISTANCE: &str = "minecraft:visual_fog_end_distance";
+    pub const VISUAL_FOG_START_DISTANCE: &str = "minecraft:visual_fog_start_distance";
+    pub const VISUAL_MOON_ANGLE: &str = "minecraft:visual_moon_angle";
+    pub const VISUAL_MOON_PHASE: &str = "minecraft:visual_moon_phase";
+    pub const VISUAL_SKY_FOG_END_DISTANCE: &str = "minecraft:visual_sky_fog_end_distance";
+    pub const VISUAL_SKY_LIGHT_FACTOR: &str = "minecraft:visual_sky_light_factor";
+    pub const VISUAL_STAR_ANGLE: &str = "minecraft:visual_star_angle";
+    pub const VISUAL_STAR_BRIGHTNESS: &str = "minecraft:visual_star_brightness";
+    pub const VISUAL_SUN_ANGLE: &str = "minecraft:visual_sun_angle";
+    pub const VISUAL_WATER_FOG_END_DISTANCE: &str = "minecraft:visual_water_fog_end_distance";
+    pub const VISUAL_WATER_FOG_START_DISTANCE: &str = "minecraft:visual_water_fog_start_distance";
+}
+
 use soulshale_base::hash::FxHashMap;
-use soulshale_data::names::environment_attribute as attribute;
 use std::collections::HashMap;
 
 use serde_json::Value;

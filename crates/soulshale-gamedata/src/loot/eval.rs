@@ -618,7 +618,7 @@ impl<'t> Eval<'t, '_> {
                 let stored = soulshale_item::item::stored_enchantments(stack);
                 p.stored_enchantments.iter().all(|e| match &e.enchantments {
                     Some(ids) => ids.iter().any(|id| {
-                        let ids = (self.ctx.holder_set)(names::registry::ENCHANTMENT, id);
+                        let ids = (self.ctx.holder_set)(crate::compat::registry::ENCHANTMENT, id);
                         stored
                             .iter()
                             .any(|(s, level)| ids.contains(s) && e.levels.matches(*level))
@@ -630,7 +630,7 @@ impl<'t> Eval<'t, '_> {
 
     /// The level of the enchantment `name` in the stack's `enchantments`.
     pub(super) fn stack_enchantment_level(&self, stack: &ItemStack, name: &str) -> i32 {
-        let ids = (self.ctx.holder_set)(names::registry::ENCHANTMENT, name);
+        let ids = (self.ctx.holder_set)(crate::compat::registry::ENCHANTMENT, name);
         soulshale_item::item::enchantments(stack)
             .into_iter()
             .find(|(e, _)| ids.contains(e))
@@ -642,7 +642,7 @@ impl<'t> Eval<'t, '_> {
         match options {
             Some(entries) => entries
                 .iter()
-                .flat_map(|e| (self.ctx.holder_set)(names::registry::ENCHANTMENT, e))
+                .flat_map(|e| (self.ctx.holder_set)(crate::compat::registry::ENCHANTMENT, e))
                 .collect(),
             None => self.ctx.enchanting.map_or_else(Vec::new, |e| {
                 (0..e.list.len())

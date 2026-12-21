@@ -161,7 +161,7 @@ impl Entry {
         entries.iter().any(|e| match e {
             Entry::Id(id) => *id == fluid,
             Entry::Tag(tag) => data.is_some_and(|d| {
-                d.holder_set(names::registry::FLUID, &format!("#{tag}"))
+                d.holder_set(crate::compat::registry::FLUID, &format!("#{tag}"))
                     .contains(&u32::from(fluid))
             }),
         })

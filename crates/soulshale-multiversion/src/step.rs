@@ -24,7 +24,6 @@ use crate::generated::{Cb, Sb};
 use crate::io;
 use crate::legacy::{self, V1_20_2, V1_20_3, V1_20_5};
 use crate::portable::Items;
-use crate::recipe::{self, OldBook};
 use crate::table::{PacketTable, Tables};
 use crate::{Result, State};
 use soulshale_protocol::Error;
@@ -59,19 +58,6 @@ const JSON_TEXT_MAX: usize = 262_144;
 /// server's; the client's acceptance of it is not passed on.
 const SYNTHETIC_TELEPORT: i32 = -0x564c;
 
-/// The id of the newest version's item `name` in the version of protocol `protocol`, through
-/// every step's item table.
-fn newest_item_to(protocol: i32, name: &str) -> Option<i32> {
-    let id = soulshale_data::registry::ITEM.id(name)?;
-    let id = crate::generated::v26_4::TABLES.older("minecraft:item", i32::from(id))?;
-    let id = crate::generated::v26_3::ITEM.older(id)?;
-    let mut id = crate::generated::v26_2::ITEM.older(id)?;
-    for t in crate::STEPS.iter().rev().filter(|t| t.protocol >= protocol) {
-        id = t.older("minecraft:item", id)?;
-    }
-    Some(id)
-}
-
 /// The newest version's id of entry `id` of static registry `registry` in the numbering of the
 /// version of protocol `protocol`.
 pub(crate) fn to_newest(registry: &str, protocol: i32, id: i32) -> Option<u16> {
@@ -79,9 +65,7 @@ pub(crate) fn to_newest(registry: &str, protocol: i32, id: i32) -> Option<u16> {
     for t in crate::STEPS.iter().filter(|t| t.protocol >= protocol) {
         id = t.newer(registry, id)?;
     }
-    let id = crate::generated::v26_2::TABLES.newer(registry, id)?;
-    let id = crate::generated::v26_3::TABLES.newer(registry, id)?;
-    u16::try_from(crate::generated::v26_4::TABLES.newer(registry, id)?).ok()
+    u16::try_from(id).ok()
 }
 
 /// Opens both halves of a step for one connection.
@@ -91,7 +75,6 @@ pub(crate) fn open(t: &'static Tables) -> (Box<dyn ClientboundStep>, Box<dyn Ser
         Box::new(Clientbound {
             t,
             regs: Arc::clone(&shared),
-            book: OldBook::default(),
             legacy: legacy::State1::default(),
             clock: None,
         }),
@@ -99,8 +82,6 @@ pub(crate) fn open(t: &'static Tables) -> (Box<dyn ClientboundStep>, Box<dyn Ser
             t,
             regs: shared,
             rot: [0.0; 2],
-            input: 0,
-            interact_at: None,
         }),
     )
 }
@@ -145,37 +126,10 @@ struct Clientbound {
     t: &'static Tables,
     /// Shared with the serverbound half (creative items name synchronised entries).
     regs: Arc<Mutex<Registries>>,
-    /// The recipes of a client before 1.21.2 (step 1.21.1 ↔ 1.21.2 only).
-    book: OldBook,
     /// What the steps below 1.20.5 keep.
     legacy: legacy::State1,
     /// The day clock of the last `set_time` that had one (steps from 26.1 to older).
     clock: Option<DayClock>,
-}
-
-impl Clientbound {
-    /// The recipe unlocks waiting in the book of a client before 1.21.2: the old
-    /// `update_recipes` with every recipe, then the `recipe` packets that unlock the new ones.
-    fn unlocks(&mut self) -> Result<Vec<Vec<u8>>> {
-        let old = |kind| {
-            self.t
-                .old_clientbound(State::Play, kind)
-                .ok_or(Error::Invalid("packet the older version lacks"))
-        };
-        let (update_id, recipe_id) = (old(Cb::UpdateRecipes)?, old(Cb::Recipe)?);
-        let mut update = Vec::new();
-        write_varint(&mut update, update_id);
-        let bodies = self.book.flush(&mut update);
-        let mut packets = Vec::with_capacity(bodies.len().saturating_add(1));
-        packets.push(update);
-        for body in bodies {
-            let mut unlock = Vec::with_capacity(body.len().saturating_add(1));
-            write_varint(&mut unlock, recipe_id);
-            unlock.extend_from_slice(&body);
-            packets.push(unlock);
-        }
-        Ok(packets)
-    }
 }
 
 /// The overworld's day time as of a game time (`set_time` with world clocks, 26.1 and later).
@@ -201,30 +155,12 @@ impl ClientboundStep for Clientbound {
         };
         let mut r = Reader::new(body);
         let id = r.varint()?;
-        // Unlocks waiting for the end of the tick go before the packets they must precede.
-        let unlocks = if state == State::Play
-            && self.book.dirty()
-            && matches!(
-                t.clientbound(state, id),
-                Some(
-                    Cb::UpdateRecipes
-                        | Cb::RecipeBookRemove
-                        | Cb::RecipeBookSettings
-                        | Cb::PlaceGhostRecipe
-                        | Cb::StartConfiguration
-                )
-            ) {
-            Some(self.unlocks()?)
-        } else {
-            None
-        };
         let mut regs = self.regs.lock().unwrap_or_else(PoisonError::into_inner);
         let mut c = Cx {
             t,
             regs: &mut regs,
             ctx,
             state,
-            book: &mut self.book,
             legacy: &mut self.legacy,
             clock: &mut self.clock,
         };
@@ -259,28 +195,7 @@ impl ClientboundStep for Clientbound {
                 }
             }
         }
-        if let Some(mut unlocks) = unlocks {
-            let mut current = Vec::new();
-            let keep = c.translate(table, id, kind, &mut r, &mut current)?;
-            let mut held = unlocks.drain(..);
-            out.extend(held.next().unwrap_or_default());
-            held.for_each(|u| ctx.emit(u));
-            if keep {
-                ctx.emit(current);
-            }
-            return Ok(true);
-        }
         c.translate(table, id, kind, &mut r, out)
-    }
-
-    fn flush(&mut self, out: &mut Vec<Vec<u8>>) {
-        if !self.book.dirty() {
-            return;
-        }
-        match self.unlocks() {
-            Ok(packets) => out.extend(packets),
-            Err(e) => log::debug!("multiversion: dropped recipe unlocks: {e}"),
-        }
     }
 
     fn stateless(&self, state: State, id: i32) -> bool {
@@ -294,9 +209,6 @@ impl ClientboundStep for Clientbound {
                         | Cb::UpdateTags
                         | Cb::StartConfiguration
                         | Cb::UpdateRecipes
-                        | Cb::RecipeBookAdd
-                        | Cb::RecipeBookRemove
-                        | Cb::RecipeBookSettings
                         | Cb::PlaceGhostRecipe
                         | Cb::ServerData
                         | Cb::ChunkBatchStart
@@ -317,7 +229,6 @@ struct Cx<'a, 'c> {
     regs: &'a mut Registries,
     ctx: &'a Ctx<'c>,
     state: State,
-    book: &'a mut OldBook,
     legacy: &'a mut legacy::State1,
     clock: &'a mut Option<DayClock>,
 }
@@ -478,9 +389,6 @@ impl Cx<'_, '_> {
             } else if self.old() < V1_21_2 && self.old() >= V1_20_5 {
                 out.push(0);
             }
-            if self.at(V26_2) {
-                r.skip(16)?;
-            }
             out.extend_from_slice(r.take_rest());
             // A client before 1.20.2 is in play now: the step acknowledges the login for it.
             if self.at(V1_20_2) {
@@ -527,97 +435,7 @@ impl Cx<'_, '_> {
         out: &mut Vec<u8>,
     ) -> Result<Option<bool>> {
         match kind {
-            Cb::UpdateRecipes if self.at(V1_21_2) => {
-                write_varint(out, self.old_id(Cb::UpdateRecipes)?);
-                let items = Items {
-                    t: self.t,
-                    regs: self.regs,
-                    clientbound: true,
-                    depth: 0,
-                };
-                self.book.update_recipes(&items, r, out)?;
-                self.regs.cutter.recipes = std::mem::take(&mut self.book.cutter);
-            }
-            Cb::RecipeBookAdd if self.at(V1_21_2) => {
-                let items = Items {
-                    t: self.t,
-                    regs: self.regs,
-                    clientbound: true,
-                    depth: 0,
-                };
-                // Sent by `flush`: once for all unlocks of a tick.
-                self.book.add(&items, r)?;
-                return Ok(Some(false));
-            }
-            Cb::RecipeBookRemove if self.at(V1_21_2) => {
-                write_varint(out, self.old_id(Cb::Recipe)?);
-                self.book.remove(r, out)?;
-            }
-            Cb::RecipeBookSettings if self.at(V1_21_2) => {
-                write_varint(out, self.old_id(Cb::Recipe)?);
-                self.book.settings(r, out)?;
-            }
-            Cb::PlaceGhostRecipe if self.at(V1_21_2) => {
-                write_varint(out, self.old_id(Cb::PlaceGhostRecipe)?);
-                return self.book.ghost(r, out).map(Some);
-            }
-            Cb::SetCursorItem if self.old() < V1_21_2 => {
-                // `container_set_slot` of container -1, slot -1.
-                write_varint(out, self.old_id(Cb::ContainerSetSlot)?);
-                out.push(0xff);
-                write_varint(out, 0);
-                out.extend_from_slice(&(-1i16).to_be_bytes());
-                self.items().stack(r, out)?;
-            }
-            Cb::SetPlayerInventory if self.old() < V1_21_2 => {
-                // `container_set_slot` of container -2: a player inventory slot.
-                write_varint(out, self.old_id(Cb::ContainerSetSlot)?);
-                let slot = r.varint()?;
-                out.push(0xfe);
-                write_varint(out, 0);
-                let slot = i16::try_from(slot).map_err(|_| Error::Invalid("slot"))?;
-                out.extend_from_slice(&slot.to_be_bytes());
-                self.items().stack(r, out)?;
-            }
-            Cb::TeleportEntity if self.at(V1_21_2) => {
-                return self.teleport_entity(r, out).map(Some);
-            }
-            Cb::PlayerRotation if self.at(V1_21_2) => {
-                // No such packet before 1.21.2: a teleport by zero blocks with the rotation.
-                write_varint(out, self.old_id(Cb::PlayerPosition)?);
-                out.extend_from_slice(&[0; 24]);
-                io::bytes(r, out, 8)?;
-                out.push(7);
-                write_varint(out, SYNTHETIC_TELEPORT);
-            }
-            Cb::PlayerRotation if self.at(V1_21_9) => {
-                let rot = r.take(8)?;
-                let relative = [r.u8()? != 0, r.u8()? != 0];
-                if relative == [false, false] {
-                    write_varint(out, self.old_id(Cb::PlayerRotation)?);
-                    out.extend_from_slice(rot);
-                    return Ok(Some(true));
-                }
-                // Relative rotations (1.21.9): a teleport by zero blocks and zero velocity.
-                write_varint(out, self.old_id(Cb::PlayerPosition)?);
-                write_varint(out, SYNTHETIC_TELEPORT);
-                out.extend_from_slice(&[0; 48]);
-                out.extend_from_slice(rot);
-                let flags =
-                    0b1110_0111 | (i32::from(relative[0]) << 3) | (i32::from(relative[1]) << 4);
-                out.extend_from_slice(&flags.to_be_bytes());
-            }
-            Cb::Cooldown if self.at(V1_21_2) => {
-                // Cooldown groups (1.21.2) → items: the default group is the item's name.
-                let group = r.string(io::MAX_STRING)?;
-                let Some(item) = newest_item_to(self.t.protocol, group) else {
-                    return Ok(Some(false));
-                };
-                write_varint(out, self.old_id(Cb::Cooldown)?);
-                write_varint(out, item);
-                io::varint(r, out)?;
-            }
-            Cb::Cooldown if self.next() < V1_21_2 => {
+            Cb::Cooldown => {
                 write_varint(out, self.old_id(Cb::Cooldown)?);
                 let item = r.varint()?;
                 let Some(item) = self.t.older("minecraft:item", item) else {
@@ -625,38 +443,6 @@ impl Cx<'_, '_> {
                 };
                 write_varint(out, item);
                 io::varint(r, out)?;
-            }
-            Cb::EntityPositionSync if self.old() < V1_21_2 => {
-                write_varint(out, self.old_id(Cb::TeleportEntity)?);
-                io::varint(r, out)?;
-                let pmr = r.take(48)?;
-                let rot = [r.f32()?, r.f32()?];
-                let on_ground = r.u8()?;
-                out.extend_from_slice(pmr.get(..24).ok_or(Error::UnexpectedEnd)?);
-                out.push(angle(rot[0]));
-                out.push(angle(rot[1]));
-                out.push(on_ground);
-            }
-            Cb::AddEntity if self.old() < V1_21_5 => {
-                // Experience orbs were added with their own packet before 1.21.5.
-                let mut peek = r.clone();
-                peek.varint()?;
-                peek.skip(16)?;
-                let kind = peek.varint()?;
-                let orb = self
-                    .t
-                    .new_entity_types
-                    .get(usize::try_from(kind).unwrap_or(usize::MAX))
-                    == Some(&"minecraft:experience_orb");
-                if !orb {
-                    return Ok(None);
-                }
-                write_varint(out, self.old_id(Cb::AddExperienceOrb)?);
-                io::varint(r, out)?;
-                r.skip(16)?;
-                r.varint()?;
-                io::bytes(r, out, 24)?;
-                out.extend_from_slice(&1i16.to_be_bytes());
             }
             _ => return Ok(None),
         }
@@ -745,10 +531,6 @@ struct Serverbound {
     regs: Arc<Mutex<Registries>>,
     /// The client's last rotation (for `use_item`, which carries it from 1.21 on).
     rot: [f32; 2],
-    /// The last player input flags sent to the newer version (1.21.2 format).
-    input: u8,
-    /// An `interact_at` waiting for its `interact` (before 26.1): entity and hand.
-    interact_at: Option<(i32, i32)>,
 }
 
 impl ServerboundStep for Serverbound {
@@ -757,7 +539,7 @@ impl ServerboundStep for Serverbound {
         state: State,
         body: &[u8],
         out: &mut Vec<u8>,
-        extra: &mut Vec<Vec<u8>>,
+        _extra: &mut Vec<Vec<u8>>,
     ) -> Result<bool> {
         let t = self.t;
         let Some(table) = packets(t, state, false) else {
@@ -798,7 +580,7 @@ impl ServerboundStep for Serverbound {
             return Ok(false);
         };
         write_varint(out, new_id);
-        let handled = self.packet(state, kind, &mut r, out, extra)?;
+        let handled = self.packet(state, kind, &mut r, out)?;
         match handled {
             Some(keep) => Ok(keep),
             None if changed(t, state, false).contains(&id) => Ok(false),
@@ -819,19 +601,6 @@ impl Serverbound {
         self.t.next_protocol >= v && self.t.protocol < v
     }
 
-    fn new_id(&self, kind: Sb) -> Result<i32> {
-        self.t
-            .new_serverbound(State::Play, kind)
-            .ok_or(Error::Invalid("packet the newer version lacks"))
-    }
-
-    /// A packet the newer version has for this one's kind.
-    fn body(&self, kind: Sb) -> Result<Vec<u8>> {
-        let mut b = Vec::with_capacity(8);
-        write_varint(&mut b, self.new_id(kind)?);
-        Ok(b)
-    }
-
     /// Packets the newer version receives as another packet.
     fn converted(
         &mut self,
@@ -843,47 +612,7 @@ impl Serverbound {
             legacy::chat_command_1_20_4(self.t, r, out)?;
             return Ok(Some(true));
         }
-        if !self.at(V26_1) || kind != Sb::Interact {
-            return Ok(None);
-        }
-        // Before 26.1: entity, action (0 interact, 1 attack, 2 interact at), [hand | position
-        // and hand], sneaking. From 26.1: `attack` (entity), `interact` (entity, hand,
-        // position as `LpVec3`, sneaking).
-        let entity = r.varint()?;
-        match r.varint()? {
-            1 => {
-                write_varint(out, self.new_id(Sb::Attack)?);
-                write_varint(out, entity);
-                Ok(Some(true))
-            }
-            0 => {
-                let hand = r.varint()?;
-                let sneaking = r.u8()?;
-                if self.interact_at.take() == Some((entity, hand)) {
-                    // Already sent with its position.
-                    return Ok(Some(false));
-                }
-                write_varint(out, self.new_id(Sb::Interact)?);
-                write_varint(out, entity);
-                write_varint(out, hand);
-                out.push(0);
-                out.push(sneaking);
-                Ok(Some(true))
-            }
-            2 => {
-                let pos = [r.f32()?, r.f32()?, r.f32()?];
-                let hand = r.varint()?;
-                let sneaking = r.u8()?;
-                self.interact_at = Some((entity, hand));
-                write_varint(out, self.new_id(Sb::Interact)?);
-                write_varint(out, entity);
-                write_varint(out, hand);
-                write_lp_vec3(out, pos.map(f64::from));
-                out.push(sneaking);
-                Ok(Some(true))
-            }
-            _ => Err(Error::Invalid("interact action")),
-        }
+        Ok(None)
     }
 
     #[allow(clippy::too_many_lines, reason = "one arm per rewritten packet")]
@@ -893,7 +622,6 @@ impl Serverbound {
         kind: Sb,
         r: &mut Reader<'_>,
         out: &mut Vec<u8>,
-        extra: &mut Vec<Vec<u8>>,
     ) -> Result<Option<bool>> {
         let t = self.t;
         match kind {
@@ -903,13 +631,6 @@ impl Serverbound {
                 let regs = self.regs.lock().unwrap_or_else(PoisonError::into_inner);
                 out.extend_from_slice(&regs.legacy.pack);
                 out.extend_from_slice(r.take_rest());
-            }
-            Sb::ClientInformation => {
-                out.extend_from_slice(r.take_rest());
-                // 1.21.2 added the particle status: all.
-                if self.at(V1_21_2) {
-                    write_varint(out, 0);
-                }
             }
             _ if state != State::Play => return Ok(None),
             Sb::MovePlayerPos
@@ -927,77 +648,6 @@ impl Serverbound {
                     self.rot = [rr.f32()?, rr.f32()?];
                 }
                 out.extend_from_slice(rest);
-                // The server expects the end of each client tick (1.21.2); older clients send
-                // at most one movement per tick.
-                if self.at(V1_21_2) {
-                    extra.push(self.body(Sb::ClientTickEnd)?);
-                }
-            }
-            Sb::AcceptTeleportation => {
-                if r.clone().varint()? == SYNTHETIC_TELEPORT {
-                    return Ok(Some(false));
-                }
-                out.extend_from_slice(r.take_rest());
-                // 1.21.4: the client reports when it can play; older ones can once teleported.
-                if self.at(V1_21_4) {
-                    extra.push(self.body(Sb::PlayerLoaded)?);
-                }
-            }
-            Sb::PlayerInput if self.at(V1_21_2) => {
-                // Sideways and forward impulse, jump and shift flags → the key flags.
-                let xxa = r.f32()?;
-                let zza = r.f32()?;
-                let flags = r.u8()?;
-                let mut input = 0u8;
-                if zza > 0.0 {
-                    input |= 1;
-                }
-                if zza < 0.0 {
-                    input |= 2;
-                }
-                if xxa > 0.0 {
-                    input |= 4;
-                }
-                if xxa < 0.0 {
-                    input |= 8;
-                }
-                if flags & 1 != 0 {
-                    input |= 16;
-                }
-                if flags & 2 != 0 {
-                    input |= 32;
-                }
-                self.input = input;
-                out.push(input);
-            }
-            Sb::PlayerCommand if self.at(V1_21_2) => {
-                // Entity, action, data. Shift (0 press, 1 release) also goes into the player
-                // input from 1.21.2 on.
-                io::varint(r, out)?;
-                let action = r.varint()?;
-                write_varint(out, action);
-                out.extend_from_slice(r.take_rest());
-                if action == 0 || action == 1 {
-                    self.input = if action == 0 {
-                        self.input | 32
-                    } else {
-                        self.input & !32
-                    };
-                    let mut b = self.body(Sb::PlayerInput)?;
-                    b.push(self.input);
-                    extra.push(b);
-                }
-            }
-            Sb::PlayerCommand if self.at(V1_21_6) => {
-                // Entity, action, data: 1.21.6 dropped the shift actions (shift comes with the
-                // player input).
-                io::varint(r, out)?;
-                let action = r.varint()?;
-                if action < 2 {
-                    return Ok(Some(false));
-                }
-                write_varint(out, action.saturating_sub(2));
-                out.extend_from_slice(r.take_rest());
             }
             Sb::UseItem if self.at(V1_21) => {
                 out.extend_from_slice(r.take_rest());
@@ -1005,52 +655,7 @@ impl Serverbound {
                     out.extend_from_slice(&v.to_be_bytes());
                 }
             }
-            Sb::UseItemOn if self.at(V1_21_2) => {
-                // Hand, position, face, cursor, inside; 1.21.2 added the world border hit.
-                io::varint(r, out)?;
-                io::bytes(r, out, 8)?;
-                io::varint(r, out)?;
-                io::bytes(r, out, 12 + 1)?;
-                out.push(0);
-                out.extend_from_slice(r.take_rest());
-            }
-            Sb::ContainerClick if self.old() >= V1_21_5 => {
-                common::hashed_click(t, r, out, |id| t.newer("minecraft:data_component_type", id))?;
-            }
             Sb::ContainerClick => self.container_click(r, out)?,
-            Sb::PlaceRecipe if self.at(V1_21_2) => {
-                // Container byte, recipe name, shift → container, display id, shift.
-                let container = r.u8()?;
-                let Some(id) = recipe::display_id(r.string(io::MAX_STRING)?) else {
-                    return Ok(Some(false));
-                };
-                write_varint(out, i32::from(container));
-                write_varint(out, id);
-                out.extend_from_slice(r.take_rest());
-            }
-            Sb::RecipeBookSeenRecipe if self.at(V1_21_2) => {
-                let Some(id) = recipe::display_id(r.string(io::MAX_STRING)?) else {
-                    return Ok(Some(false));
-                };
-                write_varint(out, id);
-            }
-            Sb::ContainerClose if self.at(V1_21_2) => {
-                self.regs
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .cutter
-                    .container = None;
-                write_varint(out, i32::from(r.u8()?));
-            }
-            Sb::ContainerButtonClick if self.at(V1_21_2) => {
-                // Container id and button as bytes before 1.21.2; a stonecutter's button is the
-                // client's recipe index.
-                let container = i32::from(r.u8()?);
-                let button = i32::from(r.u8()?);
-                let regs = self.regs.lock().unwrap_or_else(PoisonError::into_inner);
-                write_varint(out, container);
-                write_varint(out, regs.cutter.server_index(container, button));
-            }
             Sb::SetCreativeModeSlot => {
                 io::bytes(r, out, 2)?;
                 let regs = self.regs.lock().unwrap_or_else(PoisonError::into_inner);
@@ -1063,18 +668,6 @@ impl Serverbound {
                 if items.client_stack(r, out).is_err() {
                     return Ok(Some(false));
                 }
-            }
-            Sb::MoveVehicle if self.at(V1_21_4) => {
-                out.extend_from_slice(r.take_rest());
-                out.push(0);
-            }
-            Sb::ChangeDifficulty if self.at(V1_21_6) => {
-                write_varint(out, i32::from(r.u8()?));
-            }
-            Sb::Chat | Sb::ChatCommandSigned if self.at(V1_21_5) => {
-                // The last seen update gained a checksum byte (0: not checked).
-                out.extend_from_slice(r.take_rest());
-                out.push(0);
             }
             Sb::SetJigsawBlock if self.at(V1_20_3) => {
                 // Selection and placement priority (1.20.3).
@@ -1098,10 +691,7 @@ impl Serverbound {
             | Sb::SetJigsawBlock
             | Sb::SetStructureBlock
             | Sb::CookieResponse
-            | Sb::CustomClickAction
             | Sb::SeenAdvancements => {
-                // Only identifiers were renamed (1.21.11) or actions appended (`client_command`
-                // gained `request_gamerule_values` in 26.1).
                 out.extend_from_slice(r.take_rest());
             }
             _ => return Ok(None),
@@ -1112,14 +702,7 @@ impl Serverbound {
     /// `container_click`: container id (a byte before 1.21.2), state, slot, button, click type,
     /// changed slots and carried item (full stacks before 1.21.5).
     fn container_click(&mut self, r: &mut Reader<'_>, out: &mut Vec<u8>) -> Result<()> {
-        let container = r.clone().u8().map(i32::from)?;
-        if self.at(V1_21_2) {
-            write_varint(out, i32::from(r.u8()?));
-        } else if self.old() >= V1_21_2 {
-            io::varint(r, out)?;
-        } else {
-            io::bytes(r, out, 1)?;
-        }
+        io::bytes(r, out, 1)?;
         io::varint(r, out)?;
         io::bytes(r, out, 3)?;
         io::varint(r, out)?;
@@ -1132,62 +715,11 @@ impl Serverbound {
         };
         let n = io::len(r, 128, 3)?;
         io::write_len(out, n);
-        let mut input = None;
         for _ in 0..n {
-            let slot = r.clone().take(2)?;
             io::bytes(r, out, 2)?;
-            if slot == [0, 0] && self.old() < V1_21_2 {
-                let mut peek = r.clone();
-                input = Some(match peek.varint()? {
-                    count if count > 0 => Some(peek.varint()?),
-                    _ => None,
-                });
-            }
             items.click_stack(r, out)?;
         }
         items.click_stack(r, out)?;
-        drop(regs);
-        if let Some(item) = input
-            && self.at(V1_21_2)
-        {
-            let mut regs = self.regs.lock().unwrap_or_else(PoisonError::into_inner);
-            if regs.cutter.container == Some(container) {
-                regs.cutter.input = item;
-            }
-        }
         Ok(())
-    }
-}
-
-/// Writes an `LpVec3` (1.21.9): `Vec3` components scaled into 15 bits each.
-fn write_lp_vec3(out: &mut Vec<u8>, v: [f64; 3]) {
-    let max = v.iter().fold(0.0f64, |m, c| m.max(c.abs()));
-    if !max.is_finite() || max < 3.051_944_088_384_301e-5 {
-        out.push(0);
-        return;
-    }
-    #[allow(
-        clippy::as_conversions,
-        reason = "A positive, finite ceiling below 2^34"
-    )]
-    let scale = max.ceil().min(1.7e10) as u64;
-    let big = scale & 3 != scale;
-    let low = if big { (scale & 3) | 4 } else { scale };
-    #[allow(clippy::as_conversions, reason = "exact for these magnitudes")]
-    let s = scale as f64;
-    let pack = |c: f64| -> u64 {
-        let q = ((c / s) * 0.5 + 0.5) * 32766.0;
-        #[allow(clippy::as_conversions, reason = "0..=32766 after the clamp")]
-        let q = q.round().clamp(0.0, 32766.0) as u64;
-        q
-    };
-    let [x, y, z] = v;
-    let packed = low | (pack(x) << 3) | (pack(y) << 18) | (pack(z) << 33);
-    let bytes = packed.to_le_bytes();
-    out.extend_from_slice(bytes.get(..2).unwrap_or_default());
-    let high = u32::try_from((packed >> 16) & 0xffff_ffff).unwrap_or(0);
-    out.extend_from_slice(&high.to_be_bytes());
-    if big {
-        write_varint(out, i32::try_from(scale >> 2).unwrap_or(i32::MAX));
     }
 }

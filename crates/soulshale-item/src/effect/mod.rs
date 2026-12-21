@@ -2,7 +2,7 @@
 //! `PotionContents`) and attribute modifiers: values without a level. What effects do to
 //! entities is the game's (`soulshale_game::effect`).
 //!
-//! - [`MobEffect`] and [`info`]: the 40 effects of 26.3 with their category, colour, particle
+//! - [`MobEffect`] and [`info`]: the 39 effects of 1.21.1 with their category, colour, particle
 //!   and attribute modifier templates.
 //! - [`EffectInstance`]: duration, amplifier, flags and the chain of hidden effects
 //!   (`MobEffectInstance.update`).
@@ -110,8 +110,6 @@ impl MobEffect {
     pub const WEAVING: MobEffect = MobEffect(36);
     pub const OOZING: MobEffect = MobEffect(37);
     pub const INFESTED: MobEffect = MobEffect(38);
-    pub const BREATH_OF_THE_NAUTILUS: MobEffect = MobEffect(39);
-    pub const FREEZING: MobEffect = MobEffect(40);
 
     /// The number of effects.
     pub const COUNT: usize = EFFECTS.len();
@@ -170,10 +168,7 @@ impl MobEffect {
             MobEffect::REGENERATION => every(50),
             MobEffect::POISON => every(25),
             MobEffect::WITHER => every(40),
-            MobEffect::HUNGER
-            | MobEffect::ABSORPTION
-            | MobEffect::BAD_OMEN
-            | MobEffect::FREEZING => true,
+            MobEffect::HUNGER | MobEffect::ABSORPTION | MobEffect::BAD_OMEN => true,
             MobEffect::RAID_OMEN => tick_count == 1,
             _ if self.is_instantaneous() => tick_count >= 1,
             _ => false,
@@ -216,7 +211,7 @@ const fn e(name: &'static str, category: Category, color: i32) -> EffectInfo {
 use Category::{Beneficial as B, Harmful as H, Neutral as N};
 
 /// `MobEffects` in registration order (the registry ids).
-static EFFECTS: [EffectInfo; 41] = [
+static EFFECTS: [EffectInfo; 39] = [
     EffectInfo {
         modifiers: &[m(A::MOVEMENT_SPEED, "minecraft:effect.speed", F0_2, Total)],
         ..e("speed", B, 3_402_751)
@@ -269,15 +264,7 @@ static EFFECTS: [EffectInfo; 41] = [
     e("resistance", B, 9_520_880),
     e("fire_resistance", B, 16_750_848),
     e("water_breathing", B, 10_017_472),
-    EffectInfo {
-        modifiers: &[m(
-            A::WAYPOINT_TRANSMIT_RANGE,
-            "minecraft:effect.waypoint_transmit_range_hide",
-            -1.0,
-            Total,
-        )],
-        ..e("invisibility", B, 16_185_078)
-    },
+    e("invisibility", B, 16_185_078),
     e("blindness", H, 2_039_587),
     e("night_vision", B, 12_779_366),
     e("hunger", H, 5_797_459),
@@ -348,12 +335,6 @@ static EFFECTS: [EffectInfo; 41] = [
     EffectInfo {
         particle: Particle::Simple(names::particle_type::INFESTED),
         ..e("infested", H, 9_214_860)
-    },
-    e("breath_of_the_nautilus", B, 65_518),
-    EffectInfo {
-        particle: Particle::Simple(names::particle_type::FREEZING),
-        sound_on_added: Some(names::sound_event::EVENT_MOB_EFFECT_FREEZING),
-        ..e("freezing", H, 10_415_854)
     },
 ];
 

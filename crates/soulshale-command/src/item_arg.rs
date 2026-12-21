@@ -4,7 +4,7 @@
 //! of the furthest position win).
 
 use soulshale_data::names;
-use soulshale_data::registry::{DATA_COMPONENT_PREDICATE_TYPE, DATA_COMPONENT_TYPE, ITEM, qualify};
+use soulshale_data::registry::{DATA_COMPONENT_TYPE, ITEM, qualify};
 use soulshale_nbt::Tag;
 
 use crate::argument::{ArgValue, ParseCtx};
@@ -20,9 +20,8 @@ const ITEM_REGISTRY: &str = names::registry::ITEM;
 /// The pseudo component and predicate `minecraft:count`.
 const COUNT: &str = names::worldgen::placement_modifier_type::COUNT;
 /// Components without a codec (`DataComponentType.isTransient`).
-const TRANSIENT: [&str; 3] = [
+const TRANSIENT: [&str; 2] = [
     names::data_component_type::CREATIVE_SLOT_LOCK,
-    names::data_component_type::ADDITIONAL_TRADE_COST,
     names::data_component_type::MAP_POST_PROCESSING,
 ];
 
@@ -345,9 +344,7 @@ impl Peg<'_, '_, '_> {
                     || (DATA_COMPONENT_TYPE.id(&id).is_some() && !TRANSIENT.contains(&id.as_str()))
             }
             Lookup::Predicate => {
-                id == COUNT
-                    || DATA_COMPONENT_PREDICATE_TYPE.id(&id).is_some()
-                    || DATA_COMPONENT_TYPE.id(&id).is_some()
+                id == COUNT || DATA_COMPONENT_TYPE.id(&id).is_some()
             }
         };
         if known {
@@ -521,7 +518,7 @@ impl Peg<'_, '_, '_> {
                 Hint::Predicates => {
                     b.suggest_resource_ids(
                         std::iter::once(COUNT)
-                            .chain(DATA_COMPONENT_PREDICATE_TYPE.entries.iter().copied()),
+                            ,
                     );
                 }
             }

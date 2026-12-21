@@ -6,7 +6,6 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 use soulshale_data::item::ids as items;
-use soulshale_data::registry::RECIPE_BOOK_CATEGORY;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::components::ids as components;
 use soulshale_protocol::packets::play::clientbound::{
@@ -91,7 +90,23 @@ pub struct Book {
 }
 
 fn category(name: &str) -> i32 {
-    RECIPE_BOOK_CATEGORY.id(name).map_or(0, i32::from)
+    // 1.21.1's recipe book categories are a fixed client list; ids match the order here.
+    [
+        crate::compat::recipe_book_category::CRAFTING_BUILDING_BLOCKS,
+        crate::compat::recipe_book_category::CRAFTING_REDSTONE,
+        crate::compat::recipe_book_category::CRAFTING_EQUIPMENT,
+        crate::compat::recipe_book_category::CRAFTING_MISC,
+        crate::compat::recipe_book_category::FURNACE_BLOCKS,
+        crate::compat::recipe_book_category::FURNACE_FOOD,
+        crate::compat::recipe_book_category::FURNACE_MISC,
+        crate::compat::recipe_book_category::BLAST_FURNACE_BLOCKS,
+        crate::compat::recipe_book_category::BLAST_FURNACE_MISC,
+        crate::compat::recipe_book_category::SMOKER_FOOD,
+        crate::compat::recipe_book_category::SMITHING,
+    ]
+    .iter()
+    .position(|c| *c == name)
+    .map_or(0, |i| i32::try_from(i).unwrap_or(0))
 }
 
 fn tag(i: &Ingredient) -> SlotDisplay {
@@ -216,7 +231,7 @@ fn crafting_displays(
             )
         }
         Crafting::Dye { target, dye, .. } => {
-            let dyes = SlotDisplay::OnlyWithComponent(Box::new(tag(dye)), components::DYE);
+            let dyes = SlotDisplay::OnlyWithComponent(Box::new(tag(dye)), components::DYED_COLOR);
             (
                 vec![RecipeDisplay::Shapeless {
                     ingredients: vec![tag(target), dyes.clone()],
@@ -283,10 +298,10 @@ impl Book {
         for (i, r) in recipes.crafting.iter().enumerate() {
             let meta = info.get(&r.id).cloned().unwrap_or_default();
             let cat = category(match meta.category.as_deref() {
-                Some("building") => names::recipe_book_category::CRAFTING_BUILDING_BLOCKS,
-                Some("equipment") => names::recipe_book_category::CRAFTING_EQUIPMENT,
-                Some("redstone") => names::recipe_book_category::CRAFTING_REDSTONE,
-                _ => names::recipe_book_category::CRAFTING_MISC,
+                Some("building") => crate::compat::recipe_book_category::CRAFTING_BUILDING_BLOCKS,
+                Some("equipment") => crate::compat::recipe_book_category::CRAFTING_EQUIPMENT,
+                Some("redstone") => crate::compat::recipe_book_category::CRAFTING_REDSTONE,
+                _ => crate::compat::recipe_book_category::CRAFTING_MISC,
             });
             let Some((displays, requirements)) = crafting_displays(&r.kind, &table) else {
                 continue;
@@ -307,20 +322,20 @@ impl Book {
             let (cat, icon) = match r.kind {
                 CookingKind::Smelting => (
                     match c {
-                        Some("blocks") => names::recipe_book_category::FURNACE_BLOCKS,
-                        Some("food") => names::recipe_book_category::FURNACE_FOOD,
-                        _ => names::recipe_book_category::FURNACE_MISC,
+                        Some("blocks") => crate::compat::recipe_book_category::FURNACE_BLOCKS,
+                        Some("food") => crate::compat::recipe_book_category::FURNACE_FOOD,
+                        _ => crate::compat::recipe_book_category::FURNACE_MISC,
                     },
                     items::FURNACE,
                 ),
                 CookingKind::Blasting => (
                     match c {
-                        Some("blocks") => names::recipe_book_category::BLAST_FURNACE_BLOCKS,
-                        _ => names::recipe_book_category::BLAST_FURNACE_MISC,
+                        Some("blocks") => crate::compat::recipe_book_category::BLAST_FURNACE_BLOCKS,
+                        _ => crate::compat::recipe_book_category::BLAST_FURNACE_MISC,
                     },
                     items::BLAST_FURNACE,
                 ),
-                CookingKind::Smoking => (names::recipe_book_category::SMOKER_FOOD, items::SMOKER),
+                CookingKind::Smoking => (crate::compat::recipe_book_category::SMOKER_FOOD, items::SMOKER),
                 CookingKind::Campfire => (names::item::CAMPFIRE, items::CAMPFIRE),
             };
             let display = RecipeDisplay::Furnace {
@@ -353,12 +368,12 @@ impl Book {
                 RecipeRef::Stonecutting(i),
                 vec![display],
                 &meta,
-                category(names::recipe::STONECUTTER),
+                category(crate::compat::recipe::STONECUTTER),
                 std::slice::from_ref(&r.ingredient),
                 &mut groups,
             );
         }
-        let smithing = category(names::recipe_book_category::SMITHING);
+        let smithing = category(crate::compat::recipe_book_category::SMITHING);
         for (i, (id, r)) in recipes.smithing.iter().enumerate() {
             let meta = info.get(id).cloned().unwrap_or_default();
             let (display, pattern, req) = smithing_display(r);

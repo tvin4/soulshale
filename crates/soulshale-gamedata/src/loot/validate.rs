@@ -52,13 +52,13 @@ impl ParamSet {
     /// The command key sets by registry name (`minecraft:chest`, …).
     pub fn by_name(name: &str) -> Option<ParamSet> {
         Some(match name {
-            names::context_key_set::CHEST => Self::CHEST,
-            names::context_key_set::FISHING => Self::FISHING,
-            names::context_key_set::COMMAND_PREDICATE => Self::COMMAND_PREDICATE,
-            names::context_key_set::COMMAND_MODIFIER => Self::COMMAND_MODIFIER,
-            names::context_key_set::COMMAND_COMPUTE_DEFAULT => Self::COMPUTE_DEFAULT,
-            names::context_key_set::COMMAND_COMPUTE_POSITION => Self::COMPUTE_POSITION,
-            names::context_key_set::COMMAND_COMPUTE_ENTITY => Self::COMPUTE_ENTITY,
+            crate::compat::context_key_set::CHEST => Self::CHEST,
+            crate::compat::context_key_set::FISHING => Self::FISHING,
+            crate::compat::context_key_set::COMMAND_PREDICATE => Self::COMMAND_PREDICATE,
+            crate::compat::context_key_set::COMMAND_MODIFIER => Self::COMMAND_MODIFIER,
+            crate::compat::context_key_set::COMMAND_COMPUTE_DEFAULT => Self::COMPUTE_DEFAULT,
+            crate::compat::context_key_set::COMMAND_COMPUTE_POSITION => Self::COMPUTE_POSITION,
+            crate::compat::context_key_set::COMMAND_COMPUTE_ENTITY => Self::COMPUTE_ENTITY,
             _ => return None,
         })
     }

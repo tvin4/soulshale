@@ -292,7 +292,7 @@ impl Requirement {
                 blocks.as_ref().is_none_or(|entries| {
                     game_data.is_some_and(|d| {
                         entries.iter().any(|e| {
-                            d.holder_set(names::registry::BLOCK, e)
+                            d.holder_set(crate::compat::registry::BLOCK, e)
                                 .contains(&u32::from(s.block().0))
                         })
                     })

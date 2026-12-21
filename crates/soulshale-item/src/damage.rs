@@ -42,50 +42,121 @@ pub enum DeathMessageType {
     IntentionalGameDesign,
 }
 
-/// Damage type tags the game checks (`DamageTypeTags`), as bits.
+/// Damage type tags the game checks (`DamageTypeTags`), as bits (1.21.1: 32 tags).
 pub mod tag {
-    pub const IS_FALL: u64 = 1 << 0;
-    pub const IS_FIRE: u64 = 1 << 1;
-    pub const IS_DROWNING: u64 = 1 << 2;
-    pub const IS_FREEZING: u64 = 1 << 3;
-    pub const IS_LIGHTNING: u64 = 1 << 4;
-    pub const BYPASSES_INVULNERABILITY: u64 = 1 << 5;
-    pub const BYPASSES_ARMOR: u64 = 1 << 6;
-    pub const BYPASSES_COOLDOWN: u64 = 1 << 7;
+    pub const ALWAYS_HURTS_ENDER_DRAGONS: u64 = 1 << 0;
+    pub const ALWAYS_KILLS_ARMOR_STANDS: u64 = 1 << 1;
+    pub const ALWAYS_MOST_SIGNIFICANT_FALL: u64 = 1 << 2;
+    pub const ALWAYS_TRIGGERS_SILVERFISH: u64 = 1 << 3;
+    pub const AVOIDS_GUARDIAN_THORNS: u64 = 1 << 4;
+    pub const BURN_FROM_STEPPING: u64 = 1 << 5;
+    pub const BURNS_ARMOR_STANDS: u64 = 1 << 6;
+    pub const BYPASSES_ARMOR: u64 = 1 << 7;
     pub const BYPASSES_EFFECTS: u64 = 1 << 8;
-    pub const BYPASSES_RESISTANCE: u64 = 1 << 9;
-    pub const BYPASSES_ENCHANTMENTS: u64 = 1 << 10;
-    pub const NO_IMPACT: u64 = 1 << 11;
-    pub const NO_KNOCKBACK: u64 = 1 << 12;
-    pub const ALWAYS_MOST_SIGNIFICANT_FALL: u64 = 1 << 13;
-    pub const DAMAGES_HELMET: u64 = 1 << 14;
-    pub const PANIC_CAUSES: u64 = 1 << 15;
-    pub const IS_EXPLOSION: u64 = 1 << 16;
-    pub const IS_PROJECTILE: u64 = 1 << 17;
-    pub const BYPASSES_SHIELD: u64 = 1 << 18;
-    pub const PANIC_ENVIRONMENTAL_CAUSES: u64 = 1 << 19;
-    pub const IGNITES_ARMOR_STANDS: u64 = 1 << 20;
-    pub const BURNS_ARMOR_STANDS: u64 = 1 << 21;
-    pub const CAN_BREAK_ARMOR_STAND: u64 = 1 << 22;
-    pub const ALWAYS_KILLS_ARMOR_STANDS: u64 = 1 << 23;
-    pub const SULFUR_CUBE_WITH_BLOCK_IMMUNE_TO: u64 = 1 << 24;
-    pub const BYPASSES_WOLF_ARMOR: u64 = 1 << 25;
-    pub const WITCH_RESISTANT_TO: u64 = 1 << 26;
-    pub const WITHER_IMMUNE_TO: u64 = 1 << 27;
-    pub const AVOIDS_GUARDIAN_THORNS: u64 = 1 << 28;
-    pub const ALWAYS_TRIGGERS_SILVERFISH: u64 = 1 << 29;
-    pub const BURN_FROM_STEPPING: u64 = 1 << 30;
-    pub const NO_ANGER: u64 = 1 << 31;
-    pub const CANNOT_HURT_PERCHING_ENDER_DRAGON: u64 = 1 << 32;
+    pub const BYPASSES_ENCHANTMENTS: u64 = 1 << 9;
+    pub const BYPASSES_INVULNERABILITY: u64 = 1 << 10;
+    pub const BYPASSES_RESISTANCE: u64 = 1 << 11;
+    pub const BYPASSES_SHIELD: u64 = 1 << 12;
+    pub const BYPASSES_WOLF_ARMOR: u64 = 1 << 13;
+    pub const CAN_BREAK_ARMOR_STAND: u64 = 1 << 14;
+    pub const DAMAGES_HELMET: u64 = 1 << 15;
+    pub const IGNITES_ARMOR_STANDS: u64 = 1 << 16;
+    pub const IS_DROWNING: u64 = 1 << 17;
+    pub const IS_EXPLOSION: u64 = 1 << 18;
+    pub const IS_FALL: u64 = 1 << 19;
+    pub const IS_FIRE: u64 = 1 << 20;
+    pub const IS_FREEZING: u64 = 1 << 21;
+    pub const IS_LIGHTNING: u64 = 1 << 22;
+    pub const IS_PLAYER_ATTACK: u64 = 1 << 23;
+    pub const IS_PROJECTILE: u64 = 1 << 24;
+    pub const NO_ANGER: u64 = 1 << 25;
+    pub const NO_IMPACT: u64 = 1 << 26;
+    pub const NO_KNOCKBACK: u64 = 1 << 27;
+    pub const PANIC_CAUSES: u64 = 1 << 28;
+    pub const PANIC_ENVIRONMENTAL_CAUSES: u64 = 1 << 29;
+    pub const WITCH_RESISTANT_TO: u64 = 1 << 30;
+    pub const WITHER_IMMUNE_TO: u64 = 1 << 31;
 
     /// Tag names and their bits.
-    pub const NAMES: [(&str, u64); 33] = [
-        (soulshale_data::tags::damage_type::IS_FALL.name(), IS_FALL),
-        (soulshale_data::tags::damage_type::IS_FIRE.name(), IS_FIRE),
+    pub const NAMES: [(&str, u64); 32] = [
+        (
+            soulshale_data::tags::damage_type::ALWAYS_HURTS_ENDER_DRAGONS.name(),
+            ALWAYS_HURTS_ENDER_DRAGONS,
+        ),
+        (
+            soulshale_data::tags::damage_type::ALWAYS_KILLS_ARMOR_STANDS.name(),
+            ALWAYS_KILLS_ARMOR_STANDS,
+        ),
+        (
+            soulshale_data::tags::damage_type::ALWAYS_MOST_SIGNIFICANT_FALL.name(),
+            ALWAYS_MOST_SIGNIFICANT_FALL,
+        ),
+        (
+            soulshale_data::tags::damage_type::ALWAYS_TRIGGERS_SILVERFISH.name(),
+            ALWAYS_TRIGGERS_SILVERFISH,
+        ),
+        (
+            soulshale_data::tags::damage_type::AVOIDS_GUARDIAN_THORNS.name(),
+            AVOIDS_GUARDIAN_THORNS,
+        ),
+        (
+            soulshale_data::tags::damage_type::BURN_FROM_STEPPING.name(),
+            BURN_FROM_STEPPING,
+        ),
+        (
+            soulshale_data::tags::damage_type::BURNS_ARMOR_STANDS.name(),
+            BURNS_ARMOR_STANDS,
+        ),
+        (
+            soulshale_data::tags::damage_type::BYPASSES_ARMOR.name(),
+            BYPASSES_ARMOR,
+        ),
+        (
+            soulshale_data::tags::damage_type::BYPASSES_EFFECTS.name(),
+            BYPASSES_EFFECTS,
+        ),
+        (
+            soulshale_data::tags::damage_type::BYPASSES_ENCHANTMENTS.name(),
+            BYPASSES_ENCHANTMENTS,
+        ),
+        (
+            soulshale_data::tags::damage_type::BYPASSES_INVULNERABILITY.name(),
+            BYPASSES_INVULNERABILITY,
+        ),
+        (
+            soulshale_data::tags::damage_type::BYPASSES_RESISTANCE.name(),
+            BYPASSES_RESISTANCE,
+        ),
+        (
+            soulshale_data::tags::damage_type::BYPASSES_SHIELD.name(),
+            BYPASSES_SHIELD,
+        ),
+        (
+            soulshale_data::tags::damage_type::BYPASSES_WOLF_ARMOR.name(),
+            BYPASSES_WOLF_ARMOR,
+        ),
+        (
+            soulshale_data::tags::damage_type::CAN_BREAK_ARMOR_STAND.name(),
+            CAN_BREAK_ARMOR_STAND,
+        ),
+        (
+            soulshale_data::tags::damage_type::DAMAGES_HELMET.name(),
+            DAMAGES_HELMET,
+        ),
+        (
+            soulshale_data::tags::damage_type::IGNITES_ARMOR_STANDS.name(),
+            IGNITES_ARMOR_STANDS,
+        ),
         (
             soulshale_data::tags::damage_type::IS_DROWNING.name(),
             IS_DROWNING,
         ),
+        (
+            soulshale_data::tags::damage_type::IS_EXPLOSION.name(),
+            IS_EXPLOSION,
+        ),
+        (soulshale_data::tags::damage_type::IS_FALL.name(), IS_FALL),
+        (soulshale_data::tags::damage_type::IS_FIRE.name(), IS_FIRE),
         (
             soulshale_data::tags::damage_type::IS_FREEZING.name(),
             IS_FREEZING,
@@ -95,88 +166,26 @@ pub mod tag {
             IS_LIGHTNING,
         ),
         (
-            soulshale_data::tags::damage_type::BYPASSES_INVULNERABILITY.name(),
-            BYPASSES_INVULNERABILITY,
+            soulshale_data::tags::damage_type::IS_PLAYER_ATTACK.name(),
+            IS_PLAYER_ATTACK,
         ),
         (
-            soulshale_data::tags::damage_type::BYPASSES_ARMOR.name(),
-            BYPASSES_ARMOR,
+            soulshale_data::tags::damage_type::IS_PROJECTILE.name(),
+            IS_PROJECTILE,
         ),
-        (
-            soulshale_data::tags::damage_type::BYPASSES_COOLDOWN.name(),
-            BYPASSES_COOLDOWN,
-        ),
-        (
-            soulshale_data::tags::damage_type::BYPASSES_EFFECTS.name(),
-            BYPASSES_EFFECTS,
-        ),
-        (
-            soulshale_data::tags::damage_type::BYPASSES_RESISTANCE.name(),
-            BYPASSES_RESISTANCE,
-        ),
-        (
-            soulshale_data::tags::damage_type::BYPASSES_ENCHANTMENTS.name(),
-            BYPASSES_ENCHANTMENTS,
-        ),
-        (
-            soulshale_data::tags::damage_type::NO_IMPACT.name(),
-            NO_IMPACT,
-        ),
+        (soulshale_data::tags::damage_type::NO_ANGER.name(), NO_ANGER),
+        (soulshale_data::tags::damage_type::NO_IMPACT.name(), NO_IMPACT),
         (
             soulshale_data::tags::damage_type::NO_KNOCKBACK.name(),
             NO_KNOCKBACK,
-        ),
-        (
-            soulshale_data::tags::damage_type::ALWAYS_MOST_SIGNIFICANT_FALL.name(),
-            ALWAYS_MOST_SIGNIFICANT_FALL,
-        ),
-        (
-            soulshale_data::tags::damage_type::DAMAGES_HELMET.name(),
-            DAMAGES_HELMET,
         ),
         (
             soulshale_data::tags::damage_type::PANIC_CAUSES.name(),
             PANIC_CAUSES,
         ),
         (
-            soulshale_data::tags::damage_type::IS_EXPLOSION.name(),
-            IS_EXPLOSION,
-        ),
-        (
-            soulshale_data::tags::damage_type::IS_PROJECTILE.name(),
-            IS_PROJECTILE,
-        ),
-        (
-            soulshale_data::tags::damage_type::BYPASSES_SHIELD.name(),
-            BYPASSES_SHIELD,
-        ),
-        (
             soulshale_data::tags::damage_type::PANIC_ENVIRONMENTAL_CAUSES.name(),
             PANIC_ENVIRONMENTAL_CAUSES,
-        ),
-        (
-            soulshale_data::tags::damage_type::IGNITES_ARMOR_STANDS.name(),
-            IGNITES_ARMOR_STANDS,
-        ),
-        (
-            soulshale_data::tags::damage_type::BURNS_ARMOR_STANDS.name(),
-            BURNS_ARMOR_STANDS,
-        ),
-        (
-            soulshale_data::tags::damage_type::CAN_BREAK_ARMOR_STAND.name(),
-            CAN_BREAK_ARMOR_STAND,
-        ),
-        (
-            soulshale_data::tags::damage_type::ALWAYS_KILLS_ARMOR_STANDS.name(),
-            ALWAYS_KILLS_ARMOR_STANDS,
-        ),
-        (
-            soulshale_data::tags::damage_type::SULFUR_CUBE_WITH_BLOCK_IMMUNE_TO.name(),
-            SULFUR_CUBE_WITH_BLOCK_IMMUNE_TO,
-        ),
-        (
-            soulshale_data::tags::damage_type::BYPASSES_WOLF_ARMOR.name(),
-            BYPASSES_WOLF_ARMOR,
         ),
         (
             soulshale_data::tags::damage_type::WITCH_RESISTANT_TO.name(),
@@ -185,23 +194,6 @@ pub mod tag {
         (
             soulshale_data::tags::damage_type::WITHER_IMMUNE_TO.name(),
             WITHER_IMMUNE_TO,
-        ),
-        (
-            soulshale_data::tags::damage_type::AVOIDS_GUARDIAN_THORNS.name(),
-            AVOIDS_GUARDIAN_THORNS,
-        ),
-        (
-            soulshale_data::tags::damage_type::ALWAYS_TRIGGERS_SILVERFISH.name(),
-            ALWAYS_TRIGGERS_SILVERFISH,
-        ),
-        (
-            soulshale_data::tags::damage_type::BURN_FROM_STEPPING.name(),
-            BURN_FROM_STEPPING,
-        ),
-        (soulshale_data::tags::damage_type::NO_ANGER.name(), NO_ANGER),
-        (
-            soulshale_data::tags::damage_type::CANNOT_HURT_PERCHING_ENDER_DRAGON.name(),
-            CANNOT_HURT_PERCHING_ENDER_DRAGON,
         ),
     ];
 }
@@ -305,8 +297,7 @@ const BUILT_IN: &[(&str, &str, Scaling, f32, Effects, DeathMessageType, u64)] = 
                 | tag::BYPASSES_ARMOR
                 | tag::BYPASSES_EFFECTS
                 | tag::BYPASSES_RESISTANCE
-                | tag::BYPASSES_ENCHANTMENTS
-                | tag::BYPASSES_COOLDOWN,
+                | tag::BYPASSES_ENCHANTMENTS,
         ),
         (
             names::damage_type::OUT_OF_WORLD,
@@ -393,7 +384,7 @@ impl DamageTypes {
                         exhaustion,
                         effects,
                         death_message_type: dm,
-                        tags: tags | armor_stand_tags(id) | perching_dragon_tags(id),
+                        tags: tags | armor_stand_tags(id),
                     },
                 )
                 .collect(),
@@ -441,26 +432,14 @@ fn armor_stand_tags(id: &str) -> u64 {
     match id {
         names::damage_type::IN_FIRE | names::damage_type::CAMPFIRE => tag::IGNITES_ARMOR_STANDS,
         names::damage_type::ON_FIRE => tag::BURNS_ARMOR_STANDS,
-        names::damage_type::PLAYER_EXPLOSION
-        | names::damage_type::PLAYER_ATTACK
-        | names::damage_type::SPEAR
-        | names::damage_type::MACE_SMASH => tag::CAN_BREAK_ARMOR_STAND,
+        names::damage_type::PLAYER_EXPLOSION | names::damage_type::PLAYER_ATTACK => {
+            tag::CAN_BREAK_ARMOR_STAND
+        }
         names::damage_type::ARROW
         | names::damage_type::TRIDENT
         | names::damage_type::FIREBALL
         | names::damage_type::WITHER_SKULL
         | names::damage_type::WIND_CHARGE => tag::ALWAYS_KILLS_ARMOR_STANDS,
-        _ => 0,
-    }
-}
-
-/// `#cannot_hurt_perching_ender_dragon` of Vanilla 26.4's built-in types.
-fn perching_dragon_tags(id: &str) -> u64 {
-    match id {
-        names::damage_type::ARROW
-        | names::damage_type::THROWN
-        | names::damage_type::TRIDENT
-        | names::damage_type::WIND_CHARGE => tag::CANNOT_HURT_PERCHING_ENDER_DRAGON,
         _ => 0,
     }
 }

@@ -41,8 +41,8 @@ impl Default for SoundSettings {
     /// `DEFAULT_SOUND_SETTINGS`.
     fn default() -> Self {
         SoundSettings {
-            hit: names::sound_event::ENTITY_SULFUR_CUBE_REGULAR_HIT.to_owned(),
-            push: names::sound_event::ENTITY_SULFUR_CUBE_REGULAR_PUSH.to_owned(),
+            hit: crate::compat::sound_event::ENTITY_SULFUR_CUBE_REGULAR_HIT.to_owned(),
+            push: crate::compat::sound_event::ENTITY_SULFUR_CUBE_REGULAR_PUSH.to_owned(),
             push_impulse_threshold: 0.2,
             push_cooldown: 0.5,
         }

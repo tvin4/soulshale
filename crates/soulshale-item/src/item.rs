@@ -1,7 +1,6 @@
 //! Item stacks as gameplay sees them: effective component values (patch over the item's
 //! defaults), tools and enchantments.
 
-use soulshale_data::names;
 pub use soulshale_protocol::item::{ComponentPatch, ItemStack};
 
 use soulshale_data::block::{BLOCK_COUNT, BlockState};
@@ -11,7 +10,7 @@ use soulshale_protocol::components::ids;
 
 use crate::tags::TagSource;
 
-/// `EquipmentSlot` in Vanilla order (its ordinal is the wire id of `set_equipment`).
+/// `EquipmentSlot` in Vanilla order (1.21.1: 7 slots, no saddle slot).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum EquipmentSlot {
@@ -22,13 +21,12 @@ pub enum EquipmentSlot {
     Chest = 4,
     Head = 5,
     Body = 6,
-    Saddle = 7,
 }
 
 impl EquipmentSlot {
     /// `EquipmentSlot.VALUES` in packet order, independent of the component stream IDs.
-    pub const ALL: [Self; 8] = {
-        let mut slots = [Self::MainHand; 8];
+    pub const ALL: [Self; 7] = {
+        let mut slots = [Self::MainHand; 7];
         let mut ordinal = 0;
         while let Some(slot) = Self::from_ordinal(ordinal) {
             assert!(slot as u8 == ordinal);
@@ -49,25 +47,14 @@ impl EquipmentSlot {
             4 => EquipmentSlot::Chest,
             5 => EquipmentSlot::Head,
             6 => EquipmentSlot::Body,
-            7 => EquipmentSlot::Saddle,
             _ => return None,
         })
     }
 
-    /// The slot of its stream id (`EquipmentSlot.STREAM_CODEC`: main hand 0, feet 1, legs 2,
-    /// chest 3, head 4, off hand 5, body 6, saddle 7), as component values use it.
+    /// The slot of its stream id (`EquipmentSlot.STREAM_CODEC`: main hand 0, off hand 1,
+    /// feet 2, legs 3, chest 4, head 5, body 6).
     pub fn from_id(v: u8) -> Option<EquipmentSlot> {
-        Some(match v {
-            0 => EquipmentSlot::MainHand,
-            1 => EquipmentSlot::Feet,
-            2 => EquipmentSlot::Legs,
-            3 => EquipmentSlot::Chest,
-            4 => EquipmentSlot::Head,
-            5 => EquipmentSlot::OffHand,
-            6 => EquipmentSlot::Body,
-            7 => EquipmentSlot::Saddle,
-            _ => return None,
-        })
+        Self::from_ordinal(v)
     }
 
     /// The ordinal (wire id).
@@ -151,22 +138,16 @@ pub fn is_broken(stack: &ItemStack) -> bool {
     is_damageable(stack) && damage(stack) >= max_damage(stack)
 }
 
-/// The damage type tag of the stack's `damage_resistant` component (`DamageResistant.types`,
-/// e.g. `minecraft:is_fire`): the patched one, else the item's default.
-pub fn damage_resistant(stack: &ItemStack) -> Option<&str> {
-    if let Some(data) = stack.component(ids::DAMAGE_RESISTANT) {
-        // `HolderSet` of damage types: 0 and the tag (a list of single types is not kept).
-        let mut r = Reader::new(data);
-        return match r.varint() {
-            Ok(0) => r.string(32767).ok(),
-            _ => None,
-        };
-    }
-    if stack
-        .patch()
-        .is_some_and(|p| p.is_removed(ids::DAMAGE_RESISTANT))
-    {
-        return None;
+/// The damage type tag the stack resists in 1.21.1: the `fire_resistant` component (a unit
+/// component; presence resists `minecraft:is_fire`), patched or the item default.
+pub fn damage_resistant(stack: &ItemStack) -> Option<&'static str> {
+    if let Some(patch) = stack.patch() {
+        if patch.is_removed(ids::FIRE_RESISTANT) {
+            return None;
+        }
+        if patch.get(ids::FIRE_RESISTANT).is_some() {
+            return Some("minecraft:is_fire");
+        }
     }
     let tag = item_id(stack).info().damage_resistant;
     (!tag.is_empty()).then_some(tag)
@@ -202,39 +183,6 @@ pub fn set_damage(stack: &mut ItemStack, value: i32) {
     stack.set_component(ids::DAMAGE, bytes.into());
 }
 
-/// The equipment slot a player puts the item in (`Player.getEquipmentSlotForItem`: the
-/// `equippable` slot where players can use it, else the main hand).
-#[inline]
-pub fn equipment_slot(stack: &ItemStack) -> EquipmentSlot {
-    equippable(stack)
-        .map(|e| e.slot)
-        .filter(|s| !matches!(s, EquipmentSlot::Body | EquipmentSlot::Saddle))
-        .unwrap_or(EquipmentSlot::MainHand)
-}
-
-/// `LivingEntity.getEquipmentSlotForItem` of a mob that can use every slot (all loot
-/// pickers): the `equippable` slot, body and saddle included, else the main hand.
-#[inline]
-pub fn mob_equipment_slot(stack: &ItemStack) -> EquipmentSlot {
-    equippable(stack).map_or(EquipmentSlot::MainHand, |e| e.slot)
-}
-
-/// `LivingEntity.isEquippableInSlot` of a mob of type `entity_type` that can use every slot:
-/// items without `equippable` go in the main hand only, the others in their slot when the
-/// component allows the type.
-#[inline]
-pub fn is_equippable_in_slot<D: TagSource + ?Sized>(
-    data: Option<&D>,
-    stack: &ItemStack,
-    slot: EquipmentSlot,
-    entity_type: u16,
-) -> bool {
-    match equippable(stack) {
-        None => slot == EquipmentSlot::MainHand,
-        Some(e) => e.slot == slot && e.can_be_equipped_by(data, entity_type),
-    }
-}
-
 /// Where a component of a stack comes from.
 #[derive(Debug, Clone, Copy)]
 pub enum Patched<'a> {
@@ -258,7 +206,7 @@ pub fn patched(stack: &ItemStack, type_id: u16) -> Patched<'_> {
     }
 }
 
-/// The `equippable` component (`Equippable`).
+/// The `equippable` view of a stack in 1.21.1 (`Equipable`, derived from the item's class).
 #[derive(Debug, Clone)]
 pub struct Equippable {
     pub slot: EquipmentSlot,
@@ -275,35 +223,6 @@ pub struct Equippable {
 }
 
 impl Equippable {
-    /// `Equippable.STREAM_CODEC`.
-    fn read(data: &[u8]) -> Option<Equippable> {
-        use crate::consumable::{read_bool, read_holder_set};
-        let mut r = Reader::new(data);
-        let slot = EquipmentSlot::from_id(u8::try_from(r.varint().ok()?).ok()?)?;
-        let equip_sound = read_optional_sound(&mut r).ok()?;
-        for _ in 0..2 {
-            if read_bool(&mut r)? {
-                r.string(32767).ok()?;
-            }
-        }
-        let allowed_entities = if read_bool(&mut r)? {
-            Some(read_holder_set(&mut r)?)
-        } else {
-            None
-        };
-        Some(Equippable {
-            slot,
-            equip_sound,
-            allowed_entities,
-            dispensable: read_bool(&mut r)?,
-            swappable: read_bool(&mut r)?,
-            damage_on_hurt: read_bool(&mut r)?,
-            equip_on_interact: read_bool(&mut r)?,
-            can_be_sheared: read_bool(&mut r)?,
-            shearing_sound: read_optional_sound(&mut r).ok()?,
-        })
-    }
-
     /// `canBeEquippedBy(type)`.
     pub fn can_be_equipped_by<D: TagSource + ?Sized>(
         &self,
@@ -321,162 +240,117 @@ impl Equippable {
     }
 }
 
-/// `SoundEvent.STREAM_CODEC.apply(ByteBufCodecs::optional)`.
-fn read_optional_sound(r: &mut Reader<'_>) -> Result<Option<crate::consumable::Sound>, ()> {
-    if crate::consumable::read_bool(r).ok_or(())? {
-        crate::consumable::read_sound(r).map(Some).ok_or(())
-    } else {
-        Ok(None)
-    }
-}
-
-/// The stack's `equippable` component (patched or the item's default).
+/// The stack's equippable data in 1.21.1 (the item class implements `Equipable`; there is
+/// no component in 1.21.1).
 pub fn equippable(stack: &ItemStack) -> Option<Equippable> {
     if stack.is_empty() {
         return None;
     }
-    match patched(stack, ids::EQUIPPABLE) {
-        Patched::Value(v) => Equippable::read(v),
-        Patched::Removed => None,
-        Patched::Default => crate::item_nbt::default_component(stack.item, ids::EQUIPPABLE)
-            .and_then(|v| Equippable::read(&v)),
-    }
+    let info = item_id(stack).info();
+    let slot = EquipmentSlot::from_ordinal(info.equip_slot)?;
+    let equip_sound = (!info.equip_sound.is_empty()).then(|| {
+        std::borrow::Cow::Borrowed(info.equip_sound)
+    });
+    Some(Equippable {
+        slot,
+        equip_sound,
+        allowed_entities: None,
+        dispensable: true,
+        swappable: info.equip_swappable,
+        damage_on_hurt: info.equip_damage_on_hurt,
+        equip_on_interact: false,
+        can_be_sheared: false,
+        shearing_sound: None,
+    })
 }
 
 /// The `equippable` slot of a stack, if it has one.
 pub fn equippable_slot(stack: &ItemStack) -> Option<EquipmentSlot> {
-    match patched(stack, ids::EQUIPPABLE) {
-        Patched::Value(_) => equippable(stack).map(|e| e.slot),
-        Patched::Removed => None,
-        Patched::Default if stack.is_empty() => None,
-        Patched::Default => EquipmentSlot::from_ordinal(item_id(stack).info().equip_slot)
-            .or_else(|| equippable(stack).map(|e| e.slot)),
+    equippable(stack).map(|e| e.slot)
+}
+
+/// The equipment slot a player puts the item in (`Player.getEquipmentSlotForItem`: the
+/// `Equipable` slot where players can use it, else the main hand).
+#[inline]
+pub fn equipment_slot(stack: &ItemStack) -> EquipmentSlot {
+    equippable(stack)
+        .map(|e| e.slot)
+        .filter(|s| !matches!(s, EquipmentSlot::Body))
+        .unwrap_or(EquipmentSlot::MainHand)
+}
+
+/// `LivingEntity.getEquipmentSlotForItem` of a mob that can use every slot (all loot
+/// pickers): the `Equipable` slot, body included, else the main hand.
+#[inline]
+pub fn mob_equipment_slot(stack: &ItemStack) -> EquipmentSlot {
+    equippable(stack).map_or(EquipmentSlot::MainHand, |e| e.slot)
+}
+
+/// `LivingEntity.isEquippableInSlot` of a mob of type `entity_type` that can use every slot:
+/// items without `Equipable` go in the main hand only, the others in their slot.
+#[inline]
+pub fn is_equippable_in_slot<D: TagSource + ?Sized>(
+    data: Option<&D>,
+    stack: &ItemStack,
+    slot: EquipmentSlot,
+    entity_type: u16,
+) -> bool {
+    match equippable(stack) {
+        None => slot == EquipmentSlot::MainHand,
+        Some(e) => e.slot == slot && e.can_be_equipped_by(data, entity_type),
     }
 }
 
-/// The stack's `weapon` component (`Weapon`).
-pub fn weapon(stack: &ItemStack) -> Option<soulshale_data::item::WeaponInfo> {
-    if stack.is_empty() {
-        return None;
-    }
-    match patched(stack, ids::WEAPON) {
-        Patched::Value(v) => {
-            let mut r = Reader::new(v);
-            Some(soulshale_data::item::WeaponInfo {
-                item_damage_per_attack: u32::try_from(r.varint().ok()?).ok()?,
-                disable_blocking_for_seconds: r.f32().ok()?,
-            })
-        }
-        Patched::Removed => None,
-        Patched::Default => item_id(stack).info().weapon,
-    }
+/// The stack's `weapon` component: 1.21.1 has none (items use attribute modifiers).
+pub fn weapon(_stack: &ItemStack) -> Option<soulshale_data::item::WeaponInfo> {
+    None
 }
 
-/// The damage type name of the stack's `damage_type` component (`ItemStack.getDamageSource`).
-pub fn damage_type(stack: &ItemStack) -> Option<std::borrow::Cow<'static, str>> {
-    if stack.is_empty() {
-        return None;
-    }
-    match patched(stack, ids::DAMAGE_TYPE) {
-        Patched::Value(v) => {
-            let id = usize::try_from(Reader::new(v).varint().ok()?).ok()?;
-            soulshale_protocol::item::registry_entry_name(names::registry::DAMAGE_TYPE, id)
-        }
-        Patched::Removed => None,
-        Patched::Default => Some(item_id(stack).info().damage_type)
-            .filter(|t| !t.is_empty())
-            .map(Into::into),
-    }
+/// The damage type name of the stack's `damage_type` component: 1.21.1 has none.
+pub fn damage_type(_stack: &ItemStack) -> Option<std::borrow::Cow<'static, str>> {
+    None
 }
 
-/// The stack's `attack_animation` (`getAttackAnimation`): the `SwingAnimationType` id (1
-/// whack, 2 stab) and the duration; `SwingAnimation.DEFAULT` (whack, 6) without one. Only
-/// the spears (`piercing_weapon`) have a default one: a stab.
+/// The stack's attack animation in 1.21.1 (no component; the default whack, 6 ticks).
 pub fn attack_animation(stack: &ItemStack) -> (i32, i32) {
-    if stack.is_empty() {
-        return (1, 6);
-    }
-    match patched(stack, ids::ATTACK_ANIMATION) {
-        Patched::Value(v) => {
-            let mut r = Reader::new(v);
-            let kind = r.varint().unwrap_or(1);
-            (kind, r.varint().unwrap_or(6))
-        }
-        Patched::Removed => (1, 6),
-        Patched::Default => {
-            let info = item_id(stack).info();
-            let kind = if info.piercing_weapon.is_some() { 2 } else { 1 };
-            (kind, i32::from(info.attack_animation_ticks))
-        }
-    }
+    (1, attack_animation_ticks(stack))
 }
 
-/// The ticks of the stack's `attack_animation` (`SwingAnimation.duration`; 6 without one).
+/// The ticks of the stack's attack animation (6 in 1.21.1).
 pub fn attack_animation_ticks(stack: &ItemStack) -> i32 {
     if stack.is_empty() {
         return 6;
     }
-    match patched(stack, ids::ATTACK_ANIMATION) {
-        Patched::Value(v) => {
-            let mut r = Reader::new(v);
-            r.varint().ok().and_then(|_| r.varint().ok()).unwrap_or(6)
-        }
-        Patched::Removed => 6,
-        Patched::Default => i32::from(item_id(stack).info().attack_animation_ticks),
-    }
+    i32::from(item_id(stack).info().attack_animation_ticks)
 }
 
-/// The stack's `enchantable` value, if it has the component; `None` for the item's default.
-pub fn patched_enchantable(stack: &ItemStack) -> Option<Option<i32>> {
-    match patched(stack, ids::ENCHANTABLE) {
-        Patched::Value(v) => Some(varint_value(v)),
-        Patched::Removed => Some(None),
-        Patched::Default => None,
-    }
+/// The stack's `enchantable` value: 1.21.1 has no such component.
+pub fn patched_enchantable(_stack: &ItemStack) -> Option<Option<i32>> {
+    None
 }
 
-/// The stack's patched `repairable` item set; `None` for the item's default.
-pub fn patched_repairable(stack: &ItemStack) -> Option<Option<crate::consumable::HolderSet>> {
-    match patched(stack, ids::REPAIRABLE) {
-        Patched::Value(v) => Some(crate::consumable::read_holder_set(&mut Reader::new(v))),
-        Patched::Removed => Some(None),
-        Patched::Default => None,
-    }
+/// The stack's patched `repairable` item set: 1.21.1 has no such component.
+pub fn patched_repairable(
+    _stack: &ItemStack,
+) -> Option<Option<crate::consumable::HolderSet>> {
+    None
 }
 
-/// Whether the stack has the `glider` component.
+/// Whether the stack is an elytra (the 1.21.1 equivalent of the `glider` component).
 pub fn has_glider(stack: &ItemStack) -> bool {
-    match patched(stack, ids::GLIDER) {
-        Patched::Value(_) => true,
-        Patched::Removed => false,
-        Patched::Default => {
-            !stack.is_empty()
-                && crate::item_nbt::default_component(stack.item, ids::GLIDER).is_some()
-        }
-    }
+    !stack.is_empty() && item_id(stack) == soulshale_data::item::ids::ELYTRA
 }
 
-/// A `block_transformer` component value: a registry id, or the name of an item's default.
+/// A `block_transformer` component value (1.21.1 has no such component).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TransformerRef {
     Id(usize),
     Name(&'static str),
 }
 
-/// The `block_transformer` of the stack (`Item.useOn` of axes, shovels, hoes …).
-pub fn block_transformer(stack: &ItemStack) -> Option<TransformerRef> {
-    if stack.is_empty() {
-        return None;
-    }
-    match patched(stack, ids::BLOCK_TRANSFORMER) {
-        Patched::Value(v) => Some(TransformerRef::Id(
-            usize::try_from(Reader::new(v).varint().ok()?).ok()?,
-        )),
-        Patched::Removed => None,
-        Patched::Default => Some(item_id(stack).info().block_transformer)
-            .filter(|t| !t.is_empty())
-            .map(TransformerRef::Name),
-    }
+/// The `block_transformer` of the stack: 1.21.1 has no such component.
+pub fn block_transformer(_stack: &ItemStack) -> Option<TransformerRef> {
+    None
 }
 
 /// Enchantments of a stack: `(minecraft:enchantment id, level)`.
@@ -799,7 +673,6 @@ pub fn slot_group_matches(group: u8, slot: EquipmentSlot) -> bool {
         7 => slot == S::Head,
         8 => slot.is_armor(),
         9 => slot == S::Body,
-        10 => slot == S::Saddle,
         _ => false,
     }
 }
@@ -809,7 +682,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn equippable_defaults_and_patches() {
+    fn equippable_defaults_from_item_data() {
         use soulshale_data::item::ids as items;
         let game_data: Option<&crate::tags::GameTags> = None;
         let helmet = ItemStack::new(items::DIAMOND_HELMET.0, 1);
@@ -820,37 +693,11 @@ mod tests {
             e.equip_sound.as_deref(),
             Some("minecraft:item.armor.equip_diamond")
         );
-        // Carpets (direct allowed entities: no tags needed without data packs).
-        let carpet = ItemStack::new(items::WHITE_CARPET.0, 1);
-        let c = equippable(&carpet).expect("carpet equippable");
-        assert_eq!(c.slot, EquipmentSlot::Body);
-        assert!(c.can_be_sheared && !c.equip_on_interact);
-        assert_eq!(
-            c.shearing_sound.as_deref(),
-            Some("minecraft:item.llama_carpet.unequip")
-        );
+        let stick = ItemStack::new(items::STICK.0, 1);
+        assert!(equippable(&stick).is_none());
+        assert_eq!(equipment_slot(&stick), EquipmentSlot::MainHand);
         let llama = soulshale_data::entity::ids::LLAMA.0;
-        assert!(c.can_be_equipped_by(game_data, llama));
-        assert!(!c.can_be_equipped_by(game_data, soulshale_data::entity::ids::HORSE.0));
-        // A patched equippable puts a stick on the head; a removed one keeps a helmet in hand.
-        let mut stick = ItemStack::new(items::STICK.0, 1);
-        let mut wire = vec![4u8]; // slot: head
-        wire.push(1); // an equip sound
-        wire.push(0); // inline sound event
-        let name = "minecraft:item.armor.equip_generic";
-        wire.push(u8::try_from(name.len()).unwrap());
-        wire.extend_from_slice(name.as_bytes());
-        wire.extend([0, 0, 0, 0]); // no range, asset, overlay, allowed entities
-        wire.extend([1, 1, 1, 0, 0]); // dispensable, swappable, damage on hurt, interact, shear
-        wire.push(1); // a shearing sound
-        let sound = soulshale_data::registry::SOUND_EVENT.id(name).unwrap();
-        soulshale_protocol::codec::write_varint(&mut wire, i32::from(sound) + 1);
-        stick.set_component(ids::EQUIPPABLE, wire.into_boxed_slice());
-        assert_eq!(equipment_slot(&stick), EquipmentSlot::Head);
-        let mut bare = helmet.clone();
-        bare.remove_component(ids::EQUIPPABLE);
-        assert_eq!(equipment_slot(&bare), EquipmentSlot::MainHand);
-        assert!(equippable(&bare).is_none());
+        assert!(e.can_be_equipped_by(game_data, llama));
     }
 
     #[test]

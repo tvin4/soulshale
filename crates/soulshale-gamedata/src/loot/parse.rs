@@ -407,16 +407,16 @@ impl Parser<'_> {
     pub(super) fn cond_typed(&mut self, o: &Map<String, Value>) -> Res<Cond> {
         let ty = type_of(o)?;
         Ok(match ty.as_str() {
-            names::loot_condition_type::INVERTED => {
+            crate::compat::loot_condition_type::INVERTED => {
                 Cond::Inverted(Box::new(self.cond(field(o, "term")?)?))
             }
-            names::loot_condition_type::ANY_OF => Cond::AnyOf(self.cond_set(field(o, "terms")?)?),
-            names::loot_condition_type::ALL_OF => Cond::AllOf(self.cond_set(field(o, "terms")?)?),
-            names::loot_condition_type::SURVIVES_EXPLOSION => Cond::SurvivesExplosion,
-            names::loot_condition_type::RANDOM_CHANCE => {
+            crate::compat::loot_condition_type::ANY_OF => Cond::AnyOf(self.cond_set(field(o, "terms")?)?),
+            crate::compat::loot_condition_type::ALL_OF => Cond::AllOf(self.cond_set(field(o, "terms")?)?),
+            crate::compat::loot_condition_type::SURVIVES_EXPLOSION => Cond::SurvivesExplosion,
+            crate::compat::loot_condition_type::RANDOM_CHANCE => {
                 Cond::RandomChance(self.float_provider(field(o, "chance")?)?)
             }
-            names::loot_condition_type::RANDOM_CHANCE_WITH_ENCHANTED_BONUS => {
+            crate::compat::loot_condition_type::RANDOM_CHANCE_WITH_ENCHANTED_BONUS => {
                 Cond::EnchantedChance {
                     enchantment: qualify(string(field(o, "enchantment")?)?).into(),
                     unenchanted: float(field(o, "unenchanted_chance")?)?,
@@ -424,7 +424,7 @@ impl Parser<'_> {
                         .ok_or("unsupported `enchanted_chance`")?,
                 }
             }
-            names::loot_condition_type::TABLE_BONUS => {
+            crate::compat::loot_condition_type::TABLE_BONUS => {
                 let chances = field(o, "chances")?
                     .as_array()
                     .ok_or("`chances` is not a list")?
@@ -439,7 +439,7 @@ impl Parser<'_> {
                     chances,
                 }
             }
-            names::loot_condition_type::MATCH_TOOL => match o.get("predicate") {
+            crate::compat::loot_condition_type::MATCH_TOOL => match o.get("predicate") {
                 None => Cond::MatchTool(None),
                 Some(p) => {
                     let mark = self.unsupported.len();
@@ -455,7 +455,7 @@ impl Parser<'_> {
                     }
                 }
             },
-            names::loot_condition_type::MATCH_BLOCK if block_entity_parts(o) => {
+            crate::compat::loot_condition_type::MATCH_BLOCK if block_entity_parts(o) => {
                 match crate::advancements::predicate::BlockPredicate::parse(o) {
                     Ok(full) => Cond::MatchBlockFull(Box::new(full)),
                     Err(e) => {
@@ -464,14 +464,14 @@ impl Parser<'_> {
                     }
                 }
             }
-            names::loot_condition_type::MATCH_BLOCK => match self.block_predicate(o)? {
+            crate::compat::loot_condition_type::MATCH_BLOCK => match self.block_predicate(o)? {
                 Some(p) => Cond::MatchBlock(Box::new(p)),
                 None => Cond::Const(false),
             },
-            names::loot_condition_type::ENTITY_PROPERTIES => self.cond_entity_properties(o)?,
-            names::loot_condition_type::LOCATION_CHECK => self.cond_location_check(o)?,
-            names::loot_condition_type::KILLED_BY_PLAYER => Cond::KilledByPlayer,
-            names::loot_condition_type::TIME_CHECK => Cond::Time {
+            crate::compat::loot_condition_type::ENTITY_PROPERTIES => self.cond_entity_properties(o)?,
+            crate::compat::loot_condition_type::LOCATION_CHECK => self.cond_location_check(o)?,
+            crate::compat::loot_condition_type::KILLED_BY_PLAYER => Cond::KilledByPlayer,
+            crate::compat::loot_condition_type::TIME_CHECK => Cond::Time {
                 clock: qualify(string(field(o, "clock")?)?).into(),
                 period: o
                     .get("period")
@@ -480,8 +480,8 @@ impl Parser<'_> {
                 value: self.int_range(field(o, "value")?)?,
             },
             // `ENCHANTMENT_ACTIVE` is only in enchantment effect contexts (`enchant::effects`).
-            names::loot_condition_type::ENCHANTMENT_ACTIVE_CHECK => Cond::Const(false),
-            names::loot_condition_type::ENVIRONMENT_ATTRIBUTE_CHECK => {
+            crate::compat::loot_condition_type::ENCHANTMENT_ACTIVE_CHECK => Cond::Const(false),
+            crate::compat::loot_condition_type::ENVIRONMENT_ATTRIBUTE_CHECK => {
                 let attribute = string(field(o, "attribute")?)?;
                 let discrete = crate::environment::discrete_attribute(attribute);
                 match crate::environment::float_attribute(attribute) {
@@ -499,19 +499,19 @@ impl Parser<'_> {
                     }
                 }
             }
-            names::loot_condition_type::WEATHER_CHECK => Cond::Weather {
+            crate::compat::loot_condition_type::WEATHER_CHECK => Cond::Weather {
                 raining: o.get("raining").and_then(Value::as_bool),
                 thundering: o.get("thundering").and_then(Value::as_bool),
             },
-            names::loot_condition_type::INT_VALUE_CHECK => Cond::IntValue(
+            crate::compat::loot_condition_type::INT_VALUE_CHECK => Cond::IntValue(
                 self.int_provider(field(o, "value")?)?,
                 self.int_range(field(o, "test")?)?,
             ),
-            names::loot_condition_type::FLOAT_VALUE_CHECK => Cond::FloatValue(
+            crate::compat::loot_condition_type::FLOAT_VALUE_CHECK => Cond::FloatValue(
                 self.float_provider(field(o, "value")?)?,
                 self.float_range(field(o, "test")?)?,
             ),
-            names::loot_condition_type::ENTITY_SCORES => {
+            crate::compat::loot_condition_type::ENTITY_SCORES => {
                 let target = match string(field(o, "entity")?)? {
                     "this" => EntityTarget::This,
                     "attacker" => EntityTarget::Attacker,
@@ -527,7 +527,7 @@ impl Parser<'_> {
                     .collect::<Res<Box<[_]>>>()?;
                 Cond::Scores(target, scores)
             }
-            names::loot_condition_type::DAMAGE_SOURCE_PROPERTIES => {
+            crate::compat::loot_condition_type::DAMAGE_SOURCE_PROPERTIES => {
                 let p = crate::predicate::DamageSourcePredicate::parse(
                     o.get("predicate").unwrap_or(&Value::Null),
                 );
@@ -674,9 +674,9 @@ impl Parser<'_> {
         if let Some(p) = o.get("predicates") {
             for (key, value) in object(p)? {
                 let name = qualify(key);
-                let list = if name == names::data_component_type::ENCHANTMENTS {
+                let list = if name == crate::compat::data_component_type::ENCHANTMENTS {
                     &mut enchantments
-                } else if name == names::data_component_type::STORED_ENCHANTMENTS {
+                } else if name == crate::compat::data_component_type::STORED_ENCHANTMENTS {
                     &mut stored_enchantments
                 } else {
                     // A component type that is no predicate type: `AnyValue`.

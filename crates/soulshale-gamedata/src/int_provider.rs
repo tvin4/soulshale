@@ -47,7 +47,7 @@ impl BlockCondition {
     }
 
     fn parse(v: &Value) -> Option<BlockCondition> {
-        if v["type"].as_str()? != names::loot_condition_type::MATCH_BLOCK {
+        if v["type"].as_str()? != crate::compat::loot_condition_type::MATCH_BLOCK {
             return None;
         }
         let blocks = match &v["blocks"] {
@@ -124,10 +124,10 @@ impl IntProvider {
             return Some(IntProvider::Constant(i32::try_from(n).ok()?));
         }
         match v["type"].as_str()? {
-            names::context_int_provider_type::CONSTANT => Some(IntProvider::Constant(
+            crate::compat::context_int_provider_type::CONSTANT => Some(IntProvider::Constant(
                 i32::try_from(v["value"].as_i64()?).ok()?,
             )),
-            names::context_int_provider_type::NUMBER_DISPATCHER => {
+            crate::compat::context_int_provider_type::NUMBER_DISPATCHER => {
                 let cases = v["cases"]
                     .as_array()?
                     .iter()
@@ -147,7 +147,7 @@ impl IntProvider {
                     default: Box::new(default),
                 })
             }
-            names::context_int_provider_type::WEIGHTED_LIST => {
+            crate::compat::context_int_provider_type::WEIGHTED_LIST => {
                 let entries = v["distribution"]
                     .as_array()?
                     .iter()

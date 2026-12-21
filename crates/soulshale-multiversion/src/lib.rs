@@ -65,12 +65,8 @@ mod io;
 mod items;
 mod legacy;
 mod portable;
-mod recipe;
 mod step;
 pub mod table;
-mod v26_2;
-mod v26_3;
-mod v26_4;
 
 pub use chain::{Adapter, ClientboundHalf, ServerboundHalf};
 pub use soulshale_protocol::State;
@@ -90,26 +86,6 @@ use generated as g;
 
 /// The older versions this build translates, newest first.
 pub const SUPPORTED: &[Version] = &[
-    version(g::v26_4::ID, g::v26_4::PROTOCOL, &["26.4"]),
-    version(g::v26_3::ID, g::v26_3::PROTOCOL, &["26.3"]),
-    version(g::v26_2::ID, g::v26_2::PROTOCOL, &["26.2"]),
-    version(
-        g::v26_1_2::ID,
-        g::v26_1_2::PROTOCOL,
-        &["26.1", "26.1.1", "26.1.2"],
-    ),
-    version(g::v1_21_11::ID, g::v1_21_11::PROTOCOL, &["1.21.11"]),
-    version(
-        g::v1_21_10::ID,
-        g::v1_21_10::PROTOCOL,
-        &["1.21.9", "1.21.10"],
-    ),
-    version(g::v1_21_8::ID, g::v1_21_8::PROTOCOL, &["1.21.7", "1.21.8"]),
-    version(g::v1_21_6::ID, g::v1_21_6::PROTOCOL, &["1.21.6"]),
-    version(g::v1_21_5::ID, g::v1_21_5::PROTOCOL, &["1.21.5"]),
-    version(g::v1_21_4::ID, g::v1_21_4::PROTOCOL, &["1.21.4"]),
-    version(g::v1_21_3::ID, g::v1_21_3::PROTOCOL, &["1.21.2", "1.21.3"]),
-    version(g::v1_21_1::ID, g::v1_21_1::PROTOCOL, &["1.21", "1.21.1"]),
     version(g::v1_20_6::ID, g::v1_20_6::PROTOCOL, &["1.20.5", "1.20.6"]),
     version(g::v1_20_4::ID, g::v1_20_4::PROTOCOL, &["1.20.3", "1.20.4"]),
     version(g::v1_20_2::ID, g::v1_20_2::PROTOCOL, &["1.20.2"]),
@@ -118,9 +94,10 @@ pub const SUPPORTED: &[Version] = &[
 
 impl Version {
     /// Whether the client knows `code_of_conduct` (1.21.9 on). An older client never answers
-    /// it, so the server must not wait for its acceptance.
+    /// it, so the server must not wait for its acceptance. None of the versions kept with
+    /// 1.21.1 has it.
     pub fn has_code_of_conduct(&self) -> bool {
-        self.protocol >= step::V1_21_9
+        false
     }
 
     /// Whether the client has the configuration phase (1.20.2 on). An older client keeps its
@@ -131,9 +108,10 @@ impl Version {
     }
 
     /// Whether the client logs in with the key exchange of 26.4 (run with its own protocol
-    /// number) instead of the RSA login and early compression of the versions before.
+    /// number) instead of the RSA login and early compression of the versions before. None of
+    /// the versions kept with 1.21.1 uses it.
     pub fn has_key_exchange(&self) -> bool {
-        self.protocol >= g::v26_4::PROTOCOL
+        false
     }
 }
 
@@ -153,27 +131,14 @@ pub(crate) const LEGACY_STEPS: &[&table::Tables] = &[
     &g::v1_20_4::TABLES,
 ];
 
-/// The steps from 1.20.5 below the hand-written ones (26.2 ↔ 26.3, [`v26_2`], 26.3 ↔ 26.4,
-/// [`v26_3`], and the newest, 26.4 ↔ 26.4.1, [`v26_4`]), oldest first. Each
-/// translates between its version and the next with the shared step code ([`step`]).
-pub(crate) const STEPS: &[&table::Tables] = &[
-    &g::v1_20_6::TABLES,
-    &g::v1_21_1::TABLES,
-    &g::v1_21_3::TABLES,
-    &g::v1_21_4::TABLES,
-    &g::v1_21_5::TABLES,
-    &g::v1_21_6::TABLES,
-    &g::v1_21_8::TABLES,
-    &g::v1_21_10::TABLES,
-    &g::v1_21_11::TABLES,
-    &g::v26_1_2::TABLES,
-];
+/// The steps from 1.20.5 up to the server's version (only 1.20.6 ↔ 1.21.1 for the 1.21.1
+/// server), oldest first. Each translates between its version and the next with the shared
+/// step code ([`step`]).
+pub(crate) const STEPS: &[&table::Tables] = &[&g::v1_20_6::TABLES];
 
 // The newest step must end at the server's version: after a version switch the build fails
 // here until the step from the previous version (kept by `version update --final`) is written.
-const _: () = assert!(g::v26_4::NEXT_PROTOCOL == soulshale_protocol::PROTOCOL_VERSION);
-const _: () = assert!(g::v26_3::NEXT_PROTOCOL == g::v26_4::PROTOCOL);
-const _: () = assert!(g::v26_2::NEXT_PROTOCOL == g::v26_3::PROTOCOL);
+const _: () = assert!(g::v1_20_6::NEXT_PROTOCOL == soulshale_protocol::PROTOCOL_VERSION);
 // The steps must chain without gaps.
 #[allow(
     clippy::indexing_slicing,
@@ -195,7 +160,7 @@ const _: () = {
         let next = if i + 1 < STEPS.len() {
             STEPS[i + 1].protocol
         } else {
-            g::v26_2::PROTOCOL
+            soulshale_protocol::PROTOCOL_VERSION
         };
         assert!(STEPS[i].next_protocol == next);
         i += 1;
@@ -206,13 +171,13 @@ const _: () = {
 pub(crate) fn names(protocol: i32) -> &'static [&'static str] {
     match SUPPORTED.iter().find(|v| v.protocol == protocol) {
         Some(v) => v.names,
-        None => &[g::v26_4::NEXT_ID],
+        None => &[g::v1_20_6::NEXT_ID],
     }
 }
 
 /// The server's entity type id of players.
 pub(crate) fn player_type() -> i32 {
-    g::v26_4::NEW_ENTITY_TYPES
+    g::v1_20_6::NEW_ENTITY_TYPES
         .iter()
         .position(|n| *n == "minecraft:player")
         .and_then(|i| i32::try_from(i).ok())

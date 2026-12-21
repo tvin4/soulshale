@@ -4,6 +4,7 @@
 
 use crate::Result;
 use crate::io;
+use crate::portable::Items;
 use crate::table::Remap;
 use soulshale_protocol::Error;
 use soulshale_protocol::codec::{Reader, write_varint};
@@ -359,4 +360,90 @@ pub(crate) fn untrusted_stack_to_new(
     out.extend_from_slice(&values);
     out.extend_from_slice(&removals);
     Ok(())
+}
+
+/// `minecraft:recipe_serializer` ids of 1.20.5 to 1.21.1.
+const SHAPED: i32 = 0;
+const SHAPELESS: i32 = 1;
+const SMELTING: i32 = 15;
+const BLASTING: i32 = 16;
+const SMOKING: i32 = 17;
+const CAMPFIRE: i32 = 18;
+const STONECUTTING: i32 = 19;
+const SMITHING_TRANSFORM: i32 = 20;
+const SMITHING_TRIM: i32 = 21;
+/// Elements of one list (ingredients, recipes).
+const MAX_RECIPE_LIST: usize = 1 << 16;
+
+impl Items<'_> {
+    /// `update_recipes` of 1.20.5 to 1.21.1: full recipes whose ingredients and results are
+    /// translated between the versions.
+    pub(crate) fn old_recipes(&self, r: &mut Reader<'_>, out: &mut Vec<u8>) -> Result<()> {
+        let n = io::len(r, MAX_RECIPE_LIST, 3)?;
+        io::write_len(out, n);
+        for _ in 0..n {
+            io::string(r, out)?;
+            let serializer = io::varint(r, out)?;
+            match serializer {
+                SHAPED => {
+                    io::string(r, out)?;
+                    io::varint(r, out)?;
+                    let w = io::varint(r, out)?;
+                    let h = io::varint(r, out)?;
+                    let cells = usize::try_from(w.saturating_mul(h))
+                        .ok()
+                        .filter(|n| *n <= 9)
+                        .ok_or(Error::Invalid("recipe size"))?;
+                    for _ in 0..cells {
+                        self.old_ingredient(r, out)?;
+                    }
+                    self.stack(r, out)?;
+                    io::bytes(r, out, 1)?;
+                }
+                SHAPELESS => {
+                    io::string(r, out)?;
+                    io::varint(r, out)?;
+                    let n = io::len(r, 9, 1)?;
+                    io::write_len(out, n);
+                    for _ in 0..n {
+                        self.old_ingredient(r, out)?;
+                    }
+                    self.stack(r, out)?;
+                }
+                SMELTING..=CAMPFIRE => {
+                    io::string(r, out)?;
+                    io::varint(r, out)?;
+                    self.old_ingredient(r, out)?;
+                    self.stack(r, out)?;
+                    io::bytes(r, out, 4)?;
+                    io::varint(r, out)?;
+                }
+                STONECUTTING => {
+                    io::string(r, out)?;
+                    self.old_ingredient(r, out)?;
+                    self.stack(r, out)?;
+                }
+                SMITHING_TRANSFORM | SMITHING_TRIM => {
+                    for _ in 0..3 {
+                        self.old_ingredient(r, out)?;
+                    }
+                    if serializer == SMITHING_TRANSFORM {
+                        self.stack(r, out)?;
+                    }
+                }
+                _ => return Err(Error::Invalid("recipe serializer")),
+            }
+        }
+        Ok(())
+    }
+
+    /// `Ingredient` before 1.21.2: a list of stacks.
+    fn old_ingredient(&self, r: &mut Reader<'_>, out: &mut Vec<u8>) -> Result<()> {
+        let n = io::len(r, MAX_RECIPE_LIST, 1)?;
+        io::write_len(out, n);
+        for _ in 0..n {
+            self.stack(r, out)?;
+        }
+        Ok(())
+    }
 }

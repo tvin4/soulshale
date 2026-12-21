@@ -70,7 +70,7 @@ pub fn sherds_of(value: &[u8]) -> Vec<ItemStack> {
 /// The `dye` component of a stack (patched or the item's default), as a `DyeColor` id.
 #[inline]
 pub fn dye_color(stack: &ItemStack) -> Option<i32> {
-    let v = crate::item_nbt::effective_component(stack, ids::DYE)?;
+    let v = crate::item_nbt::effective_component(stack, ids::DYED_COLOR)?;
     Reader::new(&v).varint().ok()
 }
 

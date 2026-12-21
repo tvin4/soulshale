@@ -531,6 +531,18 @@ fn items(reports: &Path, extracted: &Value, registries: &Value, out: &Path) -> R
         if let Some(b) = e.get("block") {
             m.insert("block".into(), b.clone());
         }
+        for key in [
+            "equip_slot",
+            "equip_sound",
+            "equip_swappable",
+            "equip_damage_on_hurt",
+            "use_animation",
+            "use_duration",
+        ] {
+            if let Some(v) = e.get(key) {
+                m.insert(key.into(), v.clone());
+            }
+        }
         m.insert("components".into(), components);
         item_lines.push(Value::Object(m));
     }

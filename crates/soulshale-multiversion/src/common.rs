@@ -8,7 +8,6 @@
 use crate::Result;
 use crate::chunk::{self, Kind};
 use crate::io;
-use crate::step::V1_21_2;
 use crate::table::{OldTag, OldTagSource, Remap, Tables, similar};
 use soulshale_protocol::Error;
 use soulshale_protocol::codec::{Reader, write_str, write_varint};
@@ -31,13 +30,8 @@ pub(crate) struct Registries {
     pub dynamic: Vec<Dynamic>,
     /// Registries whose data the older version does not synchronise, with their entry names.
     pub dropped: Vec<(String, Vec<String>)>,
-    /// The stonecutter of a client before 1.21.2 (step 1.21.1 ↔ 1.21.2).
-    pub cutter: crate::recipe::Cutter,
     /// What the steps below 1.20.5 keep.
     pub legacy: crate::legacy::Shared,
-    /// The item tags (newer ids) of the step 1.21.1 ↔ 1.21.2: its old recipes list the items
-    /// of the tags the displays name.
-    pub item_tags: std::collections::HashMap<String, Vec<i32>>,
 }
 
 impl Registries {
@@ -162,32 +156,19 @@ impl Registries {
         Ok(true)
     }
 
-    /// `update_tags`: ids follow the older registries; registries it lacks are left out. Keeps
-    /// the item tags in the step 1.21.1 ↔ 1.21.2 ([`Registries::item_tags`]).
+    /// `update_tags`: ids follow the older registries; registries it lacks are left out.
     pub(crate) fn update_tags(
         &mut self,
         t: &Tables,
         r: &mut Reader<'_>,
         out: &mut Vec<u8>,
     ) -> Result<()> {
-        let items = self.tags(t, r, out)?;
-        if t.protocol < V1_21_2 && t.next_protocol >= V1_21_2 {
-            self.item_tags = items;
-        }
-        Ok(())
+        self.tags(t, r, out)
     }
 
-    /// `update_tags` (see [`Registries::update_tags`]); returns the item tags with the newer
-    /// ids where the step keeps them.
-    pub(crate) fn tags(
-        &self,
-        t: &Tables,
-        r: &mut Reader<'_>,
-        out: &mut Vec<u8>,
-    ) -> Result<std::collections::HashMap<String, Vec<i32>>> {
+    /// `update_tags` (see [`Registries::update_tags`]).
+    pub(crate) fn tags(&self, t: &Tables, r: &mut Reader<'_>, out: &mut Vec<u8>) -> Result<()> {
         let n = io::len(r, 1024, 2)?;
-        let keep_items = t.protocol < V1_21_2 && t.next_protocol >= V1_21_2;
-        let mut item_tags = std::collections::HashMap::new();
         let mut body = Vec::new();
         let mut kept = 0usize;
         // Registries the packet held (and the client knows).
@@ -235,12 +216,8 @@ impl Registries {
                     .map_or(&[][..], |e| e.2);
                 let ids = io::len(r, 1 << 20, 1)?;
                 let mut mapped = Vec::with_capacity(ids);
-                let mut newer = Vec::new();
                 for _ in 0..ids {
                     let id = r.varint()?;
-                    if keep_items && registry == "minecraft:item" {
-                        newer.push(id);
-                    }
                     let old = match (by_name, remap, dynamic) {
                         (Some((names, old)), ..) => usize::try_from(id)
                             .ok()
@@ -268,9 +245,6 @@ impl Registries {
                                 .map(|(_, o)| *o),
                         );
                     }
-                }
-                if keep_items && registry == "minecraft:item" {
-                    item_tags.insert(name.to_owned(), newer);
                 }
                 io::write_len(&mut list, mapped.len());
                 for &id in &mapped {
@@ -317,7 +291,7 @@ impl Registries {
         }
         io::write_len(out, kept);
         out.extend_from_slice(&body);
-        Ok(item_tags)
+        Ok(())
     }
 }
 

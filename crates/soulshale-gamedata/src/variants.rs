@@ -40,13 +40,13 @@ impl Variant {
     /// The registry id.
     pub fn registry(self) -> &'static str {
         match self {
-            Variant::Cat => names::registry::CAT_VARIANT,
-            Variant::Chicken => names::registry::CHICKEN_VARIANT,
-            Variant::Cow => names::registry::COW_VARIANT,
-            Variant::Frog => names::registry::FROG_VARIANT,
-            Variant::Pig => names::registry::PIG_VARIANT,
-            Variant::Wolf => names::registry::WOLF_VARIANT,
-            Variant::ZombieNautilus => names::registry::ZOMBIE_NAUTILUS_VARIANT,
+            Variant::Cat => crate::compat::registry::CAT_VARIANT,
+            Variant::Chicken => crate::compat::registry::CHICKEN_VARIANT,
+            Variant::Cow => crate::compat::registry::COW_VARIANT,
+            Variant::Frog => crate::compat::registry::FROG_VARIANT,
+            Variant::Pig => crate::compat::registry::PIG_VARIANT,
+            Variant::Wolf => crate::compat::registry::WOLF_VARIANT,
+            Variant::ZombieNautilus => crate::compat::registry::ZOMBIE_NAUTILUS_VARIANT,
         }
     }
 }
@@ -74,11 +74,11 @@ impl SoundVariant {
     /// The registry id.
     pub fn registry(self) -> &'static str {
         match self {
-            SoundVariant::Cat => names::registry::CAT_SOUND_VARIANT,
-            SoundVariant::Chicken => names::registry::CHICKEN_SOUND_VARIANT,
-            SoundVariant::Cow => names::registry::COW_SOUND_VARIANT,
-            SoundVariant::Pig => names::registry::PIG_SOUND_VARIANT,
-            SoundVariant::Wolf => names::registry::WOLF_SOUND_VARIANT,
+            SoundVariant::Cat => crate::compat::registry::CAT_SOUND_VARIANT,
+            SoundVariant::Chicken => crate::compat::registry::CHICKEN_SOUND_VARIANT,
+            SoundVariant::Cow => crate::compat::registry::COW_SOUND_VARIANT,
+            SoundVariant::Pig => crate::compat::registry::PIG_SOUND_VARIANT,
+            SoundVariant::Wolf => crate::compat::registry::WOLF_SOUND_VARIANT,
         }
     }
 

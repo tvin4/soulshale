@@ -32,9 +32,10 @@ pub struct ItemInfo {
     pub weapon: Option<WeaponInfo>,
     /// The default `minecraft:food` component.
     pub food: Option<FoodInfo>,
-    /// The default `minecraft:consumable` component.
+    /// The default `minecraft:consumable` component (newer versions; `None` in 1.21.1).
     pub consumable: Option<&'static ConsumableInfo>,
-    /// The item id of the default `minecraft:use_remainder` component, empty without one.
+    /// The item id of the default `minecraft:use_remainder` component (or the food's
+    /// `using_converts_to` in 1.21.1), empty without one.
     pub use_remainder: &'static str,
     /// The seconds of the default `minecraft:use_cooldown` component, 0 without one.
     pub use_cooldown: f32,
@@ -108,6 +109,19 @@ pub struct FoodInfo {
     pub nutrition: i32,
     pub saturation: f32,
     pub can_always_eat: bool,
+    /// `eat_seconds` (1.21.1; default 1.6).
+    pub eat_seconds: f32,
+    /// `using_converts_to` item id, empty without one.
+    pub using_converts_to: &'static str,
+    /// `effects`: possible effects applied when eaten.
+    pub effects: &'static [FoodEffectInfo],
+}
+
+/// A `FoodProperties.PossibleEffect` of a `minecraft:food` component.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FoodEffectInfo {
+    pub effect: EffectInstanceInfo,
+    pub probability: f32,
 }
 
 /// A `minecraft:consumable` component.

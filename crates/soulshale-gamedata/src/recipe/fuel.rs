@@ -5,15 +5,15 @@ use soulshale_data::names;
 /// Burn time provider id → item names (without namespace).
 pub(super) const FUELS: &[(&str, &[&str])] = &[
     (
-        names::context_int_provider::COOKING_TIME_BAMBOO,
+        crate::compat::context_int_provider::COOKING_TIME_BAMBOO,
         &["bamboo", "scaffolding"],
     ),
     (
-        names::context_int_provider::COOKING_TIME_BLAZE_ROD,
+        crate::compat::context_int_provider::COOKING_TIME_BLAZE_ROD,
         &["blaze_rod"],
     ),
     (
-        names::context_int_provider::COOKING_TIME_BOATS,
+        crate::compat::context_int_provider::COOKING_TIME_BOATS,
         &[
             "oak_boat",
             "oak_chest_boat",
@@ -40,19 +40,19 @@ pub(super) const FUELS: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        names::context_int_provider::COOKING_TIME_COAL,
+        crate::compat::context_int_provider::COOKING_TIME_COAL,
         &["coal", "charcoal"],
     ),
     (
-        names::context_int_provider::COOKING_TIME_COAL_BLOCK,
+        crate::compat::context_int_provider::COOKING_TIME_COAL_BLOCK,
         &["coal_block"],
     ),
     (
-        names::context_int_provider::COOKING_TIME_DRIED_KELP_BLOCK,
+        crate::compat::context_int_provider::COOKING_TIME_DRIED_KELP_BLOCK,
         &["dried_kelp_block"],
     ),
     (
-        names::context_int_provider::COOKING_TIME_DRY_PLANTS,
+        crate::compat::context_int_provider::COOKING_TIME_DRY_PLANTS,
         &[
             "oak_sapling",
             "spruce_sapling",
@@ -74,7 +74,7 @@ pub(super) const FUELS: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        names::context_int_provider::COOKING_TIME_HANGING_SIGNS,
+        crate::compat::context_int_provider::COOKING_TIME_HANGING_SIGNS,
         &[
             "oak_hanging_sign",
             "spruce_hanging_sign",
@@ -90,15 +90,15 @@ pub(super) const FUELS: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        names::context_int_provider::COOKING_TIME_LAVA_BUCKET,
+        crate::compat::context_int_provider::COOKING_TIME_LAVA_BUCKET,
         &["lava_bucket"],
     ),
     (
-        names::context_int_provider::COOKING_TIME_ROOTS,
+        crate::compat::context_int_provider::COOKING_TIME_ROOTS,
         &["mangrove_roots"],
     ),
     (
-        names::context_int_provider::COOKING_TIME_WOOD_BLOCKS,
+        crate::compat::context_int_provider::COOKING_TIME_WOOD_BLOCKS,
         &[
             "oak_planks",
             "spruce_planks",
@@ -256,7 +256,7 @@ pub(super) const FUELS: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        names::context_int_provider::COOKING_TIME_WOOD_ITEMS_EXTRA_SMALL,
+        crate::compat::context_int_provider::COOKING_TIME_WOOD_ITEMS_EXTRA_SMALL,
         &[
             "oak_button",
             "spruce_button",
@@ -273,7 +273,7 @@ pub(super) const FUELS: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        names::context_int_provider::COOKING_TIME_WOOD_ITEMS_LARGE,
+        crate::compat::context_int_provider::COOKING_TIME_WOOD_ITEMS_LARGE,
         &[
             "oak_door",
             "spruce_door",
@@ -306,11 +306,11 @@ pub(super) const FUELS: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        names::context_int_provider::COOKING_TIME_WOOD_ITEMS_SMALL,
+        crate::compat::context_int_provider::COOKING_TIME_WOOD_ITEMS_SMALL,
         &["bow", "fishing_rod", "crossbow"],
     ),
     (
-        names::context_int_provider::COOKING_TIME_WOOD_SLABS,
+        crate::compat::context_int_provider::COOKING_TIME_WOOD_SLABS,
         &[
             "oak_slab",
             "spruce_slab",
@@ -327,7 +327,7 @@ pub(super) const FUELS: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        names::context_int_provider::COOKING_TIME_WOOL,
+        crate::compat::context_int_provider::COOKING_TIME_WOOL,
         &[
             "white_wool",
             "orange_wool",
@@ -364,7 +364,7 @@ pub(super) const FUELS: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        names::context_int_provider::COOKING_TIME_WOOL_CARPETS,
+        crate::compat::context_int_provider::COOKING_TIME_WOOL_CARPETS,
         &[
             "white_carpet",
             "orange_carpet",
@@ -385,7 +385,7 @@ pub(super) const FUELS: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        names::context_int_provider::COOKING_TIME_WOOL_SLABS,
+        crate::compat::context_int_provider::COOKING_TIME_WOOL_SLABS,
         &[
             "white_wool_slab",
             "orange_wool_slab",

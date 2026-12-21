@@ -28,6 +28,8 @@ final class Items {
       if (item instanceof BlockItem bi) {
         o.addProperty("block", BuiltInRegistries.BLOCK.getKey(bi.getBlock()).toString());
       }
+      addEquipment(item, o);
+      addUse(item, o);
       JsonElement components = components(item);
       if (components != null) {
         o.add("components", components);
@@ -35,6 +37,80 @@ final class Items {
       out.add(o);
     }
     return out;
+  }
+
+  /**
+   * The 1.21.1 equipment facts (`Equipable`, removed as components in newer versions):
+   * equipment slot, equip sound, right-click swappability and whether armour loses durability
+   * when its wearer is hurt. Reflective so the same source compiles against every version.
+   */
+  private static void addEquipment(Item item, JsonObject o) {
+    try {
+      Class<?> equipable = Class.forName("net.minecraft.world.item.Equipable");
+      Object eq = null;
+      if (equipable.isInstance(item)) {
+        eq = item;
+      } else if (item instanceof BlockItem bi && equipable.isInstance(bi.getBlock())) {
+        eq = bi.getBlock();
+      }
+      if (eq == null) {
+        return;
+      }
+      Object slot = equipable.getMethod("getEquipmentSlot").invoke(eq);
+      String slotName;
+      try {
+        slotName = (String) slot.getClass().getMethod("getName").invoke(slot);
+      } catch (ReflectiveOperationException e) {
+        slotName = slot.toString().toLowerCase(java.util.Locale.ROOT);
+      }
+      o.addProperty("equip_slot", slotName);
+      o.addProperty("equip_swappable", eq == item);
+      String cls = item.getClass().getName();
+      o.addProperty("equip_damage_on_hurt", cls.contains("ArmorItem"));
+      try {
+        Object holder = equipable.getMethod("getEquipSound").invoke(eq);
+        Object key = holder.getClass().getMethod("unwrapKey").invoke(holder);
+        if (key instanceof java.util.Optional<?> opt && opt.isPresent()) {
+          Object rk = opt.get();
+          Object loc = rk.getClass().getMethod("location").invoke(rk);
+          o.addProperty("equip_sound", loc.toString());
+        }
+      } catch (ReflectiveOperationException ignored) {
+        // no equip sound
+      }
+    } catch (ReflectiveOperationException | LinkageError ignored) {
+      // older/newer versions without Equipable: the component report has the data instead
+    }
+  }
+
+  /**
+   * The 1.21.1 use animation and duration (`Item.getUseAnimation`/`getUseDuration`; 1.21.1 has
+   * no `consumable` component). Reflective so the same source compiles against every version.
+   */
+  private static void addUse(Item item, JsonObject o) {
+    try {
+      net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(item);
+      Object anim = item.getUseAnimation(stack);
+      String animName = anim.toString().toLowerCase(java.util.Locale.ROOT);
+      if (!animName.equals("none")) {
+        o.addProperty("use_animation", animName);
+      }
+      for (java.lang.reflect.Method m : item.getClass().getMethods()) {
+        if (m.getName().equals("getUseDuration") && m.getParameterCount() == 2) {
+          try {
+            Object dur = m.invoke(item, stack, null);
+            if (dur instanceof Integer d && d > 0 && d < 100000) {
+              o.addProperty("use_duration", d);
+            }
+          } catch (Throwable ignored) {
+            // the method needs a living entity
+          }
+          break;
+        }
+      }
+    } catch (Throwable ignored) {
+      // no use data
+    }
   }
 
   /**

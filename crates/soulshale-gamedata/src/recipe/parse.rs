@@ -120,7 +120,7 @@ pub(super) fn result(v: &Value) -> Result<ItemStack, String> {
     if let Some(Value::Object(comps)) = v.get("components") {
         for (key, value) in comps {
             match key.as_str() {
-                names::data_component_type::SUSPICIOUS_STEW_EFFECTS => {
+                crate::compat::data_component_type::SUSPICIOUS_STEW_EFFECTS => {
                     let list = value.as_array().ok_or("bad stew effects")?;
                     let mut bytes = Vec::new();
                     write_varint(&mut bytes, i32::try_from(list.len()).unwrap_or(0));
@@ -262,7 +262,7 @@ pub(super) struct ProviderContext<'a> {
 impl ProviderContext<'_> {
     fn condition(&self, v: &Value) -> bool {
         match v.as_str() {
-            Some(names::predicate::BLOCK_FAST_COOKING) => self.fast,
+            Some(crate::compat::predicate::BLOCK_FAST_COOKING) => self.fast,
             _ => false,
         }
     }
@@ -278,12 +278,12 @@ impl ProviderContext<'_> {
                 .get(id)
                 .map_or(0, |v| self.int(v, depth.saturating_add(1))),
             Value::Object(_) => match v.get("type").and_then(Value::as_str) {
-                Some(names::context_int_provider_type::DIV) => {
+                Some(crate::compat::context_int_provider_type::DIV) => {
                     let left = v.get("left").map_or(0, |l| self.int(l, depth + 1));
                     let right = v.get("right").map_or(1, |r| self.int(r, depth + 1));
                     if right == 0 { 0 } else { left / right }
                 }
-                Some(names::context_int_provider_type::CONDITIONAL) => {
+                Some(crate::compat::context_int_provider_type::CONDITIONAL) => {
                     let branch = if v.get("condition").is_some_and(|c| self.condition(c)) {
                         "on_true"
                     } else {
@@ -291,7 +291,7 @@ impl ProviderContext<'_> {
                     };
                     v.get(branch).map_or(0, |b| self.int(b, depth + 1))
                 }
-                Some(names::context_int_provider_type::CONSTANT) => {
+                Some(crate::compat::context_int_provider_type::CONSTANT) => {
                     v.get("value").map_or(0, |b| self.int(b, depth + 1))
                 }
                 _ => 0,
@@ -312,7 +312,7 @@ impl ProviderContext<'_> {
                 .get(id)
                 .map_or(1.0, |v| self.float(v, depth.saturating_add(1))),
             Value::Object(_) => match v.get("type").and_then(Value::as_str) {
-                Some(names::context_int_provider_type::CONDITIONAL) => {
+                Some(crate::compat::context_int_provider_type::CONDITIONAL) => {
                     let branch = if v.get("condition").is_some_and(|c| self.condition(c)) {
                         "on_true"
                     } else {
@@ -320,7 +320,7 @@ impl ProviderContext<'_> {
                     };
                     v.get(branch).map_or(1.0, |b| self.float(b, depth + 1))
                 }
-                Some(names::context_int_provider_type::CONSTANT) => {
+                Some(crate::compat::context_int_provider_type::CONSTANT) => {
                     v.get("value").map_or(1.0, |b| self.float(b, depth + 1))
                 }
                 _ => 1.0,

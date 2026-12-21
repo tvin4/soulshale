@@ -198,13 +198,13 @@ impl EntityView<'_> {
     fn component(&self, name: &str) -> Option<soulshale_nbt::Tag> {
         use soulshale_nbt::{Compound, Tag};
         match name {
-            names::data_component_type::CUSTOM_DATA => Some(
+            crate::compat::data_component_type::CUSTOM_DATA => Some(
                 self.nbt
                     .as_ref()
                     .and_then(|n| n.get("data").cloned())
                     .unwrap_or_else(|| Tag::Compound(Compound::new())),
             ),
-            names::data_component_type::CUSTOM_NAME => {
+            crate::compat::data_component_type::CUSTOM_NAME => {
                 self.nbt.as_ref().and_then(|n| n.get("CustomName").cloned())
             }
             _ => self
@@ -532,7 +532,7 @@ impl ItemPredicate {
             Some(Ok(ids)) => ids.contains(&item),
             Some(Err(tag)) => registry::ITEM
                 .name(item)
-                .is_some_and(|n| world.in_tag(names::registry::ITEM, tag, n)),
+                .is_some_and(|n| world.in_tag(crate::compat::registry::ITEM, tag, n)),
         };
         let count = if stack.is_empty() { 0 } else { stack.count };
         items_ok
@@ -882,7 +882,7 @@ impl DamageSourcePredicate {
                 .find(|(n, _)| *n == tag.as_str())
             {
                 Some(&(_, bit)) => source.tags & bit != 0,
-                None => world.in_tag(names::registry::DAMAGE_TYPE, tag, &source.kind),
+                None => world.in_tag(crate::compat::registry::DAMAGE_TYPE, tag, &source.kind),
             };
             has == *expected
         }) && entity(&self.direct, &source.direct)
@@ -1063,7 +1063,7 @@ impl Condition {
             }
         };
         Ok(match &*kind {
-            names::loot_condition_type::ENTITY_PROPERTIES => {
+            crate::compat::loot_condition_type::ENTITY_PROPERTIES => {
                 if o.get("entity").and_then(Value::as_str) != Some("this") {
                     return Ok(Condition::Unsupported);
                 }
@@ -1071,7 +1071,7 @@ impl Condition {
                     o.get("predicate").map(EntityPredicate::parse).transpose()?,
                 )
             }
-            names::loot_condition_type::LOCATION_CHECK => {
+            crate::compat::loot_condition_type::LOCATION_CHECK => {
                 let offset = |k: &str| {
                     o.get(k)
                         .map_or(Some(0), |v| v.as_i64().and_then(|v| i32::try_from(v).ok()))
@@ -1084,16 +1084,16 @@ impl Condition {
                     [offset("offsetX")?, offset("offsetY")?, offset("offsetZ")?],
                 )
             }
-            names::loot_condition_type::MATCH_BLOCK => {
+            crate::compat::loot_condition_type::MATCH_BLOCK => {
                 Condition::MatchBlock(BlockPredicate::parse(o)?)
             }
-            names::loot_condition_type::MATCH_TOOL => {
+            crate::compat::loot_condition_type::MATCH_TOOL => {
                 Condition::MatchTool(o.get("predicate").map(ItemPredicate::parse).transpose()?)
             }
-            names::loot_condition_type::ALL_OF => Condition::AllOf(list("terms")?),
-            names::loot_condition_type::ANY_OF => Condition::AnyOf(list("terms")?),
+            crate::compat::loot_condition_type::ALL_OF => Condition::AllOf(list("terms")?),
+            crate::compat::loot_condition_type::ANY_OF => Condition::AnyOf(list("terms")?),
             // The inversion of what is not evaluated is not evaluated either.
-            names::loot_condition_type::INVERTED => {
+            crate::compat::loot_condition_type::INVERTED => {
                 let term = Condition::parse(o.get("term").ok_or("no term")?)?;
                 if term.is_supported() {
                     Condition::Inverted(Box::new(term))
@@ -1199,7 +1199,7 @@ pub fn block_matches(
     world: &dyn World,
 ) -> bool {
     let block: BlockId = state.block();
-    blocks.is_none_or(|b| b.contains(names::registry::BLOCK, block.name(), world))
+    blocks.is_none_or(|b| b.contains(crate::compat::registry::BLOCK, block.name(), world))
         && state_matcher.is_none_or(|s| s.matches(state))
 }
 
@@ -1224,7 +1224,7 @@ impl World for LockWorld<'_> {
         let Some(data) = self.0 else {
             return false;
         };
-        if registry == names::registry::ITEM {
+        if registry == crate::compat::registry::ITEM {
             return soulshale_data::registry::ITEM
                 .id(id)
                 .is_some_and(|item| data.item_in_tag(item, tag));

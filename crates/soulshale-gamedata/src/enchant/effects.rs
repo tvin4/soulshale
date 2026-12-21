@@ -751,7 +751,7 @@ impl Enchantment {
         let effects = v.get("effects").unwrap_or(&empty);
         let get = |k: &str| effects.get(k);
         let values = |k: &str| conditionals(get(k), ValueEffect::parse);
-        let post_attack = get(names::enchantment_effect_component_type::POST_ATTACK)
+        let post_attack = get(crate::compat::enchantment_effect_component_type::POST_ATTACK)
             .and_then(Value::as_array)
             .into_iter()
             .flatten()
@@ -764,7 +764,7 @@ impl Enchantment {
                 })
             })
             .collect();
-        let equipment_drops = get(names::enchantment_effect_component_type::EQUIPMENT_DROPS)
+        let equipment_drops = get(crate::compat::enchantment_effect_component_type::EQUIPMENT_DROPS)
             .and_then(Value::as_array)
             .into_iter()
             .flatten()
@@ -777,7 +777,7 @@ impl Enchantment {
                 })
             })
             .collect();
-        let attributes = get(names::enchantment_effect_component_type::ATTRIBUTES)
+        let attributes = get(crate::compat::enchantment_effect_component_type::ATTRIBUTES)
             .and_then(Value::as_array)
             .into_iter()
             .flatten()
@@ -802,47 +802,47 @@ impl Enchantment {
         Enchantment {
             id: id.to_owned(),
             slots,
-            damage: values(names::enchantment_effect_component_type::DAMAGE),
-            knockback: values(names::enchantment_effect_component_type::KNOCKBACK),
-            damage_protection: values(names::enchantment_effect_component_type::DAMAGE_PROTECTION),
+            damage: values(crate::compat::enchantment_effect_component_type::DAMAGE),
+            knockback: values(crate::compat::enchantment_effect_component_type::KNOCKBACK),
+            damage_protection: values(crate::compat::enchantment_effect_component_type::DAMAGE_PROTECTION),
             damage_immunity: conditionals(
-                get(names::enchantment_effect_component_type::DAMAGE_IMMUNITY),
+                get(crate::compat::enchantment_effect_component_type::DAMAGE_IMMUNITY),
                 |_| Some(()),
             ),
             armor_effectiveness: values(
-                names::enchantment_effect_component_type::ARMOR_EFFECTIVENESS,
+                crate::compat::enchantment_effect_component_type::ARMOR_EFFECTIVENESS,
             ),
             smash_damage_per_fallen_block: values(
-                names::enchantment_effect_component_type::SMASH_DAMAGE_PER_FALLEN_BLOCK,
+                crate::compat::enchantment_effect_component_type::SMASH_DAMAGE_PER_FALLEN_BLOCK,
             ),
             post_attack,
             projectile_spawned: conditionals(
-                get(names::enchantment_effect_component_type::PROJECTILE_SPAWNED),
+                get(crate::compat::enchantment_effect_component_type::PROJECTILE_SPAWNED),
                 |e| Some(EntityEffect::parse(e)),
             ),
             attributes,
             crossbow_charge_time: get(
-                names::enchantment_effect_component_type::CROSSBOW_CHARGE_TIME,
+                crate::compat::enchantment_effect_component_type::CROSSBOW_CHARGE_TIME,
             )
             .and_then(ValueEffect::parse),
             crossbow_charging_sounds: get(
-                names::enchantment_effect_component_type::CROSSBOW_CHARGING_SOUNDS,
+                crate::compat::enchantment_effect_component_type::CROSSBOW_CHARGING_SOUNDS,
             )
             .and_then(Value::as_array)
             .map(|a| a.iter().filter_map(ChargingSounds::parse).collect())
             .unwrap_or_default(),
-            projectile_count: values(names::enchantment_effect_component_type::PROJECTILE_COUNT),
-            projectile_spread: values(names::enchantment_effect_component_type::PROJECTILE_SPREAD),
+            projectile_count: values(crate::compat::enchantment_effect_component_type::PROJECTILE_COUNT),
+            projectile_spread: values(crate::compat::enchantment_effect_component_type::PROJECTILE_SPREAD),
             projectile_piercing: values(
-                names::enchantment_effect_component_type::PROJECTILE_PIERCING,
+                crate::compat::enchantment_effect_component_type::PROJECTILE_PIERCING,
             ),
-            ammo_use: values(names::enchantment_effect_component_type::AMMO_USE),
-            item_damage: values(names::enchantment_effect_component_type::ITEM_DAMAGE),
+            ammo_use: values(crate::compat::enchantment_effect_component_type::AMMO_USE),
+            item_damage: values(crate::compat::enchantment_effect_component_type::ITEM_DAMAGE),
             trident_spin_attack_strength: get(
-                names::enchantment_effect_component_type::TRIDENT_SPIN_ATTACK_STRENGTH,
+                crate::compat::enchantment_effect_component_type::TRIDENT_SPIN_ATTACK_STRENGTH,
             )
             .and_then(ValueEffect::parse),
-            trident_sound: get(names::enchantment_effect_component_type::TRIDENT_SOUND)
+            trident_sound: get(crate::compat::enchantment_effect_component_type::TRIDENT_SOUND)
                 .and_then(Value::as_array)
                 .map(|a| {
                     a.iter()
@@ -852,38 +852,38 @@ impl Enchantment {
                 })
                 .unwrap_or_default(),
             trident_return_acceleration: values(
-                names::enchantment_effect_component_type::TRIDENT_RETURN_ACCELERATION,
+                crate::compat::enchantment_effect_component_type::TRIDENT_RETURN_ACCELERATION,
             ),
             fishing_time_reduction: values(
-                names::enchantment_effect_component_type::FISHING_TIME_REDUCTION,
+                crate::compat::enchantment_effect_component_type::FISHING_TIME_REDUCTION,
             ),
             fishing_luck_bonus: values(
-                names::enchantment_effect_component_type::FISHING_LUCK_BONUS,
+                crate::compat::enchantment_effect_component_type::FISHING_LUCK_BONUS,
             ),
             hit_block: conditionals(
-                get(names::enchantment_effect_component_type::HIT_BLOCK),
+                get(crate::compat::enchantment_effect_component_type::HIT_BLOCK),
                 |e| Some(EntityEffect::parse(e)),
             ),
             post_piercing_attack: conditionals(
-                get(names::enchantment_effect_component_type::POST_PIERCING_ATTACK),
+                get(crate::compat::enchantment_effect_component_type::POST_PIERCING_ATTACK),
                 |e| Some(EntityEffect::parse(e)),
             ),
-            block_experience: values(names::enchantment_effect_component_type::BLOCK_EXPERIENCE),
-            mob_experience: values(names::enchantment_effect_component_type::MOB_EXPERIENCE),
+            block_experience: values(crate::compat::enchantment_effect_component_type::BLOCK_EXPERIENCE),
+            mob_experience: values(crate::compat::enchantment_effect_component_type::MOB_EXPERIENCE),
             equipment_drops,
             prevent_armor_change: get(
-                names::enchantment_effect_component_type::PREVENT_ARMOR_CHANGE,
+                crate::compat::enchantment_effect_component_type::PREVENT_ARMOR_CHANGE,
             )
             .is_some(),
             prevent_equipment_drop: get(
-                names::enchantment_effect_component_type::PREVENT_EQUIPMENT_DROP,
+                crate::compat::enchantment_effect_component_type::PREVENT_EQUIPMENT_DROP,
             )
             .is_some(),
-            tick: conditionals(get(names::enchantment_effect_component_type::TICK), |e| {
+            tick: conditionals(get(crate::compat::enchantment_effect_component_type::TICK), |e| {
                 Some(EntityEffect::parse(e))
             }),
             location_changed: conditionals(
-                get(names::enchantment_effect_component_type::LOCATION_CHANGED),
+                get(crate::compat::enchantment_effect_component_type::LOCATION_CHANGED),
                 |e| Some(EntityEffect::parse(e)),
             ),
         }

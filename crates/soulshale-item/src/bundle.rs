@@ -597,7 +597,7 @@ impl Sound {
     pub fn params(self) -> (&'static str, f32, bool) {
         match self {
             Sound::Insert => (names::sound_event::ITEM_BUNDLE_INSERT, 0.8, true),
-            Sound::InsertFail => (names::sound_event::ITEM_BUNDLE_INSERT_FAIL, 1.0, false),
+            Sound::InsertFail => (names::sound_event::ITEM_BUNDLE_INSERT, 1.0, false),
             Sound::RemoveOne => (names::sound_event::ITEM_BUNDLE_REMOVE_ONE, 0.8, true),
         }
     }

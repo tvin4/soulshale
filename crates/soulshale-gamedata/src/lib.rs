@@ -6,6 +6,7 @@
 //! ([`loot::LootWorld`], [`advancements::predicate::World`], [`tags::TagSource`]), which the game
 //! implements.
 
+mod compat;
 pub mod advancements;
 pub mod archetypes;
 pub mod banner;
