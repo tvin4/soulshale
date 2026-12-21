@@ -43,7 +43,7 @@ upstream code and from `cargo check --workspace` in the generated worktree
 |---|---|---|
 | extract pinned 26.4.1 and 1.21.1, normalise, codegen | **ok** | only after the extractor/normaliser fixes in section 3 |
 | eggs and Minecraft versions | ok | |
-| built-in block tags | **failed** | `block tag minecraft:bars is not in the data pack` — `place_tags` expects 26.x tags |
+| built-in block tags | **ok** (after the fix below) | tags that 1.21.1 does not define (e.g. `minecraft:bars`) keep their list and are reported instead of failing the step |
 | plugin SDK names | ok | `crates/soulshale-keys/names.txt` regenerated |
 | version strings | ok | README, workflows, deploy files rewritten in the worktree |
 | packet test vectors | **failed** | `soulshale-protocol` does not compile against 1.21.1 data (166 errors) |
@@ -117,11 +117,16 @@ Branch `port/minecraft-1.21.1` and the commits already on `develop`:
    tool rules, without the 26.x `sword_instantly_mines` / creative fields).
 4. **Worktree junctions on Windows** for `cargo xtask version update` (directory junction instead
    of an elevated symlink) so the preview pipeline runs on Windows.
-5. **Full change report and compile map** for 1.21.1 as summarised in section 2.
+5. **`place-tags` for older data packs**: block tags named by the 26.x tag source but absent from
+   the 1.21.1 data pack (e.g. `minecraft:bars`) keep their list and are reported instead of
+   failing the step; with this the preview reaches "built-in block tags: ok" and only the two
+   steps in section 2 (packet test vectors, golden harness) still fail.
+6. **Full change report and compile map** for 1.21.1 as summarised in section 2.
 
 With these changes, `cargo xtask version update 1.21.1 --no-test` extracts 1.21.1, normalises
-and generates the 1.21.1 data tables, regenerates plugin SDK names, records the Paper pin and
-writes the report; only the steps listed as failed in section 2 remain.
+and generates the 1.21.1 data tables, regenerates plugin SDK names, keeps absent block tags,
+records the Paper pin and writes the report; only package test vectors and golden recording
+still fail (both because Rust/Java code does not compile against 1.21.1 yet).
 
 ## 4. What already supports 1.21.1
 
