@@ -20,7 +20,7 @@
 
 use std::collections::BTreeMap;
 #[cfg(unix)]
-use std::io::BufRead as _;
+use std::io::{BufRead as _, BufReader};
 use std::io::Write as _;
 use std::net::{Shutdown, TcpStream, UdpSocket};
 #[cfg(unix)]
