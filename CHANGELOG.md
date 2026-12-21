@@ -10,7 +10,9 @@ This file starts with the changes of the soulshale-1.21.1 fork; the sections bel
 - `soulshale-mods`: Fabric `fabric.mod.json` parsing and validation, Fabric-style version
   predicates, Jar-in-Jar (nested jars, bounded depth and size), dependency/conflict/`provides`
   resolution with deterministic load order, SHA-256 pins, and classification/refusal of
-  NeoForge, Forge and Bukkit/Paper jars found in `mods/`.
+  NeoForge, Forge and Bukkit/Paper jars found in `mods/`. NeoForge and Forge TOML descriptors
+  (`neoforge.mods.toml`/`mods.toml`) are parsed for inspection: refusal messages name the mods,
+  versions and required loader/Minecraft ranges (no NeoForge loading yet).
 - `soulshale-fabric`: pinned Fabric Loader 0.20.1 runtime (Fabric Loader, SpongePowered Mixin
   0.17.5, intermediary 1.21.1, ASM 9.10.1) downloaded with SHA-256 verification; sidecar JVM
   host with a line-delimited JSON bridge (calls both ways, notifications, logs, readiness,
