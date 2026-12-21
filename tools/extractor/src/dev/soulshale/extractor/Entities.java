@@ -15,7 +15,6 @@ import net.minecraft.world.entity.EntityAttachment;
 import net.minecraft.world.entity.EntityAttachments;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -120,10 +119,22 @@ final class Entities {
     return a;
   }
 
-  /** The entity class of each type, from the type arguments of the {@code EntityTypes} fields. */
+  /**
+   * The class that declares the entity type constants: `EntityTypes` from 26.x on, `EntityType`
+   * itself before (1.21.1).
+   */
+  private static Class<?> entityTypesClass() {
+    try {
+      return Class.forName("net.minecraft.world.entity.EntityTypes");
+    } catch (ClassNotFoundException e) {
+      return EntityType.class;
+    }
+  }
+
+  /** The entity class of each type, from the type arguments of the entity type fields. */
   private static Map<EntityType<?>, Class<?>> entityClasses() {
     Map<EntityType<?>, Class<?>> out = new IdentityHashMap<>();
-    for (Field f : EntityTypes.class.getDeclaredFields()) {
+    for (Field f : entityTypesClass().getDeclaredFields()) {
       if (!Modifier.isStatic(f.getModifiers()) || f.getType() != EntityType.class) {
         continue;
       }
