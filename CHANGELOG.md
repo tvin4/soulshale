@@ -1,7 +1,62 @@
 # Changelog
 
-The changes of each Soulshale release for players and server owners; the GitHub release of a
-version shows its section.
+This file starts with the changes of the soulshale-1.21.1 fork; the sections below
+`0.1.0-beta.35` are the upstream Soulshale changelog (unchanged).
+
+## Fork — unreleased (0.4.0-alpha in preparation)
+
+### Added — Fabric mod layer (Minecraft 1.21.1, Fabric Loader 0.20.1)
+
+- `soulshale-mods`: Fabric `fabric.mod.json` parsing and validation, Fabric-style version
+  predicates, Jar-in-Jar (nested jars, bounded depth and size), dependency/conflict/`provides`
+  resolution with deterministic load order, SHA-256 pins, and classification/refusal of
+  NeoForge, Forge and Bukkit/Paper jars found in `mods/`.
+- `soulshale-fabric`: pinned Fabric Loader 0.20.1 runtime (Fabric Loader, SpongePowered Mixin
+  0.17.5, intermediary 1.21.1, ASM 9.10.1) downloaded with SHA-256 verification; sidecar JVM
+  host with a line-delimited JSON bridge (calls both ways, notifications, logs, readiness,
+  timeouts, clean shutdown); Java source build with `javac` (no Gradle/Maven).
+- `soulshale-fabric-layer` plugin (`plugins/fabric/`): starts the Fabric JVM only when
+  server-side mods exist, registers mod commands in Soulshale, forwards player join/leave
+  events, answers host calls (`host.broadcast`, `host.send_player`).
+- Java side in `java/fabric-bridge`: `SoulshaleGameProvider` for unmodified Fabric Loader and
+  Knot, bridge protocol, log capture into protocol notifications, mod API
+  `dev.soulshale.fabric.api` (commands, player events, broadcast/send), and two real test mods
+  (Mixin on a bridge class, nested jar, `preLaunch`/`main`/`server` entry points).
+- Tests: 21 resolver/metadata tests, Fabric Loader integration test (`soulshale-fabric`),
+  plugin unit tests and the ignored whole-server end-to-end test `server_e2e`.
+
+### Added — Minecraft 1.21.1 port tooling
+
+- The full data extractor now runs against the obfuscated 1.21.1 server jar: pre-26.1 jars are
+  remapped to Mojang names for the full extractor, and block state, fluid, registry, entity type
+  and data-fixer facts are read version-adaptively.
+- 1.21.1 item default components are extracted with the game's own codec (the 1.21.1 data
+  generator has no per-item component report); the normaliser falls back to them.
+- `cargo xtask version update 1.21.1 --no-test` produces the full 1.21.1 change report (2,607
+  lines, 29 affected code areas, 37 changed packet entries, 252 removed blocks, 166 protocol
+  compile errors). The native engine port is **not** finished.
+- `place-tags` keeps block tag lists whose tags do not exist in an older data pack instead of
+  failing the step.
+
+### Added — tooling and CI
+
+- `xtask` builds and runs on Windows (Unix-only paths gated, directory junctions for version
+  worktrees, cargo metadata path normalisation); new `cargo xtask layer-check` and `crate-map`
+  commands.
+- Fork CI workflow: formatting, `cargo xtask lints`, provenance scan, bridge tests and the
+  whole-server Fabric end-to-end test on Linux with JDK 21.
+- Documentation: `docs/PORTING_1.21.1.md`, `docs/MOD_SUPPORT.md`,
+  `docs/ARCHITECTURE_JAVA_BRIDGE.md`, `docs/MOD_COMPATIBILITY.md`, fork README.
+
+### Known limitations
+
+- Native Minecraft 1.21.1 engine port is incomplete; `main`/`develop` still run the upstream
+  26.4.1 engine.
+- Mods built against `net.minecraft.*` or Fabric API do not link yet (the bridge exposes only
+  `dev.soulshale.fabric.api` and Mixin on bridge classes).
+- NeoForge and Forge are detected and refused, not implemented.
+- No automatic restart of a crashed mod JVM; no automatic installation of the `plugins/fabric/`
+  package into release archives yet.
 
 ## 0.1.0-beta.35
 

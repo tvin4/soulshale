@@ -4,10 +4,9 @@ name: CI
 # files or published benchmark results changed (nothing checks them), the changes job finds that
 # and the checks are skipped, which counts as passed; docs/configuration.md is generated from the
 # configuration schema and checked, so it still counts as a change to check.
+# Fork: upstream's full CI is kept for manual dispatch only; fork-ci.yml runs on pushes and pull
+# requests.
 on:
-  push:
-    branches: [dev, main, "release/**"]
-  pull_request:
   workflow_dispatch:
 
 permissions:
