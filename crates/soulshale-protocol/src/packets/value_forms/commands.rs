@@ -3,9 +3,7 @@
 //! executable, restricted, children, redirect}`.
 
 use soulshale_data::names::command_argument_type as arg;
-use soulshale_data::registry::{
-    COMMAND_ARGUMENT_TYPE, COMMAND_SUGGESTION_TYPE, CONTEXT_KEY_SET, Registry, qualify,
-};
+use soulshale_data::registry::{COMMAND_ARGUMENT_TYPE, Registry, qualify};
 use soulshale_nbt::Tag;
 
 use super::{compound, get_or, kind, typed};
@@ -26,7 +24,17 @@ impl PacketValue for Parser {
     fn to_tag(&self, names: Names<'_>) -> Tag {
         let mut c = typed(self.name);
         match &self.props {
-            ParserProps::None | ParserProps::String(_) => {}
+            ParserProps::None => {}
+            ParserProps::String(kind) => {
+                c.insert(
+                    "kind",
+                    match kind {
+                        StringKind::SingleWord => "single_word",
+                        StringKind::QuotablePhrase => "quotable_phrase",
+                        StringKind::GreedyPhrase => "greedy_phrase",
+                    },
+                );
+            }
             ParserProps::Float { min, max } => {
                 put(&mut c, "min", min, names);
                 put(&mut c, "max", max, names);
@@ -68,25 +76,29 @@ impl PacketValue for Parser {
         )?;
         let flag = |key| get_or(c, key, false, names);
         let props = match name {
-            arg::FLOAT => ParserProps::Float {
+            arg::BRIGADIER_FLOAT => ParserProps::Float {
                 min: get(c, "min", "", names)?,
                 max: get(c, "max", "", names)?,
             },
-            arg::DOUBLE => ParserProps::Double {
+            arg::BRIGADIER_DOUBLE => ParserProps::Double {
                 min: get(c, "min", "", names)?,
                 max: get(c, "max", "", names)?,
             },
-            arg::INTEGER => ParserProps::Integer {
+            arg::BRIGADIER_INTEGER => ParserProps::Integer {
                 min: get(c, "min", "", names)?,
                 max: get(c, "max", "", names)?,
             },
-            arg::LONG => ParserProps::Long {
+            arg::BRIGADIER_LONG => ParserProps::Long {
                 min: get(c, "min", "", names)?,
                 max: get(c, "max", "", names)?,
             },
-            arg::WORD => ParserProps::String(StringKind::SingleWord),
-            arg::QUOTED_STRING => ParserProps::String(StringKind::QuotablePhrase),
-            arg::GREEDY_STRING => ParserProps::String(StringKind::GreedyPhrase),
+            arg::BRIGADIER_STRING => {
+                ParserProps::String(match c.get("kind").and_then(Tag::as_str) {
+                    Some("quotable_phrase") => StringKind::QuotablePhrase,
+                    Some("greedy_phrase") => StringKind::GreedyPhrase,
+                    _ => StringKind::SingleWord,
+                })
+            }
             arg::ENTITY => ParserProps::Entity {
                 single: flag("single")?,
                 players_only: flag("players_only")?,
@@ -100,15 +112,9 @@ impl PacketValue for Parser {
             arg::VEC2 | arg::VEC3 => ParserProps::Vec {
                 center: flag("center")?,
             },
-            arg::RESOURCE_OR_TAG | arg::RESOURCE | arg::RESOURCE_SELECTOR => {
+            arg::RESOURCE_OR_TAG | arg::RESOURCE | arg::RESOURCE_OR_TAG_KEY | arg::RESOURCE_KEY => {
                 ParserProps::Registry(get(c, "registry", "missing field registry", names)?)
             }
-            arg::PATTERN => return Err(Error::Invalid("pattern argument")),
-            _ if c.get("context").is_some() => ParserProps::Context(entry(
-                &CONTEXT_KEY_SET,
-                c.get("context"),
-                "unknown context key set",
-            )?),
             _ => ParserProps::None,
         };
         Ok(Self { name, props })
@@ -125,13 +131,8 @@ impl PacketValue for Suggestions {
     }
 
     fn from_tag(tag: &Tag, names: Names<'_>) -> Result<Self> {
-        if tag.as_str().is_some() {
-            return entry(
-                &COMMAND_SUGGESTION_TYPE,
-                Some(tag),
-                "unknown suggestion type",
-            )
-            .map(Self::Type);
+        if let Some(name) = tag.as_str() {
+            return Ok(Suggestions::named(name));
         }
         Vec::<String>::from_tag(tag, names).map(Self::Literal)
     }
