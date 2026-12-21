@@ -694,8 +694,23 @@ fn worktree(root: &Path, dir: &Path) -> Result<PathBuf> {
         std::os::unix::fs::symlink(root.join("target/vanilla"), &link)
             .map_err(|e| format!("{}: {e}", link.display()))?;
         #[cfg(windows)]
-        std::os::windows::fs::symlink_dir(root.join("target/vanilla"), &link)
-            .map_err(|e| format!("{}: {e}", link.display()))?;
+        {
+            // A directory junction: unlike a symbolic link it needs no elevation on Windows.
+            // Both paths use the platform separator: cmd's mklink rejects mixed separators.
+            let status = Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(dir.join("target").join("vanilla"))
+                .arg(root.join("target").join("vanilla"))
+                .stdout(std::process::Stdio::null())
+                .status()
+                .map_err(|e| format!("{}: {e}", link.display()))?;
+            if !status.success() {
+                return Err(format!(
+                    "{}: could not make a junction to target/vanilla",
+                    link.display()
+                ));
+            }
+        }
     }
     Ok(dir.to_path_buf())
 }
