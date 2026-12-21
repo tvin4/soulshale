@@ -797,10 +797,18 @@ fn build_on_box(tree: &Path, commit: &str, dest: &Path, script: &str, what: &str
 }
 
 fn set_executable(file: &Path) -> Result<bool> {
-    use std::os::unix::fs::PermissionsExt as _;
-    std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755))
-        .map_err(|e| format!("{}: {e}", file.display()))?;
-    Ok(true)
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755))
+            .map_err(|e| format!("{}: {e}", file.display()))?;
+        Ok(true)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = file;
+        Ok(false)
+    }
 }
 
 /// Where the inner command writes its result directories: `loadtest` and `bench` write under

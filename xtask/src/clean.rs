@@ -34,10 +34,15 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{ErrorKind, Read, Write};
+#[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+#[cfg(unix)]
+use std::process::Command;
+#[cfg(unix)]
+use std::process::Stdio;
 use std::time::{Duration, SystemTime};
 
 use crate::Result;
@@ -158,16 +163,23 @@ pub fn auto(repo: &Path) {
     let Ok(exe) = std::env::current_exe() else {
         return;
     };
-    let _ = Command::new("nice")
-        .args(["-n", "19"])
-        .arg(exe)
-        .args(["clean-stale", "--auto-now"])
-        .current_dir(repo)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn();
+    // The sweep starts `nice` as a detached process group of its own: Unix only (on Windows
+    // the sweep is not started in the background).
+    #[cfg(unix)]
+    {
+        let _ = Command::new("nice")
+            .args(["-n", "19"])
+            .arg(exe)
+            .args(["clean-stale", "--auto-now"])
+            .current_dir(repo)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .process_group(0)
+            .spawn();
+    }
+    #[cfg(not(unix))]
+    let _ = exe;
 }
 
 /// The sweep `auto` starts; writes its result into the stamp file.
@@ -652,7 +664,10 @@ fn disk_usage(path: &Path) -> u64 {
     let Ok(meta) = fs::symlink_metadata(path) else {
         return 0;
     };
+    #[cfg(unix)]
     let mut bytes = meta.blocks() * 512;
+    #[cfg(not(unix))]
+    let mut bytes = if meta.is_file() { meta.len() } else { 0 };
     if meta.is_dir() {
         for entry in fs::read_dir(path).into_iter().flatten().flatten() {
             bytes += disk_usage(&entry.path());

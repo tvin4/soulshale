@@ -693,6 +693,9 @@ fn worktree(root: &Path, dir: &Path) -> Result<PathBuf> {
         #[cfg(unix)]
         std::os::unix::fs::symlink(root.join("target/vanilla"), &link)
             .map_err(|e| format!("{}: {e}", link.display()))?;
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_dir(root.join("target/vanilla"), &link)
+            .map_err(|e| format!("{}: {e}", link.display()))?;
     }
     Ok(dir.to_path_buf())
 }

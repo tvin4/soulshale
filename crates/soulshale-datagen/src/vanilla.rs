@@ -158,8 +158,10 @@ pub fn extract(
         .join("versions")
         .join(&id)
         .join(format!("server-{id}.jar"));
-    // Obfuscated jars (before 26.1) get Mojang's names, which the extractor is written against.
-    let named = if mappings && extractor == Extractor::Multiversion {
+    // Obfuscated jars (before 26.1) get Mojang's names, which the extractor is written against:
+    // the multi-version extractor for the translation tables, the full one when a fork ports
+    // the server to an older, still obfuscated release.
+    let named = if mappings {
         let named = work.join(format!("server-{id}-named.jar"));
         remap(
             root,
