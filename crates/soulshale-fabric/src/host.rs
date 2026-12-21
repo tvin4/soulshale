@@ -14,13 +14,13 @@
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::PathBuf;
-use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::{Value, json};
+use soulshale_platform::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, Stdio};
 use soulshale_platform::thread;
 use soulshale_platform::time;
 
@@ -464,11 +464,6 @@ fn read_stderr(shared: &Shared, stderr: ChildStderr, logs: &dyn Fn(&str, &str)) 
         logs("err", &line);
         Shared::lock(&shared.state).push_log("err", &line);
     }
-}
-
-/// A deadline helper for callers that wait for several calls in a row.
-pub fn remaining(deadline: Instant) -> Duration {
-    deadline.saturating_duration_since(time::now())
 }
 
 #[cfg(test)]

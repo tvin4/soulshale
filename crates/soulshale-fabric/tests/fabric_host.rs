@@ -88,9 +88,9 @@ fn start_host(server_root: &Path) -> RunningHost {
 }
 
 impl RunningHost {
-    fn call(&self, method: &str, params: Value) -> Value {
+    fn call(&self, method: &str, params: &Value) -> Value {
         self.bridge
-            .call(method, &params, Duration::from_secs(20))
+            .call(method, params, Duration::from_secs(20))
             .unwrap_or_else(|e| {
                 panic!(
                     "{method}: {e}\nlogs:\n{}",
@@ -102,7 +102,7 @@ impl RunningHost {
     fn command(&self, name: &str, args: &[&str]) -> Value {
         self.call(
             "commands.execute",
-            json!({
+            &json!({
                 "name": name,
                 "args": args,
                 "senderName": "Tester",
@@ -160,7 +160,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
         .unwrap_or_else(|e| panic!("{e}"));
 
     // Real Fabric Loader resolved the built-in mods and both test mods.
-    let info = host.call("runtime.info", json!({}));
+    let info = host.call("runtime.info", &json!({}));
     assert_eq!(info["minecraft"], "1.21.1", "{info}");
     assert_eq!(info["fabricLoader"], "0.20.1", "{info}");
     let mod_ids: Vec<&str> = info["mods"]
@@ -183,7 +183,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     }
 
     // Commands registered from `main` and `server` entry points and from the nested jar.
-    let list = host.call("commands.list", json!({}));
+    let list = host.call("commands.list", &json!({}));
     let commands: Vec<(&str, &str)> = list["commands"]
         .as_array()
         .unwrap()
@@ -243,7 +243,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     // the result.
     let join = host.call(
         "events.player_join",
-        json!({"name": "Alex", "uuid": "00000000-0000-0000-0000-000000000001"}),
+        &json!({"name": "Alex", "uuid": "00000000-0000-0000-0000-000000000001"}),
     );
     assert_eq!(join["cancelled"], false, "{join}");
     assert_eq!(
@@ -252,7 +252,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     );
     let leave = host.call(
         "events.player_leave",
-        json!({"name": "Alex", "uuid": "00000000-0000-0000-0000-000000000001"}),
+        &json!({"name": "Alex", "uuid": "00000000-0000-0000-0000-000000000001"}),
     );
     assert_eq!(
         leave["message"], "Alex left the game (Fabric) [mixin]",
@@ -262,7 +262,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     // Latency of the bridge itself: an empty ping round trip and a full mod command round trip.
     let started = std::time::Instant::now();
     for _ in 0..200 {
-        host.call("ping", json!({}));
+        host.call("ping", &json!({}));
     }
     let ping_us = started.elapsed().as_micros() / 200;
     let started = std::time::Instant::now();
