@@ -264,7 +264,7 @@ fn open_plugin_menu(
         storage: Storage::Local,
         title,
         pos: BlockPos::default(),
-        block: soulshale_data::block::ids::AIR,
+        block: crate::compat::block_ids::AIR,
     };
     with_player(level, player, |inv, level, who, _, drops, sink| {
         open_with(inv, level, request, who, drops, sink, Some(items));
@@ -313,7 +313,7 @@ pub(super) fn bound_request(
             storage: Storage::Ender(pos),
             title,
             pos,
-            block: soulshale_data::block::ids::AIR,
+            block: crate::compat::block_ids::AIR,
         }
     } else {
         let state = level.loaded_block(pos)?;
@@ -602,7 +602,7 @@ pub fn open_player_storage(
         storage,
         title,
         pos: BlockPos::default(),
-        block: soulshale_data::block::ids::AIR,
+        block: crate::compat::block_ids::AIR,
     };
     super::with_player_target(
         level,

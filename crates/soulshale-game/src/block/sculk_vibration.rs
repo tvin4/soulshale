@@ -399,7 +399,7 @@ pub fn is_valid_vibration(
                 .entities
                 .store
                 .get(entity)
-                .is_some_and(|e| e.kind() == soulshale_data::entity::ids::PLAYER);
+                .is_some_and(|e| e.kind() == crate::compat::entity_ids::PLAYER);
             if listenable != Listenable::Shrieker && is_player {
                 level.trigger(
                     entity,
@@ -415,12 +415,12 @@ pub fn is_valid_vibration(
             .entities
             .store
             .get(entity)
-            .is_some_and(|e| e.kind() == soulshale_data::entity::ids::WARDEN)
+            .is_some_and(|e| e.kind() == crate::compat::entity_ids::WARDEN)
             || level.entities.item(entity).is_some_and(|i| {
                 !i.stack.is_empty()
                     && level.game_data().is_some_and(|d| {
                         d.tags
-                            .item(i.stack.item, soulshale_data::tags::item::DAMPENS_VIBRATIONS)
+                            .item(i.stack.item, crate::compat::tags::item::DAMPENS_VIBRATIONS)
                     })
             })
         {

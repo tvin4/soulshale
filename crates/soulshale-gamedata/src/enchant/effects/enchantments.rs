@@ -687,5 +687,6 @@ pub fn slot_name(slot: EquipmentSlot) -> &'static str {
         EquipmentSlot::Chest => "chest",
         EquipmentSlot::Head => "head",
         EquipmentSlot::Body => "body",
+        EquipmentSlot::Saddle => "saddle",
     }
 }

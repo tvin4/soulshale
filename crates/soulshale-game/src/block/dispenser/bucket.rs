@@ -3,9 +3,11 @@
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::{LEVEL, WATERLOGGED};
-use soulshale_data::block::{BlockId, BlockKind, BlockState, ids};
-use soulshale_data::item::{ItemId, ids as items};
+use crate::compat::property::{LEVEL, WATERLOGGED};
+use soulshale_data::block::{BlockId, BlockKind, BlockState};
+use crate::compat::block_ids as ids;
+use soulshale_data::item::{ItemId};
+use crate::compat::item_ids as items;
 use soulshale_data::names;
 use soulshale_world::entity::EntityId;
 

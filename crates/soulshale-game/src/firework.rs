@@ -17,7 +17,7 @@
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, Direction, Vec3};
 use soulshale_config::GameMode;
-use soulshale_data::entity::ids as entity_ids;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_data::names;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::codec::Reader;

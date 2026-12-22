@@ -3,7 +3,7 @@
 
 use crate::actions::{Game, LocationEffects};
 
-use soulshale_data::entity::ids;
+use crate::compat::entity_ids as ids;
 use soulshale_protocol::packets::play::clientbound::UpdateAttributes;
 
 use super::{player_attributes, slots};

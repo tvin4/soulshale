@@ -19,7 +19,8 @@ use crate::state::damage::DamageSource;
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, BlockPos, Vec3, math::ceil};
 use soulshale_data::block::BlockState;
-use soulshale_data::entity::{EntityTypeId, ids as entity_ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as entity_ids;
 use soulshale_protocol::packets::play::clientbound::SoundSource;
 use soulshale_world::entity::{EntityFlags, EntityId, Rotation};
 

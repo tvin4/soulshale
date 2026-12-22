@@ -159,7 +159,7 @@ impl WorldSpec {
             return Ok(self.environment.kind());
         };
         packs
-            .and_then(|p| p.registry(names::registry::DIMENSION_TYPE))
+            .and_then(|p| p.registry(crate::compat::registry::DIMENSION_TYPE))
             .and_then(|r| r.get(kind))
             .map(|_| kind)
             .ok_or_else(|| format!("no data pack has the dimension type {kind}"))
@@ -182,7 +182,7 @@ impl WorldSpec {
         let kind = self.environment.kind();
         let preset = |preset: &str| -> Option<serde_json::Value> {
             let entry = packs?
-                .registry(names::registry::WORLDGEN_WORLD_PRESET)?
+                .registry(crate::compat::registry::WORLDGEN_WORLD_PRESET)?
                 .get(preset)?;
             let json: serde_json::Value = serde_json::from_str(entry.json.get()).ok()?;
             json.get("dimensions")?.get(kind)?.get("generator").cloned()
@@ -204,7 +204,7 @@ impl WorldSpec {
             "large_biomes" => preset(names::worldgen::world_preset::LARGE_BIOMES),
             "flat" => {
                 let flat = packs
-                    .and_then(|p| p.registry(names::registry::WORLDGEN_WORLD_PRESET))
+                    .and_then(|p| p.registry(crate::compat::registry::WORLDGEN_WORLD_PRESET))
                     .and_then(|r| r.get(names::worldgen::world_preset::FLAT))
                     .and_then(|e| serde_json::from_str::<serde_json::Value>(e.json.get()).ok())
                     .and_then(|j| {

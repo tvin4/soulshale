@@ -3,8 +3,9 @@
 
 use crate::hooks::EventKind;
 use soulshale_base::BlockPos;
-use soulshale_data::block::property::LIT;
+use crate::compat::property::LIT;
 use soulshale_data::block::{BlockId, BlockState};
+
 use soulshale_data::names;
 use soulshale_nbt::{Compound, Tag};
 
@@ -213,7 +214,7 @@ fn use_item_on(
     }
     let douses = level.game_data().is_some_and(|d| {
         d.tags
-            .item(stack.item, soulshale_data::tags::item::DOUSES_CAMPFIRES)
+            .item(stack.item, crate::compat::tags::item::DOUSES_CAMPFIRES)
     });
     if douses && state.flag(LIT) {
         level.level_event(None, 1009, pos, 0);

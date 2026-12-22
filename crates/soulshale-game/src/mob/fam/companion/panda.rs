@@ -205,7 +205,7 @@ pub fn register_goals(m: &mut MobData) {
     );
     g.add(
         4,
-        G::tempt(1.0, TemptItems::Tag(soulshale_data::tags::item::PANDA_FOOD)),
+        G::tempt(1.0, TemptItems::Tag(crate::compat::tags::item::PANDA_FOOD)),
     );
     let players: TargetFilter = any_player;
     let monsters: TargetFilter = crate::mob::common::enemy;
@@ -426,7 +426,7 @@ fn handle_eating(t: &mut Tick<'_, '_>) {
             && in_tag(
                 t.level.game_data(),
                 &held,
-                soulshale_data::tags::item::PANDA_EATS_FROM_GROUND,
+                crate::compat::tags::item::PANDA_EATS_FROM_GROUND,
             )
         {
             t.mob()
@@ -633,7 +633,7 @@ fn eats_from_ground(
     _m: &MobData,
     s: &ItemStack,
 ) -> bool {
-    in_tag(data, s, soulshale_data::tags::item::PANDA_EATS_FROM_GROUND)
+    in_tag(data, s, crate::compat::tags::item::PANDA_EATS_FROM_GROUND)
 }
 
 /// The panda's pickup rules.
@@ -704,7 +704,7 @@ fn ground_food_nearby(t: &Tick<'_, '_>, r: f64) -> Option<Vec3> {
             && in_tag(
                 t.level.game_data(),
                 &d.stack,
-                soulshale_data::tags::item::PANDA_EATS_FROM_GROUND,
+                crate::compat::tags::item::PANDA_EATS_FROM_GROUND,
             )
         {
             first = ents.store.get(id).map(|e| e.pos());

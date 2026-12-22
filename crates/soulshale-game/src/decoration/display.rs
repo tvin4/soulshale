@@ -13,7 +13,8 @@ use crate::actions::{CrossbowActions, Game};
 use soulshale_data::names;
 
 use soulshale_data::block::BlockState;
-use soulshale_data::entity::{EntityTypeId, ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as ids;
 use soulshale_nbt::{Compound, List, Tag};
 use soulshale_protocol::packets::play::clientbound::SoundSource;
 use soulshale_world::entity::EntityId;

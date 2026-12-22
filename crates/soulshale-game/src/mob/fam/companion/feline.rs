@@ -3,8 +3,8 @@
 
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{BlockPos, Direction, Vec3};
-use soulshale_data::block::property::{FACING, LIT, PART};
-use soulshale_data::block::values::BedPart;
+use crate::compat::property::{FACING, LIT, PART};
+use crate::compat::values::BedPart;
 use soulshale_data::names;
 use soulshale_nbt::Compound;
 use soulshale_world::entity::{EntityFlags, EntityId, Pose};
@@ -65,9 +65,9 @@ fn tempt_can_use(t: &mut Tick<'_, '_>, s: &mut Tempt, cat: bool) -> bool {
         return false;
     }
     let food = if cat {
-        soulshale_data::tags::item::CAT_FOOD
+        crate::compat::tags::item::CAT_FOOD
     } else {
-        soulshale_data::tags::item::OCELOT_FOOD
+        crate::compat::tags::item::OCELOT_FOOD
     };
     s.player = crate::mob::goals::tempting_player(t, TemptItems::Tag(food));
     s.player.is_some() && !(cat && t.mob_ref().tame)
@@ -378,7 +378,7 @@ pub fn cat_interact(ix: &mut Interact<'_, '_>) -> Interaction {
             if in_tag(
                 ix.level.game_data(),
                 ix.stack,
-                soulshale_data::tags::item::CAT_COLLAR_DYES,
+                crate::compat::tags::item::CAT_COLLAR_DYES,
             ) {
                 if let Some(c) = super::dye_color(ix.stack)
                     && c != st(m).collar
@@ -498,7 +498,7 @@ pub fn ocelot_spawn_rules(
         return false;
     }
     let below = level.block(BlockPos::new(pos.x, pos.y - 1, pos.z));
-    below.block() == soulshale_data::block::ids::GRASS_BLOCK
+    below.block() == crate::compat::block_ids::GRASS_BLOCK
         || below.block().name().ends_with("_leaves")
 }
 
@@ -794,7 +794,7 @@ fn give_morning_gift(t: &mut Tick<'_, '_>) {
         t.ents,
         id,
         to,
-        soulshale_data::tags::block::CAT_DOES_NOT_TELEPORT_TO,
+        crate::compat::tags::block::CAT_DOES_NOT_TELEPORT_TO,
     );
     let at = t.block_pos();
     let body = t.mob_ref().y_body_rot * (std::f32::consts::PI / 180.0);

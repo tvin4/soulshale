@@ -18,7 +18,7 @@ use soulshale_protocol::components_nbt::is_transient;
 /// The entry's facts as JSON, `None` for other registries or unknown entries.
 pub(super) fn entry(registry: &str, entry: &str) -> Option<String> {
     let value = match registry {
-        names::registry::GAME_RULE => game_rule(entry)?,
+        "minecraft:game_rule" => game_rule(entry)?,
         names::registry::MOB_EFFECT => mob_effect(entry)?,
         names::registry::GAME_EVENT => event(entry)?,
         names::registry::ATTRIBUTE => attribute(entry)?,

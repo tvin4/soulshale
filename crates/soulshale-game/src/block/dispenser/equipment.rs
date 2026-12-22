@@ -19,7 +19,7 @@ fn player_slot(
     stack: &ItemStack,
 ) -> Option<EquipmentSlot> {
     item::equippable(stack)
-        .filter(|e| e.can_be_equipped_by(data, soulshale_data::entity::ids::PLAYER.0))
+        .filter(|e| e.can_be_equipped_by(data, crate::compat::entity_ids::PLAYER.0))
         .map(|e| e.slot)
         .filter(|s| !matches!(s, EquipmentSlot::Body | EquipmentSlot::Saddle))
 }

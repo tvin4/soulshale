@@ -84,7 +84,7 @@ pub(crate) fn level_info(
     LevelInfo {
         levels,
         dimension: Identifier::new(dimension).unwrap_or_else(|_| Identifier::vanilla("overworld")),
-        dimension_type: i32::try_from(registry_index(packs, names::registry::DIMENSION_TYPE, kind))
+        dimension_type: i32::try_from(registry_index(packs, crate::compat::registry::DIMENSION_TYPE, kind))
             .unwrap_or(0),
         is_flat,
         sea_level,
@@ -262,7 +262,7 @@ pub(crate) fn prepare(
     });
     let with_raw = config.profile != soulshale_config::Profile::Vanilla;
     let extra: &[(&str, &str, &serde_json::Value)] = if with_raw {
-        &[(names::registry::CHAT_TYPE, RAW_CHAT_TYPE, &raw_chat_type)]
+        &[(crate::compat::registry::CHAT_TYPE, RAW_CHAT_TYPE, &raw_chat_type)]
     } else {
         &[]
     };
@@ -319,7 +319,7 @@ pub(crate) fn prepare(
     let chat_type = |name: &str| {
         i32::try_from(registry_index(
             packs.as_ref(),
-            names::registry::CHAT_TYPE,
+            crate::compat::registry::CHAT_TYPE,
             name,
         ))
         .unwrap_or(0)
@@ -335,20 +335,20 @@ pub(crate) fn prepare(
         // Appended after the packs' chat types (`from_packs_with`) unless a pack has it.
         raw: packs
             .as_ref()
-            .and_then(|p| p.registry(names::registry::CHAT_TYPE))
+            .and_then(|p| p.registry(crate::compat::registry::CHAT_TYPE))
             .filter(|_| with_raw)
             .map(|r| r.id_of(RAW_CHAT_TYPE).unwrap_or(r.entries().len()))
             .and_then(|i| i32::try_from(i).ok()),
     };
     let registries = [
-        names::registry::TIMELINE,
-        names::registry::WORLD_CLOCK,
-        names::registry::ENCHANTMENT,
-        names::registry::DIALOG,
-        names::registry::WORLDGEN_BIOME,
+        crate::compat::registry::TIMELINE,
+        crate::compat::registry::WORLD_CLOCK,
+        crate::compat::registry::ENCHANTMENT,
+        crate::compat::registry::DIALOG,
+        crate::compat::registry::WORLDGEN_BIOME,
         // Checked by command arguments (`ResourceArgument`, `/locate structure`).
-        names::registry::DAMAGE_TYPE,
-        names::registry::WORLDGEN_STRUCTURE,
+        crate::compat::registry::DAMAGE_TYPE,
+        crate::compat::registry::WORLDGEN_STRUCTURE,
     ]
     .into_iter()
     .map(|name| {

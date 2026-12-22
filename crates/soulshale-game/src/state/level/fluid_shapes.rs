@@ -72,7 +72,8 @@ mod tests {
     use super::FluidShapes;
     use crate::mob::physics::{Blocks, clip_fluids};
     use soulshale_base::{BlockPos, Vec3};
-    use soulshale_data::block::{BlockState, ids};
+    use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 
     /// Water two deep (y 0 and 1) from x 0 on over stone, air above and beside it; with or
     /// without the server's shapes.

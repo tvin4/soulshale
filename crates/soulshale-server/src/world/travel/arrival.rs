@@ -506,7 +506,7 @@ impl ServerWorld {
         if keep_all.is_none() {
             // `sendAllPlayerInfo`, then `sendPostEffects`.
             sink.send(&SetHeldSlot {
-                slot: i32::try_from(player.inventory.selected).unwrap_or(0),
+                slot: i8::try_from(player.inventory.selected).unwrap_or(0),
             });
             crate::commands::send_post_effects(player);
         }

@@ -23,7 +23,7 @@ fn spawn_entry(e: &serde_json::Value) -> Option<soulshale_game::mob::SpawnEntry>
     let (min, max, constant) = match e.get("count") {
         Some(serde_json::Value::Object(o))
             if o.get("type").and_then(serde_json::Value::as_str)
-                == Some(names::context_int_provider_type::CONSTANT) =>
+                == Some(crate::compat::context_int_provider_type::CONSTANT) =>
         {
             let n = int(o.get("value")).unwrap_or(1);
             (n, n, true)
@@ -59,15 +59,15 @@ fn attribute<'a>(attrs: &'a serde_json::Value, key: &str) -> Option<&'a serde_js
 pub fn spawn_table(packs: Option<&LoadedPacks>) -> Option<soulshale_game::mob::SpawnTable> {
     use soulshale_game::mob::{BiomeSpawns, Category, FarmClimate, SpawnTable};
     let packs = packs?;
-    let registry = packs.registry(names::registry::WORLDGEN_BIOME)?;
+    let registry = packs.registry(crate::compat::registry::WORLDGEN_BIOME)?;
     let tag = |name: &str| {
         packs
-            .tag_ids(names::registry::WORLDGEN_BIOME, name)
+            .tag_ids(crate::compat::registry::WORLDGEN_BIOME, name)
             .unwrap_or_default()
     };
     // The tags of every biome, by protocol id.
     let mut biome_tags: Vec<Vec<Box<str>>> = vec![Vec::new(); registry.entries().len()];
-    if let Some(all) = packs.tags(names::registry::WORLDGEN_BIOME) {
+    if let Some(all) = packs.tags(crate::compat::registry::WORLDGEN_BIOME) {
         for name in all.keys() {
             for id in tag(name) {
                 if let Some(list) = usize::try_from(id).ok().and_then(|i| biome_tags.get_mut(i)) {
@@ -80,8 +80,8 @@ pub fn spawn_table(packs: Option<&LoadedPacks>) -> Option<soulshale_game::mob::S
         list.sort();
         list.dedup();
     }
-    let warm = tag(soulshale_data::tags::biome::SPAWNS_WARM_VARIANT_FARM_ANIMALS.name());
-    let cold = tag(soulshale_data::tags::biome::SPAWNS_COLD_VARIANT_FARM_ANIMALS.name());
+    let warm = tag("minecraft:spawns_warm_variant_farm_animals");
+    let cold = tag("minecraft:spawns_cold_variant_farm_animals");
     let mut biomes = Vec::with_capacity(registry.entries().len());
     for (index, entry) in registry.entries().iter().enumerate() {
         let id = u32::try_from(index).unwrap_or(u32::MAX);
@@ -97,23 +97,23 @@ pub fn spawn_table(packs: Option<&LoadedPacks>) -> Option<soulshale_game::mob::S
             creature_probability: 0.1,
             patrol_spawn: attribute(
                 &attrs,
-                names::environment_attribute::GAMEPLAY_CAN_PILLAGER_PATROL_SPAWN,
+                crate::compat::environment_attribute::GAMEPLAY_CAN_PILLAGER_PATROL_SPAWN,
             )
             .and_then(serde_json::Value::as_bool)
             .unwrap_or(true),
             snow_golem_melts: attribute(
                 &attrs,
-                names::environment_attribute::GAMEPLAY_SNOW_GOLEM_MELTS,
+                crate::compat::environment_attribute::GAMEPLAY_SNOW_GOLEM_MELTS,
             )
             .and_then(serde_json::Value::as_bool),
             increased_fire_burnout: attribute(
                 &attrs,
-                names::environment_attribute::GAMEPLAY_INCREASED_FIRE_BURNOUT,
+                crate::compat::environment_attribute::GAMEPLAY_INCREASED_FIRE_BURNOUT,
             )
             .and_then(serde_json::Value::as_bool),
             piglins_zombify: attribute(
                 &attrs,
-                names::environment_attribute::GAMEPLAY_PIGLINS_ZOMBIFY,
+                crate::compat::environment_attribute::GAMEPLAY_PIGLINS_ZOMBIFY,
             )
             .and_then(serde_json::Value::as_bool),
             climate: if warm.contains(&id) {
@@ -127,7 +127,7 @@ pub fn spawn_table(packs: Option<&LoadedPacks>) -> Option<soulshale_game::mob::S
         };
         if let Some(p) = attribute(
             &attrs,
-            names::environment_attribute::GAMEPLAY_CREATURE_WORLD_GEN_SPAWN_PROBABILITY,
+            crate::compat::environment_attribute::GAMEPLAY_CREATURE_WORLD_GEN_SPAWN_PROBABILITY,
         )
         .and_then(serde_json::Value::as_f64)
         {
@@ -137,7 +137,7 @@ pub fn spawn_table(packs: Option<&LoadedPacks>) -> Option<soulshale_game::mob::S
         }
         if let Some(costs) = attribute(
             &attrs,
-            names::environment_attribute::GAMEPLAY_NATURAL_MOB_SPAWNS,
+            crate::compat::environment_attribute::GAMEPLAY_NATURAL_MOB_SPAWNS,
         )
         .and_then(|s| s.get("spawn_costs"))
         .and_then(serde_json::Value::as_object)
@@ -154,7 +154,7 @@ pub fn spawn_table(packs: Option<&LoadedPacks>) -> Option<soulshale_game::mob::S
         }
         if let Some(by) = attribute(
             &attrs,
-            names::environment_attribute::GAMEPLAY_NATURAL_MOB_SPAWNS,
+            crate::compat::environment_attribute::GAMEPLAY_NATURAL_MOB_SPAWNS,
         )
         .and_then(|s| s.get("spawns_by_category"))
         .and_then(serde_json::Value::as_object)
@@ -173,7 +173,7 @@ pub fn spawn_table(packs: Option<&LoadedPacks>) -> Option<soulshale_game::mob::S
         biomes.push(b);
     }
     let mut structures = soulshale_base::hash::FxHashMap::default();
-    if let Some(registry) = packs.registry(names::registry::WORLDGEN_STRUCTURE) {
+    if let Some(registry) = packs.registry(crate::compat::registry::WORLDGEN_STRUCTURE) {
         for entry in registry.entries() {
             let json: serde_json::Value =
                 serde_json::from_str(entry.json.get()).unwrap_or_default();

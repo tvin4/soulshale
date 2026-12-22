@@ -1,12 +1,13 @@
 //! Structure and jigsaw blocks: block entity data, saving an area into `generated/`, loading
 //! it back and the corner scan.
 
-use soulshale_data::block::property::ORIENTATION;
-use soulshale_data::block::values::FrontAndTop;
+use crate::compat::property::ORIENTATION;
+use crate::compat::values::FrontAndTop;
 use std::sync::Arc;
 
 use soulshale_base::BlockPos;
-use soulshale_data::block::{BlockState, ids};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::SharedPacket;
 use soulshale_protocol::packets::play::serverbound::SetStructureBlock;
@@ -102,7 +103,7 @@ fn structure_block(mode: Mode) -> BlockState {
     ids::STRUCTURE_BLOCK
         .default_state()
         .with(
-            soulshale_data::block::property::STRUCTURE_MODE,
+            crate::compat::property::STRUCTURE_MODE,
             mode.value(),
         )
         .expect("mode")

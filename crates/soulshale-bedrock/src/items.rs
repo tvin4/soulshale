@@ -1186,7 +1186,7 @@ impl Items {
     /// look (other models need a Bedrock resource pack). Only between items that place no
     /// block and are not eaten or worn, so the client predicts nothing the Java item would not.
     fn model_item(&self, stack: &ItemStack) -> Option<(i16, u16)> {
-        let raw = stack.component(ids::ITEM_MODEL)?;
+        let raw = stack.component(ids::CUSTOM_MODEL_DATA)?;
         let name = soulshale_protocol::codec::Reader::new(raw)
             .string(256)
             .ok()?;

@@ -31,7 +31,7 @@ pub fn can_use(
         && !crate::status::entity_in_tag(
             data,
             m.kind.type_id(),
-            soulshale_data::tags::entity_type::CANNOT_BE_AGE_LOCKED,
+            crate::compat::tags::entity_type::CANNOT_BE_AGE_LOCKED,
         )
 }
 

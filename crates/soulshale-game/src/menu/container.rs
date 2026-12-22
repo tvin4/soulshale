@@ -13,7 +13,7 @@ use soulshale_base::{BlockPos, Vec3};
 mod slots;
 
 use soulshale_protocol::packets::play::clientbound::{
-    ContainerCloseClientbound, MountScreenOpen, OpenScreen,
+    ContainerCloseClientbound, HorseScreenOpen, OpenScreen,
 };
 use soulshale_protocol::text::Component;
 use soulshale_world::entity::EntityId;
@@ -780,7 +780,7 @@ fn open_with(
             pos: request.pos,
             flags: u32::from(plugin_items.is_some()) * crate::hooks::codes::menu_flag::PLUGIN,
             // Whether a block opened it.
-            extra: i64::from(request.block != soulshale_data::block::ids::AIR),
+            extra: i64::from(request.block != crate::compat::block_ids::AIR),
             ..crate::hooks::Event::new(crate::hooks::EventKind::InventoryOpen)
         };
         // The opener's inventory is out of the level while its packets are handled: its
@@ -850,7 +850,7 @@ fn open_with(
         let Some(entity_id) = level.entities.store.get(mount).map(|e| e.network_id().0) else {
             return;
         };
-        sink.send(&MountScreenOpen {
+        sink.send(&HorseScreenOpen {
             container_id: id,
             inventory_columns: i32::from(columns),
             entity_id,
@@ -1181,7 +1181,7 @@ pub fn menu_event(menu: &ContainerMenu, kind: crate::hooks::EventKind) -> crate:
         value: i64::from(menu.state.container_id),
         pos: menu.pos,
         flags: u32::from(menu.plugin) * crate::hooks::codes::menu_flag::PLUGIN,
-        extra: i64::from(menu.block != soulshale_data::block::ids::AIR),
+        extra: i64::from(menu.block != crate::compat::block_ids::AIR),
         ..crate::hooks::Event::new(kind)
     }
 }

@@ -12,7 +12,8 @@
 use soulshale_base::math::{atan2, cos, floor, sin, wrap_degrees_f};
 use soulshale_base::{Aabb, BlockPos, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::{BlockState, ids as block_ids};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as block_ids;
 use soulshale_world::entity::{EntityFlags, EntityId, Rotation};
 
 use super::{MinecartData, MinecartKind};
@@ -1168,7 +1169,7 @@ fn push_and_pickup_entities(c: &mut Cart<'_, '_>) {
                 && c.ents
                     .store
                     .get(o)
-                    .is_some_and(|e| e.kind() != soulshale_data::entity::ids::IRON_GOLEM)
+                    .is_some_and(|e| e.kind() != crate::compat::entity_ids::IRON_GOLEM)
                 && c.ents.mob(o).is_some()
                 && !c.is_vehicle()
                 && c.ents.vehicle_of(o).is_none();
@@ -1341,7 +1342,7 @@ mod tests {
                 BlockPos::new(12, -60, 10),
                 block_ids::SCAFFOLDING
                     .default_state()
-                    .set(soulshale_data::block::property::DISTANCE, 0),
+                    .set(crate::compat::property::DISTANCE, 0),
             );
             let nbt = soulshale_nbt::snbt::parse_compound(
                 r#"{id:"minecraft:minecart",UUID:[I;0,0,0,1],Pos:[12.75d,-60.0d,11.125d],

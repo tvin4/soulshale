@@ -6,9 +6,10 @@ use soulshale_base::BlockPos;
 use soulshale_base::jcast;
 use soulshale_base::random::RandomSource;
 use soulshale_block::PosExt;
-use soulshale_data::block::property::{INSTRUMENT, NOTE, POWERED};
-use soulshale_data::block::values::NoteBlockInstrument;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{INSTRUMENT, NOTE, POWERED};
+use crate::compat::values::NoteBlockInstrument;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::EntityId;
 
 use super::{BlockBehaviour, Interaction, ItemInteraction, UseContext, sound_id};
@@ -42,7 +43,7 @@ fn use_item_on(
     let top_instrument = level.game_data().is_some_and(|d| {
         d.tags.item(
             stack.item,
-            soulshale_data::tags::item::NOTEBLOCK_TOP_INSTRUMENTS,
+            crate::compat::tags::item::NOTEBLOCK_TOP_INSTRUMENTS,
         )
     });
     if top_instrument && context.face == soulshale_base::Direction::Up {

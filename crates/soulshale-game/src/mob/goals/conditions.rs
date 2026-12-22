@@ -114,7 +114,7 @@ fn can_use_goal(t: &mut Tick<'_, '_>, g: &mut Goal) -> bool {
                 || t.level
                     .block(BlockPos::new(pos.x, pos.y - 1, pos.z))
                     .block()
-                    == soulshale_data::block::ids::GRASS_BLOCK
+                    == crate::compat::block_ids::GRASS_BLOCK
         }
         Goal::FollowParent { parent, .. } => follow_parent_can_use(t, parent),
         Goal::Breed { partner, .. } => {
@@ -530,7 +530,7 @@ fn can_continue_goal(t: &mut Tick<'_, '_>, g: &mut Goal) -> bool {
 
 /// `RangedBowAttackGoal.isHoldingBow`: a bow in either hand.
 fn holds_bow(m: &super::super::MobData) -> bool {
-    let bow = soulshale_data::item::ids::BOW.0;
+    let bow = crate::compat::item_ids::BOW.0;
     let off = m.equipment.get(crate::item::EquipmentSlot::OffHand);
     m.equipment.holds(bow) || (!off.is_empty() && off.item == bow)
 }

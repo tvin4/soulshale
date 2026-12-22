@@ -8,7 +8,7 @@
 
 use soulshale_data::names;
 use soulshale_nbt::{Compound, Tag};
-use soulshale_protocol::packets::play::clientbound::{ClockUpdate, SetTime};
+use soulshale_protocol::packets::play::clientbound::SetTime;
 
 /// `ClockTimeMarker`: a named point of a clock, optionally repeating every `period` ticks.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -195,26 +195,24 @@ impl Clocks {
         MoveResult::Moved
     }
 
-    /// The network state of one clock (`packNetworkState`): standing still while paused or
-    /// while `advance_time` is off.
-    pub fn network_state(&self, clock: usize, advance_time: bool) -> Option<ClockUpdate> {
-        let c = self.clocks.get(clock)?;
-        let paused = c.paused || !advance_time;
-        Some(ClockUpdate {
-            clock: i32::try_from(clock).unwrap_or(0),
-            total_ticks: c.total_ticks,
-            partial_tick: c.partial_tick,
-            rate: if paused { 0.0 } else { c.rate },
-        })
+    /// The day time sent to a 1.21.1 client for clock `clock`: negative while paused.
+    fn day_time(&self, clock: usize, advance_time: bool) -> i64 {
+        let Some(c) = self.clocks.get(clock) else {
+            return 0;
+        };
+        let paused = c.paused || !advance_time || c.rate <= 0.0;
+        if paused {
+            -c.total_ticks.max(1)
+        } else {
+            c.total_ticks
+        }
     }
 
     /// `createFullSyncPacket`.
     pub fn full_sync(&self, game_time: i64, advance_time: bool) -> SetTime {
         SetTime {
             game_time,
-            clocks: (0..self.clocks.len())
-                .filter_map(|i| self.network_state(i, advance_time))
-                .collect(),
+            day_time: self.day_time(0, advance_time),
         }
     }
 
@@ -222,10 +220,7 @@ impl Clocks {
     pub fn update_packet(&self, clock: usize, game_time: i64, advance_time: bool) -> SetTime {
         SetTime {
             game_time,
-            clocks: self
-                .network_state(clock, advance_time)
-                .into_iter()
-                .collect(),
+            day_time: self.day_time(clock, advance_time),
         }
     }
 

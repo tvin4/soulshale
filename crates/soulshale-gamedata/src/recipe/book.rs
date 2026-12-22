@@ -8,9 +8,8 @@ use serde_json::Value;
 use soulshale_data::item::ids as items;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::components::ids as components;
-use soulshale_protocol::packets::play::clientbound::{
-    RecipeBookAdd, RecipeBookRemove, RecipeBookSettings,
-};
+use soulshale_protocol::packets::play::clientbound::{RecipeUpdate, RecipeUpdateState};
+use soulshale_protocol::types::Identifier;
 use soulshale_protocol::recipe_display::{RecipeDisplay, RecipeDisplayEntry, SlotDisplay};
 
 use super::{CookingKind, Crafting, Ingredient, Recipes, Smithing};
@@ -479,6 +478,11 @@ impl Book {
         self.entries.get(usize::try_from(id).ok()?)
     }
 
+    /// The first entry of recipe `id`.
+    pub fn entry_by_id(&self, id: &str) -> Option<&BookEntry> {
+        self.entries.iter().find(|e| &*e.id == id)
+    }
+
     /// The recipe id of a display id.
     #[inline]
     pub fn recipe_of(&self, display: i32) -> Option<&str> {
@@ -584,10 +588,8 @@ impl PlayerRecipeBook {
 
     /// `removeHighlight` (`recipe_book_seen_recipe`).
     #[inline]
-    pub fn remove_highlight(&mut self, book: &Book, display: i32) {
-        if let Some(id) = book.recipe_of(display) {
-            self.highlight.remove(id);
-        }
+    pub fn remove_highlight(&mut self, recipe: &str) {
+        self.highlight.remove(recipe);
     }
 
     /// `ServerboundRecipeBookChangeSettingsPacket`.
@@ -605,12 +607,13 @@ impl PlayerRecipeBook {
     /// to unlock and whether it shows a toast: whether it does then, `None` to keep it locked.
     pub fn unlock(
         &mut self,
-        game_data: Option<&crate::GameData>,
+        _game_data: Option<&crate::GameData>,
         book: &Book,
         ids: &[&str],
         mut discover: impl FnMut(&str, bool) -> Option<bool>,
-    ) -> (usize, Option<RecipeBookAdd>) {
-        let mut entries = Vec::new();
+    ) -> (usize, Option<RecipeUpdate>) {
+        let mut added = Vec::new();
+        let mut highlight = Vec::new();
         for &id in ids {
             if self.contains(id) || !book.contains(id) {
                 continue;
@@ -621,65 +624,65 @@ impl PlayerRecipeBook {
             };
             self.add(id);
             self.highlight.insert(Box::from(id));
-            for &d in book.displays(id) {
-                if let Some(e) = book.wire_entry(game_data, d) {
-                    let flags = FLAG_HIGHLIGHT | if notify { FLAG_NOTIFICATION } else { 0 };
-                    entries.push((e, flags));
+            if let Ok(recipe) = Identifier::new(id) {
+                added.push(recipe.clone());
+                if notify {
+                    highlight.push(recipe);
                 }
             }
         }
-        let n = entries.len();
-        let packet = (!entries.is_empty()).then_some(RecipeBookAdd {
-            entries,
-            replace: false,
+        let n = added.len();
+        let packet = (!added.is_empty()).then_some(RecipeUpdate {
+            state: RecipeUpdateState::Add,
+            recipes: added,
+            to_highlight: highlight,
+            settings: self.settings,
         });
+        let _ = (FLAG_HIGHLIGHT, FLAG_NOTIFICATION);
         (n, packet)
     }
 
-    /// `removeRecipes`: locks `ids`; the packet for the removed displays and their number.
-    pub fn lock(&mut self, book: &Book, ids: &[&str]) -> (usize, Option<RecipeBookRemove>) {
+    /// `removeRecipes`: locks `ids`; the packet for the removed recipes and their number.
+    pub fn lock(&mut self, _book: &Book, ids: &[&str]) -> (usize, Option<RecipeUpdate>) {
         let mut removed = Vec::new();
         for &id in ids {
             if self.contains(id) {
                 self.remove(id);
-                removed.extend_from_slice(book.displays(id));
+                if let Ok(recipe) = Identifier::new(id) {
+                    removed.push(recipe);
+                }
             }
         }
         let n = removed.len();
         (
             n,
-            (!removed.is_empty()).then_some(RecipeBookRemove { ids: removed }),
+            (!removed.is_empty()).then_some(RecipeUpdate {
+                state: RecipeUpdateState::Remove,
+                recipes: removed,
+                to_highlight: Vec::new(),
+                settings: self.settings,
+            }),
         )
     }
 
-    /// `sendInitialRecipeBook`: the settings and the whole book.
-    pub fn initial(
-        &self,
-        data: Option<&crate::GameData>,
-        book: &Book,
-    ) -> (RecipeBookSettings, RecipeBookAdd) {
-        let mut entries = Vec::new();
-        for id in &self.known {
-            let flags = if self.highlight.contains(id) {
-                FLAG_HIGHLIGHT
-            } else {
-                0
-            };
-            for &d in book.displays(id) {
-                if let Some(e) = book.wire_entry(data, d) {
-                    entries.push((e, flags));
-                }
-            }
+    /// `sendInitialRecipeBook`: the whole book.
+    pub fn initial(&self, _data: Option<&crate::GameData>, _book: &Book) -> RecipeUpdate {
+        let recipes = self
+            .known
+            .iter()
+            .filter_map(|id| Identifier::new(id).ok())
+            .collect();
+        let to_highlight = self
+            .highlight
+            .iter()
+            .filter_map(|id| Identifier::new(id).ok())
+            .collect();
+        RecipeUpdate {
+            state: RecipeUpdateState::Init,
+            recipes,
+            to_highlight,
+            settings: self.settings,
         }
-        (
-            RecipeBookSettings {
-                types: self.settings,
-            },
-            RecipeBookAdd {
-                entries,
-                replace: true,
-            },
-        )
     }
 
     /// `ServerRecipeBook.Packed` into the player file's `recipeBook` compound.

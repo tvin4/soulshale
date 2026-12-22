@@ -91,80 +91,23 @@ impl Session {
         );
     }
 
+    /// `ticking_state`: `/tick freeze` stops the Java level, also its daylight cycle, which
+    /// Bedrock runs itself between `set_time`s. Entities stand still on their own (the server
+    /// stops moving them); Bedrock cannot change the client's tick rate (`/tick rate`).
     pub(crate) fn java_time(&mut self, t: &pcb::SetTime) {
-        let Some(index) = self
-            .world_clocks
-            .iter()
-            .position(|c| c == "minecraft:overworld")
-            .and_then(|i| i32::try_from(i).ok())
-        else {
-            return;
-        };
-        let Some(clock) = t.clocks.iter().find(|c| c.clock == index) else {
-            return;
-        };
-        let ticks = i32::try_from(clock.total_ticks.rem_euclid(1 << 30)).unwrap_or(0);
+        let ticks = i32::try_from(t.day_time.rem_euclid(1 << 30)).unwrap_or(0);
         self.send(id::SET_TIME, &bp::set_time(ticks));
         if let Some(w) = &mut self.world {
-            w.day_clock = clock.rate > 0.0;
+            w.day_clock = t.day_time >= 0;
         }
         self.sync_daylight();
     }
 
-    /// `ticking_state`: `/tick freeze` stops the Java level, also its daylight cycle, which
-    /// Bedrock runs itself between `set_time`s. Entities stand still on their own (the server
-    /// stops moving them); Bedrock cannot change the client's tick rate (`/tick rate`).
     pub(crate) fn java_ticking_state(&mut self, frozen: bool) {
         if let Some(w) = &mut self.world {
             w.frozen = frozen;
         }
         self.sync_daylight();
-    }
-
-    /// `waypoint`: an entry of the Java locator bar as a Bedrock locator bar waypoint. Java
-    /// sends a block position near, a chunk further and only a direction far away (placed far
-    /// in that direction here). The waypoint is named by the Java source (entity UUID or name).
-    pub(crate) fn java_waypoint(&mut self, wp: &pcb::Waypoint) {
-        use soulshale_protocol::packets::play::clientbound::{WaypointOperation, WaypointTarget};
-        let Some(w) = &self.world else {
-            return;
-        };
-        let handle = match &wp.id {
-            Ok(uuid) => uuid.0,
-            Err(name) => soulshale_protocol::types::Uuid::from_name_bytes(name.as_bytes()).0,
-        };
-        let player = w.pos;
-        let at = match wp.target {
-            WaypointTarget::Empty => None,
-            WaypointTarget::Position { x, y, z } => {
-                Some([f64::from(x) + 0.5, f64::from(y) + 0.5, f64::from(z) + 0.5])
-            }
-            WaypointTarget::Chunk { x, z } => Some([
-                f64::from(x) * 16.0 + 8.0,
-                player[1],
-                f64::from(z) * 16.0 + 8.0,
-            ]),
-            // The angle of the direction in the x-z plane (`atan2(dz, dx)`).
-            WaypointTarget::Azimuth(a) => {
-                let a = f64::from(a);
-                Some([
-                    player[0] + a.cos() * WAYPOINT_FAR,
-                    player[1],
-                    player[2] + a.sin() * WAYPOINT_FAR,
-                ])
-            }
-        };
-        let action = match (wp.operation, at) {
-            (WaypointOperation::Untrack, _) | (_, None) => bp::waypoint::REMOVE,
-            (WaypointOperation::Track, Some(_)) => bp::waypoint::ADD,
-            (WaypointOperation::Update, Some(_)) => bp::waypoint::UPDATE,
-        };
-        let colour = wp
-            .color
-            .map(|rgb| rgb | i32::from_be_bytes([0xff, 0, 0, 0]));
-        let dimension = i32::from(self.dimension());
-        let body = bp::locator_bar(handle, action, at.map(|p| (f3(p), dimension)), colour);
-        self.send(id::LOCATOR_BAR, &body);
     }
 
     /// `dodaylightcycle` from the overworld clock and the freeze.
@@ -339,7 +282,6 @@ impl Session {
         self.reset_world(layout, r.spawn.game_mode, false);
         // Bedrock sends no `set_local_player_as_initialized` again: without this the server
         // ignores moves and inputs until its load timeout after a respawn.
-        self.java_send(&psb::PlayerLoaded);
     }
 
     /// A new world on the Java side (respawn, dimension change or a server switch through a

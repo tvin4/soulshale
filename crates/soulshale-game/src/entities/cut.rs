@@ -4,7 +4,7 @@
 
 use soulshale_base::ChunkPos;
 use soulshale_base::hash::FxHashSet;
-use soulshale_data::entity::ids;
+use crate::compat::entity_ids as ids;
 use soulshale_world::entity::{Dense, EntityId};
 
 use super::Entities;

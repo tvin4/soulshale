@@ -6,9 +6,10 @@
 use crate::hooks::codes::cauldron_reason;
 use soulshale_base::BlockPos;
 use soulshale_block::{PosExt, StateExt};
-use soulshale_data::block::property::LEVEL;
-use soulshale_data::block::{BlockId, BlockState, ids};
-use soulshale_data::item::ids as items;
+use crate::compat::property::LEVEL;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
+use crate::compat::item_ids as items;
 use soulshale_data::names;
 use soulshale_protocol::components::ids as components;
 use soulshale_world::entity::EntityId;
@@ -139,7 +140,7 @@ fn use_item_on(
         let dye_removable = level.game_data().is_some_and(|d| {
             d.tags.item(
                 stack.item,
-                soulshale_data::tags::item::CAULDRON_CAN_REMOVE_DYE,
+                crate::compat::tags::item::CAULDRON_CAN_REMOVE_DYE,
             )
         });
         if dye_removable {

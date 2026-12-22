@@ -176,7 +176,7 @@ fn attack_interval(kind: Kind, difficulty: Difficulty) -> i32 {
 /// `reassessWeaponGoal`: the bow goal with a bow in hand, else the melee goal; the weapon
 /// slot is replaced in place (a running goal stops first).
 pub fn reassess_weapon_goal(m: &mut MobData, difficulty: Difficulty) {
-    let bow = soulshale_data::item::ids::BOW.0;
+    let bow = crate::compat::item_ids::BOW.0;
     let holds_bow = m.equipment.holds(bow) || {
         let off = m.equipment.get(EquipmentSlot::OffHand);
         !off.is_empty() && off.item == bow
@@ -493,15 +493,15 @@ pub fn pick_up_items(t: &mut Tick<'_, '_>) {
                 !in_tag(
                     d,
                     s,
-                    soulshale_data::tags::item::WITHER_SKELETON_DISLIKED_WEAPONS,
+                    crate::compat::tags::item::WITHER_SKELETON_DISLIKED_WEAPONS,
                 )
             },
             preferred_weapon: None,
         }
     } else {
         PickupRules {
-            wants: |d, _, s| !in_tag(d, s, soulshale_data::tags::item::SPEARS),
-            preferred_weapon: Some(soulshale_data::tags::item::SKELETON_PREFERRED_WEAPONS),
+            wants: |d, _, s| !in_tag(d, s, crate::compat::tags::item::SPEARS),
+            preferred_weapon: Some(crate::compat::tags::item::SKELETON_PREFERRED_WEAPONS),
         }
     };
     // `onEquipItem` reassesses the weapon goal (`crate::equip::mob_on_equip`).
@@ -602,7 +602,7 @@ mod tests {
                 &mut ctx,
                 &mut soulshale_base::random::LegacyRandom::new(1),
             );
-            assert!(m.equipment.holds(soulshale_data::item::ids::BOW.0));
+            assert!(m.equipment.holds(crate::compat::item_ids::BOW.0));
             let interval = m.goals.slots.iter().find_map(|s| match s.goal {
                 goals::Goal::Bow { interval_min, .. } => Some(interval_min),
                 _ => None,

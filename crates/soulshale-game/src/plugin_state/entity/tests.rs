@@ -1,6 +1,6 @@
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::ids;
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::EntityId;
 
 use crate::level::Level;

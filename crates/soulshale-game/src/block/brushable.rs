@@ -11,8 +11,9 @@ use soulshale_data::names;
 
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::DUSTED;
-use soulshale_data::block::{BlockState, ids};
+use crate::compat::property::DUSTED;
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_world::entity::EntityId;
 

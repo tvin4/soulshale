@@ -12,8 +12,9 @@ use soulshale_data::names;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_block::{PosExt, StateExt};
-use soulshale_data::block::property::{EGGS, FACING, HATCH, HYDRATION, WATERLOGGED};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{EGGS, FACING, HATCH, HYDRATION, WATERLOGGED};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::{EntityId, Rotation};
 
 use super::{BlockBehaviour, block_tags, sound_id};

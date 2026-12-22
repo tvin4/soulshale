@@ -11,8 +11,8 @@ use crate::mob::brain::behavior::{self as bh};
 use crate::mob::brain::{Activity, MemoryType as M, brain_ref};
 use soulshale_base::BlockPos;
 use soulshale_base::random::RandomSource;
-use soulshale_data::block::property::OCCUPIED;
-use soulshale_data::item::ids as items;
+use crate::compat::property::OCCUPIED;
+use crate::compat::item_ids as items;
 use soulshale_item::effect::MobEffect;
 use soulshale_world::entity::EntityId;
 

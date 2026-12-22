@@ -12,8 +12,8 @@ use soulshale_data::names;
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::OCCUPIED;
-use soulshale_data::item::ids as items;
+use crate::compat::property::OCCUPIED;
+use crate::compat::item_ids as items;
 use soulshale_nbt::Compound;
 use soulshale_world::entity::{EntityFlags, EntityId, Pose};
 
@@ -113,7 +113,7 @@ pub fn has_secondary_poi(p: u16) -> bool {
 
 /// `secondaryPoi`: farmers work farmland.
 pub fn secondary_poi(p: u16, state: BlockState) -> bool {
-    has_secondary_poi(p) && state.block() == soulshale_data::block::ids::FARMLAND
+    has_secondary_poi(p) && state.block() == crate::compat::block_ids::FARMLAND
 }
 
 /// `workSound`.
@@ -296,20 +296,7 @@ pub fn remove_item_type(inv: &mut [ItemStack; 8], item: u16, count: i32) -> i32 
 /// `VILLAGER_FOOD` nutrition of a stack: its own (patched or removed) component, else the
 /// item's default.
 pub fn stack_villager_food(stack: &ItemStack) -> Option<i32> {
-    use soulshale_protocol::components::ids::VILLAGER_FOOD;
-    if stack.is_empty() {
-        return None;
-    }
-    if let Some(p) = stack.patch() {
-        if let Some(v) = p.get(VILLAGER_FOOD) {
-            return soulshale_protocol::codec::Reader::new(v).varint().ok();
-        }
-        if p.is_removed(VILLAGER_FOOD) {
-            return None;
-        }
-    }
-    villager_food(stack.item)
-}
+    if stack.is_empty() { None } else { villager_food(stack.item) }}
 
 /// `VILLAGER_FOOD` nutrition of an item (bread 4, potato, carrot and beetroot 1).
 pub fn villager_food(item: u16) -> Option<i32> {
@@ -355,7 +342,7 @@ pub fn has_farm_seeds(data: Option<&soulshale_gamedata::GameData>, m: &MobData) 
             && item_in_tag(
                 data,
                 s.item,
-                soulshale_data::tags::item::VILLAGER_PLANTABLE_SEEDS,
+                crate::compat::tags::item::VILLAGER_PLANTABLE_SEEDS,
             )
     })
 }
@@ -397,7 +384,7 @@ pub fn wants_to_pick_up(
     stack: &ItemStack,
 ) -> bool {
     let item = stack.item;
-    (item_in_tag(data, item, soulshale_data::tags::item::VILLAGER_PICKS_UP)
+    (item_in_tag(data, item, crate::compat::tags::item::VILLAGER_PICKS_UP)
         || stack_villager_food(stack).is_some()
         || requested_items(vs(m).profession).contains(&item))
         && can_add_item(&state(m).merchant.inventory, stack)
@@ -903,7 +890,7 @@ pub fn stop_sleeping(t: &mut Tick<'_, '_>) {
                     .push(WorldAction::SetBlock(bed, free, crate::level::update::ALL));
             }
             let forward = state
-                .get(soulshale_data::block::property::FACING)
+                .get(crate::compat::property::FACING)
                 .unwrap_or(soulshale_base::Direction::North);
             let yaw = t.core().rot().y_rot;
             let dims = crate::mob::kinds::mob_dimensions(t.mob_ref());

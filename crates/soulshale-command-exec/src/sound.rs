@@ -11,9 +11,7 @@ use soulshale_base::RandomSource as _;
 use soulshale_command::Args;
 use soulshale_command::error::CommandError;
 use soulshale_game::player::PlayerData;
-use soulshale_protocol::packets::play::clientbound::{
-    PostEffects, SoundDirect, SoundSource, StopSound,
-};
+use soulshale_protocol::packets::play::clientbound::{SoundDirect, SoundSource, StopSound};
 use soulshale_protocol::text::{Arg, Component};
 use soulshale_protocol::types::Identifier;
 
@@ -209,16 +207,8 @@ pub fn stop_sound(
     Ok(i32::try_from(targets.len()).unwrap_or(i32::MAX))
 }
 
-/// `ServerPlayer.sendPostEffects`.
-pub fn send_post_effects(player: &PlayerData) {
-    player.connection.sink.send(&PostEffects {
-        effects: player
-            .post_effects
-            .iter()
-            .filter_map(|e| Identifier::new(e).ok())
-            .collect(),
-    });
-}
+/// `ServerPlayer.sendPostEffects`: 1.21.1 has no post effect packet.
+pub fn send_post_effects(_player: &PlayerData) {}
 
 /// A change of a player's post effects (`addPostEffect`, `clearPostEffects`,
 /// `removePostEffect`); whether it changed anything. The client gets the new list.

@@ -34,6 +34,9 @@ pub(super) fn apply_player_effects(ctx: &mut PlayContext<'_>, hand: Hand) {
                         nutrition: level.saturating_sub(old),
                         saturation,
                         can_always_eat: false,
+                        eat_seconds: 0.0,
+                        using_converts_to: None,
+                        effects: Vec::new(),
                     });
                 }
             }

@@ -85,7 +85,7 @@ mod tests {
     #[test]
     fn sword_attack_damage_and_speed() {
         let game_data: Option<&soulshale_gamedata::GameData> = None;
-        let sword = ItemStack::new(soulshale_data::item::ids::DIAMOND_SWORD.0, 1);
+        let sword = ItemStack::new(crate::compat::item_ids::DIAMOND_SWORD.0, 1);
         let mut damage = Vec::new();
         attribute_modifiers(
             game_data,
@@ -118,7 +118,7 @@ mod tests {
 
     #[test]
     fn patched_modifiers_weapon_and_damage() {
-        use soulshale_data::item::ids as items;
+        use crate::compat::item_ids as items;
         let data: Option<&soulshale_gamedata::GameData> = None;
         let mut stick = ItemStack::new(items::STICK.0, 1);
         let attack = attribute_id("minecraft:attack_damage").unwrap();

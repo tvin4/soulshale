@@ -9,10 +9,11 @@ use crate::actions::{Game, MinecartActions};
 
 use soulshale_base::{Aabb, BlockPos, Direction};
 use soulshale_block::{self as shared, PosExt, StateExt};
-use soulshale_data::block::property::{POWERED, RAIL_SHAPE};
-use soulshale_data::block::values;
-use soulshale_data::block::{BlockId, BlockState, ids};
-use soulshale_data::entity::ids as entity_ids;
+use crate::compat::property::{POWERED, RAIL_SHAPE};
+use crate::compat::values;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
+use crate::compat::entity_ids as entity_ids;
 
 use super::{BlockBehaviour, drops, is_rail};
 use crate::signal::powered;

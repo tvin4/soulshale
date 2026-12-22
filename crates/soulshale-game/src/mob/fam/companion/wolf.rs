@@ -418,7 +418,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         if in_tag(
             ix.level.game_data(),
             ix.stack,
-            soulshale_data::tags::item::WOLF_COLLAR_DYES,
+            crate::compat::tags::item::WOLF_COLLAR_DYES,
         ) && owned
         {
             if let Some(c) = super::dye_color(ix.stack)

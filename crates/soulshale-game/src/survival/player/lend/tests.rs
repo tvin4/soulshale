@@ -207,7 +207,7 @@ fn tick_path(
     let mut level = crate::level::tests::flat_level();
     let id = crate::block::spawner_tests::add_player(&mut level, AT, GameMode::Survival);
     let portal = soulshale_base::BlockPos::new(0, -60, 0);
-    let state = soulshale_data::block::ids::NETHER_PORTAL.default_state();
+    let state = crate::compat::block_ids::NETHER_PORTAL.default_state();
     assert!(level.set_block(portal, state, crate::level::update::KNOWN_SHAPE));
     let uuid = level.entities.store.get(id).map(|e| e.uuid()).unwrap();
     if let Some(p) = level.entities.player_mut(id) {

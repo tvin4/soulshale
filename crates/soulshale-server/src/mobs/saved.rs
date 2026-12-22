@@ -35,7 +35,7 @@ pub(super) struct RaidsData(
 
 impl soulshale_storage::saved_data::SavedData for RaidsData {
     fn id(&self) -> &'static str {
-        names::debug_subscription::RAIDS
+        crate::compat::debug_subscription::RAIDS
     }
 
     fn save(&self) -> Option<soulshale_nbt::Compound> {

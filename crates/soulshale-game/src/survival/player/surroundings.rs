@@ -5,7 +5,7 @@ use soulshale_data::names;
 
 #[allow(clippy::wildcard_imports, reason = "moved out of the parent module")]
 use super::*;
-use soulshale_data::tags::block::FALL_DAMAGE_RESETTING;
+use crate::compat::tags::block::FALL_DAMAGE_RESETTING;
 
 /// `updateFluidInteraction`: the fluids around the player (the trackers start over, so the
 /// water a move passed no longer counts), and entering water splashes. 26.4 no longer resets
@@ -302,7 +302,7 @@ fn step_on_floor(
     let on_state = env.blocks.block_state(on);
     let careful = flags.contains(EntityFlags::CROUCHING);
     let on_block = on_state.map(soulshale_data::block::BlockState::block);
-    if on_block == Some(soulshale_data::block::ids::SLIME_BLOCK) {
+    if on_block == Some(crate::compat::block_ids::SLIME_BLOCK) {
         // `SlimeBlock.stepOn`: the server-side motion (what the next server step and the
         // pushes start from) slows down unless the player steps carefully.
         let v = entity.as_ref().velocity();
@@ -310,7 +310,7 @@ fn step_on_floor(
             let scale = 0.4 + v.y.abs() * 0.2;
             entity.set_velocity(Vec3::new(v.x * scale, v.y, v.z * scale));
         }
-    } else if on_block == Some(soulshale_data::block::ids::TURTLE_EGG) {
+    } else if on_block == Some(crate::compat::block_ids::TURTLE_EGG) {
         // `TurtleEggBlock.stepOn`: one step in 100 breaks an egg (spawn protection is not
         // checked, as in its `fallOn`).
         if !careful {
@@ -521,13 +521,13 @@ impl StuckIn {
             feet_in_snow: env
                 .blocks
                 .block_state(BlockPos::containing(pos.x, pos.y, pos.z))
-                .is_some_and(|s| s.block() == soulshale_data::block::ids::POWDER_SNOW),
+                .is_some_and(|s| s.block() == crate::compat::block_ids::POWDER_SNOW),
         }
     }
 
     /// The multiplier of `block`, if it makes the player stuck.
     fn of(&self, block: soulshale_data::block::BlockId) -> Option<Vec3> {
-        use soulshale_data::block::ids;
+        use crate::compat::block_ids as ids;
         if block == ids::COBWEB {
             Some(self.web)
         } else if block == ids::SWEET_BERRY_BUSH {
@@ -585,11 +585,11 @@ pub(super) fn apply_block_effects(
             entered.push(cell.state);
         }
         stuck = stuck_in.of(cell.state.block()).or(stuck);
-        if cell.state.block() == soulshale_data::block::ids::HONEY_BLOCK {
+        if cell.state.block() == crate::compat::block_ids::HONEY_BLOCK {
             honey.push((cell.pos, cell.state));
-        } else if cell.state.block() == soulshale_data::block::ids::BUBBLE_COLUMN && cell.precise {
+        } else if cell.state.block() == crate::compat::block_ids::BUBBLE_COLUMN && cell.precise {
             bubbles.push(cell.pos);
-        } else if cell.state.block() == soulshale_data::block::ids::POWDER_SNOW {
+        } else if cell.state.block() == crate::compat::block_ids::POWDER_SNOW {
             snow_ys.push(cell.pos.y);
         }
     };

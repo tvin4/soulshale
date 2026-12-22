@@ -10,8 +10,7 @@ use soulshale_game::level::Level;
 use soulshale_game::player::AdminRequest;
 use soulshale_game::survival::{RULES, Rule, RuleType};
 use soulshale_nbt::Tag;
-use soulshale_protocol::packets::play::clientbound::{GameRuleValues, SystemChat, TagQuery};
-use soulshale_protocol::packets::play::serverbound::GameRuleEntry;
+use soulshale_protocol::packets::play::clientbound::{SystemChat, TagQuery};
 use soulshale_protocol::text::{Arg, Component};
 use soulshale_protocol::types::{Identifier, Nbt};
 use soulshale_world::entity::EntityId;
@@ -111,24 +110,8 @@ pub(crate) fn handle(
                 broadcast_to_operators(global, rule, value);
             }
         }
-        AdminRequest::RequestGameRuleValues => {
-            if !gamemaster {
-                log::warn!(
-                    "Player {name} tried to request game rule values without required permissions"
-                );
-                return;
-            }
-            let rules = global.world.level.rules().clone();
-            let values = RULES
-                .iter()
-                .enumerate()
-                .map(|(i, info)| GameRuleEntry {
-                    rule: Identifier::vanilla(info.name),
-                    value: Rule(i).serialize(rules.get(Rule(i))),
-                })
-                .collect();
-            sink.send(&GameRuleValues { values });
-        }
+        // 1.21.1 has no game rule values packet.
+        AdminRequest::RequestGameRuleValues => {}
         AdminRequest::BlockEntityTagQuery {
             transaction_id,
             pos,

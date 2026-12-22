@@ -10,7 +10,8 @@
 
 use soulshale_base::Vec3;
 use soulshale_base::random::LegacyRandom;
-use soulshale_data::entity::{EntityTypeId, ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as ids;
 use soulshale_data::names;
 use soulshale_data::registry::qualify;
 use soulshale_nbt::{Compound, List, Tag};
@@ -99,7 +100,7 @@ pub fn save_cloud(core: &EntityRef<'_>, data: &crate::effect::cloud::CloudData) 
 
 /// An area effect cloud loaded from entity NBT: position, UUID and data.
 pub fn load_cloud(tag: &Compound) -> Option<(Vec3, u128, crate::effect::cloud::CloudData)> {
-    if type_of(tag)? != soulshale_data::entity::ids::AREA_EFFECT_CLOUD {
+    if type_of(tag)? != crate::compat::entity_ids::AREA_EFFECT_CLOUD {
         return None;
     }
     let pos = vec3_of(tag, "Pos")?;

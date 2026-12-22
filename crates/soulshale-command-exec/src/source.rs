@@ -428,11 +428,11 @@ impl soulshale_command::Source for CommandSource {
         };
         let inline = json.as_ref();
         let what = match registry {
-            names::registry::LOOT_TABLE => Validated::Table(id, inline),
-            names::registry::PREDICATE => Validated::Predicate(id, inline),
-            names::registry::ITEM_MODIFIER => Validated::Modifier(id, inline),
-            names::registry::CONTEXT_INT_PROVIDER => Validated::Int(id, inline),
-            names::registry::CONTEXT_FLOAT_PROVIDER => Validated::Float(id, inline),
+            crate::compat::registry::LOOT_TABLE => Validated::Table(id, inline),
+            crate::compat::registry::PREDICATE => Validated::Predicate(id, inline),
+            crate::compat::registry::ITEM_MODIFIER => Validated::Modifier(id, inline),
+            crate::compat::registry::CONTEXT_INT_PROVIDER => Validated::Int(id, inline),
+            crate::compat::registry::CONTEXT_FLOAT_PROVIDER => Validated::Float(id, inline),
             _ => return true,
         };
         game.loot.validates(what, set)
@@ -445,13 +445,13 @@ impl soulshale_command::Source for CommandSource {
             .clone()
             .unwrap_or_else(|| self.global().world.game());
         match registry {
-            names::registry::LOOT_TABLE => return game.loot.contains(id),
-            names::registry::PREDICATE => return game.loot.has_predicate(id),
-            names::registry::ITEM_MODIFIER => return game.loot.has_modifier(id),
-            names::registry::CONTEXT_INT_PROVIDER => return game.loot.has_int_provider(id),
-            names::registry::CONTEXT_FLOAT_PROVIDER => return game.loot.has_float_provider(id),
-            names::registry::SLOT_SOURCE => return game.loot.slot_source(id).is_some(),
-            names::registry::ADVANCEMENT => {
+            crate::compat::registry::LOOT_TABLE => return game.loot.contains(id),
+            crate::compat::registry::PREDICATE => return game.loot.has_predicate(id),
+            crate::compat::registry::ITEM_MODIFIER => return game.loot.has_modifier(id),
+            crate::compat::registry::CONTEXT_INT_PROVIDER => return game.loot.has_int_provider(id),
+            crate::compat::registry::CONTEXT_FLOAT_PROVIDER => return game.loot.has_float_provider(id),
+            crate::compat::registry::SLOT_SOURCE => return game.loot.slot_source(id).is_some(),
+            crate::compat::registry::ADVANCEMENT => {
                 return self.advancements().index(id).is_some();
             }
             _ => {}
@@ -464,7 +464,7 @@ impl soulshale_command::Source for CommandSource {
     }
 
     fn registry_tags(&self, registry: &str) -> Vec<String> {
-        if registry == names::command_argument_type::FUNCTION {
+        if registry == crate::compat::command_argument_type::FUNCTION {
             return self
                 .global()
                 .systems
@@ -509,7 +509,7 @@ impl soulshale_command::Source for CommandSource {
     }
 
     fn registry_entries(&self, registry: &str) -> Vec<String> {
-        if registry == names::registry::ADVANCEMENT {
+        if registry == crate::compat::registry::ADVANCEMENT {
             let set = self.advancements();
             return set.iter().map(|(_, a)| a.id.clone()).collect();
         }
@@ -579,7 +579,7 @@ impl CommandSource {
             }
             suggest::TEST_INSTANCES => {
                 builder.suggest_resource_ids(
-                    self.registry_entries(names::registry::TEST_INSTANCE)
+                    self.registry_entries(crate::compat::registry::TEST_INSTANCE)
                         .iter()
                         .map(String::as_str),
                 );
@@ -623,7 +623,7 @@ impl CommandSource {
             }
             suggest::TIMELINES => {
                 builder.suggest_resource_ids(
-                    self.registry_entries(names::registry::TIMELINE)
+                    self.registry_entries(crate::compat::registry::TIMELINE)
                         .iter()
                         .map(String::as_str),
                 );

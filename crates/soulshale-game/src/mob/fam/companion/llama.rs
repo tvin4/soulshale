@@ -11,7 +11,7 @@ use soulshale_data::names;
 
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, BlockPos, Vec3};
-use soulshale_data::entity::ids;
+use crate::compat::entity_ids as ids;
 use soulshale_world::entity::{EntityId, Rotation};
 
 use super::{G, Goal as FamGoal, SpawnContext, TemptItems, common, fam, st, st_mut};
@@ -90,7 +90,7 @@ pub fn register_goals(m: &mut MobData) {
         5,
         G::tempt(
             1.25,
-            TemptItems::Tag(soulshale_data::tags::item::LLAMA_TEMPT_ITEMS),
+            TemptItems::Tag(crate::compat::tags::item::LLAMA_TEMPT_ITEMS),
         ),
     );
     g.add(

@@ -46,7 +46,7 @@ pub fn check_spawn_rules(
             if biome_is(
                 level,
                 pos,
-                soulshale_data::tags::biome::ALLOWS_SURFACE_SLIME_SPAWNS,
+                crate::compat::tags::biome::ALLOWS_SURFACE_SLIME_SPAWNS,
             ) && pos.y > 50
                 && pos.y < 70
                 && random.next_float()

@@ -13,11 +13,22 @@ macro_rules! tag_type {
         pub struct $ty(pub(crate) u16);
 
         impl $ty {
+            /// A tag handle that is in no tag (placeholder for tags a newer version has and the
+            /// pinned one lacks).
+            pub const NONE: $ty = $ty(u16::MAX);
+
             /// The registry of the tags.
             pub const REGISTRY: &'static str = $registry;
 
             /// The number of built-in tags of the registry.
             pub const COUNT: usize = $module::NAMES.len();
+
+            /// Whether this is the placeholder handle of a tag that does not exist.
+            #[inline]
+            #[must_use]
+            pub const fn is_none(self) -> bool {
+                self.0 == u16::MAX
+            }
 
             /// The tag's number (`0..COUNT`).
             #[inline]
@@ -37,6 +48,9 @@ macro_rules! tag_type {
             /// The tag's qualified name (`minecraft:logs`, without `#`).
             #[must_use]
             pub const fn name(self) -> &'static str {
+                if self.is_none() {
+                    return "";
+                }
                 // A handle is always one of the generated tags.
                 $module::NAMES[self.index()]
             }

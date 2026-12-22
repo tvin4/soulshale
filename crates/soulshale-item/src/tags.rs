@@ -171,19 +171,19 @@ impl GameTags {
     /// Whether item `item` is in `tag`.
     #[inline]
     pub fn item(&self, item: u16, tag: ItemTag) -> bool {
-        self.items.has(usize::from(item), tag.index())
+        !tag.is_none() && self.items.has(usize::from(item), tag.index())
     }
 
     /// Whether block `block` (block id) is in `tag`.
     #[inline]
     pub fn block(&self, block: u16, tag: BlockTag) -> bool {
-        self.blocks.has(usize::from(block), tag.index())
+        !tag.is_none() && self.blocks.has(usize::from(block), tag.index())
     }
 
     /// Whether entity type `kind` is in `tag`.
     #[inline]
     pub fn entity(&self, kind: EntityTypeId, tag: EntityTypeTag) -> bool {
-        self.entities.has(usize::from(kind.0), tag.index())
+        !tag.is_none() && self.entities.has(usize::from(kind.0), tag.index())
     }
 
     /// Whether item `item` is in `tag`; `None` without item tags (no data packs: callers

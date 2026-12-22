@@ -15,6 +15,7 @@ use dig_events::spawn_protection_message;
 use soulshale_base::BlockPos;
 use soulshale_base::jcast;
 use soulshale_data::block::{BlockKind, BlockState, flags as block_flags};
+
 use soulshale_protocol::packets::play::serverbound::{DigAction, Hand};
 use wear::break_event_stack;
 use wear::equipment_broken;
@@ -212,7 +213,6 @@ impl Digging {
                     self.last_sent_state = crack;
                 }
             }
-            DigAction::ChangeDestroyDirection => self.destroy_direction = direction % 6,
             DigAction::StopDestroyBlock => {
                 // Fast-break check: only the dig of the last start can be finished. It need not
                 // be running: after an abort the client goes on digging its last target without
@@ -305,7 +305,7 @@ impl Digging {
         let damage = {
             let tool = ctx.inventory.selected_item();
             // `ShearsItem.mineBlock` skips only `#fire`, `Item.mineBlock` instant blocks.
-            let shears = item::item_id(tool) == soulshale_data::item::ids::SHEARS;
+            let shears = item::item_id(tool) == crate::compat::item_ids::SHEARS;
             if (shears && crate::block::is_fire(Some(ctx.data), state))
                 || (!shears && state.misc().destroy_speed == 0.0)
             {
@@ -510,7 +510,7 @@ impl PlayLoan<'_, '_> {
             return false;
         }
         let tool = ctx.inventory.selected_item();
-        let debug = item::item_id(tool) == soulshale_data::item::ids::DEBUG_STICK;
+        let debug = item::item_id(tool) == crate::compat::item_ids::DEBUG_STICK;
         let denied =
             debug || (ctx.actor.creative() && !ctx.data.tools.can_destroy_in_creative(tool));
         let hooks = ctx.hooks;
@@ -623,7 +623,7 @@ fn remove_block(
     if !changed {
         return false;
     }
-    if state.block() == soulshale_data::block::ids::MOVING_PISTON
+    if state.block() == crate::compat::block_ids::MOVING_PISTON
         && let Some(level) = ctx.level.level_mut()
     {
         crate::block::piston::moving_destroyed(level, pos, state);
@@ -731,7 +731,7 @@ fn player_will_destroy(
     tool: &item::ItemStack,
 ) -> BlockState {
     // `CreakingHeartBlock.playerWillDestroy`: the creaking dies by the player's attack.
-    if state.block() == soulshale_data::block::ids::CREAKING_HEART
+    if state.block() == crate::compat::block_ids::CREAKING_HEART
         && let Some(player) = ctx.actor.entity
         && let Some(level) = ctx.level.level_mut()
     {
@@ -739,10 +739,10 @@ fn player_will_destroy(
         crate::block::creaking_heart::player_will_destroy(level, pos, state, player, prevents);
     }
     // `TripWireBlock.playerWillDestroy`: shears in the main hand disarm the string first.
-    if state.block() == soulshale_data::block::ids::TRIPWIRE
+    if state.block() == crate::compat::block_ids::TRIPWIRE
         && let Some(level) = ctx.level.level_mut()
     {
-        let shears = !tool.is_empty() && tool.item == soulshale_data::item::ids::SHEARS.0;
+        let shears = !tool.is_empty() && tool.item == crate::compat::item_ids::SHEARS.0;
         crate::block::tripwire::wire_player_will_destroy(
             level,
             pos,
@@ -758,17 +758,17 @@ fn player_will_destroy(
     }
     // `DecoratedPotBlock.playerWillDestroy`: a tool that breaks pots cracks it (unless
     // enchanted against it); the cracked pot then breaks into its sherds.
-    let state = if state.block() == soulshale_data::block::ids::DECORATED_POT
+    let state = if state.block() == crate::compat::block_ids::DECORATED_POT
         && ctx
             .data
             .tags
-            .item(tool.item, soulshale_data::tags::item::BREAKS_DECORATED_POTS)
+            .item(tool.item, crate::compat::tags::item::BREAKS_DECORATED_POTS)
         && !crate::block::break_hooks::has_enchantment_tag(
             Some(ctx.data),
             tool,
             soulshale_data::tags::enchantment::PREVENTS_DECORATED_POT_SHATTERING.name(),
         ) {
-        let cracked = state.set(soulshale_data::block::property::CRACKED, true);
+        let cracked = state.set(crate::compat::property::CRACKED, true);
         ctx.level.set_block(
             pos,
             cracked,
@@ -854,7 +854,7 @@ fn player_destroy_blocks(
     entity: Option<&crate::level::BlockEntity>,
 ) {
     // `TurtleEggBlock.playerDestroy`: one egg less (`decreaseEggs`).
-    if state.block() == soulshale_data::block::ids::TURTLE_EGG
+    if state.block() == crate::compat::block_ids::TURTLE_EGG
         && let Some(level) = ctx.level.level_mut()
     {
         crate::block::eggs::decrease_eggs(level, pos, state);

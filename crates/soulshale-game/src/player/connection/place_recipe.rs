@@ -19,7 +19,7 @@ impl Connection {
             return;
         }
         let recipes = &play.data.recipes;
-        let Some(entry) = recipes.book.entry(p.recipe) else {
+        let Some(entry) = recipes.book.entry_by_id(p.recipe.as_str()) else {
             return;
         };
         if !play
@@ -115,11 +115,11 @@ impl Connection {
             })
             .unwrap_or(false)
         };
-        if ghost && let Some(display) = recipes.book.display(Some(play.data), p.recipe) {
+        if ghost {
             sink.send(
                 &soulshale_protocol::packets::play::clientbound::PlaceGhostRecipe {
                     container_id: p.container_id,
-                    display,
+                    recipe: p.recipe.clone(),
                 },
             );
         }

@@ -269,9 +269,8 @@ fn changes_inventory(packet: &ServerboundPlay) -> bool {
         | ServerboundPlay::RenameItem(_)
         | ServerboundPlay::SetBeacon(_)
         | ServerboundPlay::SetCreativeModeSlot(_)
-        | ServerboundPlay::PickItemFromBlock(_)
+        | ServerboundPlay::PickItem(_)
         | ServerboundPlay::EditBook(_)
-        | ServerboundPlay::SelectBundleItem(_)
         | ServerboundPlay::UseItem(_)
         | ServerboundPlay::UseItemOn(_) => true,
         _ => false,

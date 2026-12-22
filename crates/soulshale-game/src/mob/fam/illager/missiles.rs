@@ -16,7 +16,7 @@ use soulshale_data::names;
 
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, BlockPos, Vec3};
-use soulshale_data::block::ids;
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_world::entity::{EntityFlags, EntityId};
 

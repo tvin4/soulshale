@@ -6,7 +6,7 @@
 //! 36–39 armour (feet, legs, chest, head), 40 off hand.
 
 use soulshale_data::names;
-use soulshale_protocol::packets::play::clientbound::{ContainerSetSlot, SetPlayerInventory};
+use soulshale_protocol::packets::play::clientbound::ContainerSetSlot;
 use soulshale_protocol::packets::play::serverbound::{ContainerInput, HashedStack};
 
 use crate::item::{self, EquipmentSlot, ItemStack, ToolTable};
@@ -92,6 +92,27 @@ impl Default for PlayerInventory {
             awards: Vec::new(),
             equips: Vec::new(),
         }
+    }
+}
+
+impl PlayerInventory {
+    /// `Inventory.pickSlot`: swap the stack at `slot` into the suitable hotbar slot and select
+    /// it (1.21.1 `handlePickItem`).
+    pub fn pick_slot(&mut self, slot: i32) {
+        let Ok(source) = usize::try_from(slot) else {
+            return;
+        };
+        if source >= self.items.len() {
+            return;
+        }
+        let mut suitable = self.selected;
+        if !self.items.get(suitable).is_some_and(ItemStack::is_empty) {
+            if let Some(free) = (0..HOTBAR).find(|&i| self.items.get(i).is_some_and(ItemStack::is_empty)) {
+                suitable = free;
+            }
+        }
+        self.selected = suitable;
+        self.items.swap(suitable, source);
     }
 }
 
@@ -555,8 +576,14 @@ impl PlayerInventory {
     /// of slot 0).
     pub fn flush_result_updates(&mut self, sink: &dyn PacketSink) {
         for (slot, contents) in std::mem::take(&mut self.inventory_updates) {
-            sink.send(&SetPlayerInventory {
-                slot: i32::try_from(slot).unwrap_or(0),
+            let state_id = self.menu.next_state_id();
+            let menu_slot = menu_slot_of(slot)
+                .and_then(|s| i16::try_from(s).ok())
+                .unwrap_or(-1);
+            sink.send(&ContainerSetSlot {
+                container_id: 0,
+                state_id,
+                slot: menu_slot,
                 item: contents,
             });
         }
@@ -837,7 +864,7 @@ impl MenuSlots for PlayerInventory {
             // `ArmorSlot.mayPlace`: `isEquippableInSlot` for the player.
             Some(eq) => item::equippable(stack).is_some_and(|e| {
                 e.slot == eq
-                    && e.can_be_equipped_by(game_data, soulshale_data::entity::ids::PLAYER.0)
+                    && e.can_be_equipped_by(game_data, crate::compat::entity_ids::PLAYER.0)
             }),
             None => slot != 0,
         }

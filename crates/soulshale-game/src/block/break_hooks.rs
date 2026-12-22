@@ -8,8 +8,9 @@ use soulshale_data::names;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_block::{PosExt, StateExt};
-use soulshale_data::block::property::UNSTABLE;
-use soulshale_data::block::{BlockState, ids};
+use crate::compat::property::UNSTABLE;
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 
 use crate::item::ItemStack;
 use crate::state::Level;

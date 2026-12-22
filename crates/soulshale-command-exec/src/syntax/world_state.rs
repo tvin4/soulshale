@@ -67,7 +67,7 @@ pub(super) fn register_locate(d: &mut Dispatcher<CommandId>) {
                     argument(
                         "structure",
                         ArgumentType::ResourceOrTag {
-                            registry: names::registry::WORLDGEN_STRUCTURE,
+                            registry: crate::compat::registry::WORLDGEN_STRUCTURE,
                         },
                     )
                     .executes(CommandId::Locate(LocateOp::Structure)),
@@ -78,7 +78,7 @@ pub(super) fn register_locate(d: &mut Dispatcher<CommandId>) {
                     argument(
                         "biome",
                         ArgumentType::ResourceOrTag {
-                            registry: names::registry::WORLDGEN_BIOME,
+                            registry: crate::compat::registry::WORLDGEN_BIOME,
                         },
                     )
                     .executes(CommandId::Locate(LocateOp::Biome)),
@@ -89,7 +89,7 @@ pub(super) fn register_locate(d: &mut Dispatcher<CommandId>) {
                     argument(
                         "poi",
                         ArgumentType::ResourceOrTag {
-                            registry: names::registry::POINT_OF_INTEREST_TYPE,
+                            registry: crate::compat::registry::POINT_OF_INTEREST_TYPE,
                         },
                     )
                     .executes(CommandId::Locate(LocateOp::Poi)),

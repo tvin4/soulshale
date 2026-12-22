@@ -11,7 +11,7 @@ fn bow_power_curve() {
 /// Fish buckets carry `food` without `consumable`: they are not eaten (#119).
 #[test]
 fn fish_buckets_are_not_eaten() {
-    use soulshale_data::item::ids;
+    use crate::compat::item_ids as ids;
     let data: Option<&GameData> = None;
     for bucket in [
         ids::COD_BUCKET,
@@ -70,7 +70,7 @@ fn living_flags_of_hands() {
 fn cancelled_crossbow_keeps_only_an_unfired_charge() {
     use crate::hooks::{Event, GameHooks, HookWorld};
     use crate::stats::{Stat, StatType};
-    use soulshale_data::item::ids;
+    use crate::compat::item_ids as ids;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     struct CancelAt(AtomicUsize);

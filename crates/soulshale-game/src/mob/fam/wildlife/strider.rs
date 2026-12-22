@@ -33,7 +33,7 @@ pub(super) fn register_goals(m: &mut MobData) {
         3,
         MobGoal::tempt(
             1.4,
-            TemptItems::Tag(soulshale_data::tags::item::STRIDER_TEMPT_ITEMS),
+            TemptItems::Tag(crate::compat::tags::item::STRIDER_TEMPT_ITEMS),
         ),
     );
     g.add(
@@ -276,6 +276,7 @@ fn broadcast_equipment(ix: &mut Interact<'_, '_>) {
         entity_id: e.network_id().0,
         slots: equipment::SLOTS
             .iter()
+            .filter(|&&s| s != crate::item::EquipmentSlot::Saddle)
             .map(|&s| (s.ordinal(), m.equipment.get(s).clone()))
             .collect(),
     };
@@ -288,7 +289,7 @@ fn broadcast_equipment(ix: &mut Interact<'_, '_>) {
 
 /// `StriderGoToLavaGoal.isValidTarget`: lava with room to stand above.
 fn lava_target(t: &Tick<'_, '_>, pos: BlockPos) -> bool {
-    t.level.block(pos).block() == soulshale_data::block::ids::LAVA
+    t.level.block(pos).block() == crate::compat::block_ids::LAVA
         && t.level
             .block(BlockPos::new(pos.x, pos.y + 1, pos.z))
             .collision_shape()

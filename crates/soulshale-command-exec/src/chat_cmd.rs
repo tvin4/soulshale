@@ -10,8 +10,7 @@ use soulshale_game::player::ChatMessage;
 use soulshale_game::scoreboard::CriteriaKind;
 use soulshale_protocol::chat::ChatTypeBound;
 use soulshale_protocol::packets::play::clientbound::{
-    ClearDialog, ClearTitles, DialogRef, SetActionBarText, SetSubtitleText, SetTitleText,
-    SetTitlesAnimation, ShowDialog, SystemChat,
+    ClearTitles, SetActionBarText, SetSubtitleText, SetTitleText, SetTitlesAnimation, SystemChat,
 };
 use soulshale_protocol::text::{Arg, ClickEvent, Component, HoverEvent};
 use soulshale_protocol::types::Nbt;
@@ -306,60 +305,12 @@ fn trigger(
     Ok(value)
 }
 
-/// `DialogCommand`.
+/// `DialogCommand`: 1.21.1 has no dialogs; the command reports success without a packet.
 fn dialog(
-    parsed: &Parsed<CommandId>,
-    source: &CommandSource,
-    env: &mut Env<'_>,
+    _parsed: &Parsed<CommandId>,
+    _source: &CommandSource,
+    _env: &mut Env<'_>,
 ) -> Result<i32, CommandError> {
-    let targets = players(env, source, parsed, "targets")?;
-    let show = parsed.command == CommandId::DialogShow;
-    let packet = if show {
-        let dialog = match parsed.args.game("dialog") {
-            Some(GameValue::InlineOrId(InlineOrId::Id(id))) => {
-                let index = env
-                    .global
-                    .world
-                    .registries
-                    .get(names::command_argument_type::DIALOG)
-                    .and_then(|entries| entries.iter().position(|e| e == id))
-                    .and_then(|i| i32::try_from(i).ok())
-                    .ok_or_else(|| {
-                        CommandError::new(
-                            "argument.resource_or_id.failed_to_parse",
-                            vec![ErrArg::Str(id.clone())],
-                        )
-                    })?;
-                DialogRef::Registered(index)
-            }
-            Some(GameValue::InlineOrId(InlineOrId::Inline(tag))) => {
-                DialogRef::Direct(Nbt(Some(tag.clone())))
-            }
-            _ => return Err(missing("dialog")),
-        };
-        Some(ShowDialog { dialog })
-    } else {
-        None
-    };
-    let mut tracker = Tracker::<Target>::default();
-    for target in &targets {
-        if let Some((sink, _)) = env.global.roster.players.connection(Uuid(target.uuid)) {
-            match &packet {
-                Some(p) => sink.send(p),
-                None => sink.send(&ClearDialog),
-            };
-        }
-        tracker.track(target, 1);
-    }
-    let base = if show {
-        "commands.dialog.show"
-    } else {
-        "commands.dialog.clear"
-    };
-    tracker.feedback(source, env, true, false, None, |one, n, _| match one {
-        Some(player) => {
-            Component::translatable(format!("{base}.single"), vec![player.display(env.global)])
-        }
-        None => Component::translatable_args(format!("{base}.multiple"), vec![Arg::Int(n)]),
-    })
+    Ok(0)
 }
+

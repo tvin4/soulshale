@@ -13,7 +13,8 @@ use soulshale_block as shared;
 use soulshale_chunk::PalettedContainer;
 use soulshale_command::error::CommandError;
 use soulshale_command::{Arg as ErrArg, Args, BlockPredicateArg, BlockStateArg, GameValue};
-use soulshale_data::block::{BlockState, ids};
+use soulshale_data::block::BlockState;
+use crate::compat::block_ids as ids;
 use soulshale_game::level::{Level, update};
 use soulshale_game::survival::Rule;
 use soulshale_protocol::packets::play::clientbound::{ChunkBiomeData, ChunksBiomes};
@@ -626,7 +627,7 @@ pub fn fill_biome(
             "argument.resource.not_found",
             vec![
                 ErrArg::Str(name.clone()),
-                ErrArg::Str(names::registry::WORLDGEN_BIOME.into()),
+                ErrArg::Str(crate::compat::registry::WORLDGEN_BIOME.into()),
             ],
         )
     })?;
@@ -641,7 +642,7 @@ pub fn fill_biome(
                 env.global
                     .systems
                     .game
-                    .in_tag(names::registry::WORLDGEN_BIOME, tag, &b.name)
+                    .in_tag(crate::compat::registry::WORLDGEN_BIOME, tag, &b.name)
             }
         })
         .collect();

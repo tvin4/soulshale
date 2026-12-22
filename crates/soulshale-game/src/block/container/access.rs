@@ -8,8 +8,8 @@ use crate::state::level::Level;
 use crate::state::level::block_entity::BlockEntity;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction, Vec3};
-use soulshale_data::block::property::CHEST_TYPE;
-use soulshale_data::block::values::ChestType;
+use crate::compat::property::CHEST_TYPE;
+use crate::compat::values::ChestType;
 
 pub use crate::state::block::container::access::ContainerRef;
 
@@ -37,7 +37,7 @@ impl ContainerRef {
     /// or [`ContainerRef::at`].
     pub fn at_block(level: &Level, pos: BlockPos) -> Option<ContainerRef> {
         let state = level.block(pos);
-        if state.block() == soulshale_data::block::ids::COMPOSTER {
+        if state.block() == crate::compat::block_ids::COMPOSTER {
             return Some(ContainerRef::Composter(pos, state));
         }
         ContainerRef::at(level, pos)
@@ -128,7 +128,7 @@ impl ContainerRef {
         if let ContainerRef::Composter(pos, state) = self {
             // The output holds its bone meal until it empties the composter.
             return if slot == 0 && composter_level(state) == 8 && level.block(pos) == state {
-                ItemStack::new(soulshale_data::item::ids::BONE_MEAL.0, 1)
+                ItemStack::new(crate::compat::item_ids::BONE_MEAL.0, 1)
             } else {
                 ItemStack::EMPTY
             };
@@ -488,7 +488,7 @@ impl ContainerRef {
         if let ContainerRef::Composter(_, state) = self {
             return composter_level(state) == 8
                 && face == Direction::Down
-                && crate::item::item_id(stack) == soulshale_data::item::ids::BONE_MEAL;
+                && crate::item::item_id(stack) == crate::compat::item_ids::BONE_MEAL;
         }
         let Some((p, i)) = self.locate(level, slot) else {
             return false;
@@ -498,11 +498,11 @@ impl ContainerRef {
                 let id = crate::item::item_id(stack);
                 face != Direction::Down
                     || i != 1
-                    || id == soulshale_data::item::ids::WATER_BUCKET
-                    || id == soulshale_data::item::ids::BUCKET
+                    || id == crate::compat::item_ids::WATER_BUCKET
+                    || id == crate::compat::item_ids::BUCKET
             }
             Some(BlockEntity::BrewingStand(_)) => {
-                i != 3 || crate::item::item_id(stack) == soulshale_data::item::ids::GLASS_BOTTLE
+                i != 3 || crate::item::item_id(stack) == crate::compat::item_ids::GLASS_BOTTLE
             }
             _ => true,
         }

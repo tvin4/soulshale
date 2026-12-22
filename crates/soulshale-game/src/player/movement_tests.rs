@@ -31,9 +31,9 @@ impl Blocks for World {
     fn state(&self, pos: BlockPos) -> BlockState {
         self.reads.set(self.reads.get() + 1);
         if self.wall.get() && self.scaffolding.get() && pos.x == 2 && pos.y >= 64 {
-            soulshale_data::block::ids::SCAFFOLDING.default_state()
+            crate::compat::block_ids::SCAFFOLDING.default_state()
         } else if (pos.y < 64 && !self.no_floor.get()) || (self.wall.get() && pos.x == 2) {
-            soulshale_data::block::ids::STONE.default_state()
+            crate::compat::block_ids::STONE.default_state()
         } else {
             BlockState::AIR
         }

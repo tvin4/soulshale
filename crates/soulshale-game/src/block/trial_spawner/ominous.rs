@@ -92,7 +92,7 @@ pub(super) fn spawn_ominous_item_spawner(level: &mut Level, pos: BlockPos) {
     let after = i64::from(level.random().next_int_between_inclusive(60, 120));
     let network_ids = std::sync::Arc::clone(level.network_ids_arc());
     let new = soulshale_world::entity::NewEntity::new(
-        soulshale_data::entity::ids::OMINOUS_ITEM_SPAWNER,
+        crate::compat::entity_ids::OMINOUS_ITEM_SPAWNER,
         network_ids.next(),
         crate::seeds::new_uuid(&level.seeds),
         at,

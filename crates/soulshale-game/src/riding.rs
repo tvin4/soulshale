@@ -35,7 +35,7 @@ fn vehicle_attachment(ents: &Entities, passenger: EntityId, vehicle_width: f32) 
     // The attachments scale with the dimensions (`EntityDimensions.scale`).
     if let Some(p) = ents.player(passenger) {
         let scale = crate::effect::attribute_map::scale_of(&p.survival.effects.modifiers);
-        let y = soulshale_data::entity::ids::PLAYER
+        let y = crate::compat::entity_ids::PLAYER
             .info()
             .vehicle_attachment[1];
         return y * f64::from(scale as f32);
@@ -252,7 +252,7 @@ pub(crate) fn can_add_passenger(ents: &Entities, vehicle: EntityId) -> bool {
     if ents
         .store
         .get(vehicle)
-        .is_some_and(|e| e.kind() == soulshale_data::entity::ids::MARKER)
+        .is_some_and(|e| e.kind() == crate::compat::entity_ids::MARKER)
     {
         return false;
     }
@@ -546,7 +546,7 @@ pub fn dismount_underwater(ents: &mut Entities, env: &mut Env<'_>, passenger: En
             crate::status::entity_in_tag(
                 env.data,
                 e.kind(),
-                soulshale_data::tags::entity_type::DISMOUNTS_UNDERWATER,
+                crate::compat::tags::entity_type::DISMOUNTS_UNDERWATER,
             )
         })
     {
@@ -804,7 +804,7 @@ fn boat_turn_mob(
         || crate::status::entity_in_tag(
             data,
             kind,
-            soulshale_data::tags::entity_type::CAN_TURN_IN_BOATS,
+            crate::compat::tags::entity_type::CAN_TURN_IN_BOATS,
         )
     {
         return;
@@ -1097,7 +1097,7 @@ pub fn controls(ents: &Entities, player: EntityId, vehicle: EntityId) -> bool {
                 && holds_item(
                     ents,
                     player,
-                    soulshale_data::item::ids::WARPED_FUNGUS_ON_A_STICK.0,
+                    crate::compat::item_ids::WARPED_FUNGUS_ON_A_STICK.0,
                 ))
             || (m.kind.family() != crate::mob::Family::Classic
                 && crate::mob::fam::rider_controls_mob(m))
@@ -1122,7 +1122,7 @@ fn holds_carrot_on_a_stick(ents: &Entities, player: EntityId) -> bool {
     let Some(p) = ents.player(player) else {
         return false;
     };
-    let id = soulshale_data::item::ids::CARROT_ON_A_STICK.0;
+    let id = crate::compat::item_ids::CARROT_ON_A_STICK.0;
     [
         crate::item::EquipmentSlot::MainHand,
         crate::item::EquipmentSlot::OffHand,
@@ -1152,7 +1152,7 @@ pub fn boost(
         return false;
     };
     // `vehicle.is(canInteractWith)` and `consumeItemDamage`.
-    let fungus = stack.item == soulshale_data::item::ids::WARPED_FUNGUS_ON_A_STICK.0;
+    let fungus = stack.item == crate::compat::item_ids::WARPED_FUNGUS_ON_A_STICK.0;
     let wanted = if fungus { Kind::Strider } else { Kind::Pig };
     if m.kind != wanted || m.boosting {
         return false;
@@ -1202,7 +1202,7 @@ pub fn boost(
         crate::durability::broken_in_env(ents, env, player, slot);
         // `hurtAndConvertOnBreak(cost, FISHING_ROD)`: the components stay, the damage resets.
         let mut rod = stack.clone();
-        rod.item = soulshale_data::item::ids::FISHING_ROD.0;
+        rod.item = crate::compat::item_ids::FISHING_ROD.0;
         rod.count = 1;
         crate::item::set_damage(&mut rod, 0);
         *stack = rod;

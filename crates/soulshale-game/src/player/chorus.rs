@@ -3,7 +3,8 @@
 
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::{BlockState, ids};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_data::names;
 use soulshale_protocol::packets::play::clientbound::SoundSource;
 use soulshale_world::entity::EntityId;
@@ -27,7 +28,7 @@ fn can_teleport_onto(data: Option<&soulshale_gamedata::GameData>, state: BlockSt
     crate::tags::block_known(
         data,
         state.block().0,
-        soulshale_data::tags::block::ENTITIES_CAN_TELEPORT_TO,
+        crate::compat::tags::block::ENTITIES_CAN_TELEPORT_TO,
     )
     .unwrap_or_else(|| {
         state.block() != ids::COBWEB

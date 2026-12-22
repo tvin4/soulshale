@@ -5,6 +5,7 @@
 //! phases; in parallel mode every world has its own tick thread; one compute pool does all
 //! background and parallel-phase work; the watchdog watches the tick deadline.
 
+mod compat;
 mod admin;
 pub mod anti_xray;
 mod backup_tool;

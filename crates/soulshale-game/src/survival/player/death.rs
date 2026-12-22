@@ -150,7 +150,7 @@ pub(super) fn die_drops(
         if env.hooks.wants(crate::hooks::EventKind::EntityDrops) {
             rest.event = Some(crate::hooks::Event {
                 entity: uuid,
-                entity_type: soulshale_data::entity::ids::PLAYER.name().to_owned(),
+                entity_type: crate::compat::entity_ids::PLAYER.name().to_owned(),
                 key: env.types.get(source.kind).id.clone(),
                 item: crate::hooks::items_snbt(&drops),
                 value: i64::from(amount),
@@ -216,7 +216,7 @@ pub(super) fn die_end(
                 world,
             };
             player.advancements.combat.push(combat);
-            (None, Some(soulshale_data::entity::ids::PLAYER))
+            (None, Some(crate::compat::entity_ids::PLAYER))
         }
         _ => (None, None),
     };

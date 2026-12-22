@@ -6,10 +6,11 @@
 
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::{AGE, CHEST_TYPE, FACING, LIT};
-use soulshale_data::block::values::ChestType;
-use soulshale_data::block::{BlockId, BlockKind, BlockState, ids as blocks};
-use soulshale_data::item::ids as items;
+use crate::compat::property::{AGE, CHEST_TYPE, FACING, LIT};
+use crate::compat::values::ChestType;
+use soulshale_data::block::{BlockId, BlockKind, BlockState};
+use crate::compat::block_ids as blocks;
+use crate::compat::item_ids as items;
 use soulshale_data::names;
 use soulshale_protocol::components::ids;
 use soulshale_protocol::packets::play::serverbound::Hand;
@@ -818,9 +819,7 @@ pub(super) fn use_item(
         let (pos, face, hit) = pov_hit(ctx, y_rot, x_rot, true)?;
         return Some(UseAir::PlaceOnWater(pos.relative(Direction::Up), face, hit));
     }
-    if item::equippable(&stack).is_some_and(|e| e.swappable)
-        && stack.component(ids::CONSUMABLE).is_none()
-    {
+    if item::equippable(&stack).is_some_and(|e| e.swappable) {
         return Some(UseAir::Done(swap_with_equipment_slot(ctx, hand)));
     }
     None
@@ -974,7 +973,7 @@ fn swap_with_equipment_slot(ctx: &mut PlayContext<'_>, hand: Hand) -> Used {
     let in_hand = held(ctx, hand);
     // `canBeEquippedBy(player)`.
     if !item::equippable(&in_hand).is_some_and(|e| {
-        e.can_be_equipped_by(Some(ctx.data), soulshale_data::entity::ids::PLAYER.0)
+        e.can_be_equipped_by(Some(ctx.data), crate::compat::entity_ids::PLAYER.0)
     }) {
         return Used::Pass;
     }

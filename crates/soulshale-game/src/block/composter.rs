@@ -2,12 +2,13 @@
 //! composter gives bone meal. How many layers an item adds is the `minecraft:context_int_provider`
 //! its `minecraft:compostable` component names, evaluated in a `BLOCK_INTERACT` loot context.
 
-use soulshale_data::block::property::LEVEL;
+use crate::compat::property::LEVEL;
 
 use serde_json::Value;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::EntityId;
 
 use super::{BlockBehaviour, Interaction, ItemInteraction, UseContext, sound_id};
@@ -27,29 +28,13 @@ pub(super) fn fill(block: BlockId, b: &mut BlockBehaviour) {
     }
 }
 
-/// The compostable provider of a stack's item, if any.
+/// The compostable provider of a stack's item, if any (1.21.1: the item's class chance).
 pub(crate) fn compostable(
     data: Option<&soulshale_gamedata::GameData>,
     stack: &ItemStack,
 ) -> Option<IntProvider> {
-    // The stack's own `compostable` (patched or removed): a number or a provider id.
-    use soulshale_protocol::components::ids::COMPOSTABLE;
     if stack.is_empty() {
         return None;
-    }
-    if let Some(p) = stack.patch() {
-        if let Some(v) = p.get(COMPOSTABLE) {
-            let mut r = soulshale_protocol::codec::Reader::new(v);
-            return match crate::recipe::read_resolvable(&mut r, false)? {
-                Value::String(id) => data.and_then(|d| d.compostables.get(&id).cloned()),
-                n => Some(IntProvider::Constant(
-                    n.as_i64().and_then(|n| i32::try_from(n).ok())?,
-                )),
-            };
-        }
-        if p.is_removed(COMPOSTABLE) {
-            return None;
-        }
     }
     let name = item::item_id(stack).info().compostable;
     if name.is_empty() {
@@ -110,7 +95,7 @@ pub fn extract_produce(
         f64::from(pos.y) + 1.01,
         f64::from(pos.z) + 0.5 + dz,
     );
-    let bone_meal = ItemStack::new(soulshale_data::item::ids::BONE_MEAL.0, 1);
+    let bone_meal = ItemStack::new(crate::compat::item_ids::BONE_MEAL.0, 1);
     // `setDefaultPickUpDelay`: 10 ticks.
     super::drops::spawn_item_moving(level, at, bone_meal, None, 10, None);
     let empty = empty(level, source, state, pos);

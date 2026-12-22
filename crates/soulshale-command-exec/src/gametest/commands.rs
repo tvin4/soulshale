@@ -12,10 +12,9 @@ use crate::player_list::Uuid;
 use soulshale_base::{Aabb, BlockPos, Vec3};
 use soulshale_command::Arg as ErrArg;
 use soulshale_command::error::CommandError;
-use soulshale_data::block::ids;
+use crate::compat::block_ids as ids;
 use soulshale_game::block::test_instance::{self, Data, Status, TestInstance, TestShape};
 use soulshale_game::level::{BlockEntity, Level, update};
-use soulshale_protocol::packets::play::clientbound::GameTestHighlightPos;
 use soulshale_protocol::text::{Arg, ClickEvent, Color, Component, HoverEvent, NamedColor};
 use soulshale_worldgen::template::transform::Rotation;
 use std::collections::BTreeMap;
@@ -863,13 +862,5 @@ pub fn pos(env: &mut Env<'_>, source: &CommandSource, var: &str) -> Result<i32, 
         ),
         false,
     );
-    if let Some(uuid) = source.uuid()
-        && let Some((sink, _)) = env.global.roster.players.connection(Uuid(uuid))
-    {
-        sink.send(&GameTestHighlightPos {
-            absolute: target,
-            relative: rel,
-        });
-    }
     Ok(1)
 }

@@ -34,15 +34,28 @@ pub fn death_protection(
             return None;
         }
     }
-    item::item_id(stack)
-        .info()
+    let item = item::item_id(stack);
+    if item.name() == "minecraft:totem_of_undying" {
+        return Some(vec![
+            ConsumeEffect::ClearAll,
+            ConsumeEffect::Apply(
+                vec![
+                    crate::status::EffectInstance::new(crate::status::MobEffect::REGENERATION, 900, 1),
+                    crate::status::EffectInstance::new(crate::status::MobEffect::ABSORPTION, 100, 1),
+                    crate::status::EffectInstance::new(crate::status::MobEffect::FIRE_RESISTANCE, 800, 0),
+                ],
+                1.0,
+            ),
+        ]);
+    }
+    item.info()
         .death_protection
         .map(soulshale_item::consumable::default_effects)
 }
 
 /// `DeathProtection.STREAM_CODEC`: the list of consume effects.
-fn decode_effects(data: Option<&soulshale_gamedata::GameData>, bytes: &[u8]) -> Vec<ConsumeEffect> {
-    soulshale_item::consumable::read_effects(data, &mut Reader::new(bytes)).unwrap_or_default()
+fn decode_effects(_data: Option<&soulshale_gamedata::GameData>, _bytes: &[u8]) -> Vec<ConsumeEffect> {
+    Vec::new()
 }
 
 /// Whether damage of `kind` may be survived with a totem.

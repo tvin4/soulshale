@@ -592,8 +592,8 @@ impl Spot {
         y < max_height
             && !soulshale_game::block::is_liquid(state)
             && global.systems.game.in_tag(
-                names::registry::BLOCK,
-                soulshale_data::tags::block::ENTITIES_CAN_TELEPORT_TO.name(),
+                crate::compat::registry::BLOCK,
+                "minecraft:entities_can_teleport_to",
                 state.block().name(),
             )
     }

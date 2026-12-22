@@ -52,7 +52,7 @@ pub(super) fn register_attribute(d: &mut Dispatcher<CommandId>) {
                 argument(
                     "attribute",
                     ArgumentType::Resource {
-                        registry: names::registry::ATTRIBUTE,
+                        registry: crate::compat::registry::ATTRIBUTE,
                     },
                 )
                 .then(
@@ -152,7 +152,7 @@ pub(super) fn register_enchant(d: &mut Dispatcher<CommandId>) {
                 argument(
                     "enchantment",
                     ArgumentType::Resource {
-                        registry: names::registry::ENCHANTMENT,
+                        registry: crate::compat::registry::ENCHANTMENT,
                     },
                 )
                 .executes(CommandId::Enchant)
@@ -247,12 +247,12 @@ fn item_providers(
 fn set_items(name: &str, op: ItemOp) -> Builder<CommandId> {
     let id = CommandId::Item(op);
     item_providers(literal(name), "target", &|target| {
-        let slots = argument("slots", ArgumentType::SlotSource).then(item_providers(
+        let slots = argument("slots", ArgumentType::Identifier).then(item_providers(
             literal("from"),
             "source",
             &|source| {
                 source.then(
-                    argument("sourceSlots", ArgumentType::SlotSource)
+                    argument("sourceSlots", ArgumentType::Identifier)
                         .executes(id)
                         .then(argument("modifier", ArgumentType::LootModifier).executes(id)),
                 )
@@ -287,7 +287,7 @@ pub(super) fn register_item(d: &mut Dispatcher<CommandId>) {
             .then(set_items("override", ItemOp::Override))
             .then(item_providers(literal("modify"), "target", &|target| {
                 target.then(
-                    argument("slots", ArgumentType::SlotSource).then(
+                    argument("slots", ArgumentType::Identifier).then(
                         argument("modifier", ArgumentType::LootModifier)
                             .executes(CommandId::Item(ItemOp::Modify)),
                     ),
@@ -305,7 +305,7 @@ pub(super) fn register_recipe(d: &mut Dispatcher<CommandId>) {
                     argument(
                         "recipe",
                         ArgumentType::ResourceKey {
-                            registry: names::registry::RECIPE,
+                            registry: crate::compat::registry::RECIPE,
                         },
                     )
                     .suggests(suggest::LEARNABLE_RECIPES)

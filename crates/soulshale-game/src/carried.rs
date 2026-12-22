@@ -44,7 +44,7 @@ pub(crate) fn map_invisible(
         !s.is_empty()
             && data.tags.item(
                 s.item,
-                soulshale_data::tags::item::MAP_INVISIBILITY_EQUIPMENT,
+                crate::compat::tags::item::MAP_INVISIBILITY_EQUIPMENT,
             )
     })
 }
@@ -86,7 +86,7 @@ fn tick_lodestone(
     // loaded, else whether the lodestone was removed.
     let gone = !in_world
         || if level.is_loaded(pos) {
-            level.block(pos).block() != soulshale_data::block::ids::LODESTONE
+            level.block(pos).block() != crate::compat::block_ids::LODESTONE
         } else {
             poi.lodestone_removed(pos)
         };
@@ -104,7 +104,7 @@ pub fn tick_mob_compasses(
     m: &mut crate::state::MobData,
 ) {
     for stack in m.equipment.items.iter_mut() {
-        if stack.item == soulshale_data::item::ids::COMPASS.0
+        if stack.item == crate::compat::item_ids::COMPASS.0
             && !stack.is_empty()
             && stack.component(ids::LODESTONE_TRACKER).is_some()
         {
@@ -132,7 +132,7 @@ pub fn bind_lodestone(
     }
     // `transmuteCopy(COMPASS, 1)`.
     let mut compass = stack.with_count(1);
-    compass.item = soulshale_data::item::ids::COMPASS.0;
+    compass.item = crate::compat::item_ids::COMPASS.0;
     if !infinite {
         stack.shrink(1);
     }
@@ -160,7 +160,7 @@ pub fn tick(level: &mut Level, owner: Owner<'_>, player: &mut PlayerData) {
             continue;
         }
         // `CompassItem.inventoryTick`: only compasses tick their tracker.
-        if stack.item == soulshale_data::item::ids::COMPASS.0
+        if stack.item == crate::compat::item_ids::COMPASS.0
             && stack.component(ids::LODESTONE_TRACKER).is_some()
         {
             tick_lodestone(level, &level.entities.poi, owner.dimension, stack);

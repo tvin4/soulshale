@@ -15,7 +15,7 @@ use soulshale_data::names;
 
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::ids;
+use crate::compat::block_ids as ids;
 use soulshale_protocol::packets::play::clientbound::SoundSource;
 use soulshale_world::entity::{EntityFlags, EntityId};
 
@@ -660,7 +660,7 @@ fn offer_flower_can_use(t: &mut Tick<'_, '_>, target: &mut Option<EntityId>) -> 
                     && crate::tags::entity_known(
                         t.level.game_data(),
                         m.kind.type_id(),
-                        soulshale_data::tags::entity_type::CANDIDATE_FOR_IRON_GOLEM_GIFT,
+                        crate::compat::tags::entity_type::CANDIDATE_FOR_IRON_GOLEM_GIFT,
                     )
                     .unwrap_or(matches!(m.kind, Kind::Villager | Kind::CopperGolem))
             })
@@ -702,7 +702,7 @@ fn give_flower(t: &mut Tick<'_, '_>, id: EntityId) {
     let accepts = crate::tags::entity_known(
         t.level.game_data(),
         m.kind.type_id(),
-        soulshale_data::tags::entity_type::ACCEPTS_IRON_GOLEM_GIFT,
+        crate::compat::tags::entity_type::ACCEPTS_IRON_GOLEM_GIFT,
     )
     .unwrap_or(m.kind == Kind::CopperGolem);
     if !accepts

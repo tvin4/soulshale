@@ -1,10 +1,10 @@
 //! A plugin's slot writes into block containers ([`ContainerRef::set_slots`]).
 
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::ids;
-use soulshale_data::block::property::{CHEST_TYPE, FACING};
-use soulshale_data::block::values::ChestType;
-use soulshale_data::item::ids as items;
+use crate::compat::block_ids as ids;
+use crate::compat::property::{CHEST_TYPE, FACING};
+use crate::compat::values::ChestType;
+use crate::compat::item_ids as items;
 
 use super::ContainerRef;
 use crate::item::ItemStack;

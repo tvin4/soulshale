@@ -423,6 +423,7 @@ pub fn tracking_update(ents: &crate::state::Entities, id: EntityId) -> Option<Ef
     let m = ents.mob(id)?;
     let slots: Vec<(u8, ItemStack)> = SLOTS
         .iter()
+        .filter(|&&s| s != crate::item::EquipmentSlot::Saddle)
         .map(|&s| (s.ordinal(), m.equipment.get(s).clone()))
         .collect();
     Some(Effect::Tracking {

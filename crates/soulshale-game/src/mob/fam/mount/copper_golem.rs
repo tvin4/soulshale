@@ -5,8 +5,8 @@
 use soulshale_base::jcast;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::property::{COPPER_GOLEM_POSE, FACING};
-use soulshale_data::block::values::CopperGolemPose;
+use crate::compat::property::{COPPER_GOLEM_POSE, FACING};
+use crate::compat::values::CopperGolemPose;
 use soulshale_data::names;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::packets::play::clientbound::SoundSource;
@@ -327,7 +327,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         animal::use_item(ix.ents, ix.player, ix.hand);
         return Interaction::Success;
     }
-    if in_tag(soulshale_data::tags::item::AXES) && g.next_weathering_tick == WAXED {
+    if in_tag(crate::compat::tags::item::AXES) && g.next_weathering_tick == WAXED {
         crate::survival::play_entity_sound(
             &ix.level.seeds,
             ix.env.out,
@@ -346,7 +346,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         animal::hurt_held(ix.ents, ix.env, ix.player, ix.hand, 1);
         return Interaction::Success;
     }
-    if in_tag(soulshale_data::tags::item::AXES) && g.weather != Weather::Unaffected {
+    if in_tag(crate::compat::tags::item::AXES) && g.weather != Weather::Unaffected {
         crate::survival::play_entity_sound(
             &ix.level.seeds,
             ix.env.out,
@@ -413,7 +413,7 @@ pub(crate) fn ready_for_shearing(data: Option<&soulshale_gamedata::GameData>, m:
         && data.is_some_and(|d| {
             d.tags.item(
                 s.item,
-                soulshale_data::tags::item::SHEARABLE_FROM_COPPER_GOLEM,
+                crate::compat::tags::item::SHEARABLE_FROM_COPPER_GOLEM,
             )
         })
 }

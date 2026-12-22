@@ -12,7 +12,7 @@ use crate::state::Level;
 /// orbs, projectiles) or `!type.hasUpdateInterval()` (area effect clouds, cushions, end
 /// crystals, item frames, leash knots): kinds whose teleports go to every tracking player.
 pub fn teleport_reaches_trackers(kind: soulshale_data::entity::EntityTypeId) -> bool {
-    use soulshale_data::entity::ids as e;
+    use crate::compat::entity_ids as e;
     kind.info().update_interval == i32::MAX
         || [
             e::ITEM,

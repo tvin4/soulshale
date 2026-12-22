@@ -628,7 +628,7 @@ fn pick_item_from_entity(
     let infinite = p.game_mode == GameMode::Creative;
     p.inventory
         .pick_item_at(stack, infinite, target_slot, source);
-    let slot = i32::try_from(p.inventory.selected).unwrap_or(0);
+    let slot = i8::try_from(p.inventory.selected).unwrap_or(0);
     let sink = Arc::clone(&p.connection.sink);
     sink.send(&soulshale_protocol::packets::play::clientbound::SetHeldSlot { slot });
     p.inventory.broadcast_changes(sink.as_ref());

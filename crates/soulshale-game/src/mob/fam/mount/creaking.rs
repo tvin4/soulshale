@@ -3,8 +3,8 @@
 //! (`CreakingAi`) is in [`super::ai`].
 
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::property::CREAKING_HEART_STATE;
-use soulshale_data::block::values::CreakingHeartState;
+use crate::compat::property::CREAKING_HEART_STATE;
+use crate::compat::values::CreakingHeartState;
 use soulshale_data::names;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_world::entity::EntityId;
@@ -199,13 +199,13 @@ fn tear_down(t: &mut Tick<'_, '_>) {
         (b.max_y - b.min_y) * 0.3,
         (b.max_z - b.min_z) * 0.3,
     );
-    let heart = soulshale_data::block::ids::CREAKING_HEART.default_state();
+    let heart = crate::compat::block_ids::CREAKING_HEART.default_state();
     let heart = heart
         .with(CREAKING_HEART_STATE, CreakingHeartState::Awake)
         .unwrap_or(heart);
     for (state, count) in [
         (
-            soulshale_data::block::ids::PALE_OAK_WOOD.default_state(),
+            crate::compat::block_ids::PALE_OAK_WOOD.default_state(),
             100,
         ),
         (heart, 10),

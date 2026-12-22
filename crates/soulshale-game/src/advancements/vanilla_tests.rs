@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_data::block::{BlockId, BlockState};
+
 use soulshale_data::registry;
 
 use super::predicate::{DamageEvent, DamageView, EntityView, World};

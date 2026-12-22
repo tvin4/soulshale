@@ -266,7 +266,23 @@ fn blocks(data: &Path, regs: &Value) -> Result<String> {
     let mut o = String::from(HEADER);
     o.push_str("\nuse crate::block::{BlockId, BlockInfo, CollisionGrid, PropertyInfo, PropertySlot, SoundType, StateMisc};\n\n");
     handles.write(&mut o);
-    let mut kinds: Vec<String> = blocks.iter().map(|b| kind_of(b).to_owned()).collect();
+    let compat: &[&str] = &[
+        "BrittleIceBlock", "BushBlock", "BonemealableFeaturePlacerBlock", "CactusFlowerBlock",
+        "CopperChestBlock", "CopperGolemStatueBlock", "CreakingHeartBlock", "DriedGhastBlock",
+        "DryVegetationBlock", "EyeblossomBlock", "FireflyBushBlock", "FlowerBedBlock",
+        "HangingMossBlock", "IceCrystalBlock", "IcicleBlock", "LeafLitterBlock",
+        "MossyCarpetBlock", "MultifaceBlock", "PotentSulfurBlock", "SandBlock", "ShelfBlock",
+        "ShelfMushroomBlock", "ShortDryGrassBlock", "StrawBedBlock", "SulfurSpikeBlock",
+        "TallDryGrassBlock", "TestBlock", "TestInstanceBlock", "TintedParticleLeavesBlock",
+        "UntintedParticleLeavesBlock", "WeatheringCopperBarsBlock", "WeatheringCopperChainBlock",
+        "WeatheringCopperChestBlock", "WeatheringCopperGolemStatueBlock",
+        "WeatheringLanternBlock", "WeatheringLightningRodBlock",
+    ];
+    let mut kinds: Vec<String> = blocks
+        .iter()
+        .map(|b| kind_of(b).to_owned())
+        .chain(compat.iter().map(|k| (*k).to_owned()))
+        .collect();
     kinds.sort();
     kinds.dedup();
     enum_def(
@@ -696,7 +712,19 @@ fn sound_type(s: &Value, sound_ids: &HashMap<String, usize>) -> Result<String> {
 
 /// The Java class of a block (`StairBlock`).
 fn kind_of(b: &Value) -> &str {
-    b["class"].as_str().unwrap_or("Block")
+    // The class names the gameplay code knows. 1.21.1's names differ from later mappings for
+    // these classes; the names stay the compatible ones and the remaining compat variants are
+    // unused by 1.21.1 data (no 1.21.1 block has them).
+    match b["class"].as_str().unwrap_or("Block") {
+        "RedStoneWireBlock" => "RedstoneWireBlock",
+        "FarmBlock" => "FarmlandBlock",
+        "DirtPathBlock" => "PathBlock",
+        "WaterlilyBlock" => "LilyPadBlock",
+        "FungusBlock" => "NetherFungusBlock",
+        "RootsBlock" => "NetherRootsBlock",
+        "SnowyDirtBlock" => "SnowyBlock",
+        other => other,
+    }
 }
 
 /// Emits a field-less enum whose variants are Vanilla's (snake case) names in CamelCase.

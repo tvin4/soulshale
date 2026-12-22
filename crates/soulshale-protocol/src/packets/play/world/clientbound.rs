@@ -1,7 +1,7 @@
 use crate::Packet;
 use crate::codec::{Decode, Encode, Reader, Result, write_len, write_varint};
 use crate::item::ItemStack;
-use crate::types::BlockPos;
+use crate::types::{BlockPos, Identifier};
 
 /// `open_book`: the client opens the written book in `hand`.
 #[derive(Debug, Clone, PartialEq, Eq, Packet)]
@@ -457,31 +457,110 @@ impl Decode for RecipeBookSettings {
     }
 }
 
+/// `recipe` (1.21.1 `ClientboundRecipePacket`): recipes added, removed or the initial book;
+/// the recipes to highlight and the book settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecipeUpdateState {
+    Init,
+    Add,
+    Remove,
+}
+
+/// `recipe` (1.21.1): recipe book changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecipeUpdate {
+    pub state: RecipeUpdateState,
+    pub recipes: Vec<Identifier>,
+    pub to_highlight: Vec<Identifier>,
+    pub settings: [(bool, bool); 4],
+}
+
+impl Encode for RecipeUpdate {
+    fn encode(&self, out: &mut Vec<u8>) {
+        write_varint(
+            out,
+            match self.state {
+                RecipeUpdateState::Init => 0,
+                RecipeUpdateState::Add => 1,
+                RecipeUpdateState::Remove => 2,
+            },
+        );
+        write_len(out, self.recipes.len());
+        for id in &self.recipes {
+            id.encode(out);
+        }
+        write_len(out, self.to_highlight.len());
+        for id in &self.to_highlight {
+            id.encode(out);
+        }
+        for (open, filtering) in self.settings {
+            out.push(u8::from(open));
+            out.push(u8::from(filtering));
+        }
+    }
+}
+
+impl Decode for RecipeUpdate {
+    fn decode(r: &mut Reader<'_>) -> Result<Self> {
+        let state = match r.varint()? {
+            0 => RecipeUpdateState::Init,
+            1 => RecipeUpdateState::Add,
+            2 => RecipeUpdateState::Remove,
+            _ => return Err(crate::codec::Error::Invalid("recipe state")),
+        };
+        let n = r.len_prefix("recipes", 1 << 16, 2)?;
+        let mut recipes = Vec::with_capacity(n);
+        for _ in 0..n {
+            recipes.push(Identifier::decode(r)?);
+        }
+        let n = r.len_prefix("highlighted recipes", 1 << 16, 2)?;
+        let mut to_highlight = Vec::with_capacity(n);
+        for _ in 0..n {
+            to_highlight.push(Identifier::decode(r)?);
+        }
+        let mut settings = [(false, false); 4];
+        for s in &mut settings {
+            *s = (bool::decode(r)?, bool::decode(r)?);
+        }
+        Ok(RecipeUpdate {
+            state,
+            recipes,
+            to_highlight,
+            settings,
+        })
+    }
+}
+
+manual_packet!(
+    RecipeUpdate,
+    Clientbound,
+    clientbound,
+    RECIPE,
+    "recipe",
+    Default
+);
+
 /// `place_ghost_recipe`: the recipe the player lacks items for, shown as ghost items.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlaceGhostRecipe {
     pub container_id: i32,
-    pub display: crate::recipe_display::RecipeDisplay,
+    pub recipe: Identifier,
 }
 
 impl Encode for PlaceGhostRecipe {
     fn encode(&self, out: &mut Vec<u8>) {
         write_varint(out, self.container_id);
-        self.display.encode(out);
+        self.recipe.encode(out);
     }
 }
 
 impl Decode for PlaceGhostRecipe {
     fn decode(r: &mut Reader<'_>) -> Result<Self> {
         let container_id = r.varint()?;
-        r.take_rest();
+        let recipe = Identifier::decode(r)?;
         Ok(PlaceGhostRecipe {
             container_id,
-            display: crate::recipe_display::RecipeDisplay::Stonecutter {
-                input: crate::recipe_display::SlotDisplay::Empty,
-                result: crate::recipe_display::SlotDisplay::Empty,
-                station: crate::recipe_display::SlotDisplay::Empty,
-            },
+            recipe,
         })
     }
 }

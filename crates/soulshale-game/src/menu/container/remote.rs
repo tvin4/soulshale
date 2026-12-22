@@ -85,7 +85,7 @@ fn request(level: &mut Level, owner: Owner, name: &str, title: Component) -> Opt
         menu,
         title,
         pos: BlockPos::default(),
-        block: soulshale_data::block::ids::AIR,
+        block: crate::compat::block_ids::AIR,
     })
 }
 
@@ -332,32 +332,6 @@ impl Binding {
             Packet::SetBeacon(p) if view.menu.kind == MenuKind::Beacon => {
                 view.update_beacon(p.primary, p.secondary);
             }
-            Packet::SelectBundleItem(p) => {
-                let Ok(slot) = usize::try_from(p.slot_id) else {
-                    return;
-                };
-                if slot >= view.slot_count() {
-                    return;
-                }
-                let stack = view.item(slot);
-                if let Some(mut contents) =
-                    soulshale_item::bundle::Contents::of(stack, view.inv.bundle_selection)
-                {
-                    let index = view.level.hooks().map_or(p.selected_item_index, |hooks| {
-                        crate::inventory_events::bundle_select(
-                            &**hooks,
-                            self.viewer,
-                            p.slot_id,
-                            stack,
-                            contents.selected,
-                            p.selected_item_index,
-                        )
-                    });
-                    contents.toggle_selected(index);
-                    view.inv.bundle_selection = (contents.selected >= 0)
-                        .then(|| (soulshale_item::bundle::key(stack), contents.selected));
-                }
-            }
             Packet::RenameItem(p) if view.menu.kind == MenuKind::Anvil => {
                 view.rename(data, &p.name);
             }
@@ -383,7 +357,7 @@ fn place_recipe(
     let recipes = &data.recipes;
     let Some(entry) = recipes
         .book
-        .entry(packet.recipe)
+        .entry_by_id(packet.recipe.as_str())
         .filter(|e| book.contains(&e.id))
     else {
         return;
@@ -424,12 +398,11 @@ fn place_recipe(
         max,
         mode == soulshale_config::GameMode::Creative,
         drops,
-    ) && let Some(display) = recipes.book.display(Some(&data), packet.recipe)
-    {
+    ) {
         sink.send(
             &soulshale_protocol::packets::play::clientbound::PlaceGhostRecipe {
                 container_id: packet.container_id,
-                display,
+                recipe: packet.recipe.clone(),
             },
         );
     }

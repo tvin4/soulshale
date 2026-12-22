@@ -3,9 +3,10 @@
 
 use soulshale_base::BlockPos;
 use soulshale_base::random::RandomSource;
-use soulshale_data::block::property::TILT;
-use soulshale_data::block::values::Tilt;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::TILT;
+use crate::compat::values::Tilt;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::EntityId;
 
 use super::{BlockBehaviour, sound_id};

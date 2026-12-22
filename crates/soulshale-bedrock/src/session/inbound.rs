@@ -172,9 +172,7 @@ impl Session {
                 }
                 self.publish_chunks();
             }
-            (Phase::Playing, id::SET_LOCAL_PLAYER_AS_INITIALIZED) => {
-                self.java_send(&psb::PlayerLoaded);
-            }
+            (Phase::Playing, id::SET_LOCAL_PLAYER_AS_INITIALIZED) => {}
             (Phase::Playing, id::PLAYER_AUTH_INPUT) => self.player_auth_input(body)?,
             (Phase::Playing, id::ANIMATE) => {
                 if body.first() == Some(&bp::animate::SWING_ARM) {

@@ -13,7 +13,8 @@
 
 use serde_json::{Value, json};
 use soulshale_protocol::packets::play::serverbound::{
-    Attack, ContainerInput, DigAction, Hand, PlayerActionPacket, SetCarriedItem, UseItem,
+    ContainerInput, DigAction, Hand, Interact, InteractAction, PlayerActionPacket, SetCarriedItem,
+    Swing, UseItem,
 };
 use soulshale_protocol::types::BlockPos as WirePos;
 
@@ -135,13 +136,14 @@ pub(super) fn scoreboard() -> Result<Vec<(String, Value)>, String> {
             team_scenario(option, values),
         ));
     }
-    for rule in soulshale_data::registry::GAME_RULE.entries {
+    for rule in soulshale_game::survival::RULES {
+        let rule = format!("minecraft:{}", rule.name);
         out.push((
             format!(
                 "gen_scoreboard_gamerule_{}",
                 rule.trim_start_matches("minecraft:")
             ),
-            gamerule_scenario(rule),
+            gamerule_scenario(&rule),
         ));
     }
     Ok(out)
@@ -215,7 +217,16 @@ fn activity(s: &mut Script) {
     s.wait(2);
     s.packet(&SetCarriedItem { slot: 1 }, None);
     s.wait(1);
-    s.packet(&Attack { entity_id: 0 }, Some("cow"));
+    s.packet(
+        &Interact {
+            entity_id: 0,
+            action: InteractAction::Attack,
+            hand: None,
+            using_secondary_action: false,
+        },
+        Some("cow"),
+    );
+    s.packet(&Swing { hand: Hand::MainHand }, None);
     s.wait(12);
     s.command(format!(
         "damage @e[type=minecraft:cow,limit=1] 100 minecraft:player_attack by {PLAYER}"

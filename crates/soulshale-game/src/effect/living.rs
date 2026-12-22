@@ -15,7 +15,8 @@ use soulshale_data::names;
 
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::entity::{EntityTypeId, ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as ids;
 use soulshale_protocol::SharedPacket;
 use soulshale_protocol::packets::play::clientbound::{
     RemoveMobEffect, SoundSource, UpdateAttributes, UpdateMobEffect,
@@ -896,12 +897,10 @@ pub fn update_packet(network_id: i32, e: &EffectInstance, blend: bool) -> Update
 /// The `Attrs` field of an attribute effects modify.
 fn attr_field(attrs: &mut Attrs, a: Attribute) -> Option<&mut f64> {
     Some(match a {
-        Attribute::AIR_DRAG_MODIFIER => &mut attrs.air_drag_modifier,
         Attribute::ARMOR_TOUGHNESS => &mut attrs.armor_toughness,
         Attribute::ATTACK_KNOCKBACK => &mut attrs.attack_knockback,
         Attribute::EXPLOSION_KNOCKBACK_RESISTANCE => &mut attrs.explosion_knockback_resistance,
         Attribute::FLYING_SPEED => &mut attrs.flying_speed,
-        Attribute::FRICTION_MODIFIER => &mut attrs.friction_modifier,
         Attribute::MOVEMENT_EFFICIENCY => &mut attrs.movement_efficiency,
         Attribute::STEP_HEIGHT => &mut attrs.step_height,
         Attribute::WATER_MOVEMENT_EFFICIENCY => &mut attrs.water_movement_efficiency,
@@ -959,11 +958,7 @@ pub fn sync_mob(seeds: &Seeds, ents: &mut Entities, out: &mut Vec<Effect>, id: E
         return;
     }
     let dirty = m.effects.modifiers.take_dirty();
-    // `onAttributeUpdated(WAYPOINT_TRANSMIT_RANGE)`: the locator bar looks at it from now on.
-    if dirty.contains(&Attribute::WAYPOINT_TRANSMIT_RANGE) {
-        waypoint_mobs.insert(id);
-        waypoint_retrack.insert(id);
-    }
+    let _ = (waypoint_mobs, waypoint_retrack);
     let base = apply_mob_modifiers(m, &dirty);
     if m.health > 0.0 {
         entity.mark_data_dirty();
@@ -980,13 +975,8 @@ pub fn sync_mob(seeds: &Seeds, ents: &mut Entities, out: &mut Vec<Effect>, id: E
 
 /// Whether a mob was given a `waypoint_transmit_range` of its own (a base value or a
 /// modifier): only then may it transmit a waypoint (its type's default is 0).
-pub fn has_waypoint_range(m: &crate::state::MobData) -> bool {
-    let modifiers = &m.effects.modifiers;
-    modifiers.base(Attribute::WAYPOINT_TRANSMIT_RANGE).is_some()
-        || modifiers
-            .of(Attribute::WAYPOINT_TRANSMIT_RANGE)
-            .next()
-            .is_some()
+pub fn has_waypoint_range(_m: &crate::state::MobData) -> bool {
+    false
 }
 
 /// Folds the effect modifiers of `dirty` attributes into the mob's `attrs` (the unmodified
@@ -1007,10 +997,7 @@ pub fn apply_mob_modifiers(m: &mut crate::state::MobData, dirty: &[Attribute]) -
     {
         m.attrs = *b;
     }
-    if dirty
-        .iter()
-        .any(|&a| a == Attribute::FOLLOW_RANGE || a == Attribute::TEMPT_RANGE)
-    {
+    if dirty.iter().any(|&a| a == Attribute::FOLLOW_RANGE) {
         m.nav.update_max_visited_nodes(m.attrs.follow_range);
     }
     let max_absorption = m.effects.attribute(Attribute::MAX_ABSORPTION, 0.0) as f32;
@@ -1337,7 +1324,7 @@ fn spread_cobwebs(t: &mut Tick<'_, '_>, pos: Vec3) {
             }
         }
     }
-    let cobweb = soulshale_data::block::ids::COBWEB.default_state();
+    let cobweb = crate::compat::block_ids::COBWEB.default_state();
     for p in chosen {
         t.cx.actions.push(WorldAction::SetBlock(p, cobweb, 3));
         t.cx.actions.push(WorldAction::LevelEvent(3018, p, 0));

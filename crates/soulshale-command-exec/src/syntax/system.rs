@@ -229,7 +229,7 @@ pub(super) fn register_soulshale(d: &mut Dispatcher<CommandId>, options: super::
                                 argument(
                                     "type",
                                     ArgumentType::Resource {
-                                        registry: names::registry::ENTITY_TYPE,
+                                        registry: crate::compat::registry::ENTITY_TYPE,
                                     },
                                 )
                                 .executes(run(SoulshaleOp::Entities)),
@@ -820,9 +820,7 @@ pub(super) fn register_test(d: &mut Dispatcher<CommandId>) {
     let tests = || {
         argument(
             "tests",
-            ArgumentType::ResourceSelector {
-                registry: names::registry::TEST_INSTANCE,
-            },
+            ArgumentType::Identifier,
         )
         .suggests(suggest::TEST_INSTANCES)
     };
@@ -910,7 +908,7 @@ pub(super) fn register_waypoint(d: &mut Dispatcher<CommandId>) {
                                 )
                                 .then(
                                     literal("hex").then(
-                                        argument("color", ArgumentType::HexColor)
+                                        argument("color", ArgumentType::TeamColor)
                                             .executes(op(WaypointOp::ColorHex)),
                                     ),
                                 )

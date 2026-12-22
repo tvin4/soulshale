@@ -346,3 +346,315 @@ pub mod configured_feature {
     pub const RED_POPLAR: &str = "minecraft:red_poplar";
     pub const YELLOW_POPLAR: &str = "minecraft:yellow_poplar";
 }
+
+/// 1.21.1 tag handles; tags a newer version added are [`soulshale_data::tags::BlockTag::NONE`]
+/// (or the matching `NONE`) and hold nothing.
+
+/// 1.21.1 tag handles; tags a newer version added are [`soulshale_data::tags::BlockTag::NONE`]
+/// (or the matching `NONE`) and hold nothing.
+/// Block ids a newer version added: values no 1.21.1 block has.
+pub mod block_ids {
+    pub use soulshale_data::block::ids::*;
+    use soulshale_data::block::BlockId;
+    pub const BRITTLE_ICE: BlockId = BlockId(65535);
+    pub const CACTUS_FLOWER: BlockId = BlockId(65534);
+    pub const CLOSED_EYEBLOSSOM: BlockId = BlockId(65533);
+    pub const COPPER_CHEST: BlockId = BlockId(65532);
+    pub const COPPER_GOLEM_STATUE: BlockId = BlockId(65531);
+    pub const CREAKING_HEART: BlockId = BlockId(65530);
+    pub const DRIED_GHAST: BlockId = BlockId(65529);
+    pub const ICICLE: BlockId = BlockId(65528);
+    pub const OPEN_EYEBLOSSOM: BlockId = BlockId(65527);
+    pub const PALE_MOSS_BLOCK: BlockId = BlockId(65526);
+    pub const PALE_MOSS_CARPET: BlockId = BlockId(65525);
+    pub const PALE_OAK_SAPLING: BlockId = BlockId(65524);
+    pub const PALE_OAK_WOOD: BlockId = BlockId(65523);
+    pub const POPLAR_SAPLING: BlockId = BlockId(65522);
+    pub const POTENT_SULFUR: BlockId = BlockId(65521);
+    pub const POTTED_CLOSED_EYEBLOSSOM: BlockId = BlockId(65520);
+    pub const POTTED_OPEN_EYEBLOSSOM: BlockId = BlockId(65519);
+    pub const RESIN_CLUMP: BlockId = BlockId(65518);
+    pub const SHELF_MUSHROOM: BlockId = BlockId(65517);
+    pub const SHORT_DRY_GRASS: BlockId = BlockId(65516);
+    pub const STRAW_BED: BlockId = BlockId(65515);
+    pub const SULFUR: BlockId = BlockId(65514);
+    pub const SULFUR_SPIKE: BlockId = BlockId(65513);
+    pub const TALL_DRY_GRASS: BlockId = BlockId(65512);
+    pub const TEST_BLOCK: BlockId = BlockId(65511);
+    pub const TEST_INSTANCE_BLOCK: BlockId = BlockId(65510);
+    pub const WAXED_COPPER_CHEST: BlockId = BlockId(65509);
+}
+
+/// Entity type ids a newer version added: values no 1.21.1 entity has.
+pub mod entity_ids {
+    pub use soulshale_data::entity::ids::*;
+    use soulshale_data::entity::EntityTypeId;
+    pub const CAMEL_HUSK: EntityTypeId = EntityTypeId(30000);
+    pub const COPPER_GOLEM: EntityTypeId = EntityTypeId(30001);
+    pub const CREAKING: EntityTypeId = EntityTypeId(30002);
+    pub const CUSHION: EntityTypeId = EntityTypeId(30003);
+    pub const FROSTBITE: EntityTypeId = EntityTypeId(30004);
+    pub const HAPPY_GHAST: EntityTypeId = EntityTypeId(30005);
+    pub const ICE_BALL: EntityTypeId = EntityTypeId(30006);
+    pub const LINGERING_POTION: EntityTypeId = EntityTypeId(30007);
+    pub const MANNEQUIN: EntityTypeId = EntityTypeId(30008);
+    pub const NAUTILUS: EntityTypeId = EntityTypeId(30009);
+    pub const PARCHED: EntityTypeId = EntityTypeId(30010);
+    pub const SPLASH_POTION: EntityTypeId = EntityTypeId(30011);
+    pub const SULFUR_CUBE: EntityTypeId = EntityTypeId(30012);
+    pub const ZOMBIE_NAUTILUS: EntityTypeId = EntityTypeId(30013);
+}
+
+/// Item ids a newer version added: values no 1.21.1 item has.
+pub mod item_ids {
+    pub use soulshale_data::item::ids::*;
+    use soulshale_data::item::ItemId;
+    pub const BLUE_EGG: ItemId = ItemId(30000);
+    pub const BROWN_EGG: ItemId = ItemId(30001);
+    pub const ICE_BALL: ItemId = ItemId(30002);
+    pub const OPEN_EYEBLOSSOM: ItemId = ItemId(30003);
+    pub const SULFUR_CUBE_BUCKET: ItemId = ItemId(30004);
+}
+
+pub mod tags {
+    pub mod block {
+        pub use soulshale_data::tags::block::*;
+        pub const CONVERTIBLE_TO_MUD: soulshale_data::tags::BlockTag =
+            soulshale_data::tags::block::CONVERTABLE_TO_MUD;
+        pub const COPPER_CHESTS: soulshale_data::tags::BlockTag =
+            soulshale_data::tags::BlockTag::NONE;
+        pub const PALE_OAK_LOGS: soulshale_data::tags::BlockTag =
+            soulshale_data::tags::BlockTag::NONE;
+        pub const WOODEN_SHELVES: soulshale_data::tags::BlockTag =
+            soulshale_data::tags::BlockTag::NONE;
+        pub const BARS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const CAMELS_SPAWNABLE_ON: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const CANNOT_SUPPORT_KELP: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const CANNOT_SUPPORT_SEAGRASS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const CANNOT_SUPPORT_SNOW_LAYER: soulshale_data::tags::BlockTag = soulshale_data::tags::block::SNOW_LAYER_CANNOT_SURVIVE_ON;
+        pub const CATS_CAN_LIE_ON: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const CATS_CAN_SIT_ON: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const CAT_DOES_NOT_TELEPORT_TO: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const CAUSES_CONTINUOUS_GEYSER_ERUPTIONS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const CAUSES_PERIODIC_GEYSER_ERUPTIONS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const CAUSES_SUFFOCATION: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const CONDUIT_EFFECT_BLOCK: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const COPPER: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const COPPER_GOLEM_STATUES: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const CUSHION_USES_COLLISION_SHAPE: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const EDIBLE_FOR_SHEEP: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const ENABLES_BUBBLE_COLUMN_DRAG_DOWN: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const ENABLES_BUBBLE_COLUMN_PUSH_UP: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const ENDERMAN_DOES_NOT_TELEPORT_TO: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const ENTITIES_CAN_TELEPORT_TO: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const GROWS_CROPS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const HAPPY_GHAST_AVOIDS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const ICE_MELTS_WHEN_DESTROYED_ABOVE: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const JUKEBOX_CONTAINERS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const LIGHTNING_RODS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const MELTS_ICICLE_ABOVE: soulshale_data::tags::BlockTag = soulshale_data::tags::block::ICE;
+        pub const OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const PREVENTS_NEARBY_LEAF_DECAY: soulshale_data::tags::BlockTag = soulshale_data::tags::block::LOGS;
+        pub const REQUIRED_FOR_POPLAR_LEAF_AMBIENCE: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SCULK_GROWTH_INHIBITORS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SHEARS_EXTREME_BREAKING_SPEED: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SHEARS_MAJOR_BREAKING_SPEED: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SHEARS_MINOR_BREAKING_SPEED: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SPEEDS_UP_ZOMBIE_VILLAGER_CURING: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SPELEOTHEMS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_AZALEA: soulshale_data::tags::BlockTag = soulshale_data::tags::block::AZALEA_GROWS_ON;
+        pub const SUPPORTS_BAMBOO: soulshale_data::tags::BlockTag = soulshale_data::tags::block::BAMBOO_PLANTABLE_ON;
+        pub const SUPPORTS_BIG_DRIPLEAF: soulshale_data::tags::BlockTag = soulshale_data::tags::block::BIG_DRIPLEAF_PLACEABLE;
+        pub const SUPPORTS_CACTUS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_CHORUS_FLOWER: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_CHORUS_PLANT: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_COCOA: soulshale_data::tags::BlockTag = soulshale_data::tags::block::JUNGLE_LOGS;
+        pub const SUPPORTS_CRIMSON_FUNGUS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_CRIMSON_ROOTS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_CROPS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_DRY_VEGETATION: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_FROGSPAWN: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_HANGING_MANGROVE_PROPAGULE: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_LILY_PAD: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_MANGROVE_PROPAGULE: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_MELON_STEM: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_MELON_STEM_FRUIT: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_NETHER_SPROUTS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_NETHER_WART: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_PUMPKIN_STEM: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_PUMPKIN_STEM_FRUIT: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_SMALL_DRIPLEAF: soulshale_data::tags::BlockTag = soulshale_data::tags::block::SMALL_DRIPLEAF_PLACEABLE;
+        pub const SUPPORTS_SUGAR_CANE: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_SUGAR_CANE_ADJACENTLY: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_VEGETATION: soulshale_data::tags::BlockTag = soulshale_data::tags::block::DIRT;
+        pub const SUPPORTS_WARPED_FUNGUS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_WARPED_ROOTS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORTS_WITHER_ROSE: soulshale_data::tags::BlockTag = soulshale_data::tags::block::DIRT;
+        pub const SUPPORT_OVERRIDE_CACTUS_FLOWER: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const SUPPORT_OVERRIDE_SNOW_LAYER: soulshale_data::tags::BlockTag = soulshale_data::tags::block::SNOW_LAYER_CAN_SURVIVE_ON;
+        pub const TRIGGERS_AMBIENT_DRIED_GHAST_BLOCK_SOUNDS: soulshale_data::tags::BlockTag = soulshale_data::tags::BlockTag::NONE;
+        pub const VILLAGERS_CAN_SLEEP_ON_BED: soulshale_data::tags::BlockTag = soulshale_data::tags::block::BEDS;
+        pub const VILLAGER_BABIES_CAN_JUMP_ON_BED: soulshale_data::tags::BlockTag = soulshale_data::tags::block::BEDS;
+    }
+    pub mod item {
+        pub use soulshale_data::tags::item::*;
+        pub const BREWING_POTION_INPUTS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const CAMEL_HUSK_FOOD: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const CAT_COLLAR_DYES: soulshale_data::tags::ItemTag = soulshale_data::tags::item::DYEABLE;
+        pub const CAULDRON_CAN_REMOVE_DYE: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const DOUSES_CAMPFIRES: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const DROWNED_PREFERRED_WEAPONS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const DUPLICATES_ALLAYS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const EGGS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const EXTENDABLE_MAPS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const FROSTBITE_PREFERRED_WEAPONS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const FURNACE_MINECART_FUEL: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const GAZE_DISGUISE_EQUIPMENT: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const HAPPY_GHAST_FOOD: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const HAPPY_GHAST_TEMPT_ITEMS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const LOOM_DYES: soulshale_data::tags::ItemTag = soulshale_data::tags::item::DYEABLE;
+        pub const LOOM_PATTERNS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const MAP_INVISIBILITY_EQUIPMENT: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const NAUTILUS_BUCKET_FOOD: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const NAUTILUS_FOOD: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const NAUTILUS_TAMING_ITEMS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const PANDA_EATS_FROM_GROUND: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const PIGLIN_PREFERRED_WEAPONS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const PIGLIN_SAFE_ARMOR: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const PILLAGER_PREFERRED_WEAPONS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const SHEARABLE_FROM_COPPER_GOLEM: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const SKELETON_PREFERRED_WEAPONS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const SPEARS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const SULFUR_CUBE_FOOD: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const SULFUR_CUBE_SWALLOWABLE: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const VILLAGER_PICKS_UP: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const WITHER_SKELETON_DISLIKED_WEAPONS: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+        pub const WOLF_COLLAR_DYES: soulshale_data::tags::ItemTag = soulshale_data::tags::item::DYEABLE;
+        pub const ZOMBIE_HORSE_FOOD: soulshale_data::tags::ItemTag = soulshale_data::tags::ItemTag::NONE;
+    }
+    pub mod entity_type {
+        pub use soulshale_data::tags::entity_type::*;
+        pub const BURN_IN_DAYLIGHT: soulshale_data::tags::EntityTypeTag =
+            soulshale_data::tags::EntityTypeTag::NONE;
+        pub const ACCEPTS_IRON_GOLEM_GIFT: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::EntityTypeTag::NONE;
+        pub const CANDIDATE_FOR_IRON_GOLEM_GIFT: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::EntityTypeTag::NONE;
+        pub const CANNOT_BE_AGE_LOCKED: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::EntityTypeTag::NONE;
+        pub const CANNOT_BE_DISMOUNTED_BY_ITEM_USAGE: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::EntityTypeTag::NONE;
+        pub const CANNOT_BE_PUSHED_ONTO_BOATS: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::EntityTypeTag::NONE;
+        pub const CAN_FLOAT_WHILE_RIDDEN: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::EntityTypeTag::NONE;
+        pub const DOES_NOT_BREAK_BRITTLE_ICE: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::EntityTypeTag::NONE;
+        pub const FOLLOWABLE_FRIENDLY_MOBS: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::EntityTypeTag::NONE;
+        pub const IMMUNE_TO_FREEZING: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::entity_type::FREEZE_IMMUNE_ENTITY_TYPES;
+        pub const IMMUNE_TO_POISON: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::entity_type::IGNORES_POISON_AND_REGEN;
+        pub const IMMUNE_TO_REGENERATION: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::entity_type::IGNORES_POISON_AND_REGEN;
+        pub const IMMUNE_TO_WEAKNESS: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::EntityTypeTag::NONE;
+        pub const IMMUNE_TO_WITHER: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::EntityTypeTag::NONE;
+        pub const NAUTILUS_HOSTILES: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::EntityTypeTag::NONE;
+        pub const NOT_AFFECTED_BY_GEYSERS: soulshale_data::tags::EntityTypeTag = soulshale_data::tags::EntityTypeTag::NONE;
+    }
+    pub mod biome {
+        pub use soulshale_data::tags::biome::*;
+        pub const SPAWNS_COLD_VARIANTS_UNDERGROUND: soulshale_data::tags::BiomeTag = soulshale_data::tags::BiomeTag::NONE;
+    }
+    pub mod tag_names {
+        #[derive(Clone, Copy, Debug)]
+        pub struct TagName(pub &'static str);
+        impl TagName {
+            pub const fn name(self) -> &'static str {
+                self.0
+            }
+        }
+    }
+
+    pub mod potion {
+        pub use super::tag_names::TagName;
+        pub const HURTS_WATER_SENSITIVE_ENTITIES: TagName =
+            TagName("minecraft:hurts_water_sensitive_entities");
+        pub const EXTINGUISHES_ENTITIES: TagName = TagName("minecraft:extinguishes_entities");
+        pub const REHYDRATES_AXOLOTLS: TagName = TagName("minecraft:rehydrates_axolotls");
+        pub const DOUSES_FIRE: TagName = TagName("minecraft:douses_fire");
+    }
+
+    pub mod feature {
+        pub use super::tag_names::TagName;
+        pub const CAN_SPAWN_FROM_BONE_MEAL: TagName =
+            TagName("minecraft:can_spawn_from_bone_meal");
+    }
+
+}
+
+/// Block property values of newer releases (never present in 1.21.1 block states).
+pub mod values {
+    pub use soulshale_data::block::values::*;
+    use soulshale_data::block::{PropertySlot, PropertyValue};
+
+    macro_rules! fake_value {
+        ($name:ident { $($variant:ident),* $(,)? }) => {
+            #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+            pub enum $name { $($variant),* }
+            impl $name {
+                pub const ALL: &[Self] = &[$(Self::$variant),*];
+            }
+            impl PropertyValue for $name {
+                fn decode(_: &PropertySlot, _: u16) -> Self {
+                    Self::ALL[0]
+                }
+                fn encode(self, _: &PropertySlot) -> Option<u16> {
+                    None
+                }
+            }
+        };
+    }
+
+    fake_value!(CreakingHeartState { Uprooted, Dormant, Awake });
+    fake_value!(PotentSulfurState { Dry, Wet, Dormant, Erupting, Continuous });
+    fake_value!(CopperGolemPose { Standing, Sitting, Running, Star });
+    impl CopperGolemPose {
+        pub const fn name(self) -> &'static str {
+            match self {
+                Self::Standing => "standing",
+                Self::Sitting => "sitting",
+                Self::Running => "running",
+                Self::Star => "star",
+            }
+        }
+    }
+    fake_value!(SideChainPart { Unconnected, Right, Center, Left });
+    fake_value!(TestBlockMode { Start, Log, Fail, Accept });
+    impl TestBlockMode {
+        pub const fn name(self) -> &'static str {
+            match self {
+                Self::Start => "start",
+                Self::Log => "log",
+                Self::Fail => "fail",
+                Self::Accept => "accept",
+            }
+        }
+    }
+}
+
+/// Block properties newer releases use and 1.21.1 blocks do not have. The handle `255` is
+/// in no block, so reads return `None` and writes leave the state unchanged.
+pub mod property {
+    pub use soulshale_data::block::property::*;
+    use soulshale_data::block::Property;
+
+    use crate::compat::values::{
+        CopperGolemPose, CreakingHeartState, PotentSulfurState, SideChainPart, TestBlockMode,
+    };
+
+    const FAKE: u8 = 255;
+    pub const TIP: Property<bool> = Property::new(FAKE);
+    pub const HYDRATION: Property<i32> = Property::new(FAKE);
+    pub const PLAYLIST_MODE: Property<bool> = Property::new(FAKE);
+    pub const CREAKING_HEART_STATE: Property<CreakingHeartState> = Property::new(FAKE);
+    pub const NATURAL: Property<bool> = Property::new(FAKE);
+    pub const POTENT_SULFUR_STATE: Property<PotentSulfurState> = Property::new(FAKE);
+    pub const SEGMENT_AMOUNT: Property<i32> = Property::new(FAKE);
+    pub const COPPER_GOLEM_POSE: Property<CopperGolemPose> = Property::new(FAKE);
+    pub const SIDE_CHAIN: Property<SideChainPart> = Property::new(FAKE);
+    pub const TEST_BLOCK_MODE: Property<TestBlockMode> = Property::new(FAKE);
+
+
+}
+

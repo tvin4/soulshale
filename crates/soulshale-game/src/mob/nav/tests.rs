@@ -1,7 +1,7 @@
 use soulshale_base::Aabb;
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::slot_map::{RawKey, SlotKey};
-use soulshale_data::block::ids;
+use crate::compat::block_ids as ids;
 
 use super::*;
 use crate::mob::physics::Blocks;

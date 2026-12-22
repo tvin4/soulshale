@@ -40,7 +40,7 @@ pub(super) fn environment_with(
         let clocks = global.world.level.clocks();
         let inputs = &mut level.attribute_inputs;
         inputs.set_clocks(clocks.clocks.iter().map(|c| c.total_ticks));
-        let day = clocks.timeline(names::timeline::DAY).and_then(|t| {
+        let day = clocks.timeline(crate::compat::timeline::DAY).and_then(|t| {
             let c = clocks.clocks.get(t.clock)?;
             // `Timelines.OVERWORLD_DAY` period count (villagers' restock days).
             Some((

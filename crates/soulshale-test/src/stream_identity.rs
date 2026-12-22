@@ -27,7 +27,7 @@ use std::thread::JoinHandle;
 
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_protocol::packets::play::serverbound::{
-    AcceptTeleportation, ClientTickEnd, Hand, MoveFlags, MovePlayerPos, UseItemOn,
+    AcceptTeleportation, Hand, MoveFlags, MovePlayerPos, UseItemOn,
 };
 use soulshale_protocol::sets::ServerboundPlay;
 use soulshale_server::{Job, Scheduler};
@@ -161,9 +161,6 @@ pub fn run(players: usize, mode: Mode) -> Result<Vec<(String, Stream)>, String> 
                     },
                 }),
             )?;
-        }
-        for spec in &entities {
-            world.send_packet(&spec.name, ServerboundPlay::ClientTickEnd(ClientTickEnd))?;
         }
         if tick % PISTON_TICKS == 0 {
             let state = if tick % (2 * PISTON_TICKS) == 0 {

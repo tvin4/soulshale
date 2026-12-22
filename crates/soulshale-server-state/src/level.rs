@@ -26,8 +26,8 @@ use soulshale_storage::saved_data::SavedDataStore;
 use soulshale_storage::writer::FileWriter;
 
 const WORLD_CLOCKS: &str = "minecraft:world_clocks";
-const GAME_RULES: &str = names::test_environment_definition_type::GAME_RULES;
-const WEATHER: &str = names::test_environment_definition_type::WEATHER;
+const GAME_RULES: &str = crate::compat::test_environment_definition_type::GAME_RULES;
+const WEATHER: &str = crate::compat::test_environment_definition_type::WEATHER;
 
 /// The server brand recorded in `level.dat` (`ServerBrands`).
 const BRAND: &str = "soulshale";
@@ -210,7 +210,7 @@ impl LevelState {
         // world-wide files are stale): the overworld's are the world's. Vanilla never writes
         // them there.
         let overworld = SavedDataStore::new(
-            soulshale_storage::dimension_dir(level_dir, names::world_clock::OVERWORLD),
+            soulshale_storage::dimension_dir(level_dir, crate::compat::world_clock::OVERWORLD),
             writer.clone(),
         );
         let mut per_world = false;
@@ -231,7 +231,7 @@ impl LevelState {
             None => {
                 if let (Some(day), Some(i)) = (
                     legacy.get("DayTime").and_then(Tag::as_i64),
-                    clocks.index(names::world_clock::OVERWORLD),
+                    clocks.index(crate::compat::world_clock::OVERWORLD),
                 ) {
                     clocks.set_total_ticks(i, day);
                 }
@@ -427,7 +427,7 @@ impl LevelState {
             .enabled_features()
             .is_some_and(|f| f.iter().any(|f| f == "minecraft:minecart_improvements"));
         if !improved {
-            rules.remove(names::game_rule::MAX_MINECART_SPEED);
+            rules.remove(crate::compat::game_rule::MAX_MINECART_SPEED);
         }
         rules
     }
@@ -531,7 +531,7 @@ fn json_of(packs: &LoadedPacks, registry: &str) -> Vec<(String, Value)> {
 fn load_clocks(packs: &LoadedPacks) -> Clocks {
     let mut clocks = Clocks {
         clocks: packs
-            .registry(names::registry::WORLD_CLOCK)
+            .registry(crate::compat::registry::WORLD_CLOCK)
             .map(|r| {
                 r.entries()
                     .iter()
@@ -541,7 +541,7 @@ fn load_clocks(packs: &LoadedPacks) -> Clocks {
             .unwrap_or_default(),
         timelines: Vec::new(),
     };
-    for (id, json) in json_of(packs, names::registry::TIMELINE) {
+    for (id, json) in json_of(packs, crate::compat::registry::TIMELINE) {
         let Some(clock) = json
             .get("clock")
             .and_then(Value::as_str)
@@ -643,7 +643,7 @@ pub fn load_block_facts(packs: &LoadedPacks) -> BlockFacts {
     };
     let fluid = |name: &str| soulshale_data::registry::FLUID.id(name).unwrap_or(u16::MAX);
     BlockFacts::new(
-        &tag(soulshale_data::tags::block::CAUSES_SUFFOCATION.name()),
+        &tag("minecraft:causes_suffocation"),
         &tag(soulshale_data::tags::block::CLIMBABLE.name()),
         &tag(soulshale_data::tags::block::TRAPDOORS.name()),
         fluid(names::fluid::WATER),

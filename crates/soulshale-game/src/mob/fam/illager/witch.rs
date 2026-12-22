@@ -251,7 +251,7 @@ pub fn perform_ranged_attack(t: &mut Tick<'_, '_>, target: EntityId) {
     let (velocity, rot) =
         projectile::shoot(&mut own, Vec3::new(xd, yd + dist * 0.2, zd), power, 8.0);
     let kind = crate::effect::thrown::kind_of(&stack)
-        .unwrap_or(soulshale_data::entity::ids::SPLASH_POTION);
+        .unwrap_or(crate::compat::entity_ids::SPLASH_POTION);
     let mut new = NewEntity::new(
         kind,
         t.level.network_ids().next(),

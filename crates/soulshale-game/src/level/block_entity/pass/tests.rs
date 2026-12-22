@@ -2,8 +2,9 @@
 //! world.
 
 use soulshale_base::{BlockPos, ChunkPos};
-use soulshale_data::block::{BlockId, ids};
-use soulshale_data::item::ids as items;
+use soulshale_data::block::{BlockId};
+use crate::compat::block_ids as ids;
+use crate::compat::item_ids as items;
 
 use crate::block::container::items_mut;
 use crate::item::ItemStack;

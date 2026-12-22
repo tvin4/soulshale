@@ -859,7 +859,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         return Interaction::Pass;
     };
     let kind = m.kind;
-    let spawn_egg = ix.stack.item == soulshale_data::item::ids::VILLAGER_SPAWN_EGG.0;
+    let spawn_egg = ix.stack.item == crate::compat::item_ids::VILLAGER_SPAWN_EGG.0;
     let sleeping = ix
         .ents
         .store

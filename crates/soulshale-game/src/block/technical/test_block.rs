@@ -1,9 +1,10 @@
 //! `TestBlock`: the start, log, fail and accept blocks of block based game tests.
 
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::property::TEST_BLOCK_MODE;
-use soulshale_data::block::values::TestBlockMode;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::TEST_BLOCK_MODE;
+use crate::compat::values::TestBlockMode;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_data::names;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::packets::play::serverbound::SetTestBlock;
@@ -385,7 +386,7 @@ pub fn handle(level: &mut Level, packet: SetTestBlock, editor: &Editor<'_>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use soulshale_data::block::property::LIT;
+    use crate::compat::property::LIT;
 
     #[test]
     fn test_block_nbt_round_trip() {

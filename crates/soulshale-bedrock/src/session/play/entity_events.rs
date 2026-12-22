@@ -33,25 +33,6 @@ impl Session {
         self.send(id::SET_ACTOR_DATA, &bp::set_actor_data(runtime, &m));
     }
 
-    /// `player_rotation`: turns the own player (absolute or relative).
-    pub(crate) fn java_player_rotation(&mut self, p: &pcb::PlayerRotation) {
-        let Some(w) = &mut self.world else {
-            return;
-        };
-        w.yaw = if p.relative_y {
-            w.yaw + p.y_rot
-        } else {
-            p.y_rot
-        };
-        w.pitch = if p.relative_x {
-            w.pitch + p.x_rot
-        } else {
-            p.x_rot
-        };
-        let pos = w.pos;
-        self.send_own_position(pos);
-    }
-
     /// Sends the flags of a known entity again (after a change outside its entity data).
     pub(crate) fn send_actor_flags(&mut self, java: i32) {
         let Some(e) = self
@@ -158,17 +139,6 @@ impl Session {
         if known {
             let (item, taker) = (self.actor(t.item_id), self.actor(t.player_id));
             self.send(id::TAKE_ITEM_ACTOR, &bp::take_item_actor(item, taker));
-        }
-    }
-
-    pub(crate) fn java_swing(&mut self, s: &pcb::SwingAnimation) {
-        let runtime = self.actor(s.entity_id);
-        if self
-            .world
-            .as_ref()
-            .is_some_and(|w| w.java_id != s.entity_id)
-        {
-            self.send(id::ANIMATE, &bp::animate(1, runtime, self.version));
         }
     }
 

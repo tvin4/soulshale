@@ -599,12 +599,12 @@ impl FamilyHooks for Hooks {
 
     fn is_food(game_data: Option<&soulshale_gamedata::GameData>, kind: Kind, item: u16) -> bool {
         let tag = match kind {
-            Kind::Hoglin => soulshale_data::tags::item::HOGLIN_FOOD,
-            Kind::Goat => soulshale_data::tags::item::GOAT_FOOD,
-            Kind::Axolotl => soulshale_data::tags::item::AXOLOTL_FOOD,
-            Kind::Frog => soulshale_data::tags::item::FROG_FOOD,
-            Kind::Armadillo => soulshale_data::tags::item::ARMADILLO_FOOD,
-            Kind::Sniffer => soulshale_data::tags::item::SNIFFER_FOOD,
+            Kind::Hoglin => crate::compat::tags::item::HOGLIN_FOOD,
+            Kind::Goat => crate::compat::tags::item::GOAT_FOOD,
+            Kind::Axolotl => crate::compat::tags::item::AXOLOTL_FOOD,
+            Kind::Frog => crate::compat::tags::item::FROG_FOOD,
+            Kind::Armadillo => crate::compat::tags::item::ARMADILLO_FOOD,
+            Kind::Sniffer => crate::compat::tags::item::SNIFFER_FOOD,
             _ => return false,
         };
         item_in_tag(game_data, item, tag)

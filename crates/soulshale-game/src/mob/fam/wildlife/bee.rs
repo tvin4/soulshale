@@ -11,7 +11,7 @@ use soulshale_data::names;
 
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::property::{AGE, BERRIES};
+use crate::compat::property::{AGE, BERRIES};
 
 use soulshale_nbt::Compound;
 

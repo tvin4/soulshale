@@ -1,7 +1,7 @@
 //! Slot transfers, click handling and synchronisation shared by all menu kinds.
 
 use soulshale_protocol::packets::play::clientbound::{
-    ContainerSetContent, ContainerSetData, ContainerSetSlot, SetCursorItem,
+    ContainerSetContent, ContainerSetData, ContainerSetSlot,
 };
 use soulshale_protocol::packets::play::serverbound::{ContainerInput, HashedStack};
 
@@ -1220,7 +1220,10 @@ fn sync_carried_and_data<S: MenuSlots + ?Sized>(s: &mut S, sink: &dyn PacketSink
     };
     if !carried_matches {
         st.remote_carried = Remote::Stack(st.carried.clone());
-        sink.send(&SetCursorItem {
+        sink.send(&ContainerSetSlot {
+            container_id: -1,
+            state_id: 0,
+            slot: -1,
             item: st.carried.clone(),
         });
     }

@@ -201,8 +201,8 @@ impl Session {
                         let sneaking = self.world.as_ref().is_some_and(|w| w.sneaking);
                         self.java_send(&psb::Interact {
                             entity_id: frame.unwrap_or(0),
-                            hand: Hand::MainHand,
-                            location: soulshale_protocol::types::LpVec3::default(),
+                            action: psb::InteractAction::Interact,
+                            hand: Some(Hand::MainHand),
                             using_secondary_action: sneaking,
                         });
                     }
@@ -266,8 +266,8 @@ impl Session {
                     let sneaking = self.world.as_ref().is_some_and(|w| w.sneaking);
                     self.java_send(&psb::Interact {
                         entity_id: java,
-                        hand: Hand::MainHand,
-                        location: soulshale_protocol::types::LpVec3::default(),
+                        action: psb::InteractAction::Interact,
+                        hand: Some(Hand::MainHand),
                         using_secondary_action: sneaking,
                     });
                 } else if action == 1 {
@@ -284,19 +284,18 @@ impl Session {
         }
     }
 
-    /// `attack` (Java 26.3): the target's entity id.
+    /// `attack` (1.21.1: the `interact` packet's attack action).
     fn attack(&mut self, java: i32) {
         if self.try_stab() {
             return;
         }
         self.reset_attack_strength();
-        let mut body = Vec::with_capacity(8);
-        soulshale_protocol::codec::write_varint(
-            &mut body,
-            soulshale_protocol::ids::play::serverbound::ATTACK,
-        );
-        soulshale_protocol::codec::write_varint(&mut body, java);
-        self.java_send_raw(body);
+        self.java_send(&psb::Interact {
+            entity_id: java,
+            action: psb::InteractAction::Attack,
+            hand: None,
+            using_secondary_action: false,
+        });
     }
 
     /// The Java entity id of a Bedrock runtime id.
@@ -384,7 +383,7 @@ impl Session {
             if missed {
                 self.try_stab();
             }
-            self.java_send(&psb::Punch);
+            self.java_send(&psb::Swing { hand: Hand::MainHand });
             self.reset_attack_strength();
         }
         self.interacted = false;
@@ -461,10 +460,10 @@ impl Session {
 
     /// `block_pick_request`.
     pub(super) fn pick_block(&mut self, body: &[u8]) -> crate::io::Result<()> {
-        let pos = bp::read_block_pick(body)?;
-        self.java_send(&psb::PickItemFromBlock {
-            pos: java_pos(pos),
-            include_data: false,
+        let _pos = bp::read_block_pick(body)?;
+        // 1.21.1 `pick_item`: the selected hotbar slot the client picked into.
+        self.java_send(&psb::PickItem {
+            slot: i32::try_from(self.inv.selected).unwrap_or(0),
         });
         Ok(())
     }

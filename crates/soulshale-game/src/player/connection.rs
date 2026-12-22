@@ -9,7 +9,6 @@ use soulshale_base::Vec3;
 use soulshale_protocol::InboundReceiver;
 use soulshale_protocol::packets::common::ChatVisibility;
 use soulshale_protocol::packets::common::{ClientInfo, MainHand as WireMainHand};
-use soulshale_protocol::packets::play::clientbound::debug_subscription;
 
 use crate::block::technical;
 
@@ -18,7 +17,7 @@ mod inventory;
 mod place_recipe;
 pub use client_events::{client_options, client_options_event};
 use soulshale_protocol::packets::play::serverbound::{
-    ClientCommandAction, MoveFlags, PlayerAction, SeenAdvancementsAction,
+    ClientCommandAction, InteractAction, MoveFlags, PlayerAction, SeenAdvancementsAction,
 };
 use soulshale_protocol::sets::ServerboundPlay;
 use soulshale_protocol::text::Component;
@@ -312,17 +311,14 @@ impl Connection {
             ServerboundPlay::Chat(_) => self.chat.inbox().visibility != ChatVisibility::Hidden,
             ServerboundPlay::ChatCommand(_)
             | ServerboundPlay::ChatCommandSigned(_)
-            | ServerboundPlay::Punch(_)
+            | ServerboundPlay::Swing(_)
             | ServerboundPlay::PlayerCommand(_)
-            | ServerboundPlay::Attack(_)
+            | ServerboundPlay::Interact(_)
             | ServerboundPlay::ClientCommand(_)
             | ServerboundPlay::ContainerClick(_)
             | ServerboundPlay::PlaceRecipe(_)
             | ServerboundPlay::ContainerButtonClick(_)
             | ServerboundPlay::SignUpdate(_) => true,
-            ServerboundPlay::SpectatorAction(_) => {
-                loaded && play.actor.game_mode == soulshale_config::GameMode::Spectator
-            }
             _ => false,
         };
         let pos_before = state.body.pos;
@@ -451,14 +447,6 @@ impl Connection {
                 self.movement
                     .accept_teleport(&p, &mut state.body, ctx, sink)?;
             }
-            ServerboundPlay::ClientTickEnd(_) => {
-                self.movement.client_tick_end();
-                crate::gameplay_actions::client_tick_end(
-                    play.hooks,
-                    play.hook_world(),
-                    play.actor.uuid,
-                );
-            }
             ServerboundPlay::ClientCommand(p) => match p.action {
                 ClientCommandAction::PerformRespawn => state.respawn = true,
                 // `sendStats`.
@@ -466,9 +454,6 @@ impl Connection {
                     if let Some(stats) = play.stats.as_mut().map(|s| &mut **s.get_mut()) {
                         sink.send(&stats.award_packet());
                     }
-                }
-                ClientCommandAction::RequestGameRuleValues => {
-                    self.admin(AdminRequest::RequestGameRuleValues);
                 }
             },
             ServerboundPlay::SeenAdvancements(p) => {
@@ -482,7 +467,6 @@ impl Connection {
                     sink.send(&packet);
                 }
             }
-            ServerboundPlay::PlayerLoaded(_) => self.movement.mark_client_loaded(),
             ServerboundPlay::ChunkBatchReceived(p) => {
                 self.chunks.batch_received(p.desired_chunks_per_tick);
             }
@@ -594,56 +578,53 @@ impl Connection {
                     }
                 }
             }
-            ServerboundPlay::SpectatorAction(p) => {
-                // `handleSpectatorAction`: only loaded spectators, bounded like attacks.
-                let spectator = play.actor.game_mode == soulshale_config::GameMode::Spectator;
-                if let Some(id) = p.spectate_entity_id
-                    && spectator
-                    && self.movement.has_client_loaded()
-                    && self.entity_actions.len() < 16
-                {
-                    self.entity_actions.push(EntityAction::Spectate(id));
-                }
-            }
-            ServerboundPlay::Attack(p) => {
-                // `handleAttack`: bounded like the other per-tick packet budgets.
-                if self.movement.has_client_loaded() && self.entity_actions.len() < 16 {
-                    let body = &state.body;
-                    let pose = AttackPose {
-                        pos: body.pos,
-                        y_rot: body.y_rot,
-                        x_rot: body.x_rot,
-                        on_ground: body.on_ground,
-                        sprinting: state.sprinting,
-                        fall_flying: body.fall_flying,
-                        selected: play.inventory.selected,
-                        known_movement: self.movement.known_movement,
-                        moves: self.movement.moves.len(),
-                        sprint_changes: self.sprint_changes,
-                        fall_distance: None,
-                    };
-                    self.entity_actions.push(EntityAction::Attack {
-                        entity: p.entity_id,
-                        pose,
-                    });
-                }
-            }
             ServerboundPlay::Interact(p) => {
-                // `handleInteract`: sets the sneak state, then interacts.
-                if self.movement.has_client_loaded() {
+                // `handleInteract`: sets the sneak state, then attacks or interacts with the
+                // entity; `InteractAt` carries the point relative to the entity, plain
+                // `Interact` the entity's own position (offset zero).
+                if self.movement.has_client_loaded() && self.entity_actions.len() < 16 {
                     state.shift_key_down = p.using_secondary_action;
-                    let l = p.location.0;
-                    if self.entity_actions.len() < 16
-                        && l.x.is_finite()
-                        && l.y.is_finite()
-                        && l.z.is_finite()
-                    {
-                        self.entity_actions.push(EntityAction::Interact {
-                            entity: p.entity_id,
-                            hand: p.hand,
-                            location: Vec3::new(l.x, l.y, l.z),
-                            sneaking: p.using_secondary_action,
-                        });
+                    match p.action {
+                        InteractAction::Attack => {
+                            let body = &state.body;
+                            let pose = AttackPose {
+                                pos: body.pos,
+                                y_rot: body.y_rot,
+                                x_rot: body.x_rot,
+                                on_ground: body.on_ground,
+                                sprinting: state.sprinting,
+                                fall_flying: body.fall_flying,
+                                selected: play.inventory.selected,
+                                known_movement: self.movement.known_movement,
+                                moves: self.movement.moves.len(),
+                                sprint_changes: self.sprint_changes,
+                                fall_distance: None,
+                            };
+                            self.entity_actions.push(EntityAction::Attack {
+                                entity: p.entity_id,
+                                pose,
+                            });
+                        }
+                        action => {
+                            let (location, hand) = match action {
+                                InteractAction::InteractAt { x, y, z } => {
+                                    (Vec3::new(f64::from(x), f64::from(y), f64::from(z)),
+                                     p.hand.unwrap_or(Hand::MainHand))
+                                }
+                                _ => (Vec3::ZERO, p.hand.unwrap_or(Hand::MainHand)),
+                            };
+                            if location.x.is_finite()
+                                && location.y.is_finite()
+                                && location.z.is_finite()
+                            {
+                                self.entity_actions.push(EntityAction::Interact {
+                                    entity: p.entity_id,
+                                    hand,
+                                    location,
+                                    sneaking: p.using_secondary_action,
+                                });
+                            }
+                        }
                     }
                 }
             }
@@ -743,19 +724,18 @@ impl Connection {
                     }
                 }
             }
-            ServerboundPlay::Punch(_) => {
+            ServerboundPlay::Swing(p) => {
                 // Bukkit's `PlayerInteractEvent` `LEFT_CLICK_AIR`: cancelled, nobody sees the
                 // swing.
                 let swing = !play.hooks.wants(crate::hooks::EventKind::PlayerInteract)
                     || play.interact_event(
                         crate::hooks::codes::interact::LEFT_CLICK_AIR,
-                        Hand::MainHand,
+                        p.hand,
                         None,
                     );
                 if swing && Self::arm_swing_event(play) {
-                    // `handlePunch`: the main hand's `attack_animation`.
                     play.swings
-                        .push((Hand::MainHand, crate::player::play::Swing::Attack));
+                        .push((p.hand, crate::player::play::Swing::Attack));
                 }
                 if self.entity_actions.len() < 16 {
                     self.entity_actions.push(EntityAction::Punch);
@@ -790,7 +770,7 @@ impl Connection {
                     | ServerboundPlay::ContainerSlotStateChanged(_)
                     | ServerboundPlay::PlaceRecipe(_)
                     | ServerboundPlay::RenameItem(_)
-                    | ServerboundPlay::SelectBundleItem(_)
+                    | ServerboundPlay::PickItem(_)
             )
         {
             if queue.len() < 128 {
@@ -804,7 +784,7 @@ impl Connection {
             ServerboundPlay::PlaceRecipe(p) => self.place_recipe(&p, play),
             ServerboundPlay::RecipeBookSeenRecipe(p) => {
                 if let Some(book) = play.recipe_book.as_deref_mut() {
-                    book.remove_highlight(&play.data.recipes.book, p.recipe);
+                    book.remove_highlight(p.recipe.as_str());
                 }
             }
             ServerboundPlay::RecipeBookChangeSettings(p) => {
@@ -814,17 +794,7 @@ impl Connection {
                 Self::recipe_book_settings_event(play, p.book_type, p.open, p.filtering);
             }
             ServerboundPlay::ContainerClose(_) => close_container(play),
-            ServerboundPlay::PickItemFromBlock(p) => {
-                self.pick_item_from_block(p.pos, p.include_data, play);
-            }
-            ServerboundPlay::PickItemFromEntity(p) => {
-                if self.entity_actions.len() < 16 {
-                    self.entity_actions.push(EntityAction::PickItem {
-                        entity: p.id,
-                        include_data: p.include_data,
-                    });
-                }
-            }
+            ServerboundPlay::PickItem(p) => self.pick_item(p.slot, play),
             ServerboundPlay::EditBook(p) => {
                 if play
                     .level
@@ -852,9 +822,6 @@ impl Connection {
                 {
                     *stack = book;
                 }
-            }
-            ServerboundPlay::SelectBundleItem(p) => {
-                inventory::select_bundle_item(p.slot_id, p.selected_item_index, play);
             }
             ServerboundPlay::ContainerButtonClick(p) => {
                 self.container_button(p.container_id, p.button_id, play);
@@ -906,12 +873,6 @@ impl Connection {
             ServerboundPlay::JigsawGenerate(p) => {
                 self.technical(play, |l, e| technical::jigsaw::handle_generate(l, &p, e));
             }
-            ServerboundPlay::SetTestBlock(p) => {
-                self.technical(play, |l, e| technical::test_block::handle(l, p, e));
-            }
-            ServerboundPlay::TestInstanceBlockAction(p) => {
-                self.technical(play, |l, e| technical::test_instance::handle(l, *p, e));
-            }
             // `handlePlayerAbilities`.
             ServerboundPlay::PlayerAbilities(p) => {
                 let flying = p.is_flying() && play.actor.abilities.mayfly;
@@ -936,15 +897,6 @@ impl Connection {
             }
             ServerboundPlay::LockDifficulty(p) => {
                 self.admin(AdminRequest::LockDifficulty(p.locked));
-            }
-            ServerboundPlay::ChangeGameMode(p) => self.admin(AdminRequest::ChangeGameMode(p.mode)),
-            ServerboundPlay::SetGameRule(p) => {
-                let entries = p
-                    .entries
-                    .into_iter()
-                    .map(|e| (e.rule.to_string(), e.value))
-                    .collect();
-                self.admin(AdminRequest::SetGameRules(entries));
             }
             ServerboundPlay::BlockEntityTagQuery(p) => {
                 self.admin(AdminRequest::BlockEntityTagQuery {
@@ -971,19 +923,9 @@ impl Connection {
         play: &mut PlayContext<'_>,
     ) -> Result<(), Kick> {
         match packet {
-            // `handleDebugSubscriptionRequest`: unknown ids are a decode error in Vanilla.
-            ServerboundPlay::DebugSubscriptionRequest(p) => {
-                let mut mask = 0u32;
-                for id in p.subscriptions.0 {
-                    if !(0..debug_subscription::COUNT).contains(&id) {
-                        return Err(Kick(Box::new(Component::translatable(
-                            "multiplayer.disconnect.invalid_packet",
-                            vec![],
-                        ))));
-                    }
-                    mask |= 1u32.checked_shl(id.unsigned_abs()).unwrap_or(0);
-                }
-                self.admin(AdminRequest::DebugSubscriptions(mask));
+            // `handleDebugSubscriptionRequest`: 1.21.1 only has the tick time chart.
+            ServerboundPlay::DebugSubscriptionRequest(_) => {
+                self.admin(AdminRequest::DebugSubscriptions(1));
             }
             // The server never asks the client to reconfigure yet.
             ServerboundPlay::ConfigurationAcknowledged(_) => {
@@ -1013,50 +955,37 @@ impl Connection {
                     value: p.payload.map(|v| v.0),
                 });
             }
-            // `handleCustomClickAction` only logs in Vanilla; plugins get it (Paper's
-            // `PlayerCustomClickEvent`).
-            ServerboundPlay::CustomClickAction(p) => {
-                self.admin(AdminRequest::CustomClick {
-                    id: p.id.to_string(),
-                    payload: p.payload.0,
-                });
-            }
             // Keep-alives and ping requests are answered by the network task; custom payloads
             // and pongs are no-ops in Vanilla.
-            ServerboundPlay::AcceptTeleportation(_) | ServerboundPlay::Attack(_) => {}
-            ServerboundPlay::Interact(_) | ServerboundPlay::MoveVehicle(_) => {}
-            ServerboundPlay::PaddleBoat(_) | ServerboundPlay::SpectatorAction(_) => {}
-            ServerboundPlay::ContainerClick(_) | ServerboundPlay::ContainerClose(_) => {}
-            ServerboundPlay::ContainerButtonClick(_) => {}
+            ServerboundPlay::AcceptTeleportation(_) | ServerboundPlay::Interact(_) => {}
+            ServerboundPlay::Swing(_) | ServerboundPlay::MoveVehicle(_) => {}
+            ServerboundPlay::PaddleBoat(_) | ServerboundPlay::ContainerClick(_) => {}
+            ServerboundPlay::ContainerClose(_) | ServerboundPlay::ContainerButtonClick(_) => {}
             ServerboundPlay::ContainerSlotStateChanged(_) | ServerboundPlay::RenameItem(_) => {}
             ServerboundPlay::SelectTrade(_) | ServerboundPlay::SetBeacon(_) => {}
             ServerboundPlay::SignUpdate(_) | ServerboundPlay::PlaceRecipe(_) => {}
             ServerboundPlay::RecipeBookSeenRecipe(_) => {}
             ServerboundPlay::RecipeBookChangeSettings(_) => {}
-            ServerboundPlay::PickItemFromBlock(_) | ServerboundPlay::PlayerAction(_) => {}
-            ServerboundPlay::Punch(_) | ServerboundPlay::SetCarriedItem(_) => {}
-            ServerboundPlay::SetCreativeModeSlot(_) | ServerboundPlay::UseItem(_) => {}
-            ServerboundPlay::UseItemOn(_) | ServerboundPlay::Chat(_) => {}
-            ServerboundPlay::ChatAck(_) | ServerboundPlay::ChatCommand(_) => {}
-            ServerboundPlay::ChatCommandSigned(_) | ServerboundPlay::ChatSessionUpdate(_) => {}
-            ServerboundPlay::CommandSuggestion(_) | ServerboundPlay::ClientCommand(_) => {}
-            ServerboundPlay::ChunkBatchReceived(_) | ServerboundPlay::ClientInformation(_) => {}
-            ServerboundPlay::ClientTickEnd(_) | ServerboundPlay::CustomPayload(_) => {}
+            ServerboundPlay::PickItem(_) | ServerboundPlay::PlayerAction(_) => {}
+            ServerboundPlay::SetCarriedItem(_) | ServerboundPlay::SetCreativeModeSlot(_) => {}
+            ServerboundPlay::UseItem(_) | ServerboundPlay::UseItemOn(_) => {}
+            ServerboundPlay::Chat(_) | ServerboundPlay::ChatAck(_) => {}
+            ServerboundPlay::ChatCommand(_) | ServerboundPlay::ChatCommandSigned(_) => {}
+            ServerboundPlay::ChatSessionUpdate(_) | ServerboundPlay::CommandSuggestion(_) => {}
+            ServerboundPlay::ClientCommand(_) | ServerboundPlay::ChunkBatchReceived(_) => {}
+            ServerboundPlay::ClientInformation(_) | ServerboundPlay::CustomPayload(_) => {}
             ServerboundPlay::KeepAlive(_) | ServerboundPlay::MovePlayerPos(_) => {}
             ServerboundPlay::MovePlayerPosRot(_) | ServerboundPlay::MovePlayerRot(_) => {}
             ServerboundPlay::MovePlayerStatusOnly(_) | ServerboundPlay::PlayerCommand(_) => {}
             ServerboundPlay::PlayerInput(_) | ServerboundPlay::PingRequest(_) => {}
-            ServerboundPlay::PlayerLoaded(_) | ServerboundPlay::Pong(_) => {}
-            ServerboundPlay::SeenAdvancements(_) | ServerboundPlay::SetCommandBlock(_) => {}
-            ServerboundPlay::SetCommandMinecart(_) | ServerboundPlay::SetStructureBlock(_) => {}
-            ServerboundPlay::SetJigsawBlock(_) | ServerboundPlay::JigsawGenerate(_) => {}
-            ServerboundPlay::SetTestBlock(_) | ServerboundPlay::TestInstanceBlockAction(_) => {}
-            ServerboundPlay::EditBook(_) | ServerboundPlay::SelectBundleItem(_) => {}
-            ServerboundPlay::PickItemFromEntity(_) | ServerboundPlay::PlayerAbilities(_) => {}
-            ServerboundPlay::ChangeDifficulty(_) | ServerboundPlay::LockDifficulty(_) => {}
-            ServerboundPlay::ChangeGameMode(_) | ServerboundPlay::SetGameRule(_) => {}
-            ServerboundPlay::BlockEntityTagQuery(_) | ServerboundPlay::EntityTagQuery(_) => {}
-            ServerboundPlay::TeleportToEntity(_) | ServerboundPlay::Unhandled { .. } => {}
+            ServerboundPlay::Pong(_) | ServerboundPlay::SeenAdvancements(_) => {}
+            ServerboundPlay::SetCommandBlock(_) | ServerboundPlay::SetCommandMinecart(_) => {}
+            ServerboundPlay::SetStructureBlock(_) | ServerboundPlay::SetJigsawBlock(_) => {}
+            ServerboundPlay::JigsawGenerate(_) | ServerboundPlay::EditBook(_) => {}
+            ServerboundPlay::PlayerAbilities(_) | ServerboundPlay::ChangeDifficulty(_) => {}
+            ServerboundPlay::LockDifficulty(_) | ServerboundPlay::BlockEntityTagQuery(_) => {}
+            ServerboundPlay::EntityTagQuery(_) | ServerboundPlay::TeleportToEntity(_) => {}
+            ServerboundPlay::Unhandled { .. } => {}
         }
         Ok(())
     }
@@ -1181,7 +1110,7 @@ impl Connection {
                         .is_some_and(|e| e.cancelled);
                 if cancelled {
                     sink.send(&SetHeldSlot {
-                        slot: i32::try_from(old).unwrap_or(0),
+                        slot: i8::try_from(old).unwrap_or(0),
                     });
                 } else {
                     // `handleSetCarriedItem`: another slot stops a main hand use; the stop

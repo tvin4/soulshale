@@ -15,7 +15,7 @@
 
 use serde_json::{Value, json};
 use soulshale_protocol::packets::play::serverbound::{
-    ContainerInput, ContainerSlotStateChanged, Hand, Interact, RenameItem, SelectTrade, SetBeacon,
+    ContainerInput, ContainerSlotStateChanged, Hand, Interact, InteractAction, RenameItem, SelectTrade, SetBeacon,
 };
 use soulshale_protocol::types::{LpVec3, Vec3};
 
@@ -373,12 +373,12 @@ fn menu_scenario(menu: &Menu, class: &str) -> Value {
             s.packet(
                 &Interact {
                     entity_id: 0,
-                    hand: Hand::MainHand,
-                    location: LpVec3(Vec3 {
+                    action: InteractAction::InteractAt {
                         x: 0.0,
                         y: 1.0,
                         z: 0.0,
-                    }),
+                    },
+                    hand: Some(Hand::MainHand),
                     using_secondary_action: false,
                 },
                 Some("villager"),

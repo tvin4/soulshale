@@ -10,9 +10,10 @@ use std::sync::Arc;
 
 use soulshale_base::{BlockPos, ChunkPos};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::STRUCTURE_MODE;
-use soulshale_data::block::values::StructureMode;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::STRUCTURE_MODE;
+use crate::compat::values::StructureMode;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::packets::play::serverbound::SetStructureBlock;
 use soulshale_protocol::text::Component;

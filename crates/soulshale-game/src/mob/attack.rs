@@ -317,7 +317,7 @@ pub(crate) fn is_living_target(ents: &Entities, id: EntityId) -> bool {
 /// `isAttackable`: not items, experience orbs, arrows and tridents, falling blocks, eyes of
 /// ender or firework rockets.
 pub(crate) fn is_attackable(ents: &Entities, id: EntityId) -> bool {
-    use soulshale_data::entity::ids;
+    use crate::compat::entity_ids as ids;
     ents.store.get(id).is_some_and(|e| {
         ![
             ids::ITEM,
@@ -444,7 +444,7 @@ fn prepare_attack(
     // `ArmorStand.skipAttackInteraction`: no hit where the player may not interact (spawn
     // protection, outside the world border).
     if ents.store.get(target).is_some_and(|e| {
-        e.kind() == soulshale_data::entity::ids::ARMOR_STAND
+        e.kind() == crate::compat::entity_ids::ARMOR_STAND
             && !level.may_interact(attacker, player::block_pos(e.pos()))
     }) {
         return None;
@@ -693,7 +693,7 @@ fn prepare_hit(
         known.x * known.x + known.z * known.z < max * max
             && level
                 .game_data()
-                .is_some_and(|d| d.tags.item(weapon.item, soulshale_data::tags::item::SWORDS))
+                .is_some_and(|d| d.tags.item(weapon.item, crate::compat::tags::item::SWORDS))
     };
     let old_movement = ents.store.get(target).map(|e| e.velocity());
     let old_health = living_health(ents, target);
@@ -899,9 +899,9 @@ pub(crate) fn living_health(ents: &Entities, id: EntityId) -> Option<f32> {
 }
 
 /// `ClientboundAnimatePacket.CRITICAL_HIT` (`ServerPlayer.crit`).
-const CRITICAL_HIT: u8 = 1;
+const CRITICAL_HIT: u8 = 4;
 /// `ClientboundAnimatePacket.MAGIC_CRITICAL_HIT` (`ServerPlayer.magicCrit`).
-pub(crate) const MAGIC_CRITICAL_HIT: u8 = 2;
+pub(crate) const MAGIC_CRITICAL_HIT: u8 = 5;
 
 /// `sendToTrackingPlayersAndSelf(new ClientboundAnimatePacket(entity, action))`.
 pub(crate) fn animate(env: &mut Env<'_>, target: EntityId, network_id: i32, action: u8) {
@@ -916,7 +916,7 @@ pub(crate) fn animate(env: &mut Env<'_>, target: EntityId, network_id: i32, acti
 }
 
 fn ents_is_player(e: &soulshale_world::entity::EntityMut<'_>) -> bool {
-    e.as_ref().kind() == soulshale_data::entity::ids::PLAYER
+    e.as_ref().kind() == crate::compat::entity_ids::PLAYER
 }
 
 /// The `knockback_resistance` attribute of a living entity.

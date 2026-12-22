@@ -5,7 +5,7 @@
 use soulshale_base::Vec3;
 use soulshale_base::random::RandomSource;
 use soulshale_config::GameMode;
-use soulshale_data::item::ids as items;
+use crate::compat::item_ids as items;
 use soulshale_data::names;
 use soulshale_protocol::codec::Reader;
 use soulshale_protocol::components::ids;
@@ -28,7 +28,7 @@ pub fn instrument(
     stack: &ItemStack,
 ) -> Option<Instrument> {
     let Some(value) = stack.component(ids::INSTRUMENT) else {
-        if stack.item != soulshale_data::item::ids::GOAT_HORN.0
+        if stack.item != crate::compat::item_ids::GOAT_HORN.0
             || stack.patch().is_some_and(|p| p.is_removed(ids::INSTRUMENT))
         {
             return None;

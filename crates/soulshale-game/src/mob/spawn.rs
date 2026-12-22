@@ -991,7 +991,7 @@ pub fn cat_spawner_tick(
             .step_by(10)
             .all(|dz| level.is_loaded(BlockPos::new(pos.x + dx, pos.y, pos.z + dz)))
     });
-    if !loaded || !spawn_position_ok(level, soulshale_data::entity::ids::CAT, pos) {
+    if !loaded || !spawn_position_ok(level, crate::compat::entity_ids::CAT, pos) {
         return;
     }
     if level.entities.poi.is_close_to_village(pos, 2) {

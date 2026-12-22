@@ -2,7 +2,7 @@
 //! (`InventoryCreativeEvent`) and `handleBundleItemSelectedPacket` (Paper's
 //! `PlayerBundleItemSelectEvent`).
 
-use soulshale_protocol::packets::play::clientbound::{ContainerSetSlot, SetCursorItem};
+use soulshale_protocol::packets::play::clientbound::ContainerSetSlot;
 
 use super::Connection;
 use crate::item::ItemStack;
@@ -31,7 +31,10 @@ impl Connection {
                 slot,
                 item,
             });
-            sink.send(&SetCursorItem {
+            sink.send(&ContainerSetSlot {
+                container_id: -1,
+                state_id: 0,
+                slot: -1,
                 item: ItemStack::EMPTY,
             });
             return;

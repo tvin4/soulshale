@@ -232,7 +232,7 @@ pub fn generated_loot(level: &mut Level, player: Option<EntityId>, table: &str) 
             .entities
             .store
             .get(*p)
-            .is_some_and(|e| e.kind() == soulshale_data::entity::ids::PLAYER)
+            .is_some_and(|e| e.kind() == crate::compat::entity_ids::PLAYER)
     };
     if let Some(player) = player.filter(is_player) {
         let event = crate::state::advancements::trigger::Event::GenerateLoot(table.to_owned());

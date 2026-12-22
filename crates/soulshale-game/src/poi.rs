@@ -29,8 +29,8 @@ use soulshale_base::hash::{FxHashMap, FxHashSet};
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, ChunkPos, SectionPos};
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::PART;
-use soulshale_data::block::values::BedPart;
+use crate::compat::property::PART;
+use crate::compat::values::BedPart;
 use soulshale_nbt::{Compound, List, Tag};
 
 mod sections;

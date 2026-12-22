@@ -4,7 +4,7 @@ use crate::actions::{Game, MobActions, MobUndead, Spawn};
 
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::entity::ids;
+use crate::compat::entity_ids as ids;
 use soulshale_world::entity::EntityId;
 
 use super::{WIND_CHARGED_KNOCKBACK, WIND_CHARGED_SOUND, wind_burst};
@@ -107,7 +107,7 @@ pub fn player_death_effects(level: &mut Level, id: EntityId, cramming: i32) {
                         }
                     }
                 }
-                let cobweb = soulshale_data::block::ids::COBWEB.default_state();
+                let cobweb = crate::compat::block_ids::COBWEB.default_state();
                 for at in chosen {
                     level.set_block(at, cobweb, 3);
                     level.level_event(None, 3018, at, 0);

@@ -7,7 +7,8 @@ use soulshale_data::names;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{Aabb, BlockPos};
 use soulshale_chunk::HeightmapKind;
-use soulshale_data::block::{BlockState, ids};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_world::entity::EntityId;
 
@@ -280,7 +281,7 @@ fn update_base(level: &Level, x: i32, y: i32, z: i32) -> i32 {
                 in_block_tag(
                     level.game_data(),
                     level.block(BlockPos::new(lx, ly, lz)),
-                    soulshale_data::tags::block::BEACON_BASE_BLOCKS,
+                    crate::compat::tags::block::BEACON_BASE_BLOCKS,
                 )
             })
         });
@@ -542,7 +543,7 @@ fn conduit_shape(level: &Level, pos: BlockPos) -> Option<u32> {
                     if in_block_tag(
                         level.game_data(),
                         level.block(p),
-                        soulshale_data::tags::block::CONDUIT_EFFECT_BLOCK,
+                        crate::compat::tags::block::CONDUIT_EFFECT_BLOCK,
                     ) {
                         count += 1;
                     }

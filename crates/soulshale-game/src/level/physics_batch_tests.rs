@@ -5,11 +5,12 @@
 
 #![allow(clippy::unwrap_used, reason = "a test: a failed step fails it")]
 
-use soulshale_data::block::property::LIT;
+use crate::compat::property::LIT;
 use std::sync::{Arc, Mutex};
 
 use soulshale_base::BlockPos;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 
 use super::neighbors::UPDATE_ORDER;
 use super::tests::flat_level;

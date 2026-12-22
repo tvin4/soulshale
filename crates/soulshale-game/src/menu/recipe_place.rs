@@ -702,7 +702,7 @@ pub(crate) fn container_grid(
 
 #[cfg(test)]
 mod tests {
-    use soulshale_data::item::ids as items;
+    use crate::compat::item_ids as items;
 
     use super::*;
     use crate::recipe::book::RecipeRef;

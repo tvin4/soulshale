@@ -43,7 +43,7 @@ pub fn clock(
                     "argument.resource.not_found",
                     vec![
                         ErrArg::Str(id),
-                        ErrArg::Str(names::registry::WORLD_CLOCK.to_owned()),
+                        ErrArg::Str(crate::compat::registry::WORLD_CLOCK.to_owned()),
                     ],
                 )
             })
@@ -308,7 +308,7 @@ pub fn time_timeline(
                 "argument.resource.not_found",
                 vec![
                     ErrArg::Str(timeline),
-                    ErrArg::Str(names::registry::TIMELINE.to_owned()),
+                    ErrArg::Str(crate::compat::registry::TIMELINE.to_owned()),
                 ],
             ));
         };

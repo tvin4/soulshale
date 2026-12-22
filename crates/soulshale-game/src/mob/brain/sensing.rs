@@ -234,45 +234,20 @@ pub fn entity_is_visible(t: &mut Tick<'_, '_>, id: EntityId) -> bool {
 /// The factor of a stack's `mob_visibility` for a targeting entity type (`None` when it does
 /// not apply): the patched component, or the mob heads' own (their mob at 0.5).
 fn mob_visibility(
-    data: Option<&soulshale_gamedata::GameData>,
+    _data: Option<&soulshale_gamedata::GameData>,
     stack: &crate::item::ItemStack,
     viewer: soulshale_data::entity::EntityTypeId,
 ) -> Option<f32> {
-    use soulshale_protocol::components::ids::MOB_VISIBILITY;
-    match crate::item::patched(stack, MOB_VISIBILITY) {
-        crate::item::Patched::Value(v) => {
-            // `HolderSet` of entity types (0: a tag, else count + 1 ids), then the factor.
-            let mut r = soulshale_protocol::codec::Reader::new(v);
-            let n = r.varint().ok()?;
-            let targets = if n == 0 {
-                let tag = r.string(32767).ok()?.to_owned();
-                crate::status::entity_in_named_tag(data, viewer, &tag)
-            } else {
-                let mut found = false;
-                for _ in 1..n {
-                    let id = r.varint().ok()?;
-                    found |= i32::from(viewer.0) == id;
-                }
-                found
-            };
-            let factor = r.f32().ok()?;
-            targets.then_some(factor)
+    let fooled: &[&str] = match soulshale_data::registry::ITEM
+        .name(stack.item)
+        .unwrap_or("")
+    {
+        crate::compat::item::SKELETON_SKULL => &[crate::compat::entity_type::SKELETON],
+        crate::compat::item::ZOMBIE_HEAD => &[crate::compat::entity_type::ZOMBIE],
+        crate::compat::item::CREEPER_HEAD => &[crate::compat::entity_type::CREEPER],
+        crate::compat::item::PIGLIN_HEAD => {
+            &[crate::compat::entity_type::PIGLIN, crate::compat::entity_type::PIGLIN_BRUTE]
         }
-        crate::item::Patched::Removed => None,
-        crate::item::Patched::Default => {
-            let fooled: &[&str] = match soulshale_data::registry::ITEM
-                .name(stack.item)
-                .unwrap_or("")
-            {
-                crate::compat::item::SKELETON_SKULL => &[crate::compat::entity_type::SKELETON],
-                crate::compat::item::ZOMBIE_HEAD => &[crate::compat::entity_type::ZOMBIE],
-                crate::compat::item::CREEPER_HEAD => &[crate::compat::entity_type::CREEPER],
-                crate::compat::item::PIGLIN_HEAD => {
-                    &[crate::compat::entity_type::PIGLIN, crate::compat::entity_type::PIGLIN_BRUTE]
-                }
-                _ => &[],
-            };
-            fooled.contains(&viewer.name()).then_some(0.5)
-        }
-    }
-}
+        _ => &[],
+    };
+    fooled.contains(&viewer.name()).then_some(0.5)}

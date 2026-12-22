@@ -1,6 +1,7 @@
 //! The types, names and families shared by mob state and behaviour.
 
-use soulshale_data::entity::{EntityTypeId, ids as entity_ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as entity_ids;
 
 /// Declares every mob kind with its name, entity type and family.
 macro_rules! kinds {

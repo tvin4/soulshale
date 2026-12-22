@@ -758,7 +758,7 @@ fn egg_throw_event(
     };
     let Some(player) = owner
         .and_then(|o| t.ents.store.get(o))
-        .filter(|e| e.kind() == soulshale_data::entity::ids::PLAYER)
+        .filter(|e| e.kind() == crate::compat::entity_ids::PLAYER)
         .map(|e| e.uuid())
     else {
         return unchanged;

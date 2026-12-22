@@ -7,7 +7,9 @@
 //! `cargo xtask place-tags` (also run by `cargo xtask version update`) rather than edit by hand.
 
 use soulshale_data::block::{BlockId, BlockState};
-use soulshale_data::tags::{BlockTag, block};
+
+use soulshale_data::tags::BlockTag;
+use crate::compat::tags::block;
 
 /// A block tag: its handle, its id and the built-in sorted block ids.
 #[derive(Debug)]
@@ -35,6 +37,9 @@ impl Tag {
     /// data packs.
     #[inline]
     pub fn contains_in(&self, tags: &crate::tags::GameTags, block: BlockId) -> bool {
+        if self.handle.is_none() {
+            return false;
+        }
         tags.block_known(block.0, self.handle)
             .unwrap_or_else(|| self.built_in.binary_search(&block.0).is_ok())
     }
@@ -42,6 +47,9 @@ impl Tag {
     /// Whether `block` is in the tag.
     #[inline]
     pub fn contains(&self, data: Option<&soulshale_gamedata::GameData>, block: BlockId) -> bool {
+        if self.handle.is_none() {
+            return false;
+        }
         match data {
             Some(d) => self.contains_in(&d.tags, block),
             None => self.built_in.binary_search(&block.0).is_ok(),
@@ -840,7 +848,7 @@ pub static WOODEN_SHELVES: Tag = Tag::new(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
     use std::collections::HashMap;
 
     #[test]

@@ -38,7 +38,7 @@ pub(super) fn register_advancement(d: &mut Dispatcher<CommandId>) {
             argument(
                 "advancement",
                 ArgumentType::Resource {
-                    registry: names::registry::ADVANCEMENT,
+                    registry: crate::compat::registry::ADVANCEMENT,
                 },
             )
             .executes(id(mode))

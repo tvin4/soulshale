@@ -7,14 +7,15 @@
 
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::direction_property;
-use soulshale_data::block::property::{
+use crate::compat::property::{
     ENABLED, EXTENDED, EYE, FACING, HAS_BOOK, INSTRUMENT, LIT, LOCKED, ORIENTATION, PISTON_TYPE,
     PLAYLIST_MODE, RAIL_SHAPE, SIGNAL_FIRE, TRIGGERED, WATERLOGGED,
 };
-use soulshale_data::block::values::{
+use crate::compat::values::{
     self, FrontAndTop, NoteBlockInstrument, PistonType, RailShape,
 };
-use soulshale_data::block::{BlockId, BlockKind, BlockState, flags, ids};
+use soulshale_data::block::{BlockId, BlockKind, BlockState, flags};
+use crate::compat::block_ids as ids;
 
 use super::signal;
 use super::tags;
@@ -520,7 +521,7 @@ fn repeater_locked(state: BlockState, pos: BlockPos, level: &dyn BlockReader) ->
 #[cfg(test)]
 mod tests {
     use soulshale_base::{BlockPos, Direction};
-    use soulshale_data::block::property::{EXTENDED, FACING, POWERED};
+    use crate::compat::property::{EXTENDED, FACING, POWERED};
 
     use super::super::state_for_placement;
     use super::super::tests::*;

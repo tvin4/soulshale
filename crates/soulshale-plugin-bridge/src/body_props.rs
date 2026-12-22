@@ -120,16 +120,9 @@ fn air_drag(w: &impl ReadWorld, ents: &Entities, id: EntityId, entity: u128) -> 
         ));
     }
     if ents.player(id).is_some() {
-        let (_, modifier) =
-            super::entity_props::attribute(w, entity, names::attribute::AIR_DRAG_MODIFIER)?;
-        #[allow(
-            clippy::cast_possible_truncation,
-            reason = "Vanilla reads the attribute as a float"
-        )]
-        let modifier = modifier as f32;
-        return Ok(soulshale_game::plugin_state::living_air_drag(
-            None, modifier,
-        ));
+        // 1.21.1 has no `air_drag_modifier` attribute: players drag like regular living
+        // entities.
+        return Ok(soulshale_game::plugin_state::living_air_drag(None, 1.0));
     }
     let kind = ents.store.get(id).ok_or(status::NOT_FOUND)?.kind();
     Ok(soulshale_game::plugin_state::default_air_drag(kind))

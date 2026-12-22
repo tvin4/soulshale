@@ -8,9 +8,10 @@ use crate::actions::{Game, MobActions};
 use soulshale_base::random::{PositionalRandomFactory, RandomSource, XoroshiroRandom};
 use soulshale_base::{Aabb, BlockPos, Vec3};
 use soulshale_block::{PosExt, StateExt};
-use soulshale_data::block::property::POTENT_SULFUR_STATE;
-use soulshale_data::block::values::PotentSulfurState;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::POTENT_SULFUR_STATE;
+use crate::compat::values::PotentSulfurState;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::EntityId;
 
 use super::{BlockBehaviour, sound_id};
@@ -265,7 +266,7 @@ fn launch_tick(level: &mut Level, pos: BlockPos) {
         level_data.as_deref().is_some_and(|d| {
             d.tags.entity(
                 kind,
-                soulshale_data::tags::entity_type::NOT_AFFECTED_BY_GEYSERS,
+                crate::compat::tags::entity_type::NOT_AFFECTED_BY_GEYSERS,
             )
         })
     };

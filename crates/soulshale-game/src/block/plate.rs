@@ -11,9 +11,11 @@ use crate::actions::{ArmorStand, Game};
 use soulshale_base::jcast;
 use soulshale_base::{Aabb, BlockPos, Direction};
 use soulshale_block::PosExt;
-use soulshale_data::block::property::POWERED;
-use soulshale_data::block::{BlockId, BlockState, ids};
-use soulshale_data::entity::{EntityTypeId, ids as entity_ids};
+use crate::compat::property::POWERED;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as entity_ids;
 use soulshale_world::entity::EntityId;
 
 use super::{BlockBehaviour, sound_id};

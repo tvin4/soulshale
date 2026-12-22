@@ -148,7 +148,7 @@ impl WorldAction {
                 Game::destroy_with_loot(level, (**drop).clone());
             }
             WorldAction::OutputSignal(pos) => {
-                level.update_neighbour_for_output_signal(pos, soulshale_data::block::ids::AIR);
+                level.update_neighbour_for_output_signal(pos, crate::compat::block_ids::AIR);
             }
             WorldAction::MinecartCommand(id) => {
                 crate::block::technical::command_block::perform_command(
@@ -181,7 +181,7 @@ impl WorldAction {
             }
             WorldAction::BoneMeal(pos) => {
                 let mut meal =
-                    crate::item::ItemStack::new(soulshale_data::item::ids::BONE_MEAL.0, 1);
+                    crate::item::ItemStack::new(crate::compat::item_ids::BONE_MEAL.0, 1);
                 crate::block::bonemeal::grow_crop(level, pos, &mut meal);
             }
             WorldAction::TrampleTurtleEgg {

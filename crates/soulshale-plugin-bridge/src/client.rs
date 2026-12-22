@@ -28,10 +28,9 @@ use soulshale_protocol::packets::play::clientbound::{
     Animate, BlockDestruction, BlockEntityData, BossBarFlags, ChatCompletionsAction, ClearTitles,
     CookieRequest, CustomChatCompletions, EntityEvent, GameEvent, GameMode, HurtAnimation,
     LevelEvent, LookAtEntity, MapDecoration, MapItemData, MapPatch, PlayerLookAt, RemoveMobEffect,
-    ServerLinks, SetCamera, SetExperience, SetHealth, StoreCookie, SwingAnimation, TakeItemEntity,
+    ServerLinks, SetCamera, SetExperience, SetHealth, StoreCookie, TakeItemEntity,
     UpdateMobEffect,
 };
-use soulshale_protocol::packets::play::serverbound::Hand;
 use soulshale_protocol::types::{BlockPos as WirePos, Identifier, Property, RawBytes};
 
 use super::scoreboard::{format_of, modify_team, name};
@@ -266,26 +265,19 @@ fn own_border(global: &dyn PluginFrame, b: &ClientBorder) -> Result<OwnBorder> {
 /// The packet of an animation.
 fn animation_packet(entity: i32, spec: &AnimationSpec) -> Result<Arc<SharedPacket>> {
     sized::<AnimationSpec>(spec.size)?;
-    let swing = |hand| {
-        SharedPacket::of(&SwingAnimation {
-            entity_id: entity,
-            hand,
-            kind: 1, // Default whack.
-            duration: 6,
-        })
-    };
     let animate = |action| {
         SharedPacket::of(&Animate {
             entity_id: entity,
             action,
         })
     };
+    // `ClientboundAnimatePacket` action ids of 1.21.1.
     Ok(match spec.kind {
-        animation::SWING_MAIN_HAND => swing(Hand::MainHand),
-        animation::SWING_OFF_HAND => swing(Hand::OffHand),
-        animation::WAKE_UP => animate(0),
-        animation::CRITICAL_HIT => animate(1),
-        animation::MAGIC_CRITICAL_HIT => animate(2),
+        animation::SWING_MAIN_HAND => animate(0),
+        animation::SWING_OFF_HAND => animate(3),
+        animation::WAKE_UP => animate(2),
+        animation::CRITICAL_HIT => animate(4),
+        animation::MAGIC_CRITICAL_HIT => animate(5),
         animation::HURT => SharedPacket::of(&HurtAnimation {
             entity_id: entity,
             yaw: spec.yaw,
@@ -1207,16 +1199,14 @@ mod tests {
 
     #[test]
     fn hand_swings_use_the_default_swing_animation() {
-        for (kind, hand) in [
-            (animation::SWING_MAIN_HAND, Hand::MainHand),
-            (animation::SWING_OFF_HAND, Hand::OffHand),
+        for (kind, action) in [
+            (animation::SWING_MAIN_HAND, 0),
+            (animation::SWING_OFF_HAND, 3),
         ] {
             let packet = animation_packet(300, &animation_spec(kind)).unwrap();
-            let expected = SharedPacket::of(&SwingAnimation {
+            let expected = SharedPacket::of(&Animate {
                 entity_id: 300,
-                hand,
-                kind: 1,
-                duration: 6,
+                action,
             });
             assert_eq!(packet.body(), expected.body(), "animation kind {kind}");
         }
@@ -1225,9 +1215,9 @@ mod tests {
     #[test]
     fn wake_up_and_critical_hits_use_animate_actions() {
         for (kind, action) in [
-            (animation::WAKE_UP, 0),
-            (animation::CRITICAL_HIT, 1),
-            (animation::MAGIC_CRITICAL_HIT, 2),
+            (animation::WAKE_UP, 2),
+            (animation::CRITICAL_HIT, 4),
+            (animation::MAGIC_CRITICAL_HIT, 5),
         ] {
             let packet = animation_packet(300, &animation_spec(kind)).unwrap();
             let expected = SharedPacket::of(&Animate {

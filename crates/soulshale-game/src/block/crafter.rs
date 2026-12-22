@@ -3,9 +3,10 @@
 
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::{CRAFTING, ORIENTATION, TRIGGERED};
-use soulshale_data::block::values::FrontAndTop;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{CRAFTING, ORIENTATION, TRIGGERED};
+use crate::compat::values::FrontAndTop;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 
 use super::BlockBehaviour;

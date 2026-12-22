@@ -9,9 +9,10 @@ use soulshale_data::names;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::{AGE, BERRIES, COPPER_GOLEM_POSE, FACING, LEVEL};
-use soulshale_data::block::{BlockId, BlockKind, BlockState, ids};
-use soulshale_data::item::ids as items;
+use crate::compat::property::{AGE, BERRIES, COPPER_GOLEM_POSE, FACING, LEVEL};
+use soulshale_data::block::{BlockId, BlockKind, BlockState};
+use crate::compat::block_ids as ids;
+use crate::compat::item_ids as items;
 use soulshale_world::entity::EntityId;
 
 use super::{BlockBehaviour, Interaction, ItemInteraction, UseContext, sound_id};
@@ -340,7 +341,7 @@ fn harvest_event(
             .entities
             .store
             .loc(id)
-            .is_some_and(|l| l.kind == soulshale_data::entity::ids::PLAYER)
+            .is_some_and(|l| l.kind == crate::compat::entity_ids::PLAYER)
     };
     let player = super::hook_events::uuid(level, source);
     if player == 0 || !source.is_some_and(is_player) {
@@ -517,7 +518,7 @@ fn statue_use_item_on(
 ) -> ItemInteraction {
     let is_axe = level
         .game_data()
-        .is_some_and(|d| d.tags.item(stack.item, soulshale_data::tags::item::AXES));
+        .is_some_and(|d| d.tags.item(stack.item, crate::compat::tags::item::AXES));
     let weathering = state.block().info().kind == BlockKind::WeatheringCopperGolemStatueBlock;
     if weathering && !is_axe && item::item_id(stack) == items::HONEYCOMB {
         return ItemInteraction::Pass;

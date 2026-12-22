@@ -582,7 +582,7 @@ fn strafe_fireball_starts_behind_the_head_along_the_head_yaw() {
         .ids()
         .find(|&id| {
             w.level.entities.store.get(id).unwrap().kind()
-                == soulshale_data::entity::ids::DRAGON_FIREBALL
+                == crate::compat::entity_ids::DRAGON_FIREBALL
         })
         .expect("the dragon fires");
     let (p, v) = {

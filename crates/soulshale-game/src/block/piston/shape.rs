@@ -15,6 +15,7 @@ use std::collections::HashMap;
 
 use soulshale_data::block::{BlockState, CollisionGrid};
 
+
 /// `Shapes.EPSILON` and the merge tolerance of `IndirectMerger`.
 const EPSILON: f64 = 1.0e-7;
 /// Distinct moving piston shapes kept per thread; others collide by their boxes.

@@ -8,7 +8,8 @@ use crate::state::Level;
 use crate::state::context::Env;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::{BlockState, ids};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_data::names;
 use soulshale_protocol::packets::play::clientbound::SoundSource;
 use soulshale_world::entity::EntityId;
@@ -41,7 +42,7 @@ fn stared_at_by(t: &Tick<'_, '_>, player: EntityId) -> bool {
             && crate::mob::fam::wildlife::item_in_tag(
                 t.level.game_data(),
                 head.item,
-                soulshale_data::tags::item::GAZE_DISGUISE_EQUIPMENT,
+                crate::compat::tags::item::GAZE_DISGUISE_EQUIPMENT,
             )
     });
     if disguised {
@@ -255,7 +256,7 @@ fn can_teleport_onto(data: Option<&soulshale_gamedata::GameData>, state: BlockSt
     crate::tags::block_known(
         data,
         state.block().0,
-        soulshale_data::tags::block::ENTITIES_CAN_TELEPORT_TO,
+        crate::compat::tags::block::ENTITIES_CAN_TELEPORT_TO,
     )
     .unwrap_or_else(|| blocks_motion(state))
 }
@@ -265,7 +266,7 @@ fn enderman_avoids(data: Option<&soulshale_gamedata::GameData>, state: BlockStat
     super::super::spawn::in_block_tag(
         data,
         state,
-        soulshale_data::tags::block::ENDERMAN_DOES_NOT_TELEPORT_TO,
+        crate::compat::tags::block::ENDERMAN_DOES_NOT_TELEPORT_TO,
     )
 }
 
@@ -324,7 +325,7 @@ pub fn enderman_leave_block(t: &mut Tick<'_, '_>) {
     });
     if !here.is_air()
         || below.is_air()
-        || below.block() == soulshale_data::block::ids::BEDROCK
+        || below.block() == crate::compat::block_ids::BEDROCK
         || !full_below
         || !t.level.can_survive(carried, pos)
     {
@@ -361,7 +362,7 @@ pub fn enderman_take_block(t: &mut Tick<'_, '_>) {
     let holdable = t.level.game_data().is_some_and(|d| {
         d.tags.block(
             state.block().0,
-            soulshale_data::tags::block::ENDERMAN_HOLDABLE,
+            crate::compat::tags::block::ENDERMAN_HOLDABLE,
         )
     });
     if !holdable {

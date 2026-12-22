@@ -3,9 +3,10 @@
 
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::{LEVEL, WATERLOGGED};
-use soulshale_data::block::{BlockKind, BlockState, ids as blocks};
-use soulshale_data::item::ids as items;
+use crate::compat::property::{LEVEL, WATERLOGGED};
+use soulshale_data::block::{BlockKind, BlockState};
+use crate::compat::block_ids as blocks;
+use crate::compat::item_ids as items;
 use soulshale_protocol::packets::play::serverbound::Hand;
 
 use super::{

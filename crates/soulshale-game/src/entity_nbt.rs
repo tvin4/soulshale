@@ -18,7 +18,8 @@ use soulshale_item::effect::attribute::Attribute;
 
 use soulshale_base::Vec3;
 use soulshale_config::GameMode;
-use soulshale_data::entity::{EntityTypeId, ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as ids;
 use soulshale_data::registry::qualify;
 use soulshale_nbt::{Compound, List, Tag};
 use soulshale_world::entity::{EntityFlags, EntityId};

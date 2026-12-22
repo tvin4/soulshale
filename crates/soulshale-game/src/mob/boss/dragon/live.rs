@@ -4,8 +4,9 @@
 
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction, Vec3};
-use soulshale_data::block::property::{EAST, NORTH, SOUTH, WEST};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{EAST, NORTH, SOUTH, WEST};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_worldgen::feature::kinds::end::EndSpike;
 
 use super::crystal::{Crystal, spawn_crystal};

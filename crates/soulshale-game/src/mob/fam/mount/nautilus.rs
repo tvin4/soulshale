@@ -124,7 +124,7 @@ pub fn check_spawn_rules(level: &Level, env: &Environment, pos: BlockPos) -> boo
     pos.y >= sea - 25
         && pos.y <= sea - 5
         && crate::mob::is_water(below)
-        && above.block() == soulshale_data::block::ids::WATER
+        && above.block() == crate::compat::block_ids::WATER
 }
 
 /// `finalizeSpawn`: the attack cooldown memory and the zombie variant by biome.
@@ -175,10 +175,10 @@ pub fn after_tick(t: &mut Tick<'_, '_>) {
         && let Some(p) = t.ents.player(rider)
     {
         use crate::effect::{EffectInstance, MobEffect};
-        let has = p.survival.effects.has(MobEffect::BREATH_OF_THE_NAUTILUS);
+        let has = p.survival.effects.has(MobEffect::WATER_BREATHING);
         if !has || t.env.game_time % 40 == 0 {
             let breath = EffectInstance::with_flags(
-                MobEffect::BREATH_OF_THE_NAUTILUS,
+                MobEffect::WATER_BREATHING,
                 60,
                 0,
                 true,
@@ -318,9 +318,9 @@ pub fn handle_start_jump(ents: &mut Entities, env: &mut Env<'_>, id: EntityId, s
 /// `isFood`: taming items for wild adults, the food else.
 fn is_food(data: Option<&soulshale_gamedata::GameData>, m: &MobData, item: u16) -> bool {
     let tag = if !m.tame && !m.baby {
-        soulshale_data::tags::item::NAUTILUS_TAMING_ITEMS
+        crate::compat::tags::item::NAUTILUS_TAMING_ITEMS
     } else {
-        soulshale_data::tags::item::NAUTILUS_FOOD
+        crate::compat::tags::item::NAUTILUS_FOOD
     };
     data.is_some_and(|d| d.tags.item(item, tag))
 }
@@ -379,7 +379,7 @@ fn use_food(ix: &mut Interact<'_, '_>) {
     let bucket = ix.level.game_data().is_some_and(|d| {
         d.tags.item(
             ix.stack.item,
-            soulshale_data::tags::item::NAUTILUS_BUCKET_FOOD,
+            crate::compat::tags::item::NAUTILUS_BUCKET_FOOD,
         )
     });
     if bucket {

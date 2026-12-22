@@ -16,7 +16,8 @@
 //! Soulshale.
 
 use soulshale_base::Vec3;
-use soulshale_data::entity::{EntityTypeId, ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as ids;
 use soulshale_nbt::Tag;
 use soulshale_world::entity::EntityId;
 

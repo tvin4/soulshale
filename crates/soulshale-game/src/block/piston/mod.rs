@@ -22,9 +22,10 @@ mod shape;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{PosExt, StateExt};
-use soulshale_data::block::property::{EXTENDED, FACING, PISTON_TYPE};
-use soulshale_data::block::values::PistonType;
-use soulshale_data::block::{BlockId, BlockState, PushReaction, flags, ids};
+use crate::compat::property::{EXTENDED, FACING, PISTON_TYPE};
+use crate::compat::values::PistonType;
+use soulshale_data::block::{BlockId, BlockState, PushReaction, flags};
+use crate::compat::block_ids as ids;
 
 use super::{BlockBehaviour, Interaction, UseContext, sound_id};
 use crate::game_events::events;
@@ -111,10 +112,10 @@ pub fn is_pushable(
             return false;
         }
         match push_reaction_of(state) {
-            PushReaction::Immoveable => return false,
-            PushReaction::Popped => return allow_destroyable,
-            PushReaction::Push => return direction == connection_direction,
-            PushReaction::PushPull => {}
+            PushReaction::Block => return false,
+            PushReaction::Destroy => return allow_destroyable,
+            PushReaction::PushOnly => return direction == connection_direction,
+            PushReaction::Normal => {}
         }
     } else if state.flag(EXTENDED) {
         return false;
@@ -281,7 +282,7 @@ fn base_trigger_event(
                 if b0 != TRIGGER_CONTRACT
                     || moving.is_air()
                     || !is_pushable(moving, level, two, direction.opposite(), false, direction)
-                    || (push_reaction_of(moving) != PushReaction::PushPull
+                    || (push_reaction_of(moving) != PushReaction::Normal
                         && !is_piston_base(moving))
                 {
                     remove_arm(level, arm);

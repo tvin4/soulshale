@@ -49,6 +49,7 @@ use soulshale_base::{Aabb, BlockPos, Vec3};
 
 use soulshale_data::entity::{ATTRIBUTES, EntityTypeId};
 
+
 use soulshale_world::entity::{EntityId, NetworkIds, NewEntity, Rotation};
 
 use crate::state::Entities;
@@ -301,9 +302,7 @@ pub fn inventory_mut(m: &mut MobData) -> Option<&mut [crate::item::ItemStack]> {
 /// `getAttributeValue(TEMPT_RANGE)` of `m`: the type's value with the mob's own base value and
 /// modifiers (`/attribute`, NBT).
 pub fn mob_tempt_range(m: &MobData) -> f64 {
-    let base = tempt_range(m.kind.type_id());
-    m.effects
-        .attribute(crate::effect::attribute::Attribute::TEMPT_RANGE, base)
+    tempt_range(m.kind.type_id())
 }
 
 /// `LivingEntity`'s constructor yaw: `random.nextFloat() * 360.0F` (26.4; radians before).
@@ -812,7 +811,7 @@ pub fn controlling_mob_passenger(
     let passive = crate::tags::entity_known(
         data,
         rider.kind.type_id(),
-        soulshale_data::tags::entity_type::NON_CONTROLLING_RIDER,
+        crate::compat::tags::entity_type::NON_CONTROLLING_RIDER,
     )
     .unwrap_or(matches!(
         rider.kind,

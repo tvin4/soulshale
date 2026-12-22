@@ -19,7 +19,7 @@ use soulshale_data::names;
 
 use soulshale_base::random::RandomSource;
 use soulshale_base::{Aabb, BlockPos, Vec3};
-use soulshale_data::entity::ids as entity_ids;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_world::entity::{EntityId, Pose, Rotation};
 
@@ -43,7 +43,7 @@ const LISTENER_RANGE: i32 = 16;
 /// The warden's eye height (`EntityPositionSource(warden, getEyeHeight())` at creation: the
 /// type's eye height).
 fn eye_height() -> f64 {
-    f64::from(soulshale_data::entity::ids::WARDEN.info().eye_height)
+    f64::from(crate::compat::entity_ids::WARDEN.info().eye_height)
 }
 /// `Warden.DARKNESS_DURATION`.
 const DARKNESS_DURATION: i32 = 260;

@@ -9,8 +9,8 @@ use super::{
 };
 use soulshale_base::jcast;
 use soulshale_protocol::packets::play::serverbound::{
-    Attack, ContainerClick, ContainerClose, ContainerInput, DigAction, Hand, HashedStack, Input,
-    Interact, PaddleBoat, PlayerActionPacket, Punch, UseItem, UseItemOn,
+    ContainerClick, ContainerClose, ContainerInput, DigAction, Hand, HashedStack, Input, Interact,
+    InteractAction, PaddleBoat, PlayerActionPacket, Swing, UseItem, UseItemOn,
 };
 use soulshale_protocol::types::{BlockPos as WirePos, LpVec3, Vec3 as WireVec3};
 
@@ -212,7 +212,7 @@ fn mine(rng: &mut Rng, w: &mut Writer, c: &mut Client, mut tick: u32, end: u32) 
         if tick > end {
             break;
         }
-        w.packet(tick, &Punch, None);
+        w.packet(tick, &Swing { hand: Hand::MainHand }, None);
         step(w, c, tick);
         tick += 1;
     }
@@ -336,7 +336,7 @@ fn place(
         },
         None,
     );
-    w.packet(tick, &Punch, None);
+    w.packet(tick, &Swing { hand: Hand::MainHand }, None);
     if let Some((name, count)) = c.hotbar[c.selected].as_mut()
         && let Some(&(_, h)) = BLOCKS.iter().find(|b| b.0 == name.as_str())
     {
@@ -513,19 +513,28 @@ fn attack_or_interact(
             break;
         }
         if matches!(behaviour, Behaviour::Attack) {
-            w.packet(tick, &Attack { entity_id: 0 }, Some(&target));
-            w.packet(tick, &Punch, None);
+            w.packet(
+                tick,
+                &Interact {
+                    entity_id: 0,
+                    action: InteractAction::Attack,
+                    hand: None,
+                    using_secondary_action: false,
+                },
+                Some(&target),
+            );
+            w.packet(tick, &Swing { hand: Hand::MainHand }, None);
         } else {
             w.packet(
                 tick,
                 &Interact {
                     entity_id: 0,
-                    hand: Hand::MainHand,
-                    location: LpVec3(WireVec3 {
+                    action: InteractAction::InteractAt {
                         x: 0.0,
                         y: 0.5,
                         z: 0.0,
-                    }),
+                    },
+                    hand: Some(Hand::MainHand),
                     using_secondary_action: c.sneaking,
                 },
                 Some(&target),
@@ -651,12 +660,12 @@ fn ride(
             tick,
             &Interact {
                 entity_id: 0,
-                hand: Hand::MainHand,
-                location: LpVec3(WireVec3 {
+                action: InteractAction::InteractAt {
                     x: 0.0,
                     y: 0.3,
                     z: 0.0,
-                }),
+                },
+                hand: Some(Hand::MainHand),
                 using_secondary_action: false,
             },
             Some("cart"),

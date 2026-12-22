@@ -15,7 +15,7 @@ use std::cell::RefCell;
 use soulshale_base::math::floor;
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, BlockPos, Vec3};
-use soulshale_data::entity::ids as entity_ids;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_world::entity::{EntityFlags, EntityId, NetworkIds, NewEntity, Rotation};
 
 use crate::inventory::PlayerInventory;
@@ -425,7 +425,7 @@ pub fn tick_entity(level: &mut Level, id: EntityId) {
     // `applyEffectsFromBlocks`: `stepOn` of the block below (`getOnPosLegacy`).
     let on = support.on_pos(&level.view(), new_pos, 0.2);
     let on_block = level.block(on).block();
-    if on_ground && on_block == soulshale_data::block::ids::SLIME_BLOCK {
+    if on_ground && on_block == crate::compat::block_ids::SLIME_BLOCK {
         v = crate::block::contact::slime_step_on(v);
     }
     let InsideWalk {
@@ -753,7 +753,7 @@ fn walk_inside(level: &Level, id: EntityId, pos: Vec3, new_pos: Vec3) -> InsideW
                 }
             }
             if cell.in_block {
-                use soulshale_data::block::ids;
+                use crate::compat::block_ids as ids;
                 if block == ids::POWDER_SNOW {
                     snowflakes.push(cell.pos.y);
                 }
@@ -774,9 +774,9 @@ fn walk_inside(level: &Level, id: EntityId, pos: Vec3, new_pos: Vec3) -> InsideW
                 }
             }
             if cell.in_block {
-                if cell.state.block() == soulshale_data::block::ids::CACTUS {
+                if cell.state.block() == crate::compat::block_ids::CACTUS {
                     cacti += 1;
-                } else if cell.state.block() == soulshale_data::block::ids::BUBBLE_COLUMN {
+                } else if cell.state.block() == crate::compat::block_ids::BUBBLE_COLUMN {
                     if cell.precise
                         && let Some(slot) = bubbles.get_mut(count)
                     {
@@ -1333,7 +1333,7 @@ mod tests {
 
     #[test]
     fn mending_repairs_and_returns_the_rest() {
-        use soulshale_data::item::ids as items;
+        use crate::compat::item_ids as items;
         let mending: serde_json::Value = serde_json::from_str(
             r#"{"effects": {"minecraft:repair_with_xp": [{"effect":
                 {"type": "minecraft:multiply", "factor": 2.0}}]},

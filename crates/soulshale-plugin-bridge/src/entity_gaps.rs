@@ -261,7 +261,7 @@ fn read(w: &impl ReadWorld, entity: u128, p: u32) -> Result<Value> {
 /// `getDefaultGravity`: the gravity attribute of a living entity, the type's for the others.
 fn default_gravity(w: &impl ReadWorld, ents: &Entities, id: EntityId, entity: u128) -> Result<f64> {
     if ents.mob(id).is_some() || ents.player(id).is_some() {
-        return super::entity_props::attribute(w, entity, names::attribute::GRAVITY)
+        return super::entity_props::attribute(w, entity, names::attribute::GENERIC_GRAVITY)
             .map(|(_, v)| v);
     }
     let kind = ents.store.get(id).ok_or(status::NOT_FOUND)?.kind();

@@ -559,17 +559,17 @@ impl FamilyHooks for Hooks {
     fn is_food(game_data: Option<&soulshale_gamedata::GameData>, kind: Kind, item: u16) -> bool {
         let tag = match kind {
             Kind::Horse | Kind::Donkey | Kind::Mule | Kind::SkeletonHorse => {
-                soulshale_data::tags::item::HORSE_FOOD
+                crate::compat::tags::item::HORSE_FOOD
             }
-            Kind::ZombieHorse => soulshale_data::tags::item::ZOMBIE_HORSE_FOOD,
-            Kind::Llama | Kind::TraderLlama => soulshale_data::tags::item::LLAMA_FOOD,
-            Kind::Wolf => soulshale_data::tags::item::WOLF_FOOD,
-            Kind::Cat => soulshale_data::tags::item::CAT_FOOD,
-            Kind::Ocelot => soulshale_data::tags::item::OCELOT_FOOD,
-            Kind::Parrot => soulshale_data::tags::item::PARROT_FOOD,
-            Kind::Fox => soulshale_data::tags::item::FOX_FOOD,
-            Kind::Panda => soulshale_data::tags::item::PANDA_FOOD,
-            Kind::Rabbit => soulshale_data::tags::item::RABBIT_FOOD,
+            Kind::ZombieHorse => crate::compat::tags::item::ZOMBIE_HORSE_FOOD,
+            Kind::Llama | Kind::TraderLlama => crate::compat::tags::item::LLAMA_FOOD,
+            Kind::Wolf => crate::compat::tags::item::WOLF_FOOD,
+            Kind::Cat => crate::compat::tags::item::CAT_FOOD,
+            Kind::Ocelot => crate::compat::tags::item::OCELOT_FOOD,
+            Kind::Parrot => crate::compat::tags::item::PARROT_FOOD,
+            Kind::Fox => crate::compat::tags::item::FOX_FOOD,
+            Kind::Panda => crate::compat::tags::item::PANDA_FOOD,
+            Kind::Rabbit => crate::compat::tags::item::RABBIT_FOOD,
             _ => return false,
         };
         game_data.is_some_and(|d| d.tags.item(item, tag))
@@ -1101,14 +1101,14 @@ fn climb_powder_snow_can_use(t: &Tick<'_, '_>) -> bool {
         || !crate::status::entity_in_tag(
             t.level.game_data(),
             m.kind.type_id(),
-            soulshale_data::tags::entity_type::POWDER_SNOW_WALKABLE_MOBS,
+            crate::compat::tags::entity_type::POWDER_SNOW_WALKABLE_MOBS,
         )
     {
         return false;
     }
     let p = t.block_pos();
     let above = t.level.block(BlockPos::new(p.x, p.y + 1, p.z));
-    above.block() == soulshale_data::block::ids::POWDER_SNOW || above.collision_shape().is_empty()
+    above.block() == crate::compat::block_ids::POWDER_SNOW || above.collision_shape().is_empty()
 }
 
 /// `Animal.mobInteract`: feeding for love and growth.

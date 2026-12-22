@@ -523,14 +523,12 @@ impl ScenarioWorld for GameWorld {
     }
 
     fn client_begin(&mut self) -> Result<(), String> {
-        use soulshale_protocol::packets::play::serverbound::{AcceptTeleportation, PlayerLoaded};
+        use soulshale_protocol::packets::play::serverbound::AcceptTeleportation;
         use soulshale_protocol::sets::ServerboundPlay;
         let ids: Vec<EntityId> = self.clients.iter().map(|c| c.id).collect();
-        let joining: Vec<EntityId> = self
-            .clients
-            .iter_mut()
-            .filter_map(|c| (!std::mem::replace(&mut c.joined, true)).then_some(c.id))
-            .collect();
+        for c in &mut self.clients {
+            c.joined = true;
+        }
         for id in ids {
             let Some(p) = self.level.entities.player(id) else {
                 continue;
@@ -557,21 +555,11 @@ impl ScenarioWorld for GameWorld {
                 }),
             )?;
         }
-        for id in joining {
-            self.send(id, ServerboundPlay::PlayerLoaded(PlayerLoaded))?;
-        }
         Ok(())
     }
 
     fn client_end(&mut self) -> Result<(), String> {
-        use soulshale_protocol::packets::play::serverbound::ClientTickEnd;
         use soulshale_protocol::sets::ServerboundPlay;
-        let ids: Vec<EntityId> = self.clients.iter().map(|c| c.id).collect();
-        if self.spec.client_tick_end {
-            for id in ids {
-                self.send(id, ServerboundPlay::ClientTickEnd(ClientTickEnd))?;
-            }
-        }
         self.handle_clients()
     }
 

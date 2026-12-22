@@ -2,9 +2,10 @@ use crate::state::Level;
 pub use crate::state::block::bed::{BedRule, PlayerBlockUse, When};
 use serde_json::Value;
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::property::{FACING, PART};
-use soulshale_data::block::values::BedPart;
+use crate::compat::property::{FACING, PART};
+use crate::compat::values::BedPart;
 use soulshale_data::block::{BlockKind, BlockState};
+
 use soulshale_protocol::text::Component;
 
 impl When {

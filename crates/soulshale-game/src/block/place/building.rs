@@ -5,16 +5,17 @@
 //! states only.
 
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::property::{
+use crate::compat::property::{
     AXIS, BOTTOM, CHEST_TYPE, CRACKED, CREAKING_HEART_STATE, DISTANCE, DOUBLE_BLOCK_HALF, DOWN,
     FACING, HALF, HANGING, HINGE, IN_WALL, LAYERS, OPEN, PART, PERSISTENT, POWERED, SLAB_TYPE,
     SNOWY, STAIRS_SHAPE, UP, WATERLOGGED,
 };
-use soulshale_data::block::values::{
+use crate::compat::values::{
     BedPart, ChestType, CreakingHeartState, DoorHingeSide, DoubleBlockHalf, Half, SlabType,
     StairsShape, WallSide,
 };
-use soulshale_data::block::{BlockId, BlockKind, BlockState, ids};
+use soulshale_data::block::{BlockId, BlockKind, BlockState};
+use crate::compat::block_ids as ids;
 
 use super::signal;
 use super::tags;

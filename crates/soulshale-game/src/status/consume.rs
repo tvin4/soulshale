@@ -209,7 +209,7 @@ mod tests {
     #[test]
     fn golden_apple_then_milk() {
         let game_data: Option<&soulshale_gamedata::GameData> = None;
-        let player = soulshale_data::entity::ids::PLAYER;
+        let player = crate::compat::entity_ids::PLAYER;
         let mut host = Host::default();
         let mut never = || 0.99_f32;
         on_consume(
@@ -246,7 +246,7 @@ mod tests {
     #[test]
     fn potion_effects_are_added() {
         let data: Option<&soulshale_gamedata::GameData> = None;
-        let player = soulshale_data::entity::ids::PLAYER;
+        let player = crate::compat::entity_ids::PLAYER;
         let mut host = Host::default();
         let mut potion = stack("minecraft:potion");
         let swiftness = soulshale_data::registry::POTION

@@ -9,7 +9,7 @@ use soulshale_base::math::{floor, frac, lerp};
 use soulshale_base::{Aabb, BlockPos, Vec3};
 use soulshale_data::block::BlockState;
 use soulshale_data::entity::EntityTypeId;
-use soulshale_data::entity::ids as entity_ids;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_world::entity::{EntityFlags, EntityId};
 
 /// The explosion of `hurtEntities`, as its entities see it.

@@ -75,7 +75,7 @@ fn illager_considers_ally(ents: &Entities, env: &Env<'_>, id: EntityId, other: E
         crate::tags::entity_known(
             env.data,
             o.kind.type_id(),
-            soulshale_data::tags::entity_type::ILLAGER_FRIENDS,
+            crate::compat::tags::entity_type::ILLAGER_FRIENDS,
         )
         .unwrap_or_else(|| crate::mob::fam::illager::is_illager(o.kind))
     });

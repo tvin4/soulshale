@@ -6,9 +6,10 @@ use super::{BlockEntity, Level, UPDATE_LIMIT, game_event, neighbors, update};
 use crate::block;
 use soulshale_base::{BlockPos, ChunkPos, Direction};
 use soulshale_block::{self as shared, StateExt};
-use soulshale_data::block::property::POTENT_SULFUR_STATE;
-use soulshale_data::block::values::PotentSulfurState;
+use crate::compat::property::POTENT_SULFUR_STATE;
+use crate::compat::values::PotentSulfurState;
 use soulshale_data::block::{BlockId, BlockState};
+
 use soulshale_world::entity::EntityId;
 
 impl Level {
@@ -72,7 +73,7 @@ impl Level {
             return false;
         };
         let after = self.chunks.view().read_key();
-        let wire = soulshale_data::block::ids::REDSTONE_WIRE;
+        let wire = crate::compat::block_ids::REDSTONE_WIRE;
         if old.is(wire) && state.is(wire) {
             self.redstone_memo.wire_changed(before, after, pos, state.0);
         } else {
@@ -327,7 +328,7 @@ impl Level {
         flags: u32,
         limit: i32,
     ) {
-        if !state.is(soulshale_data::block::ids::REDSTONE_WIRE) {
+        if !state.is(crate::compat::block_ids::REDSTONE_WIRE) {
             return;
         }
         let wire = shared::wire_properties();
@@ -388,12 +389,12 @@ impl Level {
             block::beehive::neighbour_changed_shape(self, pos, state, neighbour_pos);
         }
         let new = shared::update_shape(self, state, pos, direction, neighbour_pos, neighbour_state);
-        if new.block() == soulshale_data::block::ids::JUKEBOX {
+        if new.block() == crate::compat::block_ids::JUKEBOX {
             return block::jukebox::with_updated_playlist_mode(self, new, pos);
         }
         // `PotentSulfurBlock.validBlockState`: a block that becomes a periodic geyser starts a
         // new countdown.
-        if state.block() == soulshale_data::block::ids::POTENT_SULFUR
+        if state.block() == crate::compat::block_ids::POTENT_SULFUR
             && !matches!(
                 state.get(POTENT_SULFUR_STATE),
                 Some(PotentSulfurState::Erupting | PotentSulfurState::Dormant)

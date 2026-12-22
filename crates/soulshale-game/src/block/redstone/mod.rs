@@ -19,9 +19,10 @@ mod tests;
 
 use soulshale_base::jcast;
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::property::{FACE, FACING};
-use soulshale_data::block::values::AttachFace;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{FACE, FACING};
+use crate::compat::values::AttachFace;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::EntityId;
 
 use super::BlockBehaviour;

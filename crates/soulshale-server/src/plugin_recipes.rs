@@ -29,7 +29,7 @@ pub(crate) fn changed(global: &Global, frame: &std::sync::Arc<crate::frame::Fram
             let game = global.world.game();
             let recipes = Recipes::load_with(
                 &roots,
-                &|tag| game.tag_entries(names::registry::ITEM, tag),
+                &|tag| game.tag_entries(crate::compat::registry::ITEM, tag),
                 &extra,
             );
             let recipes = Arc::new(recipes);
@@ -76,8 +76,7 @@ pub(crate) fn send_recipe_books(global: &Global, frame: &std::sync::Arc<crate::f
             let ids: Vec<_> = entities.all_players().map(|(id, _)| id).collect();
             for id in ids {
                 if let Some(p) = entities.player(id) {
-                    let (settings, book) = p.recipe_book.initial(Some(&data), &data.recipes.book);
-                    p.connection.sink.send(&settings);
+                    let book = p.recipe_book.initial(Some(&data), &data.recipes.book);
                     p.connection.sink.send(&book);
                 }
             }

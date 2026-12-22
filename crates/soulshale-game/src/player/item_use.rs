@@ -4,7 +4,7 @@
 
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_config::GameMode;
-use soulshale_data::entity::ids;
+use crate::compat::entity_ids as ids;
 use soulshale_data::names;
 use soulshale_protocol::packets::play::serverbound::Hand;
 use soulshale_world::entity::{EntityId, NetworkIds};
@@ -270,7 +270,7 @@ fn use_held(
         crate::elytra::swap_with_equipment(ents, env, player, &mut stack, slot)
     } else {
         // A brush only starts from `useOn` (`BrushItem` keeps `Item.use`: `PASS`).
-        let brush = item::item_id(&stack) == soulshale_data::item::ids::BRUSH;
+        let brush = item::item_id(&stack) == crate::compat::item_ids::BRUSH;
         put_back(ents, player, hand, stack);
         if !brush {
             crate::player::using::start(ents, env, network_ids, player, hand);
@@ -299,21 +299,22 @@ fn swing_after_use(
     let Some(p) = ents.player_mut(player) else {
         return;
     };
-    // `SwingAnimation.DEFAULT` (whack, 6 ticks) as for the other use swings.
-    let (kind, duration) = (1, 6);
-    if !crate::survival::player::start_swing(&mut p.survival, duration) {
+    // 1.21.1 `animate`: swing main hand (0) or off hand (2).
+    if !crate::survival::player::start_swing(&mut p.survival, 6) {
         return;
     }
     p.survival.attack_ticker = 0;
+    let action = match hand {
+        Hand::MainHand => 0,
+        Hand::OffHand => 2,
+    };
     env.out.push(crate::output::Effect::Tracking {
         entity: player,
         with_self,
         packet: soulshale_protocol::SharedPacket::of(
-            &soulshale_protocol::packets::play::clientbound::SwingAnimation {
+            &soulshale_protocol::packets::play::clientbound::Animate {
                 entity_id: network_id,
-                hand,
-                kind,
-                duration,
+                action,
             },
         ),
     });

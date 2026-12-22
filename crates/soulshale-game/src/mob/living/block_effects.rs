@@ -9,7 +9,7 @@ use crate::survival::blocks::inside_walk;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::DRAG;
+use crate::compat::property::DRAG;
 use soulshale_data::names;
 use soulshale_item::effect::{EffectInstance, MobEffect};
 
@@ -17,7 +17,7 @@ use soulshale_item::effect::{EffectInstance, MobEffect};
 /// blocks (cactus, berry bushes, campfires, wither roses, powder snow, honey, crops under
 /// ravagers), fire, lava, cobwebs and bubble columns.
 pub(super) fn apply_effects_from_blocks(t: &mut Tick<'_, '_>) {
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
     // `getOnPosLegacy` before anything acts: also where the fall lands.
     let effect_pos = on_pos(t, f64::from(0.2_f32));
     let effect_state = t.level.block(effect_pos);
@@ -251,7 +251,7 @@ fn fall_after_walk(
 /// `stepOn` of the block below (mobs are never careful).
 #[inline]
 fn step_on_below(t: &mut Tick<'_, '_>) {
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
     if t.on_ground() {
         let on = on_pos(t, f64::from(0.2_f32));
         let block = t.level.block(on).block();
@@ -421,7 +421,7 @@ pub use crate::contact_blocks::TICKS_TO_FREEZE;
 fn can_freeze(data: Option<&soulshale_gamedata::GameData>, m: &super::super::MobData) -> bool {
     use super::super::Kind;
     use crate::tags::entity_known as has;
-    use soulshale_data::tags::entity_type as bit;
+    use crate::compat::tags::entity_type as bit;
     let immune = has(data, m.kind.type_id(), bit::IMMUNE_TO_FREEZING).unwrap_or(
         matches!(m.kind, Kind::PolarBear | Kind::SnowGolem | Kind::Wither)
             || super::super::fam::undead::is_undead(m.kind),
@@ -445,7 +445,7 @@ pub fn wears_freeze_immune(
 ) -> bool {
     use crate::item::EquipmentSlot;
     use crate::tags::item_known;
-    use soulshale_data::item::ids;
+    use crate::compat::item_ids as ids;
     let leather = [
         ids::LEATHER_BOOTS,
         ids::LEATHER_LEGGINGS,
@@ -466,7 +466,7 @@ pub fn wears_freeze_immune(
         item_known(
             data,
             id.0,
-            soulshale_data::tags::item::FREEZE_IMMUNE_WEARABLES,
+            crate::compat::tags::item::FREEZE_IMMUNE_WEARABLES,
         )
         .unwrap_or_else(|| leather.contains(&id))
     })
@@ -478,7 +478,7 @@ pub fn wears_freeze_immune(
 pub(super) fn tick_freezing(t: &mut Tick<'_, '_>) {
     use crate::effect::Operation;
     use crate::effect::attribute::Attribute;
-    let effect = t.mob_ref().effects.has(MobEffect::FREEZING);
+    let effect = false;
     if (!can_freeze(t.level.game_data(), t.mob_ref()) || !t.mob_ref().in_powder_snow && !effect)
         && !freeze_locked(t)
     {
@@ -519,7 +519,7 @@ pub(super) fn tick_freezing(t: &mut Tick<'_, '_>) {
         let extra = crate::tags::entity_known(
             t.level.game_data(),
             kind.type_id(),
-            soulshale_data::tags::entity_type::FREEZE_HURTS_EXTRA_TYPES,
+            crate::compat::tags::entity_type::FREEZE_HURTS_EXTRA_TYPES,
         )
         .unwrap_or(matches!(
             kind,

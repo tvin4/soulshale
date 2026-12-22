@@ -5,7 +5,7 @@ use super::{BlockEntity, update_tag};
 use crate::item::ItemStack;
 use soulshale_base::BlockPos;
 use soulshale_block::StateExt;
-use soulshale_data::block::property::{COPPER_GOLEM_POSE, HONEY_LEVEL, LEVEL, TEST_BLOCK_MODE};
+use crate::compat::property::{COPPER_GOLEM_POSE, HONEY_LEVEL, LEVEL, TEST_BLOCK_MODE};
 use soulshale_data::names;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::components::ids as components;
@@ -180,7 +180,8 @@ pub fn apply_block_entity_data(
     stack: &ItemStack,
     game_master: bool,
 ) -> bool {
-    use soulshale_data::block::{BlockKind, ids};
+    use soulshale_data::block::{BlockKind};
+use crate::compat::block_ids as ids;
     let Some(wire) = stack.component(components::BLOCK_ENTITY_DATA) else {
         return false;
     };

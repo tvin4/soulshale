@@ -390,7 +390,7 @@ impl Raid {
                 && level.chunks.in_entity_ticking_range(pos.chunk())
                 && (spawn::spawn_position_ok(level, Kind::Ravager.type_id(), pos)
                     || (level.block(BlockPos::new(x, y - 1, z)).block()
-                        == soulshale_data::block::ids::SNOW
+                        == crate::compat::block_ids::SNOW
                         && level.block(pos).is_air()))
             {
                 return Some(pos);

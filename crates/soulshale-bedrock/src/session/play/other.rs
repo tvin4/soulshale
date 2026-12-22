@@ -34,7 +34,7 @@ impl Session {
         };
         if matches!(
             packet,
-            ids::OPEN_SCREEN | ids::MOUNT_SCREEN_OPEN | ids::OPEN_SIGN_EDITOR | ids::SHOW_DIALOG
+            ids::OPEN_SCREEN | ids::HORSE_SCREEN_OPEN | ids::OPEN_SIGN_EDITOR
         ) {
             self.offhand_consumed();
         }
@@ -95,22 +95,16 @@ impl Session {
                 }
             }
             ids::EXPLODE => self.java_explode(&mut r),
-            ids::ADD_ENTITY_MOTION => self.java_add_motion(&mut r),
             ids::SOUND_ENTITY => self.java_entity_sound(&mut r),
             ids::OPEN_SCREEN => self.java_open_screen(&mut r),
-            ids::MOUNT_SCREEN_OPEN => {
-                if let Ok(m) = pcb::MountScreenOpen::decode(&mut r) {
+            ids::HORSE_SCREEN_OPEN => {
+                if let Ok(m) = pcb::HorseScreenOpen::decode(&mut r) {
                     self.java_mount_screen(m.container_id, m.inventory_columns, m.entity_id);
                 }
             }
             ids::SET_ENTITY_LINK => {
                 if let Ok(l) = pcb::SetEntityLink::decode(&mut r) {
                     self.java_entity_link(l.source_id, l.dest_id);
-                }
-            }
-            ids::PLAYER_ROTATION => {
-                if let Ok(p) = pcb::PlayerRotation::decode(&mut r) {
-                    self.java_player_rotation(&p);
                 }
             }
             ids::SET_PLAYER_TEAM => {
@@ -172,12 +166,6 @@ impl Session {
             | ids::SET_BORDER_SIZE
             | ids::SET_BORDER_WARNING_DISTANCE
             | ids::SET_BORDER_WARNING_DELAY => self.java_border(packet, r),
-            ids::SHOW_DIALOG => {
-                if let Ok(d) = pcb::ShowDialog::decode(r) {
-                    self.java_show_dialog(d.dialog);
-                }
-            }
-            ids::CLEAR_DIALOG => self.clear_dialog(),
             ids::SET_CAMERA => {
                 if let Ok(c) = r.varint() {
                     self.java_set_camera(c);
@@ -198,24 +186,6 @@ impl Session {
             }
             // Bedrock has no header or footer in its player list.
             ids::TAB_LIST => {}
-            ids::RECIPE_BOOK_ADD => {
-                if let Ok(mut book) = pcb::RecipeBookAdd::decode(r) {
-                    crate::recipes::resolve_tags(&mut book.entries, self.enchantments.tags());
-                    let items = self.version.palette.items();
-                    if let Some(body) = self.recipes.add(items, &book.entries, book.replace) {
-                        self.send(id::CRAFTING_DATA, &body);
-                    }
-                }
-            }
-            ids::RECIPE_BOOK_REMOVE => {
-                if let Ok(remove) = pcb::RecipeBookRemove::decode(r) {
-                    let items = self.version.palette.items();
-                    let tags = self.enchantments.tags();
-                    if let Some(body) = self.recipes.remove(items, tags, &remove.ids) {
-                        self.send(id::CRAFTING_DATA, &body);
-                    }
-                }
-            }
             _ => {}
         }
     }
@@ -353,32 +323,6 @@ impl Session {
                 }
             }
         }
-    }
-
-    /// `add_entity_motion`: an impulse the Java client adds to what it moves itself (explosion
-    /// knockback of the own player or of the vehicle it steers).
-    fn java_add_motion(&mut self, r: &mut JReader<'_>) {
-        let Ok(m) = pcb::AddEntityMotion::decode(r) else {
-            return;
-        };
-        let Some(w) = &self.world else {
-            return;
-        };
-        let base = if m.entity_id == w.java_id {
-            self.combat.motion
-        } else if w.entities.contains_key(&m.entity_id) {
-            [0.0; 3]
-        } else {
-            return;
-        };
-        let k = m.impulse.0;
-        let v = [
-            base[0] + f32_of(k.x),
-            base[1] + f32_of(k.y),
-            base[2] + f32_of(k.z),
-        ];
-        let runtime = self.actor(m.entity_id);
-        self.send(id::SET_ACTOR_MOTION, &bp::set_actor_motion(runtime, v));
     }
 
     /// `sound_entity`: a sound at an entity.

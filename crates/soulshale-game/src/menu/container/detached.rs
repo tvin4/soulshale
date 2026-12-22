@@ -193,7 +193,7 @@ pub(super) fn refresh(menu: &mut ContainerMenu, level: &Level) {
         && !crate::menu::workstation::is_anvil_block(level.game_data(), level.block(menu.pos))
     {
         // The inputs are already session-local. A later anvil must not inherit wear.
-        menu.block = soulshale_data::block::ids::AIR;
+        menu.block = crate::compat::block_ids::AIR;
     }
     if !permitted(menu) {
         return;

@@ -12,7 +12,8 @@
 use crate::actions::{ExperienceOrbActions, Game};
 
 use soulshale_base::{Aabb, BlockPos, Vec3};
-use soulshale_data::entity::{EntityTypeId, ids as entity_ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as entity_ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_world::entity::{EntityId, NewEntity, Rotation};
 

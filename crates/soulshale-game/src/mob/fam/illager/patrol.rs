@@ -9,7 +9,7 @@
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, ChunkPos, Vec3};
 use soulshale_chunk::HeightmapKind;
-use soulshale_data::entity::ids;
+use crate::compat::entity_ids as ids;
 
 use super::super::super::kinds::Kind;
 use super::super::super::spawn::{self, SpawnTable};

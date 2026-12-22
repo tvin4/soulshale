@@ -20,7 +20,8 @@ pub use stand::{can_use_slot, interact as stand_interact, is_stand, state_mut as
 
 use soulshale_base::jcast;
 use soulshale_base::{BlockPos, Direction, Vec3};
-use soulshale_data::entity::{EntityTypeId, ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as ids;
 use soulshale_nbt::{Compound, List, Tag};
 use soulshale_protocol::packets::play::clientbound::SoundSource;
 use soulshale_protocol::packets::play::serverbound::Hand;
@@ -1052,7 +1053,7 @@ mod tests {
     #[test]
     fn frames_spawn_flush_without_a_first_move() {
         use soulshale_base::Aabb;
-        use soulshale_data::block::ids as blocks;
+        use crate::compat::block_ids as blocks;
         use soulshale_world::tracking::{EntityUpdate, spawn_of};
 
         let mut level = crate::level::tests::flat_level();

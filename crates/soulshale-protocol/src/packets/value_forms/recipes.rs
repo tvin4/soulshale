@@ -258,7 +258,7 @@ crate::value_struct!(StonecutterEntry { input, result });
 crate::value_packet!(RecipeBookRemove { ids });
 crate::value_packet!(PlaceGhostRecipe {
     container_id,
-    display
+    recipe
 });
 
 /// `ClientboundRecipeBookAddPacket` entry flags.

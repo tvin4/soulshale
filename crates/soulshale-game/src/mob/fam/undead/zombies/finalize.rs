@@ -8,7 +8,7 @@ use crate::mob::{Kind, MobData, kinds};
 use crate::rules::Difficulty;
 use soulshale_base::Vec3;
 use soulshale_base::random::{LegacyRandom, RandomSource};
-use soulshale_data::item::ids as items;
+use crate::compat::item_ids as items;
 use soulshale_data::names;
 
 /// `Zombie.finalizeSpawn` (after `Mob.finalizeSpawn`) of every zombie, the classic one too.
@@ -330,7 +330,7 @@ fn drowned_finalize(
         && m.equipment.holds(items::TRIDENT.0)
         && m.random.next_float() < 0.5
         && !m.baby
-        && !ctx.biome_is(soulshale_data::tags::biome::MORE_FREQUENT_DROWNED_SPAWNS)
+        && !ctx.biome_is(crate::compat::tags::biome::MORE_FREQUENT_DROWNED_SPAWNS)
     {
         let mut nautilus = MobData::new(
             Kind::ZombieNautilus,

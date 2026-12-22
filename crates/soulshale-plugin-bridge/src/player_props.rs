@@ -326,6 +326,7 @@ pub(super) fn set_live_player(
         prop::PLAYER_SELECTED_SLOT => {
             let slot = whole(value, 0..=8)?;
             p.inventory.selected = usize::try_from(slot).map_err(|_| status::INVALID_ARGUMENT)?;
+            let slot = i8::try_from(slot).map_err(|_| status::INVALID_ARGUMENT)?;
             p.connection
                 .sink
                 .send(&soulshale_protocol::packets::play::clientbound::SetHeldSlot { slot });

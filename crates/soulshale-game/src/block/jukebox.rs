@@ -16,9 +16,10 @@
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::{PosExt, StateExt};
-use soulshale_data::block::property::{CHEST_TYPE, HAS_RECORD, PLAYLIST_MODE};
-use soulshale_data::block::values::ChestType;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{CHEST_TYPE, HAS_RECORD, PLAYLIST_MODE};
+use crate::compat::values::ChestType;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_data::names;
 use soulshale_nbt::{Compound, Tag};
 
@@ -102,7 +103,7 @@ pub fn is_in_playlist_mode(level: &Level, pos: BlockPos) -> bool {
     let in_tag = level.game_data().is_some_and(|d| {
         d.tags.block(
             state.block().0,
-            soulshale_data::tags::block::JUKEBOX_CONTAINERS,
+            crate::compat::tags::block::JUKEBOX_CONTAINERS,
         )
     });
     in_tag

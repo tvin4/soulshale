@@ -194,43 +194,8 @@ impl Session {
                     m.on_ground,
                 );
             }
-            ClientboundPlay::EntityPositionSync(s) => {
-                let target = match &s.path {
-                    pcb::PositionPath::Linear(p) => *p,
-                    pcb::PositionPath::Stepped(steps, _) => {
-                        steps.last().map(|(p, _)| *p).unwrap_or_default()
-                    }
-                    pcb::PositionPath::OneStep(p, ..) => *p,
-                };
-                if let Some(e) = self
-                    .world
-                    .as_mut()
-                    .and_then(|w| w.entities.get_mut(&s.entity_id))
-                {
-                    e.pos = [target.x, target.y, target.z];
-                    e.yaw = s.y_rot;
-                    e.pitch = s.x_rot;
-                }
-                self.send_entity_move(s.entity_id, s.on_ground, true);
-            }
             // Minecarts with the experimental `minecart_improvements`: Java interpolates along
             // the steps of the tick; Bedrock has no such minecarts and moves to the last step.
-            ClientboundPlay::MoveMinecartAlongTrack(m) => {
-                let Some(last) = m.steps.last() else {
-                    return;
-                };
-                if let Some(e) = self
-                    .world
-                    .as_mut()
-                    .and_then(|w| w.entities.get_mut(&m.entity_id))
-                {
-                    e.pos = [last.position.x, last.position.y, last.position.z];
-                    e.yaw = angle_deg(last.y_rot);
-                    e.pitch = angle_deg(last.x_rot);
-                }
-                self.send_entity_move(m.entity_id, true, false);
-            }
-            ClientboundPlay::Waypoint(w) => self.java_waypoint(&w),
             // Bedrock has no statistics screen (the frontend never asks for them; its pause
             // menu has nothing to open one from) and no chat completion besides commands.
             ClientboundPlay::AwardStats(_) | ClientboundPlay::CustomChatCompletions(_) => {}
@@ -260,14 +225,11 @@ impl Session {
             ClientboundPlay::LevelEvent(e) => self.java_level_event(&e),
             ClientboundPlay::ContainerSetContent(c) => self.java_container_content(c),
             ClientboundPlay::ContainerSetSlot(c) => self.java_container_slot(c),
-            ClientboundPlay::SetCursorItem(c) => self.java_cursor(c.item),
-            ClientboundPlay::SetPlayerInventory(i) => self.java_player_inventory(i.slot, i.item),
-            ClientboundPlay::SetHeldSlot(h) => self.java_held_slot(h.slot),
+            ClientboundPlay::SetHeldSlot(h) => self.java_held_slot(i32::from(h.slot)),
             ClientboundPlay::SetEquipment(e) => self.java_equipment(&e),
             ClientboundPlay::SetEntityData(d) => self.java_entity_data(&d),
             ClientboundPlay::SetEntityMotion(m) => self.java_motion(&m),
             ClientboundPlay::TakeItemEntity(t) => self.java_take_item(&t),
-            ClientboundPlay::SwingAnimation(a) => self.java_swing(&a),
             ClientboundPlay::DamageEvent(d) => self.java_hurt(d.entity_id),
             ClientboundPlay::EntityEvent(e) => self.java_entity_event(&e),
             ClientboundPlay::SetHealth(h) => self.java_health(&h),

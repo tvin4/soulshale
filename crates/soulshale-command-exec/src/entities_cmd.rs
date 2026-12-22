@@ -23,9 +23,7 @@ use soulshale_game::entities::Entities;
 use soulshale_game::survival::DamageSource;
 use soulshale_nbt::Compound;
 use soulshale_protocol::SharedPacket;
-use soulshale_protocol::packets::play::clientbound::{
-    LookAtEntity, PlayerLookAt, PlayerRotation, SwingAnimation,
-};
+use soulshale_protocol::packets::play::clientbound::{Animate, LookAtEntity, PlayerLookAt};
 use soulshale_protocol::packets::play::serverbound::Hand;
 use soulshale_protocol::text::{Arg, Component};
 use soulshale_world::entity::{EntityId, Rotation};
@@ -165,7 +163,7 @@ fn effect_arg(
                     "argument.resource.not_found",
                     vec![
                         ErrArg::Str(name.clone()),
-                        ErrArg::Str(names::registry::MOB_EFFECT.to_owned()),
+                        ErrArg::Str(crate::compat::registry::MOB_EFFECT.to_owned()),
                     ],
                 )
             })
@@ -173,7 +171,7 @@ fn effect_arg(
         Some(GameValue::ResourceOrTag(ResourceOrTag::Tag(tag))) => Ok(data
             .and_then(|d| {
                 d.registry_tags
-                    .get(names::registry::MOB_EFFECT)
+                    .get(crate::compat::registry::MOB_EFFECT)
                     .and_then(|t| t.get(tag.as_str()))
                     .map(|ids| {
                         ids.iter()
@@ -763,7 +761,7 @@ fn turn(entities: &mut Entities, id: EntityId, turn: Turn) {
     let current = entity.rot();
     let pos = entity.pos();
     let eye_height = f64::from(entity.kind().info().eye_height);
-    let (y_rot, x_rot, packet) = match turn {
+    let (y_rot, x_rot, packet): (f32, f32, Option<Arc<SharedPacket>>) = match turn {
         Turn::Angles {
             y_rot,
             relative_y,
@@ -782,13 +780,8 @@ fn turn(entities: &mut Entities, id: EntityId, turn: Turn) {
             };
             let abs_y = if relative_y { current.y_rot + y } else { y };
             let abs_x = (if relative_x { current.x_rot + x } else { x }).clamp(-90.0, 90.0);
-            let packet = SharedPacket::of(&PlayerRotation {
-                y_rot: y,
-                relative_y,
-                x_rot: x,
-                relative_x,
-            });
-            (abs_y, abs_x, packet)
+            let _ = (y, relative_y, x, relative_x);
+            (abs_y, abs_x, None)
         }
         Turn::Face { from, at, entity } => {
             let origin = match from {
@@ -810,7 +803,7 @@ fn turn(entities: &mut Entities, id: EntityId, turn: Turn) {
                 z: at.z,
                 entity,
             });
-            (y, x, packet)
+            (y, x, Some(packet))
         }
     };
     // `LivingEntity.lookAt`: the body faces the head.
@@ -840,7 +833,9 @@ fn turn(entities: &mut Entities, id: EntityId, turn: Turn) {
             p.survival.y_body_rot = y_rot;
         }
     }
-    if let Some(player) = entities.player(id) {
+    if let Some(packet) = packet
+        && let Some(player) = entities.player(id)
+    {
         player.connection.sink.send_shared(&packet);
     }
 }
@@ -916,7 +911,7 @@ fn damage(args: &Args, source: &CommandSource, env: &mut Env<'_>) -> Result<i32,
                 "argument.resource.not_found",
                 vec![
                     ErrArg::from(id.as_str()),
-                    ErrArg::from(names::data_component_type::DAMAGE_TYPE),
+                    ErrArg::from(crate::compat::data_component_type::DAMAGE_TYPE),
                 ],
             )
         })?,
@@ -1029,13 +1024,8 @@ fn swing(
         Some(s) => select::many(env, source, s)?,
         None => vec![own_entity(source, env)?],
     };
-    // `SwingAnimation.DEFAULT`: whack for 6 ticks.
-    let kind = match args.string("animation").map(String::as_str) {
-        Some("none") => 0,
-        Some("stab") => 2,
-        _ => 1,
-    };
     let duration = args.time("duration").copied().unwrap_or(6);
+    let _ = (duration, args.string("animation"));
     let hand = if offhand {
         Hand::OffHand
     } else {
@@ -1051,12 +1041,11 @@ fn swing(
             let Some(entity_id) = entities.store.get(id).map(|e| e.network_id().0) else {
                 return;
             };
-            let packet = SharedPacket::of(&SwingAnimation {
-                entity_id,
-                hand,
-                kind,
-                duration,
-            });
+            let action = match hand {
+                Hand::MainHand => 0,
+                Hand::OffHand => 2,
+            };
+            let packet = SharedPacket::of(&Animate { entity_id, action });
             send_to_viewers(entities, id, true, &packet);
         });
         tracker.track(&target, i32::from(true));

@@ -4,8 +4,9 @@
 use crate::actions::{ArmorStand, DecorationActions, Game};
 
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
-use soulshale_data::block::property::FACING;
+use crate::compat::property::FACING;
 use soulshale_data::block::{BlockKind, BlockState};
+
 
 use super::{LidStatus, ShulkerLid};
 use crate::state::level::Level;
@@ -122,7 +123,7 @@ pub fn shulker_box_shape(state: BlockState, lid: &ShulkerLid) -> [f64; 6] {
 /// those that ignore pushes (`PushReaction.IGNORE_ENTITY`). Players move themselves: their
 /// client opens the lid too.
 fn move_collided_entities(level: &mut Level, pos: BlockPos, state: BlockState, old: f32, now: f32) {
-    use soulshale_data::entity::ids as entity_ids;
+    use crate::compat::entity_ids as entity_ids;
     let facing = state.get(FACING).unwrap_or(Direction::Up);
     let at = Vec3::new(
         f64::from(pos.x) + 0.5,

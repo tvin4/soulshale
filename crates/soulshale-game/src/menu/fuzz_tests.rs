@@ -8,7 +8,8 @@ use std::sync::Arc;
 
 use soulshale_base::random::{RandomSource, XoroshiroRandom};
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::{BlockId, BlockState, ids as blocks};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as blocks;
 use soulshale_protocol::codec::write_varint;
 use soulshale_protocol::components::ids as components;
 use soulshale_protocol::packets::play::serverbound::{HashedItem, HashedStack};

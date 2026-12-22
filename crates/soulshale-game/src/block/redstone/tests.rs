@@ -5,9 +5,10 @@
 )]
 
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::property::{COMPARATOR_MODE, DELAY, FACING, LEVEL, LIT, POWER};
-use soulshale_data::block::values::ComparatorMode;
-use soulshale_data::block::{BlockState, ids};
+use crate::compat::property::{COMPARATOR_MODE, DELAY, FACING, LEVEL, LIT, POWER};
+use crate::compat::values::ComparatorMode;
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 
 use crate::level::tests::{flat_level, tick};
 use crate::level::{Level, update};

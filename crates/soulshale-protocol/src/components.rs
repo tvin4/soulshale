@@ -173,6 +173,20 @@ pub mod ids {
         find(names::data_component_type::HIDE_ADDITIONAL_TOOLTIP);
     pub const HIDE_TOOLTIP: u16 = find(names::data_component_type::HIDE_TOOLTIP);
     pub const CREATIVE_SLOT_LOCK: u16 = find(names::data_component_type::CREATIVE_SLOT_LOCK);
+    // Components newer versions added; the server never sees them in 1.21.1 data and the
+    // gameplay code that still names them finds no value (u16::MAX).
+    pub const SIGN_TEXT_FRONT: u16 = u16::MAX;
+    pub const SIGN_TEXT_BACK: u16 = u16::MAX;
+    pub const WAXED: u16 = u16::MAX;
+    pub const PROVIDES_BANNER_PATTERNS: u16 = u16::MAX;
+    pub const BLOCKS_ATTACKS: u16 = u16::MAX;
+    pub const USE_COOLDOWN: u16 = u16::MAX;
+    pub const CONSUMABLE: u16 = u16::MAX;
+    pub const COMPOSTABLE: u16 = u16::MAX;
+    pub const BREWING_FUEL: u16 = u16::MAX;
+    pub const CUSHION_COLOR: u16 = u16::MAX;
+    pub const MOB_VISIBILITY: u16 = u16::MAX;
+    pub const VILLAGER_FOOD: u16 = u16::MAX;
 }
 
 /// Validates one component value: `data` must be exactly one value of the stream codec of

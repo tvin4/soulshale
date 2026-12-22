@@ -61,7 +61,7 @@ pub fn ai_step(t: &mut Tick<'_, '_>) {
     if !eating && !vehicle && t.mob().random.next_int_bounded(300) == 0 {
         let p = t.block_pos();
         let below = t.level.block(BlockPos::new(p.x, p.y - 1, p.z));
-        if below.block() == soulshale_data::block::ids::GRASS_BLOCK {
+        if below.block() == crate::compat::block_ids::GRASS_BLOCK {
             camel_mut(t.mob()).horse_flags |= EATING;
             t.core_mut().mark_data_dirty();
         }
@@ -110,7 +110,7 @@ pub fn check_spawn_rules(level: &Level, pos: BlockPos) -> bool {
     crate::mob::spawn::in_block_tag(
         level.game_data(),
         below,
-        soulshale_data::tags::block::CAMELS_SPAWNABLE_ON,
+        crate::compat::tags::block::CAMELS_SPAWNABLE_ON,
     ) && sky.max(block) > 8
 }
 

@@ -19,7 +19,7 @@ pub(super) fn register_dialog(d: &mut Dispatcher<CommandId>) {
             .requires(level::GAMEMASTERS)
             .then(
                 literal("show").then(argument("targets", players()).then(
-                    argument("dialog", ArgumentType::Dialog).executes(CommandId::DialogShow),
+                    argument("dialog", ArgumentType::Identifier).executes(CommandId::DialogShow),
                 )),
             )
             .then(

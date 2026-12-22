@@ -364,14 +364,14 @@ fn player_walking_step_sound(
             Game::in_block_tag(
                 env.data,
                 a,
-                soulshale_data::tags::block::COMBINATION_STEP_SOUND_BLOCKS,
+                crate::compat::tags::block::COMBINATION_STEP_SOUND_BLOCKS,
             )
         });
         let inside = above.is_some_and(|a| {
             Game::in_block_tag(
                 env.data,
                 a,
-                soulshale_data::tags::block::INSIDE_STEP_SOUND_BLOCKS,
+                crate::compat::tags::block::INSIDE_STEP_SOUND_BLOCKS,
             )
         });
         match above {
@@ -388,7 +388,7 @@ fn player_walking_step_sound(
         && Game::in_block_tag(
             env.data,
             on_state,
-            soulshale_data::tags::block::CRYSTAL_SOUND_BLOCKS,
+            crate::compat::tags::block::CRYSTAL_SOUND_BLOCKS,
         )
     {
         let decay =
@@ -489,7 +489,7 @@ fn check_fall_damage(
             ));
             // `TurtleEggBlock.fallOn`: one egg in three breaks (spawn protection is not
             // checked).
-            if on_state.block() == soulshale_data::block::ids::TURTLE_EGG {
+            if on_state.block() == crate::compat::block_ids::TURTLE_EGG {
                 player.survival.world_actions.push(
                     crate::state::mob::world_action::WorldAction::TrampleTurtleEgg {
                         pos: on_pos,
@@ -629,14 +629,14 @@ fn fall_damage_resetting_hack(
             return true;
         };
         let block = state.block();
-        let portal = block == soulshale_data::block::ids::END_PORTAL
-            || block == soulshale_data::block::ids::END_GATEWAY
-            || (block == soulshale_data::block::ids::NETHER_PORTAL && instant_nether);
+        let portal = block == crate::compat::block_ids::END_PORTAL
+            || block == crate::compat::block_ids::END_GATEWAY
+            || (block == crate::compat::block_ids::NETHER_PORTAL && instant_nether);
         if portal
             || (Game::in_block_tag(
                 env.data,
                 state,
-                soulshale_data::tags::block::FALL_DAMAGE_RESETTING,
+                crate::compat::tags::block::FALL_DAMAGE_RESETTING,
             ) && clips_block(pos, from, to))
         {
             reset = true;

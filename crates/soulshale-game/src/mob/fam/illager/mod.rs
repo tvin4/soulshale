@@ -405,7 +405,7 @@ impl FamilyHooks for Hooks {
         let rules = if t.mob_ref().kind == Kind::Pillager {
             super::super::equipment::PickupRules {
                 wants: |_, _, s| crate::item::item_id(s).name().ends_with("_banner"),
-                preferred_weapon: Some(soulshale_data::tags::item::PILLAGER_PREFERRED_WEAPONS),
+                preferred_weapon: Some(crate::compat::tags::item::PILLAGER_PREFERRED_WEAPONS),
             }
         } else {
             super::super::equipment::PickupRules::default()

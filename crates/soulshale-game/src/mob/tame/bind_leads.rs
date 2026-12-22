@@ -56,8 +56,8 @@ fn mobs_to_bind(ents: &Entities, player: EntityId, pos: BlockPos) -> Vec<EntityI
         let Some(e) = ents.store.get(m) else {
             return false;
         };
-        let snap = if e.kind() == soulshale_data::entity::ids::GHAST
-            || e.kind() == soulshale_data::entity::ids::HAPPY_GHAST
+        let snap = if e.kind() == crate::compat::entity_ids::GHAST
+            || e.kind() == crate::compat::entity_ids::HAPPY_GHAST
         {
             16.0
         } else {

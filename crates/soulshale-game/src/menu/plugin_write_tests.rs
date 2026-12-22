@@ -3,7 +3,7 @@
 //! copy from before the event, and no item is duplicated or lost.
 
 use soulshale_base::{Aabb, BlockPos, Vec3};
-use soulshale_data::block::ids as blocks;
+use crate::compat::block_ids as blocks;
 use soulshale_protocol::packets::play::serverbound::ContainerInput;
 
 use super::ClickContext;

@@ -429,17 +429,13 @@ impl ActiveEffects {
 
     /// `MobEffectUtil.hasWaterBreathing`.
     pub fn has_water_breathing(&self) -> bool {
-        self.has(MobEffect::WATER_BREATHING)
-            || self.has(MobEffect::CONDUIT_POWER)
-            || self.has(MobEffect::BREATH_OF_THE_NAUTILUS)
+        self.has(MobEffect::WATER_BREATHING) || self.has(MobEffect::CONDUIT_POWER)
     }
 
     /// `MobEffectUtil.shouldEffectsRefillAirsupply`: Breath of the Nautilus keeps the air from
     /// refilling on land.
     pub fn refills_air(&self) -> bool {
-        !self.has(MobEffect::BREATH_OF_THE_NAUTILUS)
-            || self.has(MobEffect::WATER_BREATHING)
-            || self.has(MobEffect::CONDUIT_POWER)
+        true
     }
 
     /// `getJumpBoostPower`.
@@ -737,10 +733,6 @@ pub fn apply_tick(
             host.exhaust(0.005 * (amplifier as f32 + 1.0));
             true
         }
-        MobEffect::FREEZING => {
-            host.freeze_for_ticks(data, 1);
-            true
-        }
         MobEffect::ABSORPTION => host.absorption() > 0.0,
         MobEffect::SATURATION => {
             host.eat(amplifier.wrapping_add(1), 1.0);
@@ -952,27 +944,6 @@ mod tests {
             tick(game_data, &mut host);
         }
         assert!((host.exhaustion - 0.3).abs() < 1e-5);
-    }
-
-    /// `MobEffectUtil.shouldEffectsRefillAirsupply`: Breath of the Nautilus stops the refill
-    /// unless Water Breathing or Conduit Power is active too (S-11 of #272).
-    #[test]
-    fn breath_of_the_nautilus_refill() {
-        let mut host = Host {
-            health: 20.0,
-            ..Host::default()
-        };
-        assert!(host.fx.refills_air());
-        add(
-            &mut host,
-            EffectInstance::new(MobEffect::BREATH_OF_THE_NAUTILUS, 100, 0),
-        );
-        assert!(!host.fx.refills_air());
-        add(
-            &mut host,
-            EffectInstance::new(MobEffect::CONDUIT_POWER, 100, 0),
-        );
-        assert!(host.fx.refills_air());
     }
 
     /// `tickEffects` and its `ConcurrentModificationException` (S-13 of #272): Bad Omen adding

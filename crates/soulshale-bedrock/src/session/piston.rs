@@ -140,9 +140,9 @@ fn movable(state: u32, pull: bool) -> bool {
         return !s.flag(EXTENDED);
     }
     match s.misc().push_reaction {
-        PushReaction::PushPull => true,
-        PushReaction::Push => !pull,
-        PushReaction::Immoveable | PushReaction::Popped => false,
+        PushReaction::Normal => true,
+        PushReaction::PushOnly => !pull,
+        PushReaction::Block | PushReaction::Destroy => false,
     }
 }
 

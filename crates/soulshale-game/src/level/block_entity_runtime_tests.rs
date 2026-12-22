@@ -2,7 +2,7 @@
 //! does not load keeps running.
 
 use soulshale_base::BlockPos;
-use soulshale_data::block::ids;
+use crate::compat::block_ids as ids;
 
 use super::block_entity::BlockEntity as E;
 use super::tests::flat_level;

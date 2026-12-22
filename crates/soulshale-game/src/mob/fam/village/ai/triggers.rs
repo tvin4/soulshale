@@ -16,7 +16,7 @@ use crate::mob::{Kind, Tick, WorldAction, randompos};
 use crate::poi::{Occupancy, PoiType};
 use soulshale_base::BlockPos;
 use soulshale_base::random::RandomSource;
-use soulshale_data::block::property::OCCUPIED;
+use crate::compat::property::OCCUPIED;
 use soulshale_data::names;
 use soulshale_world::entity::EntityId;
 

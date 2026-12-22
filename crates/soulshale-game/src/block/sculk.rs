@@ -12,10 +12,11 @@ use soulshale_base::jcast;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::{PosExt, StateExt, tags};
-use soulshale_data::block::property::{FACING, POWER, SCULK_SENSOR_PHASE};
-use soulshale_data::block::values::SculkSensorPhase;
-use soulshale_data::block::{BlockId, BlockState, ids};
-use soulshale_data::entity::ids as entity_ids;
+use crate::compat::property::{FACING, POWER, SCULK_SENSOR_PHASE};
+use crate::compat::values::SculkSensorPhase;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_world::entity::EntityId;
 
 use super::{BlockBehaviour, sound_id};

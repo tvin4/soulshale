@@ -6,7 +6,8 @@
 use std::sync::Arc;
 
 use soulshale_base::{Aabb, BlockPos, ChunkPos};
-use soulshale_data::block::{BlockId, ids};
+use soulshale_data::block::{BlockId};
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, List, Tag};
 use soulshale_protocol::packets::play::serverbound::{TestInstanceBlockAction, TestInstanceData};
 use soulshale_protocol::text::{Arg, Color, Component, NamedColor};

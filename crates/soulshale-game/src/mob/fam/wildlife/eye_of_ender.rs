@@ -54,7 +54,7 @@ pub fn use_item(
     if let Some((b, _)) = physics::clip(level as &dyn Blocks, eye, eye + view * range)
         && level
             .block(b)
-            .is(soulshale_data::block::ids::END_PORTAL_FRAME)
+            .is(crate::compat::block_ids::END_PORTAL_FRAME)
     {
         return Used::Pass;
     }

@@ -122,7 +122,7 @@ fn walking_step_sound(t: &mut Tick<'_, '_>, pos: BlockPos, state: BlockState) {
         && super::super::spawn::in_block_tag(
             t.level.game_data(),
             state,
-            soulshale_data::tags::block::CRYSTAL_SOUND_BLOCKS,
+            crate::compat::tags::block::CRYSTAL_SOUND_BLOCKS,
         )
     {
         // `playAmethystStepSound`.
@@ -189,7 +189,7 @@ fn play_step_sound(t: &mut Tick<'_, '_>, pos: BlockPos, state: BlockState) {
             let sand = super::super::spawn::in_block_tag(
                 t.level.game_data(),
                 state,
-                soulshale_data::tags::block::CAMEL_SAND_STEP_SOUND_BLOCKS,
+                crate::compat::tags::block::CAMEL_SAND_STEP_SOUND_BLOCKS,
             );
             match (m.kind == Kind::Camel, sand) {
                 (true, true) => (crate::compat::sound_event::ENTITY_CAMEL_STEP_SAND, 1.0),
@@ -259,7 +259,7 @@ fn play_step_sound(t: &mut Tick<'_, '_>, pos: BlockPos, state: BlockState) {
 /// rider (`Horse.playGallopSound` breathes one time in ten), wood or the horse's own step.
 fn horse_step_sound(t: &mut Tick<'_, '_>, pos: BlockPos, state: BlockState) {
     use super::super::Kind;
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
     // `BlockState.liquid()`: water and lava blocks.
     if state.block() == ids::WATER || state.block() == ids::LAVA {
         return;

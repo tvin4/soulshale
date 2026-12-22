@@ -214,17 +214,16 @@ impl PlayerTime {
     pub fn apply(
         self,
         packet: &soulshale_protocol::packets::play::clientbound::SetTime,
-        clock: Option<usize>,
+        _clock: Option<usize>,
     ) -> soulshale_protocol::packets::play::clientbound::SetTime {
         let mut out = packet.clone();
-        for c in &mut out.clocks {
-            if usize::try_from(c.clock).ok() == clock {
-                c.total_ticks = self.ticks(c.total_ticks);
-                if !self.relative {
-                    c.rate = 0.0;
-                }
-            }
-        }
+        out.day_time = if self.relative {
+            out.day_time.wrapping_add(self.offset)
+        } else if out.day_time < 0 {
+            -self.ticks(out.day_time.saturating_neg()).max(1)
+        } else {
+            self.ticks(out.day_time)
+        };
         out
     }
 }
@@ -720,7 +719,7 @@ impl Survival {
     /// `getAttribute(MOVEMENT_SPEED).setBaseValue(speed)` of a loaded player.
     fn set_movement_speed_base(&mut self, speed: f32) {
         use crate::status::attribute::Attribute;
-        use soulshale_data::entity::ids;
+        use crate::compat::entity_ids as ids;
         let a = Attribute::MOVEMENT_SPEED;
         let base = a.sanitize(f64::from(speed));
         let default = base.to_bits() == a.base_of(ids::PLAYER).to_bits();
@@ -739,7 +738,7 @@ impl Survival {
     /// `AttributeMap.apply` of a player's `attributes` list: base values and permanent
     /// modifiers, kept for the save.
     fn load_attributes(&mut self, tag: Option<&Tag>) {
-        use soulshale_data::entity::ids;
+        use crate::compat::entity_ids as ids;
         for a in Game::entity_nbt_read_attributes(ids::PLAYER, tag) {
             let base = a.attribute.sanitize(a.base);
             if base.to_bits() != a.attribute.base_of(ids::PLAYER).to_bits() {
@@ -813,7 +812,7 @@ impl Survival {
         }
         // `getArmorValue`: `Mth.floor` of the armour attribute with the equipment's modifiers.
         let base =
-            crate::status::attribute::Attribute::ARMOR.base_of(soulshale_data::entity::ids::PLAYER);
+            crate::status::attribute::Attribute::ARMOR.base_of(crate::compat::entity_ids::PLAYER);
         let armor = self
             .effects
             .modifiers

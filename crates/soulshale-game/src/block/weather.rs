@@ -3,8 +3,8 @@
 //! (`ChangeOverTimeBlock`).
 
 use soulshale_base::jcast;
-use soulshale_data::block::property::{AGE, CHEST_TYPE, DOUBLE_BLOCK_HALF, LAYERS, LEVEL, LIT};
-use soulshale_data::block::values::{ChestType, DoubleBlockHalf};
+use crate::compat::property::{AGE, CHEST_TYPE, DOUBLE_BLOCK_HALF, LAYERS, LEVEL, LIT};
+use crate::compat::values::{ChestType, DoubleBlockHalf};
 use soulshale_data::names;
 use std::sync::OnceLock;
 
@@ -13,7 +13,8 @@ use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{PosExt, StateExt, with_properties_of};
 use soulshale_chunk::HeightmapKind;
-use soulshale_data::block::{BLOCK_COUNT, BlockId, BlockState, ids};
+use soulshale_data::block::{BLOCK_COUNT, BlockId, BlockState};
+use crate::compat::block_ids as ids;
 
 use super::hook_events as he;
 use super::{drops, fluid, is_liquid};
@@ -328,11 +329,11 @@ pub fn brittle_ice_step_on(
     let immune = crate::tags::entity_known(
         level.game_data(),
         kind,
-        soulshale_data::tags::entity_type::DOES_NOT_BREAK_BRITTLE_ICE,
+        crate::compat::tags::entity_type::DOES_NOT_BREAK_BRITTLE_ICE,
     )
     .unwrap_or(
-        kind == soulshale_data::entity::ids::STRAY
-            || kind == soulshale_data::entity::ids::FROSTBITE,
+        kind == crate::compat::entity_ids::STRAY
+            || kind == crate::compat::entity_ids::FROSTBITE,
     );
     if immune {
         return;

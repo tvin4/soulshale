@@ -2,12 +2,13 @@
 //! matching handlers of `ServerGamePacketListenerImpl`).
 
 use soulshale_base::jcast;
-use soulshale_data::block::property::{EYE, LIT, WATERLOGGED};
+use crate::compat::property::{EYE, LIT, WATERLOGGED};
 use soulshale_data::names;
 
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
 use soulshale_config::GameMode;
 use soulshale_data::block::{BlockKind, BlockState};
+
 use soulshale_protocol::codec::Reader;
 use soulshale_protocol::components::ids;
 use soulshale_protocol::packets::play::clientbound::BlockUpdate;
@@ -466,7 +467,7 @@ fn held<'a>(ctx: &'a PlayContext<'_>, hand: Hand) -> &'a ItemStack {
 /// `wasBlockPlacementAttempt`: a block item or a bucket with a fluid, not on cooldown.
 fn was_block_placement_attempt(ctx: &PlayContext<'_>, stack: &ItemStack) -> bool {
     // `BucketItem` with a fluid: water and lava, and the mob buckets (water).
-    use soulshale_data::item::ids as i;
+    use crate::compat::item_ids as i;
     if stack.is_empty() {
         return false;
     }
@@ -875,7 +876,7 @@ fn can_light(state: BlockState) -> bool {
 /// `EnderEyeItem.useOn`: an eye into an empty End portal frame.
 fn use_ender_eye(ctx: &mut PlayContext<'_>, hand: Hand, pos: BlockPos) -> bool {
     let state = ctx.level.block(pos);
-    if state.block() != soulshale_data::block::ids::END_PORTAL_FRAME
+    if state.block() != crate::compat::block_ids::END_PORTAL_FRAME
         || state.get(EYE) != Some(false)
     {
         return false;

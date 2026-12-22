@@ -237,27 +237,6 @@ impl ClientView {
                 }
                 self.entities.insert(p.entity_id, kind);
             }
-            cb::Waypoint::ID if self.shown.waypoints => {
-                let p: cb::Waypoint = decode(r)?;
-                let source =
-                    p.id.as_ref()
-                        .ok()
-                        .and_then(|u| self.kinds_by_uuid.get(&u.0))
-                        .map_or("?", String::as_str);
-                let color = p
-                    .color
-                    .map_or_else(|| "-".to_owned(), |c| format!("{c:06x}"));
-                let target = match p.target {
-                    cb::WaypointTarget::Empty => "-".to_owned(),
-                    cb::WaypointTarget::Position { x, y, z } => format!("pos {x} {y} {z}"),
-                    cb::WaypointTarget::Chunk { x, z } => format!("chunk {x} {z}"),
-                    cb::WaypointTarget::Azimuth(a) => format!("azimuth {a:.3}"),
-                };
-                events.push(format!(
-                    "waypoint {:?} {source} {} {color} {target}",
-                    p.operation, p.style
-                ));
-            }
             cb::RemoveEntities::ID => {
                 let p: cb::RemoveEntities = decode(r)?;
                 for id in p.ids.0 {
@@ -483,10 +462,6 @@ impl ClientView {
         events: &mut Vec<String>,
     ) -> Result<(), String> {
         match id {
-            cb::SwingAnimation::ID if self.shown.effects => {
-                let p: cb::SwingAnimation = decode(r)?;
-                events.push(format!("swing {} {:?}", self.who(p.entity_id), p.hand));
-            }
             cb::Animate::ID if self.shown.combat => {
                 let p: cb::Animate = decode(r)?;
                 events.push(format!("animate {} {}", self.who(p.entity_id), p.action));
@@ -515,16 +490,6 @@ impl ClientView {
                     p.relatives
                 ));
             }
-            cb::PlayerRotation::ID if self.shown.combat => {
-                let p: cb::PlayerRotation = decode(r)?;
-                events.push(format!(
-                    "rotation {} {} {} {}",
-                    round(f64::from(p.y_rot)),
-                    p.relative_y,
-                    round(f64::from(p.x_rot)),
-                    p.relative_x
-                ));
-            }
             cb::UpdateAttributes::ID if self.shown.attributes => {
                 let p: cb::UpdateAttributes = decode(r)?;
                 self.update_attributes(&p.body)
@@ -532,11 +497,7 @@ impl ClientView {
             }
             cb::SetHeldSlot::ID => {
                 let p: cb::SetHeldSlot = decode(r)?;
-                self.held = Some(p.slot);
-            }
-            cb::SetPlayerInventory::ID => {
-                let p: cb::SetPlayerInventory = decode(r)?;
-                self.slots.insert(format!("inv:{}", p.slot), item(&p.item));
+                self.held = Some(i32::from(p.slot));
             }
             cb::ContainerSetSlot::ID => {
                 let p: cb::ContainerSetSlot = decode(r)?;
@@ -564,16 +525,9 @@ impl ClientView {
                 };
                 events.push(format!("{name} {}", crate::scenario::to_hex(r.take_rest())));
             }
-            cb::RecipeBookAdd::ID
-            | cb::RecipeBookRemove::ID
-            | cb::RecipeBookSettings::ID
-            | cb::PlaceGhostRecipe::ID
-                if self.shown.recipes =>
-            {
+            cb::RecipeUpdate::ID | cb::PlaceGhostRecipe::ID if self.shown.recipes => {
                 let name = match id {
-                    cb::RecipeBookAdd::ID => "recipe_book_add",
-                    cb::RecipeBookRemove::ID => "recipe_book_remove",
-                    cb::RecipeBookSettings::ID => "recipe_book_settings",
+                    cb::RecipeUpdate::ID => "recipe_update",
                     _ => "place_ghost_recipe",
                 };
                 events.push(format!("{name} {}", crate::scenario::to_hex(r.take_rest())));

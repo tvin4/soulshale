@@ -16,7 +16,8 @@ use crate::actions::{Game, MobKinds, MobNbt, MobUndead, Spawn};
 
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, BlockPos, Vec3};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_data::entity::EntityTypeId;
 use soulshale_nbt::{Compound, List, Tag};
 use soulshale_world::entity::{Dimensions, EntityId};
@@ -158,7 +159,7 @@ pub fn center(pos: BlockPos) -> Vec3 {
 /// `EntityType.getSpawnAABB(x, y, z)`: the type's box scaled by its `spawnDimensionsScale`
 /// (slimes and magma cubes 4, sulfur cubes 2: room for the largest cube), in float.
 pub fn spawn_aabb(type_id: EntityTypeId, pos: Vec3) -> Aabb {
-    use soulshale_data::entity::ids as types;
+    use crate::compat::entity_ids as types;
     let scale: f32 = if type_id == types::SLIME || type_id == types::MAGMA_CUBE {
         4.0
     } else if type_id == types::SULFUR_CUBE {

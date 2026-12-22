@@ -5,9 +5,10 @@ use crate::actions::{Game, MobProjectile};
 
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{BlockLevel, PosExt, StateExt};
-use soulshale_data::block::property::{DOUBLE_BLOCK_HALF, FACING, LEVEL, LIT, OPEN, POWERED};
-use soulshale_data::block::values::DoubleBlockHalf;
+use crate::compat::property::{DOUBLE_BLOCK_HALF, FACING, LEVEL, LIT, OPEN, POWERED};
+use crate::compat::values::DoubleBlockHalf;
 use soulshale_data::block::{BlockId, BlockState};
+
 
 use super::{BlockSet, connected_direction, direction_from_yaw, door_pitch, game_event};
 use crate::block::fluid::WATER;
@@ -278,7 +279,7 @@ fn first_arrow_in(
     store.for_each_in(&aabb, false, |id| {
         if found.is_none()
             && store.get(id).is_some_and(|e| {
-                Game::is_arrow_kind(e.kind()) || e.kind() == soulshale_data::entity::ids::TRIDENT
+                Game::is_arrow_kind(e.kind()) || e.kind() == crate::compat::entity_ids::TRIDENT
             })
         {
             found = Some(id);

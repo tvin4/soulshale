@@ -582,7 +582,7 @@ fn filter_matches(
         Filter::TypeTag { tag, inverted } => {
             systems
                 .game
-                .in_tag(names::registry::ENTITY_TYPE, tag, target.kind.name())
+                .in_tag(crate::compat::registry::ENTITY_TYPE, tag, target.kind.name())
                 != *inverted
         }
         Filter::Tag { tag, inverted } => {

@@ -274,12 +274,12 @@ pub fn attackables_sensor(t: &mut Tick<'_, '_>) {
                 && (brain::sensor::in_entity_tag(
                     t,
                     id,
-                    soulshale_data::tags::entity_type::AXOLOTL_ALWAYS_HOSTILES,
+                    crate::compat::tags::entity_type::AXOLOTL_ALWAYS_HOSTILES,
                 ) || (!hunting_cooldown
                     && brain::sensor::in_entity_tag(
                         t,
                         id,
-                        soulshale_data::tags::entity_type::AXOLOTL_HUNT_TARGETS,
+                        crate::compat::tags::entity_type::AXOLOTL_HUNT_TARGETS,
                     )))
         },
         &mut candidates,
@@ -445,7 +445,7 @@ pub fn bucket_or_feed(ix: &mut Interact<'_, '_>) -> Interaction {
         && super::item_in_tag(
             ix.level.game_data(),
             ix.stack.item,
-            soulshale_data::tags::item::FROG_FOOD,
+            crate::compat::tags::item::FROG_FOOD,
         )
     {
         let fed = super::frog::feed_tadpole(ix);

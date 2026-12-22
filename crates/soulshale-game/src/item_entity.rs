@@ -10,6 +10,7 @@ use soulshale_base::math::floor;
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, BlockPos, Vec3};
 use soulshale_data::block::{BlockState, flags as block_flags};
+
 use soulshale_data::names;
 
 use soulshale_world::entity::EntityId;
@@ -324,18 +325,18 @@ fn inside_blocks_fire(
         None,
         world.veto,
         |cell| {
-            if cell.state.block() == soulshale_data::block::ids::CACTUS {
+            if cell.state.block() == crate::compat::block_ids::CACTUS {
                 cacti = cacti.saturating_add(1);
-            } else if cell.state.block() == soulshale_data::block::ids::BUBBLE_COLUMN {
+            } else if cell.state.block() == crate::compat::block_ids::BUBBLE_COLUMN {
                 if cell.in_block && cell.precise {
                     bubble_column(data, cell, world, burn, v);
                 }
-            } else if cell.state.block() == soulshale_data::block::ids::POWDER_SNOW {
+            } else if cell.state.block() == crate::compat::block_ids::POWDER_SNOW {
                 // `PowderSnowBlock.entityInside`: the snowflake of an item moving now.
                 if v.x != 0.0 || v.z != 0.0 {
                     burn.snowflakes.push(cell.pos.y);
                 }
-            } else if cell.state.block() == soulshale_data::block::ids::HONEY_BLOCK {
+            } else if cell.state.block() == crate::compat::block_ids::HONEY_BLOCK {
                 // `HoneyBlock.entityInside`: the slide down its side (no slide effects).
                 if cell.in_block
                     && crate::block::contact::honey_slide(cell.pos, pos, on_ground, 0.25, v)
@@ -576,9 +577,9 @@ pub fn burn_effects(level: &mut crate::state::Level, id: EntityId, burn: &Burn) 
         let on_state = level.block(on);
         // `Block.fallOn`: only farmland draws for an item (`nextFloat() < fallDistance - 0.5`
         // comes before its `LivingEntity` check).
-        if on_state.block() == soulshale_data::block::ids::FARMLAND {
+        if on_state.block() == crate::compat::block_ids::FARMLAND {
             let _ = soulshale_base::random::RandomSource::next_float(level.random());
-        } else if on_state.block() == soulshale_data::block::ids::HONEY_BLOCK {
+        } else if on_state.block() == crate::compat::block_ids::HONEY_BLOCK {
             crate::block::contact::honey_fall_on(level, id, crate::output::SOUND_AMBIENT);
         }
         level.game_event(
@@ -1397,7 +1398,7 @@ fn slime_step(
 ) -> Vec3 {
     if out.on_ground
         && block.state(on_pos(block, out.pos, supporting, 0.2)).block()
-            == soulshale_data::block::ids::SLIME_BLOCK
+            == crate::compat::block_ids::SLIME_BLOCK
     {
         crate::block::contact::slime_step_on(v)
     } else {

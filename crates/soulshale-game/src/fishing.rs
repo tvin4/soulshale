@@ -791,7 +791,7 @@ fn catching_fish(
                 pos.z + f64::from(c * dist),
             );
             let below = BlockPos::containing(fish.x, fish.y - 1.0, fish.z);
-            if t.level.block(below).is(soulshale_data::block::ids::WATER) {
+            if t.level.block(below).is(crate::compat::block_ids::WATER) {
                 if own.next_float() < 0.15 {
                     t.cx.send_particles(
                         crate::level::particles::simple(crate::compat::particle_type::BUBBLE),
@@ -875,7 +875,7 @@ fn catching_fish(
                         * 0.1,
             );
             let below = BlockPos::containing(fish.x, fish.y - 1.0, fish.z);
-            if t.level.block(below).is(soulshale_data::block::ids::WATER) {
+            if t.level.block(below).is(crate::compat::block_ids::WATER) {
                 let count = 2 + own.next_int_bounded(2);
                 t.cx.send_particles(
                     crate::level::particles::simple(crate::compat::particle_type::SPLASH),
@@ -907,7 +907,7 @@ fn open_water(level: &Level, pos: BlockPos) -> bool {
     }
     let block_type = |p: BlockPos| {
         let state = level.block(p);
-        if state.is_air() || state.is(soulshale_data::block::ids::LILY_PAD) {
+        if state.is_air() || state.is(crate::compat::block_ids::LILY_PAD) {
             return Layer::Above;
         }
         let fluid = state.fluid_state();
@@ -1093,7 +1093,7 @@ fn retrieve(
             );
             let fish = level.game_data().is_some_and(|data| {
                 data.tags
-                    .item(stack.item, soulshale_data::tags::item::FISHES)
+                    .item(stack.item, crate::compat::tags::item::FISHES)
             });
             env.out.push(crate::output::Effect::DropItem {
                 dropper: None,
@@ -1160,7 +1160,7 @@ fn fishing_loot(
     let holder_set = |registry: &str, entry: &str| data.holder_set(registry, entry);
     let enchant_level = |name: &str| data.enchantment_level(rod, name);
     let this = soulshale_gamedata::predicate::EntityFacts {
-        kind: Some(soulshale_data::entity::ids::FISHING_BOBBER),
+        kind: Some(crate::compat::entity_ids::FISHING_BOBBER),
         fishing_hook: Some(b.open_water),
         ..Default::default()
     };

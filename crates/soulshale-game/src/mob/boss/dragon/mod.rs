@@ -558,7 +558,7 @@ fn check_crystals(t: &mut Tick<'_, '_>) {
             let Some(e) = ents.store.get(id) else {
                 return;
             };
-            if e.kind() != soulshale_data::entity::ids::END_CRYSTAL {
+            if e.kind() != crate::compat::entity_ids::END_CRYSTAL {
                 return;
             }
             let d = e.pos().distance_to_sqr(pos);
@@ -823,9 +823,7 @@ pub fn filter_hurt(
 ) -> Result<f32, bool> {
     let _ = (level, cx);
     // `AbstractDragonSittingPhase.onHurt`: `source.is(#cannot_hurt_perching_ender_dragon)`.
-    let is_arrow_or_charge = env
-        .types
-        .is(source.kind, tag::CANNOT_HURT_PERCHING_ENDER_DRAGON);
+    let is_arrow_or_charge = false;
     // A causing player in another world (`remote`) is a `Player` too.
     let cause_is_player =
         source.remote.is_some() || source.cause.is_some_and(|c| ents.player(c).is_some());

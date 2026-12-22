@@ -280,7 +280,7 @@ pub fn block_matches(
             env.global
                 .systems
                 .game
-                .in_tag(names::registry::BLOCK, tag, name)
+                .in_tag(crate::compat::registry::BLOCK, tag, name)
         }
     };
     block_ok
@@ -1190,7 +1190,7 @@ pub(super) fn test(
             let pos = loaded_block_pos(args, "pos", source, env)?;
             let biome = env.level.biome(pos);
             let registries = &env.global.world.registries;
-            let biomes = registries.get(names::registry::WORLDGEN_BIOME);
+            let biomes = registries.get(crate::compat::registry::WORLDGEN_BIOME);
             let name = biomes
                 .and_then(|b| b.get(usize::from(biome)))
                 .cloned()
@@ -1204,7 +1204,7 @@ pub(super) fn test(
                     env.global
                         .systems
                         .game
-                        .in_tag(names::registry::WORLDGEN_BIOME, tag, &name)
+                        .in_tag(crate::compat::registry::WORLDGEN_BIOME, tag, &name)
                 }
             })
         }

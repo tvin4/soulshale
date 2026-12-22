@@ -19,7 +19,7 @@ use soulshale_data::names;
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{ChunkPos, Vec3};
 use soulshale_config::GameMode;
-use soulshale_data::entity::ids as entity_ids;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::packets::play::clientbound::{SoundSource, relative};
 use soulshale_protocol::packets::play::serverbound::Hand;

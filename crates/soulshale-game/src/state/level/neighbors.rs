@@ -1,6 +1,7 @@
 use soulshale_base::{BlockPos, Direction};
 use soulshale_data::block::{BlockId, BlockState};
 
+
 /// One queued update (`CollectingNeighborUpdater.NeighborUpdates`).
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Update {

@@ -11,12 +11,13 @@ use soulshale_block::{
     counter_clockwise, is_horizontal,
 };
 use soulshale_data::block::Property;
-use soulshale_data::block::property::{
+use crate::compat::property::{
     AGE, BERRIES, DOUBLE_BLOCK_HALF, DOWN, EAST, FACING, HANGING, LEAVES, MOISTURE, NORTH, SOUTH,
     STAGE, UP, WATERLOGGED, WEST,
 };
-use soulshale_data::block::values::{BambooLeaves, DoubleBlockHalf};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::values::{BambooLeaves, DoubleBlockHalf};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 
 use super::hook_events as he;
 use super::{block_tags, fluid};

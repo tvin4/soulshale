@@ -4,8 +4,9 @@
 
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::FACING;
-use soulshale_data::block::{BlockId, BlockState, ids as block_ids};
+use crate::compat::property::FACING;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as block_ids;
 use soulshale_data::names;
 use soulshale_world::entity::{EntityId, Rotation};
 

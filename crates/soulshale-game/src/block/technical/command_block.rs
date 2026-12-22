@@ -4,12 +4,13 @@
 //! The commands run on the server's dispatcher through the level's [`CommandRunner`]
 //! (`level.getServer().getCommands()`), synchronously inside the block tick like Vanilla.
 
-use soulshale_data::block::property::{CONDITIONAL, FACING};
+use crate::compat::property::{CONDITIONAL, FACING};
 use std::sync::Arc;
 
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::packets::play::serverbound::{SetCommandBlock, SetCommandMinecart};
 use soulshale_protocol::text::Component;

@@ -213,9 +213,9 @@ mod tests {
     impl physics::Blocks for Pool {
         fn state(&self, pos: BlockPos) -> BlockState {
             if pos.y < 50 {
-                soulshale_data::block::ids::STONE.default_state()
+                crate::compat::block_ids::STONE.default_state()
             } else if pos.y <= 69 {
-                soulshale_data::block::ids::WATER.default_state()
+                crate::compat::block_ids::WATER.default_state()
             } else {
                 BlockState::AIR
             }

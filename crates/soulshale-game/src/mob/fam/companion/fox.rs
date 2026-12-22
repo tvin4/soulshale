@@ -11,7 +11,7 @@
 
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::property::{AGE, BERRIES};
+use crate::compat::property::{AGE, BERRIES};
 use soulshale_data::names;
 use soulshale_nbt::{Compound, List, Tag};
 use soulshale_world::entity::{EntityFlags, EntityId};
@@ -380,7 +380,7 @@ pub fn set_target_goals(m: &mut MobData) {
 /// `finalizeSpawn`: the variant of the biome (`#spawns_snow_foxes`), kits from the third of
 /// a group, the item in the mouth.
 pub fn finalize_spawn(m: &mut MobData, ctx: &mut SpawnContext<'_>) {
-    let variant = i32::from(ctx.biome_is(soulshale_data::tags::biome::SPAWNS_SNOW_FOXES));
+    let variant = i32::from(ctx.biome_is(crate::compat::tags::biome::SPAWNS_SNOW_FOXES));
     m.variant = if let GroupData::Fox(v) = ctx.group {
         v
     } else {

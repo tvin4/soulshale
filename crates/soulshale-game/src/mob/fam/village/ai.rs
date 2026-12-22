@@ -13,8 +13,8 @@
 
 use soulshale_base::{BlockPos, SectionPos, Vec3};
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::{AGE, OPEN};
-use soulshale_data::item::ids as items;
+use crate::compat::property::{AGE, OPEN};
+use crate::compat::item_ids as items;
 use soulshale_data::names;
 use soulshale_protocol::packets::play::clientbound::SoundSource;
 use soulshale_world::entity::EntityId;

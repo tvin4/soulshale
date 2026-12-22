@@ -3,8 +3,9 @@
 use soulshale_base::jcast;
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{self as shared, HORIZONTAL, PosExt, StateExt, wire_side_property};
-use soulshale_data::block::values::RedstoneSide;
-use soulshale_data::block::{BlockState, flags, ids};
+use crate::compat::values::RedstoneSide;
+use soulshale_data::block::{BlockState, flags};
+use crate::compat::block_ids as ids;
 
 use crate::block::{Interaction, UseContext, drops};
 use crate::signal::DIRECTIONS;

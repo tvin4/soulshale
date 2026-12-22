@@ -202,7 +202,7 @@ pub fn register_goals(m: &mut MobData) {
                 3,
                 G::tempt(
                     1.25,
-                    TemptItems::Tag(soulshale_data::tags::item::ZOMBIE_HORSE_FOOD),
+                    TemptItems::Tag(crate::compat::tags::item::ZOMBIE_HORSE_FOOD),
                 ),
             );
         }
@@ -213,7 +213,7 @@ pub fn register_goals(m: &mut MobData) {
                 3,
                 G::tempt(
                     1.25,
-                    TemptItems::Tag(soulshale_data::tags::item::HORSE_TEMPT_ITEMS),
+                    TemptItems::Tag(crate::compat::tags::item::HORSE_TEMPT_ITEMS),
                 ),
             );
         }
@@ -419,7 +419,7 @@ pub fn ai_step(t: &mut Tick<'_, '_>) {
         if !eating && !vehicle && t.mob().random.next_int_bounded(300) == 0 {
             let p = t.block_pos();
             let below = t.level.block(BlockPos::new(p.x, p.y - 1, p.z));
-            if below.block() == soulshale_data::block::ids::GRASS_BLOCK {
+            if below.block() == crate::compat::block_ids::GRASS_BLOCK {
                 set_flag(t.mob(), EATING, true);
                 t.core_mut().mark_data_dirty();
             }
@@ -804,6 +804,7 @@ pub fn send_equipment(ix: &mut Interact<'_, '_>) {
     };
     let slots: Vec<(u8, ItemStack)> = equipment::SLOTS
         .iter()
+        .filter(|&&s| s != crate::item::EquipmentSlot::Saddle)
         .map(|&s| (s.ordinal(), m.equipment.get(s).clone()))
         .collect();
     let target = ix.target;

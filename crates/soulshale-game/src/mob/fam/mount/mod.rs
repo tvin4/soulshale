@@ -337,10 +337,10 @@ impl FamilyHooks for Hooks {
 
     fn is_food(game_data: Option<&soulshale_gamedata::GameData>, kind: Kind, item: u16) -> bool {
         let tag = match kind {
-            Kind::Camel => soulshale_data::tags::item::CAMEL_FOOD,
-            Kind::CamelHusk => soulshale_data::tags::item::CAMEL_HUSK_FOOD,
-            Kind::HappyGhast => soulshale_data::tags::item::HAPPY_GHAST_FOOD,
-            Kind::Nautilus | Kind::ZombieNautilus => soulshale_data::tags::item::NAUTILUS_FOOD,
+            Kind::Camel => crate::compat::tags::item::CAMEL_FOOD,
+            Kind::CamelHusk => crate::compat::tags::item::CAMEL_HUSK_FOOD,
+            Kind::HappyGhast => crate::compat::tags::item::HAPPY_GHAST_FOOD,
+            Kind::Nautilus | Kind::ZombieNautilus => crate::compat::tags::item::NAUTILUS_FOOD,
             _ => return false,
         };
         game_data.is_some_and(|d| d.tags.item(item, tag))

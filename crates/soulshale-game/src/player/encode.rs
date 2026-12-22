@@ -8,13 +8,13 @@ use std::sync::Arc;
 
 use soulshale_base::Vec3;
 use soulshale_base::math::pack_degrees;
-use soulshale_data::entity::ids;
+use crate::compat::entity_ids as ids;
 use soulshale_protocol::SharedPacket;
 use soulshale_protocol::codec::write_varint;
 use soulshale_protocol::packets::play::clientbound::{
-    AddEntity, BundleDelimiter, EntityPositionSync, MinecartStep, MoveEntityPos, MoveEntityPosRot,
-    MoveEntityRot, MoveMinecartAlongTrack, PositionPath, ProjectilePower, RemoveEntities,
-    RotateHead, SetEntityData, SetEntityMotion, SetEquipment, VecDelta,
+    AddEntity, BundleDelimiter, MoveEntityPos, MoveEntityPosRot, MoveEntityRot,
+    PositionMoveRotation, ProjectilePower, RemoveEntities, RotateHead, SetEntityData,
+    SetEntityMotion, SetEquipment, TeleportEntity, VecDelta,
 };
 use soulshale_protocol::types::{self, LpVec3, RawBytes, Uuid, VarIntList};
 use soulshale_world::entity::{EntityId, EntityRef, Pose};
@@ -522,7 +522,7 @@ fn tnt_data(out: &mut Vec<u8>, tnt: &crate::state::entities::PrimedTntData, all:
             write_varint(o, tnt.fuse);
         });
     }
-    let default = soulshale_data::block::ids::TNT.default_state();
+    let default = crate::compat::block_ids::TNT.default_state();
     if all || tnt.state != default {
         item(
             out,
@@ -960,18 +960,21 @@ pub fn encode_update_with(message: &Message, entities: &Entities, riding: bool) 
             x_rot,
             y_head_rot,
             on_ground,
-            step,
-        } => one(SharedPacket::of(&EntityPositionSync {
-            entity_id: id,
-            path: match step {
-                Some(s) => PositionPath::OneStep(wire_vec(pos), s.ticks, s.start_immediately),
-                None => PositionPath::Linear(wire_vec(pos)),
-            },
-            y_rot,
-            x_rot,
-            y_head_rot,
-            on_ground,
-        })),
+            step: _,
+        } => {
+            let _ = y_head_rot;
+            one(SharedPacket::of(&TeleportEntity {
+                entity_id: id,
+                change: PositionMoveRotation {
+                    position: wire_vec(pos),
+                    delta: wire_vec(Vec3::new(0.0, 0.0, 0.0)),
+                    y_rot,
+                    x_rot,
+                },
+                relatives: 0,
+                on_ground,
+            }))
+        }
         EntityUpdate::Pos {
             dx,
             dy,
@@ -1032,29 +1035,18 @@ pub fn encode_update_with(message: &Message, entities: &Entities, riding: bool) 
             velocity,
             y_rot,
             x_rot,
-            pending,
-        } => {
-            let step = |pos, movement, y_rot, x_rot, weight| MinecartStep {
+            pending: _,
+        } => one(SharedPacket::of(&TeleportEntity {
+            entity_id: id,
+            change: PositionMoveRotation {
                 position: wire_vec(pos),
-                movement: wire_vec(movement),
-                y_rot: pack_degrees(y_rot),
-                x_rot: pack_degrees(x_rot),
-                weight,
-            };
-            let steps = if pending {
-                let m = entities.minecart(message.entity)?;
-                m.lerp_steps
-                    .iter()
-                    .map(|s| step(s.pos, s.movement, s.y_rot, s.x_rot, s.weight))
-                    .collect()
-            } else {
-                vec![step(pos, velocity, y_rot, x_rot, 1.0)]
-            };
-            one(SharedPacket::of(&MoveMinecartAlongTrack {
-                entity_id: id,
-                steps,
-            }))
-        }
+                delta: wire_vec(velocity),
+                y_rot,
+                x_rot,
+            },
+            relatives: 0,
+            on_ground: true,
+        })),
     }
 }
 

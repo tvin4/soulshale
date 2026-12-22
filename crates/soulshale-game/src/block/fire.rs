@@ -4,7 +4,7 @@
 //! (`soulshale_block`); the portal check of `onPlace` is in [`super::portal`].
 
 use soulshale_base::jcast;
-use soulshale_data::block::property::{AGE, WATERLOGGED};
+use crate::compat::property::{AGE, WATERLOGGED};
 use std::sync::OnceLock;
 
 use crate::hooks::EventKind;
@@ -13,7 +13,8 @@ use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::{PosExt, StateExt, fire_state_with_age, tags};
 use soulshale_config::GameMode;
-use soulshale_data::block::{BLOCK_COUNT, BlockId, BlockState, flags, ids};
+use soulshale_data::block::{BLOCK_COUNT, BlockId, BlockState, flags};
+use crate::compat::block_ids as ids;
 use soulshale_data::fluid::FluidState;
 
 use super::hook_events as he;
@@ -25,7 +26,8 @@ pub use crate::state::block::fire::Infiniburn;
 impl Infiniburn {
     /// The dimension type's `infiniburn` tag (`#minecraft:infiniburn_overworld`, ...).
     pub fn from_tag(tag: &str) -> Infiniburn {
-        use soulshale_data::tags::{BlockTag, block};
+        use soulshale_data::tags::BlockTag;
+use crate::compat::tags::block;
         let name = soulshale_data::registry::HolderSetRef::parse(tag);
         let name = name.name();
         match BlockTag::by_name(name) {

@@ -8,8 +8,9 @@ use crate::actions::{Game, MobProjectile, PlayerUse};
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::{Class, class_of_block};
-use soulshale_data::block::property::{CRACKED, LIT, WATERLOGGED};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{CRACKED, LIT, WATERLOGGED};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::{EntityFlags, EntityId};
 
 use super::{BlockBehaviour, block_tags, sound_id};
@@ -166,7 +167,7 @@ pub fn may_break(level: &Level, projectile: EntityId, pos: BlockPos) -> bool {
     crate::status::entity_in_tag(
         level.game_data(),
         kind,
-        soulshale_data::tags::entity_type::IMPACT_PROJECTILES,
+        crate::compat::tags::entity_type::IMPACT_PROJECTILES,
     ) && level.settings.projectiles_can_break_blocks
         && can_break_in_adventure_mode(level, projectile, pos)
 }
@@ -207,7 +208,7 @@ fn target(level: &mut Level, _: BlockState, pos: BlockPos, hit: &ProjectileHit) 
         return;
     };
     // `projectile instanceof AbstractArrow`: arrows, spectral arrows and tridents.
-    let arrow = Game::is_arrow_kind(kind) || kind == soulshale_data::entity::ids::TRIDENT;
+    let arrow = Game::is_arrow_kind(kind) || kind == crate::compat::entity_ids::TRIDENT;
     let owner = owner(level, hit.projectile);
     super::sensor::target_projectile_hit(
         level,
@@ -335,7 +336,7 @@ fn speleothem(level: &mut Level, _: BlockState, pos: BlockPos, hit: &ProjectileH
         .entities
         .store
         .get(hit.projectile)
-        .is_some_and(|e| e.kind() == soulshale_data::entity::ids::TRIDENT);
+        .is_some_and(|e| e.kind() == crate::compat::entity_ids::TRIDENT);
     if may_interact(level, hit.projectile, pos)
         && may_break(level, hit.projectile, pos)
         && trident

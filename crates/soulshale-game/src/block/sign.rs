@@ -13,8 +13,9 @@
 use crate::actions::{Game, PlayerUse};
 
 use soulshale_base::{BlockPos, Direction, Vec3};
-use soulshale_data::block::property::{FACING, ROTATION};
+use crate::compat::property::{FACING, ROTATION};
 use soulshale_data::block::{BlockId, BlockKind, BlockState};
+
 use soulshale_nbt::{Compound, List, Tag};
 use soulshale_protocol::text::Component;
 
@@ -423,7 +424,7 @@ fn use_item_on(
     context: &UseContext,
     stack: &mut ItemStack,
 ) -> ItemInteraction {
-    use soulshale_data::item::ids as items;
+    use crate::compat::item_ids as items;
     let id = crate::item::item_id(stack);
     // `shouldTryToChainAnotherHangingSign`: a hanging sign item used on the underside of a
     // ceiling hanging sign or on a plank end of a wall hanging sign places the next sign.

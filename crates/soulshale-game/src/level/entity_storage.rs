@@ -30,7 +30,8 @@ use crate::actions::{
 use std::sync::Arc;
 
 use soulshale_base::{BlockPos, ChunkPos, Vec3};
-use soulshale_data::entity::{EntityTypeId, ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as ids;
 use soulshale_nbt::{Budget, Compound, List, Tag};
 use soulshale_world::chunks::Visibility;
 use soulshale_world::entity::{EntityFlags, EntityId, NetworkIds, NewEntity, Rotation};
@@ -1396,7 +1397,7 @@ fn create_entity_in(
         let state = nbt
             .get("BlockState")
             .and_then(super::block_entity::read_state_codec)
-            .unwrap_or_else(|| soulshale_data::block::ids::SAND.default_state());
+            .unwrap_or_else(|| crate::compat::block_ids::SAND.default_state());
         let mut data = FallingBlockData::new(
             state,
             true,
@@ -1409,7 +1410,7 @@ fn create_entity_in(
         let state = nbt
             .get("block_state")
             .and_then(super::block_entity::read_state_codec)
-            .unwrap_or_else(|| soulshale_data::block::ids::TNT.default_state());
+            .unwrap_or_else(|| crate::compat::block_ids::TNT.default_state());
         let power = crate::entity_nbt::get_float(&nbt, "explosion_power")
             .map_or(4.0, |v| v.clamp(0.0, 128.0));
         let data = PrimedTntData {

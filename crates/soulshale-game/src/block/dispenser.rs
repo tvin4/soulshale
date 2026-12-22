@@ -30,10 +30,12 @@ use soulshale_data::names;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
 use soulshale_block::PosExt;
-use soulshale_data::block::property::{FACING, HONEY_LEVEL, LIT, TRIGGERED, WATERLOGGED};
-use soulshale_data::block::{BlockId, BlockKind, BlockState, ids};
-use soulshale_data::entity::ids as entity_ids;
-use soulshale_data::item::{ItemId, ids as items};
+use crate::compat::property::{FACING, HONEY_LEVEL, LIT, TRIGGERED, WATERLOGGED};
+use soulshale_data::block::{BlockId, BlockKind, BlockState};
+use crate::compat::block_ids as ids;
+use crate::compat::entity_ids as entity_ids;
+use soulshale_data::item::{ItemId};
+use crate::compat::item_ids as items;
 use soulshale_world::entity::EntityId;
 
 use super::container::ContainerRef;

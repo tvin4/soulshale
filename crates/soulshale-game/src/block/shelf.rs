@@ -5,9 +5,10 @@
 use crate::actions::{Game, PlayerActions};
 
 use soulshale_base::{BlockPos, Direction, Vec3};
-use soulshale_data::block::property::{FACING, POWERED, SIDE_CHAIN};
-use soulshale_data::block::values::SideChainPart;
+use crate::compat::property::{FACING, POWERED, SIDE_CHAIN};
+use crate::compat::values::SideChainPart;
 use soulshale_data::block::{BlockId, BlockKind, BlockState};
+
 
 use super::place::tags::WOODEN_SHELVES;
 use super::place::util::DirExt;

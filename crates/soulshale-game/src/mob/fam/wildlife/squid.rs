@@ -36,7 +36,7 @@ pub(super) fn register_goals(m: &mut MobData) {
 pub(super) fn glow_squid_rules(level: &Level, pos: BlockPos) -> bool {
     pos.y <= crate::mob::sea_level(level) - 33
         && level.raw_brightness(pos) == 0
-        && level.block(pos).block() == soulshale_data::block::ids::WATER
+        && level.block(pos).block() == crate::compat::block_ids::WATER
 }
 
 const PI: f32 = std::f32::consts::PI;

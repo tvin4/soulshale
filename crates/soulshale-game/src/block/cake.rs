@@ -3,8 +3,9 @@
 //! is the flint and steel's ([`crate::player::play`]).
 
 use soulshale_base::BlockPos;
-use soulshale_data::block::property::{BITES, LIT};
-use soulshale_data::block::{BlockId, BlockKind, BlockState, ids};
+use crate::compat::property::{BITES, LIT};
+use soulshale_data::block::{BlockId, BlockKind, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_data::names;
 use soulshale_world::entity::EntityId;
 
@@ -53,7 +54,7 @@ fn cake_use_item_on(
     let id = item::item_id(stack);
     let is_candle = level
         .game_data()
-        .is_some_and(|d| d.tags.item(stack.item, soulshale_data::tags::item::CANDLES));
+        .is_some_and(|d| d.tags.item(stack.item, crate::compat::tags::item::CANDLES));
     let cake = id
         .block()
         .filter(|b| b.info().kind == BlockKind::CandleBlock)
@@ -120,8 +121,8 @@ fn candle_cake_use_item_on(
     stack: &mut ItemStack,
 ) -> ItemInteraction {
     let id = item::item_id(stack);
-    if id == soulshale_data::item::ids::FLINT_AND_STEEL
-        || id == soulshale_data::item::ids::FIRE_CHARGE
+    if id == crate::compat::item_ids::FLINT_AND_STEEL
+        || id == crate::compat::item_ids::FIRE_CHARGE
     {
         return ItemInteraction::Pass;
     }

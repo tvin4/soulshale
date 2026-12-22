@@ -20,7 +20,7 @@ pub mod serverbound {
         BlockEntityTagQuery, ChangeDifficultyServerbound, EntityTagQuery, LockDifficulty,
         PlayerAbilitiesServerbound, TeleportToEntity,
     };
-    pub use super::mobs::{Interact, MoveVehicle, PaddleBoat};
+    pub use super::mobs::{Interact, InteractAction, MoveVehicle, PaddleBoat};
 
     /// `configuration_acknowledged`: the client entered configuration again.
     #[derive(Debug, Clone, PartialEq, Eq, Packet)]
@@ -252,7 +252,6 @@ pub mod serverbound {
         pub enum ClientCommandAction {
             PerformRespawn,
             RequestStats,
-            RequestGameRuleValues,
         }
     }
 

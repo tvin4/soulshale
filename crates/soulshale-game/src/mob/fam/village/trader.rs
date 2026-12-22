@@ -138,9 +138,9 @@ fn invisible(t: &Tick<'_, '_>) -> bool {
 /// The drink's stack.
 fn drink_stack(drink: Drink) -> ItemStack {
     match drink {
-        Drink::Milk => ItemStack::new(soulshale_data::item::ids::MILK_BUCKET.0, 1),
+        Drink::Milk => ItemStack::new(crate::compat::item_ids::MILK_BUCKET.0, 1),
         Drink::Invisibility => {
-            let mut stack = ItemStack::new(soulshale_data::item::ids::POTION.0, 1);
+            let mut stack = ItemStack::new(crate::compat::item_ids::POTION.0, 1);
             let id = soulshale_data::registry::POTION
                 .id(names::potion::INVISIBILITY)
                 .map_or(0, i32::from);
@@ -234,7 +234,7 @@ fn update_drinking(t: &mut Tick<'_, '_>) {
     state_mut(t.mob()).trader.use_remaining = remaining;
     if remaining == 0 {
         drink_sound(t, &held);
-        let milk = held.item == soulshale_data::item::ids::MILK_BUCKET.0;
+        let milk = held.item == crate::compat::item_ids::MILK_BUCKET.0;
         if milk {
             t.mob().effects.clear();
         } else {
@@ -253,9 +253,9 @@ fn update_drinking(t: &mut Tick<'_, '_>) {
         let drink = crate::game_events::events().drink;
         crate::mob::living::post_game_event(t, drink, at, None);
         let rest = if milk {
-            ItemStack::new(soulshale_data::item::ids::BUCKET.0, 1)
+            ItemStack::new(crate::compat::item_ids::BUCKET.0, 1)
         } else {
-            ItemStack::new(soulshale_data::item::ids::GLASS_BOTTLE.0, 1)
+            ItemStack::new(crate::compat::item_ids::GLASS_BOTTLE.0, 1)
         };
         t.mob().equipment.set(EquipmentSlot::MainHand, rest);
         crate::mob::equipment::broadcast(t);
@@ -267,7 +267,7 @@ fn update_drinking(t: &mut Tick<'_, '_>) {
 fn drink_sound(t: &mut Tick<'_, '_>, held: &ItemStack) {
     // `Consumable.emitParticlesAndSounds` of a drink: `Mth.randomBetween(random, 0.9F, 1.0F)`.
     let pitch = t.mob().random.next_float() * (1.0_f32 - 0.9) + 0.9;
-    let sound = if held.item == soulshale_data::item::ids::MILK_BUCKET.0 {
+    let sound = if held.item == crate::compat::item_ids::MILK_BUCKET.0 {
         crate::compat::sound_event::ENTITY_WANDERING_TRADER_DRINK_MILK
     } else {
         crate::compat::sound_event::ENTITY_WANDERING_TRADER_DRINK_POTION

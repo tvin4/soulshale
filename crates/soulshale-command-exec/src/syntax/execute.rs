@@ -82,7 +82,7 @@ fn add_conditionals(
                 argument(
                     "biome",
                     ArgumentType::ResourceOrTag {
-                        registry: names::registry::WORLDGEN_BIOME,
+                        registry: crate::compat::registry::WORLDGEN_BIOME,
                     },
                 ),
                 execute,
@@ -222,13 +222,13 @@ fn items_conditional(execute: NodeId, unless: bool, slots_only: bool) -> Builder
     let then = |kind: DataKind| {
         if slots_only {
             conditional(
-                argument("slots", ArgumentType::SlotSource),
+                argument("slots", ArgumentType::Identifier),
                 execute,
                 C::Slots(kind),
                 unless,
             )
         } else {
-            argument("slots", ArgumentType::SlotSource).then(conditional(
+            argument("slots", ArgumentType::Identifier).then(conditional(
                 argument("item_predicate", ArgumentType::ItemPredicate),
                 execute,
                 C::Items(kind),
@@ -390,7 +390,7 @@ pub(super) fn register_execute(d: &mut Dispatcher<CommandId>) {
                     argument(
                         "entity",
                         ArgumentType::Resource {
-                            registry: names::registry::ENTITY_TYPE,
+                            registry: crate::compat::registry::ENTITY_TYPE,
                         },
                     )
                     .suggests(suggest::SUMMONABLE_ENTITIES)

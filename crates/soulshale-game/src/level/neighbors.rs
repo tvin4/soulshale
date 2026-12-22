@@ -7,7 +7,8 @@
 //! `NeighborUpdater.UPDATE_ORDER` (west, east, down, up, north, south).
 
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 
 use super::Level;
 use super::redstone_memo::Known;

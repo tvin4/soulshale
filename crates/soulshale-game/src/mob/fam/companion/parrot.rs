@@ -330,7 +330,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         && in_tag(
             ix.level.game_data(),
             ix.stack,
-            soulshale_data::tags::item::PARROT_FOOD,
+            crate::compat::tags::item::PARROT_FOOD,
         )
     {
         consume(ix);
@@ -360,7 +360,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
     if in_tag(
         ix.level.game_data(),
         ix.stack,
-        soulshale_data::tags::item::PARROT_POISONOUS_FOOD,
+        crate::compat::tags::item::PARROT_POISONOUS_FOOD,
     ) {
         consume(ix);
         if let Some(m) = ix.ents.mob_mut(ix.target) {

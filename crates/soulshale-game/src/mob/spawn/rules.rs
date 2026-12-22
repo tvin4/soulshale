@@ -9,8 +9,10 @@ use crate::state::Level;
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{BlockPos, ChunkPos, Vec3};
 use soulshale_chunk::{HeightmapKind, ProtoChunk};
-use soulshale_data::block::{BlockState, flags, ids};
-use soulshale_data::entity::{EntityTypeId, ids as entity_ids};
+use soulshale_data::block::{BlockState, flags};
+use crate::compat::block_ids as ids;
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as entity_ids;
 
 /// `isValidSpawnPostitionForType`.
 #[allow(clippy::too_many_arguments, reason = "split borrows of world state")]
@@ -121,7 +123,7 @@ pub fn check_spawn_obstruction(level: &Level, env: &Environment, mob: &MobData, 
                 || in_block_tag(
                     level.game_data(),
                     below,
-                    soulshale_data::tags::block::LEAVES,
+                    crate::compat::tags::block::LEAVES,
                 )
         }
         Kind::IronGolem => {
@@ -148,7 +150,7 @@ pub fn check_spawn_obstruction(level: &Level, env: &Environment, mob: &MobData, 
 /// `EntityType.immuneTo`: the block tag of the type's builder (`isBlockDangerous` is false
 /// for those blocks).
 fn immune_to(type_id: EntityTypeId, state: BlockState) -> bool {
-    use soulshale_data::entity::ids as e;
+    use crate::compat::entity_ids as e;
     let tags = super::super::fam::wildlife::block_tags();
     let tag = match type_id {
         t if t == e::FOX => &tags.fox_immune_to,
@@ -209,7 +211,7 @@ pub enum Placement {
 /// `SpawnPlacements`: the placement type and heightmap of an entity type (unregistered types
 /// have no restrictions).
 pub fn placement(t: EntityTypeId) -> (Placement, HeightmapKind) {
-    use soulshale_data::entity::ids as e;
+    use crate::compat::entity_ids as e;
     let no_leaves = HeightmapKind::MotionBlockingNoLeaves;
     let p = if [
         e::AXOLOTL,
@@ -511,7 +513,7 @@ pub fn check_animal_spawn_rules(
     in_block_tag(
         level.game_data(),
         below,
-        soulshale_data::tags::block::ANIMALS_SPAWNABLE_ON,
+        crate::compat::tags::block::ANIMALS_SPAWNABLE_ON,
     ) && bright
 }
 
@@ -523,7 +525,7 @@ pub fn in_block_tag(
     tag: soulshale_data::tags::BlockTag,
 ) -> bool {
     crate::tags::block_known(data, state.block().0, tag).unwrap_or_else(|| {
-        tag == soulshale_data::tags::block::ANIMALS_SPAWNABLE_ON
+        tag == crate::compat::tags::block::ANIMALS_SPAWNABLE_ON
             && state.block() == ids::GRASS_BLOCK
     })
 }

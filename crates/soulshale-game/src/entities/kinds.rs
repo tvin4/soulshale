@@ -2,7 +2,8 @@
 
 use soulshale_world::entity::EntityId;
 
-use soulshale_data::entity::{EntityTypeId, ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as ids;
 
 use super::is_mob_kind;
 use crate::mob::boss::special::is_special_kind;

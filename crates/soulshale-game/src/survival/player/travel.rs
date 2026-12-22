@@ -551,7 +551,7 @@ pub(super) fn restitute_after_collisions(
         };
     }
     if bounced {
-        if effect_state.is_some_and(|s| s.block() == soulshale_data::block::ids::SHELF_MUSHROOM) {
+        if effect_state.is_some_and(|s| s.block() == crate::compat::block_ids::SHELF_MUSHROOM) {
             shelf_mushroom_bounce(env.seeds, env.out, pos);
         }
         player
@@ -564,7 +564,7 @@ pub(super) fn restitute_after_collisions(
 
 /// `Block.getBounceRestitution` of the block a living entity lands on.
 fn bounce_restitution(state: soulshale_data::block::BlockState) -> f64 {
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
     let block = state.block();
     if block == ids::SLIME_BLOCK {
         1.0

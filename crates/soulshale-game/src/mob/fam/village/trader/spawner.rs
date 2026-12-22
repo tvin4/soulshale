@@ -4,7 +4,7 @@
 
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::entity::ids;
+use crate::compat::entity_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 
 use super::super::state_mut;
@@ -164,7 +164,7 @@ fn spawn(level: &mut Level, s: &mut TraderSpawner, input: &TraderInput<'_>) -> b
         return false;
     }
     let biome = input.table.and_then(|t| t.biome(level.biome(pos)));
-    if biome.is_some_and(|b| b.is(soulshale_data::tags::biome::WITHOUT_WANDERING_TRADER_SPAWNS)) {
+    if biome.is_some_and(|b| b.is(crate::compat::tags::biome::WITHOUT_WANDERING_TRADER_SPAWNS)) {
         return false;
     }
     let mut trader = MobData::new(

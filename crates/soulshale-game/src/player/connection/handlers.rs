@@ -111,20 +111,7 @@ impl Connection {
                 }
             }
             // `ServerPlayer.cancelUsingItem`: stops using without the release effect.
-            DigAction::CancelUseItem => {
-                if self.entity_actions.len() < 16 {
-                    self.entity_actions.push(EntityAction::StopUsing {
-                        main_hand_only: false,
-                    });
-                }
-            }
-            DigAction::Stab => {
-                if self.entity_actions.len() < 16 {
-                    self.entity_actions.push(EntityAction::Stab);
-                }
-            }
             DigAction::StartDestroyBlock
-            | DigAction::ChangeDestroyDirection
             | DigAction::AbortDestroyBlock
             | DigAction::StopDestroyBlock => {
                 let pos = p.pos;
@@ -516,7 +503,17 @@ impl Connection {
         }
     }
 
+    /// `handlePickItem`: 1.21.1 `Inventory.pickSlot`: move the sought slot's stack into the
+    /// suitable hotbar slot and select it.
+    pub(in crate::player) fn pick_item(&mut self, slot: i32, play: &mut PlayContext<'_>) {
+        play.inventory.pick_slot(slot);
+        let selected = i32::try_from(play.inventory.selected).unwrap_or(0);
+        self.sink.send(&SetHeldSlot { slot: i8::try_from(selected).unwrap_or(0) });
+        play.inventory.broadcast_changes(self.sink.as_ref());
+    }
+
     /// `handlePickItemFromBlock` (middle click).
+    #[allow(dead_code, reason = "kept for the block picking helper of newer packets")]
     pub(in crate::player) fn pick_item_from_block(
         &mut self,
         pos: BlockPos,
@@ -552,7 +549,7 @@ impl Connection {
             return;
         };
         play.inventory.pick_item_at(stack, infinite, target, source);
-        let slot = i32::try_from(play.inventory.selected).unwrap_or(0);
+        let slot = i8::try_from(play.inventory.selected).unwrap_or(0);
         self.sink.send(&SetHeldSlot { slot });
         play.inventory.broadcast_changes(self.sink.as_ref());
     }

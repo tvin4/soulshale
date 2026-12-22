@@ -13,7 +13,7 @@
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, BlockPos, ChunkPos, Vec3};
 use soulshale_chunk::HeightmapKind;
-use soulshale_data::block::ids;
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, List, Tag};
 use soulshale_protocol::packets::play::clientbound::{BossBarColor, BossBarFlags, BossBarOverlay};
 use soulshale_protocol::text::Component;
@@ -988,7 +988,7 @@ pub fn use_end_crystal(
         return false;
     }
     let mut new = soulshale_world::entity::NewEntity::new(
-        soulshale_data::entity::ids::END_CRYSTAL,
+        crate::compat::entity_ids::END_CRYSTAL,
         level.network_ids().next(),
         uuid,
         Vec3::new(x + 0.5, y, z + 0.5),

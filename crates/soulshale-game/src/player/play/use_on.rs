@@ -20,7 +20,7 @@ use dig_events::spawn_protection_message;
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_config::GameMode;
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::LIT;
+use crate::compat::property::LIT;
 use soulshale_data::names;
 use soulshale_protocol::packets::play::serverbound::Hand;
 use std::ops::ControlFlow;
@@ -254,8 +254,8 @@ impl Digging {
             return false;
         };
         // `PlaceOnWaterBlockItem.useOn` passes: lily pads and frogspawn go on water by `use`.
-        if used == soulshale_data::item::ids::LILY_PAD
-            || used == soulshale_data::item::ids::FROGSPAWN
+        if used == crate::compat::item_ids::LILY_PAD
+            || used == crate::compat::item_ids::FROGSPAWN
         {
             return false;
         }
@@ -524,7 +524,7 @@ impl Digging {
     ) -> ControlFlow<bool, ItemStack> {
         // `VaultBlock.useItemOn`: an active vault takes the key, the use is consumed.
         if !suppress_use
-            && state.block() == soulshale_data::block::ids::VAULT
+            && state.block() == crate::compat::block_ids::VAULT
             && let Some(level) = ctx.level.level_mut()
             && let Some(taken) = crate::block::vault::use_item_on(
                 level,
@@ -590,9 +590,9 @@ impl Digging {
             }
             return ControlFlow::Break(ok);
         }
-        if used == soulshale_data::item::ids::COMPASS
+        if used == crate::compat::item_ids::COMPASS
             && may_build
-            && ctx.level.block(pos).block() == soulshale_data::block::ids::LODESTONE
+            && ctx.level.block(pos).block() == crate::compat::block_ids::LODESTONE
         {
             // `CompassItem.useOn`.
             ctx.level.play_sound(
@@ -647,8 +647,8 @@ impl Digging {
         used: soulshale_data::item::ItemId,
     ) -> ControlFlow<bool, ItemStack> {
         let item_use::Click { hand, pos, face } = click;
-        if used == soulshale_data::item::ids::FLINT_AND_STEEL
-            || used == soulshale_data::item::ids::ENDER_EYE
+        if used == crate::compat::item_ids::FLINT_AND_STEEL
+            || used == crate::compat::item_ids::ENDER_EYE
         {
             // `ItemStack.useOn`: adventure players need `can_place_on`.
             if ctx.actor.game_mode == GameMode::Adventure
@@ -656,7 +656,7 @@ impl Digging {
             {
                 return ControlFlow::Break(false);
             }
-            let done = if used == soulshale_data::item::ids::FLINT_AND_STEEL {
+            let done = if used == crate::compat::item_ids::FLINT_AND_STEEL {
                 self.use_flint_and_steel(ctx, hand, pos, face)
             } else {
                 use_ender_eye(ctx, hand, pos)
@@ -673,7 +673,7 @@ impl Digging {
             }
             return ControlFlow::Break(done);
         }
-        if used == soulshale_data::item::ids::END_CRYSTAL {
+        if used == crate::compat::item_ids::END_CRYSTAL {
             let placing = crate::gameplay_actions::Placing {
                 player: ctx.actor.entity,
                 against: pos,
@@ -703,7 +703,7 @@ impl Digging {
         }
         // `BrushItem.useOn`: the click's ray hit this block, brushing starts (`CONSUME`: no
         // swing, but the statistic and the triggers of a used item).
-        if used == soulshale_data::item::ids::BRUSH {
+        if used == crate::compat::item_ids::BRUSH {
             if ctx.actor.game_mode == GameMode::Adventure
                 && !item_use::can_place_on(ctx, &stack, pos)
             {
@@ -768,16 +768,16 @@ impl Digging {
     ) -> Option<bool> {
         use crate::decoration::hanging::Placed;
         let used = item::item_id(stack);
-        let kind = if used == soulshale_data::item::ids::ARMOR_STAND {
-            soulshale_data::entity::ids::ARMOR_STAND
-        } else if used == soulshale_data::item::ids::ITEM_FRAME {
-            soulshale_data::entity::ids::ITEM_FRAME
-        } else if used == soulshale_data::item::ids::GLOW_ITEM_FRAME {
-            soulshale_data::entity::ids::GLOW_ITEM_FRAME
-        } else if used == soulshale_data::item::ids::PAINTING {
-            soulshale_data::entity::ids::PAINTING
+        let kind = if used == crate::compat::item_ids::ARMOR_STAND {
+            crate::compat::entity_ids::ARMOR_STAND
+        } else if used == crate::compat::item_ids::ITEM_FRAME {
+            crate::compat::entity_ids::ITEM_FRAME
+        } else if used == crate::compat::item_ids::GLOW_ITEM_FRAME {
+            crate::compat::entity_ids::GLOW_ITEM_FRAME
+        } else if used == crate::compat::item_ids::PAINTING {
+            crate::compat::entity_ids::PAINTING
         } else if crate::decoration::cushion::color_of_item(stack).is_some() {
-            soulshale_data::entity::ids::CUSHION
+            crate::compat::entity_ids::CUSHION
         } else {
             return None;
         };
@@ -791,7 +791,7 @@ impl Digging {
         let spectators = ctx.level.spectators();
         let level = ctx.level.level_mut()?;
         let mut held = stack.clone();
-        let result = if kind == soulshale_data::entity::ids::ARMOR_STAND {
+        let result = if kind == crate::compat::entity_ids::ARMOR_STAND {
             if crate::decoration::stand::use_on(
                 level,
                 pos,
@@ -807,7 +807,7 @@ impl Digging {
             } else {
                 Placed::Fail
             }
-        } else if kind == soulshale_data::entity::ids::CUSHION {
+        } else if kind == crate::compat::entity_ids::CUSHION {
             crate::decoration::cushion::use_on(
                 level, pos, face, hit.y, y_rot, &mut held, player, creative,
             )

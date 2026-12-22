@@ -488,7 +488,7 @@ mod tests {
     fn distant_bee_reaches_flower_and_returns_to_nest_with_nectar() {
         use crate::mob::{self, fam::SpawnReason, fam::wildlife};
         use soulshale_base::BlockPos;
-        use soulshale_data::block::ids;
+        use crate::compat::block_ids as ids;
 
         let mut level = crate::level::tests::flat_level();
         let nest = BlockPos::new(1, -58, 2);

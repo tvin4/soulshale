@@ -18,15 +18,16 @@
 use crate::actions::{Game, MobFamily, MobKinds, MobMount, Spawn};
 use soulshale_data::names;
 
-use soulshale_data::block::property::{AXIS, CREAKING_HEART_STATE, LEVEL, NATURAL, WATERLOGGED};
-use soulshale_data::block::values::CreakingHeartState;
+use crate::compat::property::{AXIS, CREAKING_HEART_STATE, LEVEL, NATURAL, WATERLOGGED};
+use crate::compat::values::CreakingHeartState;
 use std::collections::VecDeque;
 
 use soulshale_base::hash::FxHashSet;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_world::entity::EntityId;
 

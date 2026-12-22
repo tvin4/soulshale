@@ -4,12 +4,13 @@
 use soulshale_base::jcast;
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_data::block::Property;
-use soulshale_data::block::property::{
+use crate::compat::property::{
     FACING, SLOT_0_OCCUPIED, SLOT_1_OCCUPIED, SLOT_2_OCCUPIED, SLOT_3_OCCUPIED, SLOT_4_OCCUPIED,
     SLOT_5_OCCUPIED,
 };
-use soulshale_data::block::{BlockId, BlockState, ids};
-use soulshale_data::item::ids as items;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
+use crate::compat::item_ids as items;
 use soulshale_nbt::{Compound, Tag};
 
 use super::{BlockBehaviour, Interaction, ItemInteraction, UseContext, sound_id};
@@ -63,7 +64,7 @@ impl Bookshelf {
 pub fn accepts(data: Option<&soulshale_gamedata::GameData>, stack: &ItemStack) -> bool {
     data.is_some_and(|d| {
         d.tags
-            .item(stack.item, soulshale_data::tags::item::BOOKSHELF_BOOKS)
+            .item(stack.item, crate::compat::tags::item::BOOKSHELF_BOOKS)
     })
 }
 

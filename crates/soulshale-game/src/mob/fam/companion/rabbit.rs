@@ -8,7 +8,7 @@
 
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::property::AGE;
+use crate::compat::property::AGE;
 use soulshale_data::names;
 use soulshale_world::entity::EntityId;
 
@@ -70,7 +70,7 @@ pub fn register_goals(m: &mut MobData) {
         3,
         G::tempt(
             1.0,
-            TemptItems::Tag(soulshale_data::tags::item::RABBIT_FOOD),
+            TemptItems::Tag(crate::compat::tags::item::RABBIT_FOOD),
         ),
     );
     let players: TargetFilter = player;
@@ -138,9 +138,9 @@ pub fn apply_evil(m: &mut MobData) {
 /// black.
 pub fn random_variant(ctx: &SpawnContext<'_>, r: &mut LegacyRandom) -> i32 {
     let roll = r.next_int_bounded(100);
-    if ctx.biome_is(soulshale_data::tags::biome::SPAWNS_WHITE_RABBITS) {
+    if ctx.biome_is(crate::compat::tags::biome::SPAWNS_WHITE_RABBITS) {
         if roll < 80 { 1 } else { 3 }
-    } else if ctx.biome_is(soulshale_data::tags::biome::SPAWNS_GOLD_RABBITS) {
+    } else if ctx.biome_is(crate::compat::tags::biome::SPAWNS_GOLD_RABBITS) {
         4
     } else if roll < 50 {
         0

@@ -51,7 +51,7 @@ fn clock_nodes(node: Builder<CommandId>) -> Builder<CommandId> {
                 argument(
                     "timeline",
                     ArgumentType::Resource {
-                        registry: names::registry::TIMELINE,
+                        registry: crate::compat::registry::TIMELINE,
                     },
                 )
                 .suggests(suggest::TIMELINES)
@@ -72,7 +72,7 @@ pub(super) fn register_time(d: &mut Dispatcher<CommandId>) {
             .then(literal("of").then(clock_nodes(argument(
                 "clock",
                 ArgumentType::Resource {
-                    registry: names::registry::WORLD_CLOCK,
+                    registry: crate::compat::registry::WORLD_CLOCK,
                 },
             )))),
     );

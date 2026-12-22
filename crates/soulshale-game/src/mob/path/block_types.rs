@@ -4,8 +4,9 @@ use super::super::physics::Blocks;
 use super::PathType;
 use soulshale_base::BlockPos;
 use soulshale_block::{Class, class_of_block};
-use soulshale_data::block::property::{LAYERS, LIT, OPEN, WATERLOGGED};
-use soulshale_data::block::{BlockState, STATE_COUNT, flags, ids};
+use crate::compat::property::{LAYERS, LIT, OPEN, WATERLOGGED};
+use soulshale_data::block::{BlockState, STATE_COUNT, flags};
+use crate::compat::block_ids as ids;
 use soulshale_data::names;
 use std::sync::OnceLock;
 

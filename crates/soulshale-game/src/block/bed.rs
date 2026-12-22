@@ -8,10 +8,11 @@
 //! as a [`PlayerBlockUse`] ([`crate::survival::sleep`]).
 
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
-use soulshale_data::block::property::{CHARGES, LIT, OPEN};
+use crate::compat::property::{CHARGES, LIT, OPEN};
 use soulshale_data::names;
 
-use soulshale_data::block::{BlockId, BlockKind, BlockState, ids};
+use soulshale_data::block::{BlockId, BlockKind, BlockState};
+use crate::compat::block_ids as ids;
 
 use soulshale_world::entity::{Dimensions, EntityId};
 
@@ -64,7 +65,7 @@ fn non_climbable_top(
     data: Option<&soulshale_gamedata::GameData>,
     state: BlockState,
 ) -> Option<f64> {
-    let climbable = in_tag(data, state, soulshale_data::tags::block::CLIMBABLE, |n| {
+    let climbable = in_tag(data, state, crate::compat::tags::block::CLIMBABLE, |n| {
         n.ends_with("ladder") || n.ends_with("vines") || n == crate::compat::block::SCAFFOLDING
     });
     let open_trapdoor = state.block().info().kind == BlockKind::TrapDoorBlock && state.flag(OPEN);
@@ -129,7 +130,7 @@ pub fn safe_dismount(
             in_tag(
                 level.game_data(),
                 s,
-                soulshale_data::tags::block::INVALID_SPAWN_INSIDE,
+                crate::compat::tags::block::INVALID_SPAWN_INSIDE,
                 |n| n == crate::compat::block::END_PORTAL || n == crate::compat::block::END_GATEWAY,
             )
         };
@@ -304,7 +305,7 @@ fn anchor_use_item_on(
     ctx: &UseContext,
     stack: &mut ItemStack,
 ) -> ItemInteraction {
-    let fuel = soulshale_data::item::ids::GLOWSTONE;
+    let fuel = crate::compat::item_ids::GLOWSTONE;
     let chargeable = charges(state) < 4;
     if item::item_id(stack) == fuel && chargeable {
         charge_anchor(level, Some(ctx.player), pos, state);

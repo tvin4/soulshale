@@ -772,7 +772,7 @@ pub(crate) fn tempting_player(t: &mut Tick<'_, '_>, items: TemptItems) -> Option
                         super::animal::is_food(t.level.game_data(), kind, stack.item)
                     }
                     TemptItems::CarrotOnAStick => {
-                        stack.item == soulshale_data::item::ids::CARROT_ON_A_STICK.0
+                        stack.item == crate::compat::item_ids::CARROT_ON_A_STICK.0
                     }
                     TemptItems::Tag(tag) => t
                         .level

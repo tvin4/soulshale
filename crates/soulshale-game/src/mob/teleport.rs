@@ -38,7 +38,7 @@ pub fn random_teleport(
         if super::spawn::in_block_tag(
             level.game_data(),
             state,
-            soulshale_data::tags::block::ENTITIES_CAN_TELEPORT_TO,
+            crate::compat::tags::block::ENTITIES_CAN_TELEPORT_TO,
         ) {
             if super::spawn::in_block_tag(level.game_data(), state, avoid) {
                 return false;
@@ -118,7 +118,7 @@ pub fn consume_teleport(
             ents,
             id,
             Vec3::new(x, y, z),
-            soulshale_data::tags::block::CONSUMABLE_DOES_NOT_TELEPORT_TO,
+            crate::compat::tags::block::CONSUMABLE_DOES_NOT_TELEPORT_TO,
         ) {
             continue;
         }
@@ -128,7 +128,7 @@ pub fn consume_teleport(
         let (at, network_id, fox) = (
             e.pos(),
             e.network_id().0,
-            e.kind() == soulshale_data::entity::ids::FOX,
+            e.kind() == crate::compat::entity_ids::FOX,
         );
         // `broadcastEntityEvent(this, 46)`: the teleport particles.
         env.out.push(crate::output::Effect::Tracking {

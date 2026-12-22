@@ -84,7 +84,7 @@ impl World for LevelWorld<'_> {
             self.level,
             pos,
             None,
-            |name| structures.contains(names::registry::WORLDGEN_STRUCTURE, name, self),
+            |name| structures.contains(crate::compat::registry::WORLDGEN_STRUCTURE, name, self),
             |_, in_piece, _| found |= in_piece,
         );
         found
@@ -279,7 +279,7 @@ pub(crate) fn tick(
     let biomes = global
         .world
         .registries
-        .get(names::registry::WORLDGEN_BIOME)
+        .get(crate::compat::registry::WORLDGEN_BIOME)
         .unwrap_or(&no_biomes);
     // Statistics, triggers and recipes block code awarded during the tick.
     for (id, award) in level.take_player_awards() {
@@ -475,7 +475,7 @@ pub(crate) fn tick_location(
     let biomes = global
         .world
         .registries
-        .get(names::registry::WORLDGEN_BIOME)
+        .get(crate::compat::registry::WORLDGEN_BIOME)
         .unwrap_or(&no_biomes);
     let spectators: Vec<EntityId> = level
         .entities
@@ -588,7 +588,7 @@ fn settle_players(global: &Global, env: &mut Env<'_>, dimension: &str, only: Opt
         let biomes = global
             .world
             .registries
-            .get(names::registry::WORLDGEN_BIOME)
+            .get(crate::compat::registry::WORLDGEN_BIOME)
             .unwrap_or(&no_biomes);
         let spectators: Vec<EntityId> = env
             .level
@@ -1415,7 +1415,7 @@ pub(crate) fn with_loot_world<R>(
     let biomes = global
         .world
         .registries
-        .get(names::registry::WORLDGEN_BIOME)
+        .get(crate::compat::registry::WORLDGEN_BIOME)
         .unwrap_or(&no_biomes);
     let structures = RefCell::new(StructureIndex::default());
     let seed = entities.game_time

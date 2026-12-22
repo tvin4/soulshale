@@ -9,7 +9,8 @@ use super::{
 use soulshale_base::BlockPos;
 use soulshale_base::math::floor;
 use soulshale_base::random::{LegacyRandom, RandomSource};
-use soulshale_data::block::{BlockState, ids};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 
 impl PathFinder {
     pub(super) fn amphibious_neighbors(

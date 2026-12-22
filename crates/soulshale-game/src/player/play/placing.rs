@@ -14,8 +14,9 @@ use crate::player::world::SoundSource;
 use crate::stats::{Stat, StatType};
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_config::GameMode;
-use soulshale_data::block::property::{AGE, HAS_BOOK, HAS_RECORD, TEST_BLOCK_MODE, WATERLOGGED};
+use crate::compat::property::{AGE, HAS_BOOK, HAS_RECORD, TEST_BLOCK_MODE, WATERLOGGED};
 use soulshale_data::block::{BlockKind, BlockState};
+
 use soulshale_protocol::components::ids;
 use soulshale_protocol::packets::play::serverbound::Hand;
 
@@ -70,7 +71,7 @@ impl Digging {
         }
         // `LecternBlock.getStateForPlacement`: a game master's lectern with a `Book` in its
         // block entity data is placed with the book.
-        if state.block() == soulshale_data::block::ids::LECTERN
+        if state.block() == crate::compat::block_ids::LECTERN
             && crate::block::technical::can_use_game_master_blocks(
                 ctx.actor.creative(),
                 ctx.actor.permission_level,
@@ -81,7 +82,7 @@ impl Digging {
             state = with;
         }
         // `TestBlock.getStateForPlacement`: the mode of the item's block state.
-        if state.block() == soulshale_data::block::ids::TEST_BLOCK
+        if state.block() == crate::compat::block_ids::TEST_BLOCK
             && let Some(placed) = apply_block_state_component(stack, state)
             && let Some(with) = placed
                 .get(TEST_BLOCK_MODE)
@@ -158,7 +159,7 @@ impl Digging {
         }
         let sound = placed.block().sound();
         // `SolidBucketItem`: its own place sound, the empty bucket stays in the hand.
-        let solid_bucket = stack.item == soulshale_data::item::ids::POWDER_SNOW_BUCKET.0;
+        let solid_bucket = stack.item == crate::compat::item_ids::POWDER_SNOW_BUCKET.0;
         ctx.level.play_sound(
             Some(ctx.actor.network_id),
             Vec3::new(
@@ -373,7 +374,7 @@ fn placement_extras(
     let target = place_ctx.pos;
     // `PathBlock.getStateForPlacement`: a path that cannot survive is dirt and pushes the
     // entities in its top sixteenth up.
-    if state.block() == soulshale_data::block::ids::DIRT
+    if state.block() == crate::compat::block_ids::DIRT
         && soulshale_data::item::ItemId(stack.item)
             .block()
             .is_some_and(|b| b.info().kind == soulshale_data::block::BlockKind::PathBlock)
@@ -383,7 +384,7 @@ fn placement_extras(
     }
     // `GrowingPlantHeadBlock.getStateForPlacement`: a new head gets a random age.
     {
-        use soulshale_data::block::ids;
+        use crate::compat::block_ids as ids;
 
         if [
             ids::KELP,
@@ -472,7 +473,7 @@ fn consume(ctx: &mut PlayContext<'_>, hand: Hand, stack: &ItemStack, solid_bucke
     if let Some(slot) = slot.filter(|slot| **slot == *stack) {
         slot.shrink(1);
         if solid_bucket {
-            *slot = ItemStack::new(soulshale_data::item::ids::BUCKET.0, 1);
+            *slot = ItemStack::new(crate::compat::item_ids::BUCKET.0, 1);
         }
     }
 }
@@ -508,25 +509,25 @@ fn set_placed_by(
             target,
             stack.component(ids::BLOCK_ENTITY_DATA).is_some(),
         );
-        if placed.block() == soulshale_data::block::ids::STRUCTURE_BLOCK {
+        if placed.block() == crate::compat::block_ids::STRUCTURE_BLOCK {
             crate::block::technical::structure_block::set_placed_by(
                 level,
                 target,
                 ctx.actor.entity,
             );
         }
-        if placed.block() == soulshale_data::block::ids::TRIPWIRE_HOOK {
+        if placed.block() == crate::compat::block_ids::TRIPWIRE_HOOK {
             crate::block::tripwire::hook_set_placed_by(level, target, placed);
         }
         // `JukeboxBlock.setPlacedBy`: a record in the item's block entity data.
-        if placed.block() == soulshale_data::block::ids::JUKEBOX
+        if placed.block() == crate::compat::block_ids::JUKEBOX
             && crate::level::block_entity::block_entity_data_contains(stack, "RecordItem")
             && let Some(with) = placed.with(HAS_RECORD, true)
         {
             level.set_block(target, with, crate::level::update::CLIENTS);
         }
         // `DriedGhastBlock.setPlacedBy`: its own sound to everyone.
-        if placed.block() == soulshale_data::block::ids::DRIED_GHAST {
+        if placed.block() == crate::compat::block_ids::DRIED_GHAST {
             let sound = if placed.get(WATERLOGGED) == Some(true) {
                 "block.dried_ghast.place_in_water"
             } else {

@@ -16,7 +16,7 @@ use crate::actions::{Game, MobCombat};
 use soulshale_data::names;
 
 use soulshale_base::{Aabb, BlockPos, Vec3};
-use soulshale_data::entity::ids;
+use crate::compat::entity_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_world::entity::{Dimensions, EntityId, NetworkIds, NewEntity};
 
@@ -261,11 +261,11 @@ fn affect_entities_around(
     use soulshale_base::random::RandomSource;
     let hurts = contents.is_in(
         env.data,
-        soulshale_data::tags::potion::HURTS_WATER_SENSITIVE_ENTITIES.name(),
+        crate::compat::tags::potion::HURTS_WATER_SENSITIVE_ENTITIES.name(),
     );
     let extinguishes = contents.is_in(
         env.data,
-        soulshale_data::tags::potion::EXTINGUISHES_ENTITIES.name(),
+        crate::compat::tags::potion::EXTINGUISHES_ENTITIES.name(),
     );
     let area = potion_box.inflate(4.0, 2.0, 4.0);
     let mut targets = Vec::new();
@@ -325,7 +325,7 @@ fn affect_entities_around(
     // `#rehydrates_axolotls`: every axolotl in the box gets 1800 air (`rehydrate`).
     if !contents.is_in(
         env.data,
-        soulshale_data::tags::potion::REHYDRATES_AXOLOTLS.name(),
+        crate::compat::tags::potion::REHYDRATES_AXOLOTLS.name(),
     ) {
         return;
     }

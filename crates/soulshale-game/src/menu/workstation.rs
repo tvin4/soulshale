@@ -7,7 +7,7 @@ use crate::actions::{Game, PlayerActions};
 
 use crate::hooks::EventKind;
 use soulshale_base::random::RandomSource;
-use soulshale_data::item::ids as items;
+use crate::compat::item_ids as items;
 use soulshale_data::registry::is_identifier;
 use soulshale_protocol::components::ids as components;
 use soulshale_protocol::text::Component;
@@ -89,7 +89,7 @@ pub(crate) fn is_anvil_block(
     data: Option<&soulshale_gamedata::GameData>,
     state: soulshale_data::block::BlockState,
 ) -> bool {
-    crate::tags::block_known(data, state.block().0, soulshale_data::tags::block::ANVIL)
+    crate::tags::block_known(data, state.block().0, crate::compat::tags::block::ANVIL)
         .unwrap_or_else(|| {
             state.block().info().kind == soulshale_data::block::BlockKind::AnvilBlock
         })
@@ -614,9 +614,9 @@ impl ContainerView<'_> {
         let pos = self.menu.pos;
         let state = self.level.block(pos);
         let is_anvil =
-            self.menu.block != soulshale_data::block::ids::AIR && is_anvil_block(game_data, state);
+            self.menu.block != crate::compat::block_ids::AIR && is_anvil_block(game_data, state);
         if !self.menu.state.creative && is_anvil && self.player_random_float() < 0.12 {
-            use soulshale_data::block::ids;
+            use crate::compat::block_ids as ids;
             // The damage state it gets: 1 chipped, 2 damaged, 3 broken.
             let mut damage = if state.block() == ids::ANVIL {
                 1

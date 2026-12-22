@@ -96,7 +96,7 @@ mod tests {
     impl Blocks for Ledge {
         fn state(&self, pos: BlockPos) -> BlockState {
             if pos.y < 0 && pos.x < 1 {
-                soulshale_data::block::ids::STONE.default_state()
+                crate::compat::block_ids::STONE.default_state()
             } else {
                 BlockState::AIR
             }

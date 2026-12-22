@@ -35,9 +35,10 @@ use soulshale_base::hash::FxHashSet;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::LIT;
-use soulshale_data::block::{BlockKind, BlockState, ids};
-use soulshale_data::entity::ids as entity_ids;
+use crate::compat::property::LIT;
+use soulshale_data::block::{BlockKind, BlockState};
+use crate::compat::block_ids as ids;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_world::entity::EntityId;
 
 use super::{Level, update};
@@ -523,7 +524,7 @@ impl Level {
             && (crate::block::is_rail(state.block())
                 || crate::block::is_rail(self.block(pos.offset(0, 1, 0)).block()))
             || override_resistance == BlockResistance::UsedPortal
-                && state.block() == soulshale_data::block::ids::NETHER_PORTAL;
+                && state.block() == crate::compat::block_ids::NETHER_PORTAL;
         let loss = if override_resistance == BlockResistance::Immune {
             self.custom_explosion
                 .as_ref()
@@ -537,7 +538,7 @@ impl Level {
                 .contains(state)
                 .then_some((3_600_000.0 + 0.3) * 0.3)
         } else if override_resistance == BlockResistance::WaterAt(pos) {
-            let water = soulshale_data::block::ids::WATER.default_state();
+            let water = crate::compat::block_ids::WATER.default_state();
             Some((water.block().info().blast_resistance + 0.3) * 0.3)
         } else if !(state.is_air() && fluid.is_empty()) {
             let mut resistance = if rail_protected {

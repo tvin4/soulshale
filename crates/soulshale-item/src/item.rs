@@ -21,21 +21,24 @@ pub enum EquipmentSlot {
     Chest = 4,
     Head = 5,
     Body = 6,
+    /// The saddle slot the mob code of newer releases uses for saddled mobs. 1.21.1 keeps
+    /// saddles in mob data, not equipment; this slot stays out of the protocol (`from_id`) and
+    /// of the packets sent to a 1.21.1 client.
+    Saddle = 7,
 }
 
 impl EquipmentSlot {
     /// `EquipmentSlot.VALUES` in packet order, independent of the component stream IDs.
-    pub const ALL: [Self; 7] = {
-        let mut slots = [Self::MainHand; 7];
-        let mut ordinal = 0;
-        while let Some(slot) = Self::from_ordinal(ordinal) {
-            assert!(slot as u8 == ordinal);
-            slots[ordinal as usize] = slot;
-            ordinal += 1;
-        }
-        assert!(ordinal as usize == slots.len());
-        slots
-    };
+    pub const ALL: [Self; 8] = [
+        Self::MainHand,
+        Self::OffHand,
+        Self::Feet,
+        Self::Legs,
+        Self::Chest,
+        Self::Head,
+        Self::Body,
+        Self::Saddle,
+    ];
 
     /// The slot of an ordinal.
     pub const fn from_ordinal(v: u8) -> Option<EquipmentSlot> {
@@ -47,14 +50,15 @@ impl EquipmentSlot {
             4 => EquipmentSlot::Chest,
             5 => EquipmentSlot::Head,
             6 => EquipmentSlot::Body,
+            7 => EquipmentSlot::Saddle,
             _ => return None,
         })
     }
 
     /// The slot of its stream id (`EquipmentSlot.STREAM_CODEC`: main hand 0, off hand 1,
-    /// feet 2, legs 3, chest 4, head 5, body 6).
+    /// feet 2, legs 3, chest 4, head 5, body 6; a 1.21.1 client knows no saddle slot).
     pub fn from_id(v: u8) -> Option<EquipmentSlot> {
-        Self::from_ordinal(v)
+        (v < 7).then(|| Self::from_ordinal(v)).flatten()
     }
 
     /// The ordinal (wire id).

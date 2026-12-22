@@ -8,7 +8,7 @@
 )]
 
 use soulshale_base::Vec3;
-use soulshale_data::block::property::DRAG;
+use crate::compat::property::DRAG;
 use soulshale_data::names;
 use soulshale_protocol::codec::write_varint;
 pub use soulshale_protocol::packets::play::clientbound::{LevelParticles, Particle};

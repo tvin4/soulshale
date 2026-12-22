@@ -53,7 +53,7 @@ pub fn is_arrow(data: Option<&soulshale_gamedata::GameData>, stack: &ItemStack) 
     !stack.is_empty()
         && data.map_or_else(
             || item::item_id(stack).name() == crate::compat::item::ARROW,
-            |d| d.tags.item(stack.item, soulshale_data::tags::item::ARROWS),
+            |d| d.tags.item(stack.item, crate::compat::tags::item::ARROWS),
         )
 }
 

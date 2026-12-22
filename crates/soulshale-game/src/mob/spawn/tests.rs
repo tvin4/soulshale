@@ -3,7 +3,7 @@ use crate::level::tests::flat_level;
 use crate::level::tiles::Phases;
 use crate::level::tiles::TileRun;
 use crate::level::tiles::{Fork, inline_fork};
-use soulshale_data::entity::ids as e;
+use crate::compat::entity_ids as e;
 
 /// A table whose first biome (the flat test world's plains) spawns zombies and spiders.
 fn table() -> SpawnTable {
@@ -387,7 +387,7 @@ impl soulshale_chunk::slots::ChunkGenerator for GroundGenerator {
         if let Some((x, z)) = self.1
             && ChunkPos::new(x >> 4, z >> 4) == pos
         {
-            let dirt = soulshale_data::block::ids::DIRT.default_state().0;
+            let dirt = crate::compat::block_ids::DIRT.default_state().0;
             chunk.chunk.set_block(
                 (x & 15).cast_unsigned(),
                 -61,

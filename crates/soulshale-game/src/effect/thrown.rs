@@ -19,8 +19,9 @@ use soulshale_data::names;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::LIT;
-use soulshale_data::entity::{EntityTypeId, ids};
+use crate::compat::property::LIT;
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::codec::Encode;
 use soulshale_protocol::packets::play::clientbound::SoundSource;
@@ -378,7 +379,7 @@ fn on_hit(
     if let Some((pos, face)) = block
         && PotionContents::of_stack(&stack).is_in(
             t.level.game_data(),
-            soulshale_data::tags::potion::DOUSES_FIRE.name(),
+            crate::compat::tags::potion::DOUSES_FIRE.name(),
         )
     {
         // `douseFire` around the block in front of the hit face.
@@ -411,7 +412,7 @@ fn on_hit(
 
 /// `AbstractThrownPotion.douseFire`: fire goes out, lit candles and campfires are put out.
 fn douse_fire(t: &mut SpecialTick<'_, '_>, pos: BlockPos, owner: Option<EntityId>) {
-    use soulshale_data::block::ids as block_ids;
+    use crate::compat::block_ids as block_ids;
     let state = t.level.block(pos);
     let blocks = &soulshale_block::tags().blocks;
     let lit = state.get(LIT) == Some(true);
@@ -540,7 +541,7 @@ pub(crate) fn enderman_potion_hurts(
         Some(crate::state::mob::boss::special::SpecialData::ThrownPotion(p)) => {
             crate::effect::potion::PotionContents::of_stack(&p.stack).is_in(
                 data,
-                soulshale_data::tags::potion::HURTS_WATER_SENSITIVE_ENTITIES.name(),
+                crate::compat::tags::potion::HURTS_WATER_SENSITIVE_ENTITIES.name(),
             )
         }
         _ => false,

@@ -3,11 +3,11 @@
 //! is still there, and never puts a stack copied before the event back.
 
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::property::FACING;
+use crate::compat::property::FACING;
 use std::sync::Arc;
 
-use soulshale_data::block::ids;
-use soulshale_data::item::ids as items;
+use crate::compat::block_ids as ids;
+use crate::compat::item_ids as items;
 
 use crate::block::container::items_mut;
 use crate::hooks::{Event, EventKind, GameHooks, LentLevel};

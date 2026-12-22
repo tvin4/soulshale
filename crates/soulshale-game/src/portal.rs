@@ -17,12 +17,13 @@
 use soulshale_base::{BlockPos, ChunkPos, Direction, Vec3};
 use soulshale_block::{HorizontalAxis, StateExt, relative_n};
 use soulshale_chunk::HeightmapKind;
-use soulshale_data::block::property::{AXIS, FACING};
-use soulshale_data::block::{BlockState, ids};
+use crate::compat::property::{AXIS, FACING};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_data::names;
 use soulshale_nbt::{Compound, Tag};
 
-use soulshale_data::entity::ids as entity_ids;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_world::entity::EntityId;
 
 use crate::state::Entities;

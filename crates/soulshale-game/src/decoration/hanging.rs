@@ -10,7 +10,8 @@
 
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
-use soulshale_data::entity::{EntityTypeId, ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as ids;
 use soulshale_data::names;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::packets::play::serverbound::Hand;

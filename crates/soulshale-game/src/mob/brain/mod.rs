@@ -35,7 +35,7 @@ pub use crate::state::mob::brain::{Activity, Brain, Child, Node, Schedule};
 impl Tracker {
     /// `EntityTracker.currentPosition` for the item after pickup.
     fn item_eye(mut pos: Vec3) -> Tracker {
-        pos.y += f64::from(soulshale_data::entity::ids::ITEM.info().eye_height);
+        pos.y += f64::from(crate::compat::entity_ids::ITEM.info().eye_height);
         Tracker::at(pos)
     }
 }

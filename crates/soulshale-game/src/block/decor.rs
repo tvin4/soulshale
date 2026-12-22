@@ -5,7 +5,7 @@ use crate::actions::{BlockNbt, Game};
 use soulshale_data::names;
 
 use soulshale_data::block::BlockId;
-use soulshale_data::block::property::POWERED;
+use crate::compat::property::POWERED;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::components::ids;
 use soulshale_protocol::text::Component;

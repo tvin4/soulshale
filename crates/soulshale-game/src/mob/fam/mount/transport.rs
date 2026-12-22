@@ -13,8 +13,8 @@
 
 use soulshale_base::{Aabb, BlockPos, ChunkPos, Direction, Vec3};
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::CHEST_TYPE;
-use soulshale_data::block::values::ChestType;
+use crate::compat::property::CHEST_TYPE;
+use crate::compat::values::ChestType;
 use soulshale_data::names;
 
 use super::copper_golem::{GolemState, golem_mut};
@@ -384,8 +384,8 @@ fn wanted_block(t: &Tick<'_, '_>, state: BlockState) -> bool {
     if picking_up(t) {
         soulshale_block::tags().blocks.copper_chests.contains(state)
     } else {
-        state.block() == soulshale_data::block::ids::CHEST
-            || state.block() == soulshale_data::block::ids::TRAPPED_CHEST
+        state.block() == crate::compat::block_ids::CHEST
+            || state.block() == crate::compat::block_ids::TRAPPED_CHEST
     }
 }
 

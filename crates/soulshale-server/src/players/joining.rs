@@ -26,7 +26,7 @@ use soulshale_game::stats::{Stat, StatType, StatsCounter, custom};
 use soulshale_game::survival::Survival;
 use soulshale_nbt::Tag;
 use soulshale_protocol::SharedPacket;
-use soulshale_protocol::packets::play::clientbound::{SetHeldSlot, SwingAnimation};
+use soulshale_protocol::packets::play::clientbound::{Animate, SetHeldSlot};
 use soulshale_protocol::packets::play::serverbound::Hand;
 use soulshale_protocol::text::style;
 use soulshale_world::entity::{Dimensions, EntityFlags, EntityId, Rotation};
@@ -325,7 +325,7 @@ impl WorldPlayers {
             .update_view(info.center, info.view_distance, info.sink.as_ref());
         // `placeNewPlayer`: the selected slot, then `initInventoryMenu`.
         info.sink.send(&SetHeldSlot {
-            slot: i32::try_from(player.inventory.selected).unwrap_or(0),
+            slot: i8::try_from(player.inventory.selected).unwrap_or(0),
         });
         let recipes = Arc::clone(
             &global
@@ -336,8 +336,7 @@ impl WorldPlayers {
         );
         info.sink.send_shared(&recipes);
         let game = global.world.game();
-        let (settings, book) = player.recipe_book.initial(Some(&game), &game.recipes.book);
-        info.sink.send(&settings);
+        let book = player.recipe_book.initial(Some(&game), &game.recipes.book);
         info.sink.send(&book);
         player.inventory.send_all(info.sink.as_ref());
         for (last, slot) in player.last_equipment.iter_mut().zip(EQUIPMENT_SLOTS) {
@@ -999,14 +998,16 @@ fn send_swings(
         let Some(network_id) = entities.store.get(id).map(|e| e.network_id().0) else {
             continue;
         };
-        let Some((kind, duration)) = entities.player_mut(id).and_then(|p| swing.start(p)) else {
+        let Some((_kind, _duration)) = entities.player_mut(id).and_then(|p| swing.start(p)) else {
             continue;
         };
-        let packet = SharedPacket::of(&SwingAnimation {
+        let action = match hand {
+            Hand::MainHand => 0,
+            Hand::OffHand => 3,
+        };
+        let packet = SharedPacket::of(&Animate {
             entity_id: network_id,
-            hand,
-            kind,
-            duration,
+            action,
         });
         for viewer in super::trackers_of(tracker, entities, id) {
             if let Some(p) = entities.player(*viewer) {

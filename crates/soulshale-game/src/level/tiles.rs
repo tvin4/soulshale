@@ -693,7 +693,7 @@ mod tests {
     use crate::level::tests::flat_level;
     use crate::level::update;
     use soulshale_block::StateExt;
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
 
     /// A fork on real threads: every job on its own thread.
     pub(crate) fn threaded_fork(n: usize, job: &(dyn Fn(usize) + Sync)) {

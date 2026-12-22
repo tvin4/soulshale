@@ -88,6 +88,7 @@ pub use source::{CommandSource, RconReply, SourceKind};
 pub use survival::{Weather, clock_changed, on_game_rule_changed, set_weather};
 pub use world_cmd::sprint_finished;
 
+mod compat;
 mod frame;
 
 pub use frame::{

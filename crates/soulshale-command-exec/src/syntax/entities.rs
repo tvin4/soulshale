@@ -143,7 +143,7 @@ pub(super) fn register_damage(d: &mut Dispatcher<CommandId>) {
                     argument(
                         "damageType",
                         ArgumentType::Resource {
-                            registry: names::registry::DAMAGE_TYPE,
+                            registry: crate::compat::registry::DAMAGE_TYPE,
                         },
                     )
                     .executes(id)
@@ -180,7 +180,7 @@ pub(super) fn register_effect(d: &mut Dispatcher<CommandId>) {
         argument(
             "effect",
             ArgumentType::ResourceOrTag {
-                registry: names::registry::MOB_EFFECT,
+                registry: crate::compat::registry::MOB_EFFECT,
             },
         )
     };
@@ -227,7 +227,7 @@ pub(super) fn register_effect(d: &mut Dispatcher<CommandId>) {
 fn hand_swing(name: &str, offhand: bool) -> Builder<CommandId> {
     let id = CommandId::Swing { offhand };
     literal(name).executes(id).then(
-        argument("animation", ArgumentType::SwingAnimation)
+        argument("animation", ArgumentType::Identifier)
             .executes(id)
             .then(argument("duration", ArgumentType::Time { min: 1 }).executes(id)),
     )
@@ -291,7 +291,7 @@ pub(super) fn register_summon(d: &mut Dispatcher<CommandId>) {
             argument(
                 "entity",
                 ArgumentType::Resource {
-                    registry: names::registry::ENTITY_TYPE,
+                    registry: crate::compat::registry::ENTITY_TYPE,
                 },
             )
             .suggests(suggest::SUMMONABLE_ENTITIES)

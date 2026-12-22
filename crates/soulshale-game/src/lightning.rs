@@ -10,7 +10,7 @@ use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, BlockPos, ChunkPos, Vec3};
 use soulshale_block::PosExt;
 use soulshale_chunk::HeightmapKind;
-use soulshale_data::entity::ids;
+use crate::compat::entity_ids as ids;
 use soulshale_data::names;
 use soulshale_world::entity::{EntityId, NewEntity};
 

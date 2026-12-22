@@ -124,7 +124,7 @@ fn record_round_writes_the_rest() {
 fn cut_takes_changed_block_entities() {
     let mut level = flat_level();
     let pos = BlockPos::new(3, -60, 3);
-    let chest = soulshale_data::block::ids::CHEST.default_state();
+    let chest = crate::compat::block_ids::CHEST.default_state();
     assert!(level.set_block(pos, chest, crate::update::ALL));
     level.save_cut(&inline_fork);
     assert_eq!(level.block_entities.cut_chunks().len(), 0);
@@ -161,7 +161,7 @@ fn random_changes_keep_every_cut_equal_to_a_full_one() {
     use crate::level::block_entity::BlockEntity;
     let mut level = flat_level();
     let chests = [BlockPos::new(3, -60, 3), BlockPos::new(19, -60, 3)];
-    let chest = soulshale_data::block::ids::CHEST.default_state();
+    let chest = crate::compat::block_ids::CHEST.default_state();
     for pos in chests {
         assert!(level.set_block(pos, chest, crate::update::ALL));
     }
@@ -229,7 +229,7 @@ fn random_changes_keep_every_cut_equal_to_a_full_one() {
                 let slot = next(27) as usize;
                 if let Some(BlockEntity::Container(c)) = level.block_entities.get_mut(pos) {
                     c.items[slot] = crate::item::ItemStack::new(
-                        soulshale_data::item::ids::DIAMOND.0,
+                        crate::compat::item_ids::DIAMOND.0,
                         1 + next(64) as i32,
                     );
                 }
@@ -267,7 +267,7 @@ fn random_changes_keep_every_cut_equal_to_a_full_one() {
 /// The diamonds the live items and chests hold, read from the live state.
 fn live_diamonds(level: &Level, chests: &[BlockPos]) -> i64 {
     use crate::level::block_entity::BlockEntity;
-    let diamond = soulshale_data::item::ids::DIAMOND.0;
+    let diamond = crate::compat::item_ids::DIAMOND.0;
     let count = |s: &crate::item::ItemStack| {
         if s.item == diamond {
             i64::from(s.count)
@@ -517,14 +517,14 @@ fn the_last_removed_block_entity_goes_into_the_cut() {
     use crate::level::block_entity::BlockEntity;
     let mut level = flat_level();
     let pos = BlockPos::new(3, -60, 3);
-    let chest = soulshale_data::block::ids::CHEST.default_state();
+    let chest = crate::compat::block_ids::CHEST.default_state();
     assert!(level.set_block(pos, chest, crate::update::ALL));
     if let Some(BlockEntity::Container(c)) = level.block_entities.get_mut(pos) {
-        c.items[0] = crate::item::ItemStack::new(soulshale_data::item::ids::DIAMOND.0, 5);
+        c.items[0] = crate::item::ItemStack::new(crate::compat::item_ids::DIAMOND.0, 5);
     }
     level.save_cut(&inline_fork);
     assert_eq!(stored_diamonds(&level), 5);
-    let air = soulshale_data::block::ids::AIR.default_state();
+    let air = crate::compat::block_ids::AIR.default_state();
     assert!(level.set_block(pos, air, crate::update::ALL));
     assert!(level.block_entities.get(pos).is_none());
     assert_eq!(

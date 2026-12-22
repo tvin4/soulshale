@@ -520,7 +520,7 @@ fn block_traversal_possible(
     if crate::mob::spawn::in_block_tag(
         t.level.game_data(),
         state,
-        soulshale_data::tags::block::HAPPY_GHAST_AVOIDS,
+        crate::compat::tags::block::HAPPY_GHAST_AVOIDS,
     ) {
         return false;
     }
@@ -698,9 +698,9 @@ pub fn goal_every_tick(g: &GhastGoal) -> bool {
 /// harness, else the food.
 fn tempts(data: Option<&soulshale_gamedata::GameData>, m: &MobData, item: u16) -> bool {
     let tag = if !harnessed(m) && !m.baby {
-        soulshale_data::tags::item::HAPPY_GHAST_TEMPT_ITEMS
+        crate::compat::tags::item::HAPPY_GHAST_TEMPT_ITEMS
     } else {
-        soulshale_data::tags::item::HAPPY_GHAST_FOOD
+        crate::compat::tags::item::HAPPY_GHAST_FOOD
     };
     data.is_some_and(|d| d.tags.item(item, tag))
 }

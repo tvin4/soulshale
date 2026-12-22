@@ -11,7 +11,7 @@
 use soulshale_base::math::{ceil, floor};
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, BlockPos, Vec3};
-use soulshale_data::block::property::DRAG;
+use crate::compat::property::DRAG;
 use soulshale_data::entity::EntityTypeId;
 use soulshale_data::names;
 use soulshale_world::entity::{EntityFlags, EntityId, NetworkIds, NewEntity, Rotation};
@@ -224,7 +224,7 @@ fn ground_friction(level: &Level, aabb: &Aabb) -> f32 {
     let (x0, x1) = (floor(bx.min_x) - 1, ceil(bx.max_x) + 1);
     let (y0, y1) = (floor(bx.min_y) - 1, ceil(bx.max_y) + 1);
     let (z0, z1) = (floor(bx.min_z) - 1, ceil(bx.max_z) + 1);
-    let lily = soulshale_data::block::ids::LILY_PAD;
+    let lily = crate::compat::block_ids::LILY_PAD;
     let mut friction = 0.0;
     let mut count = 0;
     let mut moved = Vec::new();
@@ -460,7 +460,7 @@ pub fn tick_boat(
                 floor(pos.z),
             );
             let block = level.block(on).block();
-            if block == soulshale_data::block::ids::SLIME_BLOCK {
+            if block == crate::compat::block_ids::SLIME_BLOCK {
                 let v = e.velocity();
                 if let Some(mut e) = ents.store.get_mut(id) {
                     e.set_velocity(crate::block::contact::slime_step_on(v));
@@ -508,7 +508,7 @@ pub fn tick_boat(
                 hazards.push((in_fire, damage));
             }
             if cell.in_block
-                && cell.state.block() == soulshale_data::block::ids::HONEY_BLOCK
+                && cell.state.block() == crate::compat::block_ids::HONEY_BLOCK
                 && let Some(slot) = honey.iter_mut().find(|h| h.is_none())
             {
                 *slot = Some(cell.pos);
@@ -697,7 +697,7 @@ fn bubble_columns(level: &Level, ents: &mut Entities, env: &mut Env<'_>, id: Ent
     walker.walk(&way, |cell| {
         if cell.in_block
             && cell.precise
-            && cell.state.block() == soulshale_data::block::ids::BUBBLE_COLUMN
+            && cell.state.block() == crate::compat::block_ids::BUBBLE_COLUMN
         {
             columns.push((cell.pos, cell.state.get(DRAG) == Some(true)));
         }
@@ -853,7 +853,7 @@ fn board_nearby(
             && !crate::status::entity_in_tag(
                 env.data,
                 m.kind.type_id(),
-                soulshale_data::tags::entity_type::CANNOT_BE_PUSHED_ONTO_BOATS,
+                crate::compat::tags::entity_type::CANNOT_BE_PUSHED_ONTO_BOATS,
             );
         if boards {
             // Bukkit's `VehicleEntityCollisionEvent` before it.
@@ -1120,7 +1120,7 @@ fn move_boat(
     }
     if let Some(effect_block) = bounced {
         // `bounceOn`, then `gameEvent(BOUNCE)`.
-        if effect_block == soulshale_data::block::ids::SHELF_MUSHROOM {
+        if effect_block == crate::compat::block_ids::SHELF_MUSHROOM {
             crate::survival::player::shelf_mushroom_bounce(env.seeds, env.out, new_pos);
         }
         crate::output::game_event(
@@ -1350,7 +1350,7 @@ fn can_be_picked(ents: &Entities, id: EntityId) -> bool {
     ents.mob(id).is_some()
         || BoatKind::of(kind).is_some()
         || crate::minecart::MinecartKind::of(kind).is_some()
-        || kind == soulshale_data::entity::ids::END_CRYSTAL
+        || kind == crate::compat::entity_ids::END_CRYSTAL
         || crate::decoration::pickable(ents, id)
 }
 
@@ -1378,7 +1378,7 @@ pub(crate) fn blocks_boat(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use soulshale_data::entity::ids;
+    use crate::compat::entity_ids as ids;
 
     #[test]
     fn boat_kinds() {

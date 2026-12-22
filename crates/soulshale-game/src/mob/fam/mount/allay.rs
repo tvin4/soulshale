@@ -163,7 +163,7 @@ fn tick_vibrations(t: &mut Tick<'_, '_>) {
     let a = allay_mut(t.mob());
     let selected = a.vibration.try_select(time);
     let mut data = a.vibration;
-    let eye = soulshale_data::entity::ids::ALLAY.info().eye_height;
+    let eye = crate::compat::entity_ids::ALLAY.info().eye_height;
     let id = t.id;
     crate::block::sculk_vibration::entity_listener_particles(
         t.ents, t.cx, id, &mut data, selected, eye,
@@ -513,7 +513,7 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
     let held = m.equipment.get(EquipmentSlot::MainHand).clone();
     let duplicates = ix.level.game_data().is_some_and(|d| {
         d.tags
-            .item(ix.stack.item, soulshale_data::tags::item::DUPLICATES_ALLAYS)
+            .item(ix.stack.item, crate::compat::tags::item::DUPLICATES_ALLAYS)
     });
     if a.dancing && duplicates && a.duplication_cooldown == 0 {
         duplicate(ix);
@@ -602,6 +602,7 @@ fn broadcast_equipment(ents: &Entities, env: &mut Env<'_>, id: EntityId) {
     };
     let slots = crate::mob::equipment::SLOTS
         .iter()
+        .filter(|&&s| s != crate::item::EquipmentSlot::Saddle)
         .map(|&s| (s.ordinal(), m.equipment.get(s).clone()))
         .collect();
     env.out.push(Effect::Tracking {

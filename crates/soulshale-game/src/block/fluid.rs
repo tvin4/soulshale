@@ -6,15 +6,16 @@
 //! to water turns into obsidian, cobblestone or (over soul soil next to blue ice) basalt; lava
 //! flowing down into water makes stone.
 
-use soulshale_data::block::property::{LEVEL, LIT, SLAB_TYPE, WATERLOGGED};
-use soulshale_data::block::values::SlabType;
+use crate::compat::property::{LEVEL, LIT, SLAB_TYPE, WATERLOGGED};
+use crate::compat::values::SlabType;
 use std::sync::OnceLock;
 
 use soulshale_base::hash::FxHashMap;
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{PosExt, StateExt};
 use soulshale_block::{is_full_block, merged_face_occludes};
-use soulshale_data::block::{BLOCK_COUNT, BLOCKS, BlockId, BlockKind, BlockState, PROPERTIES, ids};
+use soulshale_data::block::{BLOCK_COUNT, BLOCKS, BlockId, BlockKind, BlockState, PROPERTIES};
+use crate::compat::block_ids as ids;
 use soulshale_data::fluid::{FLUID_STATES, FluidState};
 
 use super::{block_tags, drops, is_liquid, is_solid};

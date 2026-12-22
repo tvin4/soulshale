@@ -28,7 +28,7 @@ pub(super) fn drops_event(
     let mut copy = player.inventory.clone();
     let event = crate::hooks::Event {
         entity: entity.as_ref().uuid(),
-        entity_type: soulshale_data::entity::ids::PLAYER.name().to_owned(),
+        entity_type: crate::compat::entity_ids::PLAYER.name().to_owned(),
         key: env.types.get(source.kind).id.clone(),
         item: crate::hooks::items_snbt(&take_drops(env.data, &mut copy)),
         to: crate::hooks::Place::at(pos),

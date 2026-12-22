@@ -63,7 +63,7 @@ pub(super) fn use_totem(
         crate::totem::apply_effects(
             env_data,
             effects,
-            soulshale_data::entity::ids::PLAYER,
+            crate::compat::entity_ids::PLAYER,
             &mut host,
             &mut roll,
             &mut |s| sounds.push(s.to_owned()),

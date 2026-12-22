@@ -4,8 +4,9 @@
 use soulshale_base::random::LegacyRandom;
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::BLOOM;
-use soulshale_data::block::{BlockState, ids};
+use crate::compat::property::BLOOM;
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::{EntityId, Pose, Rotation};
 
 use super::ai::{self, Behavior as B};

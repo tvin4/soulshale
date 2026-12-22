@@ -394,7 +394,7 @@ pub fn create(
     );
     let id = maps.free_id();
     maps.set(id, data);
-    let mut stack = ItemStack::new(soulshale_data::item::ids::FILLED_MAP.0, 1);
+    let mut stack = ItemStack::new(crate::compat::item_ids::FILLED_MAP.0, 1);
     set_map_id(&mut stack, id);
     stack
 }
@@ -611,7 +611,7 @@ pub fn update(
                             level.heightmap_y(HeightmapKind::WorldSurface, BlockPos::new(x, 0, z));
                         let mut state;
                         if y <= min_y {
-                            state = soulshale_data::block::ids::BEDROCK.default_state();
+                            state = crate::compat::block_ids::BEDROCK.default_state();
                         } else {
                             loop {
                                 y -= 1;

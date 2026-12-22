@@ -1,8 +1,9 @@
 //! Shared helpers of the placement rules: directions and axes, fluids, face sturdiness (`SupportType`) and shape faces.
 
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::property::WATERLOGGED;
-use soulshale_data::block::{BlockId, BlockKind, BlockState, ids};
+use crate::compat::property::WATERLOGGED;
+use soulshale_data::block::{BlockId, BlockKind, BlockState};
+use crate::compat::block_ids as ids;
 
 use super::tags;
 use super::{BlockReader, PlaceContext};

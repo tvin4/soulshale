@@ -448,7 +448,7 @@ fn type_facts(packs: Option<&LoadedPacks>, kind: &str) -> (DimensionFacts, Optio
         .and_then(Value::as_str)
         .and_then(|c| {
             packs?
-                .registry(names::registry::WORLD_CLOCK)?
+                .registry(crate::compat::registry::WORLD_CLOCK)?
                 .entries()
                 .iter()
                 .position(|e| e.id == c)
@@ -480,7 +480,7 @@ fn environment_facts(
         facts.ambient_light = field("ambient_light")
             .and_then(Value::as_f64)
             .unwrap_or(0.0) as f32;
-        facts.sky_light_level = attribute(names::environment_attribute::GAMEPLAY_SKY_LIGHT_LEVEL)
+        facts.sky_light_level = attribute(crate::compat::environment_attribute::GAMEPLAY_SKY_LIGHT_LEVEL)
             .and_then(Value::as_f64)
             .map_or(15.0, |v| v.clamp(0.0, 15.0) as f32);
     }
@@ -504,21 +504,21 @@ fn environment_facts(
     let flag =
         |name: &str, default: bool| attribute(name).and_then(Value::as_bool).unwrap_or(default);
     facts.nether_portal_spawns_piglins = flag(
-        names::environment_attribute::GAMEPLAY_NETHER_PORTAL_SPAWNS_PIGLIN,
+        crate::compat::environment_attribute::GAMEPLAY_NETHER_PORTAL_SPAWNS_PIGLIN,
         false,
     );
-    facts.can_start_raid = flag(names::environment_attribute::GAMEPLAY_CAN_START_RAID, true);
-    facts.piglins_zombify = flag(names::environment_attribute::GAMEPLAY_PIGLINS_ZOMBIFY, true);
+    facts.can_start_raid = flag(crate::compat::environment_attribute::GAMEPLAY_CAN_START_RAID, true);
+    facts.piglins_zombify = flag(crate::compat::environment_attribute::GAMEPLAY_PIGLINS_ZOMBIFY, true);
     let mut timelines = DimensionTimelines::default();
     let mut add = |id: &str| match &*qualify(id) {
-        names::timeline::DAY => timelines.day = true,
-        names::timeline::MOON => timelines.moon = true,
-        names::timeline::EARLY_GAME => timelines.early_game = true,
+        crate::compat::timeline::DAY => timelines.day = true,
+        crate::compat::timeline::MOON => timelines.moon = true,
+        crate::compat::timeline::EARLY_GAME => timelines.early_game = true,
         _ => {}
     };
     let mut entry = |s: &str| match HolderSetRef::parse(s) {
         HolderSetRef::Tag(tag) => packs
-            .and_then(|p| p.tags(names::registry::TIMELINE))
+            .and_then(|p| p.tags(crate::compat::registry::TIMELINE))
             .and_then(|t| t.get(&*tag))
             .into_iter()
             .flatten()

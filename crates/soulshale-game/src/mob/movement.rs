@@ -12,8 +12,9 @@
 
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::property::OPEN;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::OPEN;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_data::names;
 use soulshale_protocol::SharedPacket;
 use soulshale_protocol::packets::play::clientbound::{BlockDestruction, SoundSource};
@@ -670,7 +671,7 @@ pub fn tick(t: &mut Tick<'_, '_>, g: &mut MoveGoal) {
                     f64::from(eat.y) + 0.7,
                     f64::from(eat.z) + 0.5,
                 );
-                let egg = crate::level::particles::item(soulshale_data::item::ids::EGG.0);
+                let egg = crate::level::particles::item(crate::compat::item_ids::EGG.0);
                 t.cx.send_particles(egg, at, 3, dist, f64::from(0.15_f32));
             }
             if *ticks_since_reached % 2 == 0 {

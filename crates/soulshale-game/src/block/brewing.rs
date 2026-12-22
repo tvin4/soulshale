@@ -10,7 +10,7 @@
 use crate::hooks::EventKind;
 use soulshale_base::BlockPos;
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::{HAS_BOTTLE_0, HAS_BOTTLE_1, HAS_BOTTLE_2};
+use crate::compat::property::{HAS_BOTTLE_0, HAS_BOTTLE_1, HAS_BOTTLE_2};
 use soulshale_data::names;
 use soulshale_nbt::{Compound, Tag};
 
@@ -58,76 +58,21 @@ pub fn is_potion_input(data: Option<&soulshale_gamedata::GameData>, stack: &Item
         d.recipes.brewing.iter().any(|r| r.input.test(stack))
             || d.tags.item(
                 stack.item,
-                soulshale_data::tags::item::BREWING_POTION_INPUTS,
+                crate::compat::tags::item::BREWING_POTION_INPUTS,
             )
     })
 }
 
-/// `BrewingStandMenu.FuelSlot.mayPlaceItem`: the `brewing_fuel` component (patched, removed or
-/// the item's default: blaze powder).
+/// `BrewingStandMenu.FuelSlot.mayPlaceItem`: blaze powder in 1.21.1.
 pub fn is_fuel(stack: &ItemStack) -> bool {
-    use soulshale_protocol::components::ids::BREWING_FUEL;
-    soulshale_item::item_nbt::effective_component(stack, BREWING_FUEL).is_some()
-        || default_fuel_unknown(stack)
-}
-
-/// Blaze powder where the item defaults cannot be converted (no registries: unit tests).
-fn default_fuel_unknown(stack: &ItemStack) -> bool {
-    use soulshale_protocol::components::ids::BREWING_FUEL;
-    !soulshale_protocol::item::registries_installed()
-        && crate::item::item_id(stack) == soulshale_data::item::ids::BLAZE_POWDER
-        && !stack.patch().is_some_and(|p| p.is_removed(BREWING_FUEL))
+    !stack.is_empty() && crate::item::item_id(stack) == crate::compat::item_ids::BLAZE_POWDER
 }
 
 /// `getUses` and `getSpeedMultiplier` of a fuel's `brewing_fuel` (the stack's or the item's
 /// default): numbers, or `context_int_provider` and `context_float_provider` ids
 /// (`brewing/uses_default`: 20, `brewing/speed_default`: 1).
-fn fuel_values(level: &mut Level, pos: BlockPos, stack: &ItemStack) -> (i32, f32) {
-    use soulshale_protocol::components::ids::BREWING_FUEL;
-    let Some(v) = soulshale_item::item_nbt::effective_component(stack, BREWING_FUEL) else {
-        return if default_fuel_unknown(stack) {
-            (FUEL_USES, 1.0)
-        } else {
-            (0, 1.0)
-        };
-    };
-    let v: &[u8] = &v;
-    let mut r = soulshale_protocol::codec::Reader::new(v);
-    let uses = crate::recipe::read_resolvable(&mut r, false);
-    let speed = crate::recipe::read_resolvable(&mut r, true);
-    let uses = match uses {
-        Some(serde_json::Value::String(id)) => match level.game_data() {
-            // Without data (unit tests): blaze powder's default.
-            None => FUEL_USES,
-            Some(d) => match d.compostables.get(&id).cloned() {
-                Some(p) => {
-                    let state = level.block(pos);
-                    let mut random = level.lend_random();
-                    let uses = crate::block::composter::provider_at(
-                        &p,
-                        level,
-                        pos,
-                        None,
-                        state,
-                        &mut random,
-                    );
-                    level.restore_random(random);
-                    uses
-                }
-                // Data without the provider registry (unit tests): Vanilla's default.
-                None if id == crate::compat::context_int_provider::BREWING_USES_DEFAULT => FUEL_USES,
-                None => 0,
-            },
-        },
-        Some(n) => n.as_i64().and_then(|n| i32::try_from(n).ok()).unwrap_or(0),
-        None => 0,
-    };
-    let speed = match (speed, level.game_data()) {
-        (Some(s), Some(d)) => d.recipes.resolve_float(&s),
-        (Some(s), None) => s.as_f64().map_or(1.0, |s| s as f32),
-        (None, _) => 1.0,
-    };
-    (uses, speed)
+fn fuel_values(_level: &mut Level, _pos: BlockPos, stack: &ItemStack) -> (i32, f32) {
+    if is_fuel(stack) { (FUEL_USES, 1.0) } else { (0, 1.0) }
 }
 
 /// Whether the stack is a reagent of some brewing recipe.

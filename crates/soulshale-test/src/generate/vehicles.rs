@@ -29,8 +29,8 @@ mod mounts;
 
 use serde_json::{Value, json};
 use soulshale_protocol::packets::play::serverbound::{
-    Attack, Hand, Input, Interact, MoveFlags, MovePlayerRot, MoveVehicle, PaddleBoat, PlayerInput,
-    SetCarriedItem,
+    Hand, Input, Interact, InteractAction, MoveFlags, MovePlayerRot, MoveVehicle, PaddleBoat,
+    PlayerInput, SetCarriedItem, Swing,
 };
 use soulshale_protocol::types::{LpVec3, Vec3};
 
@@ -244,12 +244,12 @@ fn interact(s: &mut Script, target: &str, sneak: bool) {
     s.packet(
         &Interact {
             entity_id: 0,
-            hand: Hand::MainHand,
-            location: LpVec3(Vec3 {
+            action: InteractAction::InteractAt {
                 x: 0.0,
                 y: 0.3,
                 z: 0.0,
-            }),
+            },
+            hand: Some(Hand::MainHand),
             using_secondary_action: sneak,
         },
         Some(target),
@@ -257,7 +257,16 @@ fn interact(s: &mut Script, target: &str, sneak: bool) {
 }
 
 fn attack(s: &mut Script, target: &str) {
-    s.packet(&Attack { entity_id: 0 }, Some(target));
+    s.packet(
+        &Interact {
+            entity_id: 0,
+            action: InteractAction::Attack,
+            hand: None,
+            using_secondary_action: false,
+        },
+        Some(target),
+    );
+    s.packet(&Swing { hand: Hand::MainHand }, None);
 }
 
 /// `player_input` with these keys held.

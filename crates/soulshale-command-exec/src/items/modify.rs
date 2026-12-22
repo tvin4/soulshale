@@ -233,7 +233,7 @@ fn full_name(
     level: i32,
 ) -> Component {
     let curse = env.global.systems.game.in_tag(
-        names::registry::ENCHANTMENT,
+        crate::compat::registry::ENCHANTMENT,
         soulshale_data::tags::enchantment::CURSE.name(),
         name,
     );
@@ -290,7 +290,7 @@ pub fn enchant(
     }
     let single = targets.len() == 1;
     let book = ITEM.id(names::item::ENCHANTED_BOOK);
-    let stored = DATA_COMPONENT_TYPE.id(names::data_component_type::STORED_ENCHANTMENTS);
+    let stored = DATA_COMPONENT_TYPE.id(crate::compat::data_component_type::STORED_ENCHANTMENTS);
     let mut tracker = Tracker::<Component>::default();
     for target in &targets {
         let display = target.display(env.global);

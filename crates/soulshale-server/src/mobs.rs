@@ -206,7 +206,7 @@ impl WorldMobs {
         data: &soulshale_storage::saved_data::SavedDataStore,
         level: &mut Level,
     ) {
-        match data.read(names::debug_subscription::RAIDS) {
+        match data.read(crate::compat::debug_subscription::RAIDS) {
             Ok(Some(saved)) => {
                 level.entities.raids = soulshale_game::raid::Raids::load(&level.seeds, &saved);
             }
@@ -1405,7 +1405,7 @@ pub(crate) fn moon_brightness(global: &Global, dimension: &str) -> f32 {
     }
     let moon = {
         let clocks = global.world.level.clocks();
-        clocks.timeline(names::timeline::MOON).and_then(|t| {
+        clocks.timeline(crate::compat::timeline::MOON).and_then(|t| {
             clocks
                 .clocks
                 .get(t.clock)

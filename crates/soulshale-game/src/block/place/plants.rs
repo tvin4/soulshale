@@ -5,12 +5,13 @@
 //! `PitcherCropBlock.canSurvive` (raw brightness at least 8) are taken as met.
 
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::property::{
+use crate::compat::property::{
     AGE, DOUBLE_BLOCK_HALF, EGGS, FACING, FLOWER_AMOUNT, HANGING, POTENT_SULFUR_STATE,
     SEGMENT_AMOUNT, WATERLOGGED,
 };
-use soulshale_data::block::values::{DoubleBlockHalf, PotentSulfurState};
-use soulshale_data::block::{BlockId, BlockKind, BlockState, Property, flags, ids};
+use crate::compat::values::{DoubleBlockHalf, PotentSulfurState};
+use soulshale_data::block::{BlockId, BlockKind, BlockState, Property, flags};
+use crate::compat::block_ids as ids;
 
 use super::tags;
 use super::util::{self, DirExt, StateExt, Support, above, below};
@@ -582,8 +583,8 @@ fn potent_sulfur_state(
 #[cfg(test)]
 mod tests {
     use super::super::tests::*;
-    use soulshale_data::block::property::DOUBLE_BLOCK_HALF;
-    use soulshale_data::block::values::DoubleBlockHalf;
+    use crate::compat::property::DOUBLE_BLOCK_HALF;
+    use crate::compat::values::DoubleBlockHalf;
 
     use super::super::{can_survive, placed_extra, state_for_placement};
     use soulshale_base::{BlockPos, Direction};

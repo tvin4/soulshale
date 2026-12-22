@@ -21,8 +21,9 @@ use crate::hooks::codes::spawn_reason;
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::{BlockState, ids as block_ids};
-use soulshale_data::entity::ids as entity_ids;
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as block_ids;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_world::entity::{EntityId, NewEntity, Rotation};
 
@@ -106,7 +107,7 @@ pub fn is_wither_friend(
     if let Some(b) = crate::tags::entity_known(
         game_data,
         kind,
-        soulshale_data::tags::entity_type::WITHER_FRIENDS,
+        crate::compat::tags::entity_type::WITHER_FRIENDS,
     ) {
         return b;
     }

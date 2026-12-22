@@ -416,6 +416,9 @@ impl Session {
             };
             if let Some(recipe) = self.inv.auto {
                 let container_id = self.inv.open.as_ref().map_or(0, |o| o.container);
+                let _ = recipe;
+                let recipe = soulshale_protocol::types::Identifier::new("minecraft:crafting")
+                    .map_err(|_| Refused)?;
                 self.java_send(&psb::PlaceRecipe {
                     container_id,
                     recipe,

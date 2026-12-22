@@ -6,12 +6,13 @@ use crate::actions::{DecorationActions, Game};
 use soulshale_base::jcast;
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::{
+use crate::compat::property::{
     BITES, CHARGES, COMPARATOR_MODE, COPPER_GOLEM_POSE, DELAY, EYE, FACING, HONEY_LEVEL, LEVEL,
     POWERED,
 };
-use soulshale_data::block::values::{ComparatorMode, CopperGolemPose};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::values::{ComparatorMode, CopperGolemPose};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::ticks::TickPriority;
 
 use crate::block::{AnalogFn, Interaction, UseContext, drops};

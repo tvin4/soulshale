@@ -25,7 +25,7 @@ use soulshale_data::registry::qualify;
 use soulshale_game::block::test_instance::{self, Action, BlockBox, TestShape, action};
 use soulshale_game::level::Level;
 use soulshale_game::survival::{Difficulty, Rule};
-use soulshale_protocol::packets::play::clientbound::{SystemChat, TestInstanceBlockStatus};
+use soulshale_protocol::packets::play::clientbound::SystemChat;
 use soulshale_protocol::text::{Arg, Color, Component, NamedColor};
 use soulshale_worldgen::template::transform::Rotation;
 
@@ -206,7 +206,7 @@ impl Registry {
         let Some(packs) = global.systems.packs.loaded() else {
             return out;
         };
-        if let Some(reg) = packs.registry(names::registry::TEST_ENVIRONMENT) {
+        if let Some(reg) = packs.registry(crate::compat::registry::TEST_ENVIRONMENT) {
             for e in reg.entries() {
                 match serde_json::from_str::<Value>(e.json.get())
                     .ok()
@@ -219,7 +219,7 @@ impl Registry {
                 }
             }
         }
-        if let Some(reg) = packs.registry(names::registry::TEST_INSTANCE) {
+        if let Some(reg) = packs.registry(crate::compat::registry::TEST_INSTANCE) {
             for e in reg.entries() {
                 match serde_json::from_str::<Value>(e.json.get())
                     .ok()
@@ -250,20 +250,20 @@ fn parse_env(v: &Value) -> Option<EnvDef> {
             .map(|s| qualify(s).into_owned())
     };
     Some(match &*kind {
-        names::test_environment_definition_type::ALL_OF => EnvDef::AllOf(
+        crate::compat::test_environment_definition_type::ALL_OF => EnvDef::AllOf(
             v.get("definitions")?
                 .as_array()?
                 .iter()
                 .map(parse_env_ref)
                 .collect::<Option<Vec<_>>>()?,
         ),
-        names::test_environment_definition_type::CLOCK_TIME => EnvDef::ClockTime {
+        crate::compat::test_environment_definition_type::CLOCK_TIME => EnvDef::ClockTime {
             clock: string("clock")?,
             time: i32::try_from(v.get("time")?.as_i64()?)
                 .ok()
                 .filter(|t| *t >= 0)?,
         },
-        names::test_environment_definition_type::DIFFICULTY => {
+        crate::compat::test_environment_definition_type::DIFFICULTY => {
             EnvDef::Difficulty(match v.get("difficulty")?.as_str()? {
                 "peaceful" => Difficulty::Peaceful,
                 "easy" => Difficulty::Easy,
@@ -272,11 +272,11 @@ fn parse_env(v: &Value) -> Option<EnvDef> {
                 _ => return None,
             })
         }
-        names::test_environment_definition_type::FUNCTION => EnvDef::Function {
+        crate::compat::test_environment_definition_type::FUNCTION => EnvDef::Function {
             setup: string("setup"),
             teardown: string("teardown"),
         },
-        names::test_environment_definition_type::GAME_RULES => EnvDef::GameRules(
+        crate::compat::test_environment_definition_type::GAME_RULES => EnvDef::GameRules(
             v.get("rules")?
                 .as_object()?
                 .iter()
@@ -290,8 +290,8 @@ fn parse_env(v: &Value) -> Option<EnvDef> {
                 })
                 .collect::<Option<Vec<_>>>()?,
         ),
-        names::test_environment_definition_type::TIMELINE_ATTRIBUTES => EnvDef::Timelines,
-        names::test_environment_definition_type::WEATHER => {
+        crate::compat::test_environment_definition_type::TIMELINE_ATTRIBUTES => EnvDef::Timelines,
+        crate::compat::test_environment_definition_type::WEATHER => {
             EnvDef::Weather(match v.get("weather")?.as_str()? {
                 "clear" => WeatherType::Clear,
                 "rain" => WeatherType::Rain,
@@ -306,10 +306,10 @@ fn parse_env(v: &Value) -> Option<EnvDef> {
 fn parse_test(id: &str, v: &Value) -> Option<TestDef> {
     let kind = qualify(v.get("type")?.as_str()?);
     let function = match &*kind {
-        names::test_environment_definition_type::FUNCTION => {
+        crate::compat::test_environment_definition_type::FUNCTION => {
             Some(qualify(v.get("function")?.as_str()?).into_owned())
         }
-        names::test_instance_type::BLOCK_BASED => None,
+        crate::compat::test_instance_type::BLOCK_BASED => None,
         _ => return None,
     };
     let int = |name: &str, default: Option<i64>| -> Option<i32> {
@@ -1007,7 +1007,7 @@ fn handle_action(env: &mut Env<'_>, a: Action) {
             None
         };
         if let Some((sink, _)) = global.roster.players.connection(Uuid(player)) {
-            sink.send(&TestInstanceBlockStatus { status, size });
+            let _ = (status, size);
         }
         return;
     }

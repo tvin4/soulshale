@@ -14,7 +14,7 @@
 use soulshale_base::random::RandomSource;
 use soulshale_base::{Aabb, BlockPos, Vec3};
 use soulshale_data::block::BlockState;
-use soulshale_data::entity::ids;
+use crate::compat::entity_ids as ids;
 use soulshale_world::entity::{EntityFlags, EntityId, KindSet};
 
 use super::goals::{
@@ -204,7 +204,7 @@ pub fn iron_golem(t: &Tick<'_, '_>, id: EntityId) -> bool {
 
 /// `AbstractVillager` (villagers and wandering traders).
 pub fn villager(t: &Tick<'_, '_>, id: EntityId) -> bool {
-    use soulshale_data::entity::ids;
+    use crate::compat::entity_ids as ids;
     t.ents
         .store
         .get(id)

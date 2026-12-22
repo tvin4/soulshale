@@ -17,8 +17,9 @@ use soulshale_base::math::{floor, lerp};
 use soulshale_base::random::RandomSource;
 use soulshale_base::{Aabb, BlockPos, Vec3};
 use soulshale_block::{Class, StateExt, class_of_block};
-use soulshale_data::block::{BlockId, BlockState, ids};
-use soulshale_data::entity::ids as entity_ids;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_world::entity::{EntityFlags, EntityId, NewEntity};
 
 use super::{BlockBehaviour, falling, sound_id};
@@ -53,7 +54,7 @@ fn use_item_on(
     stack: &mut crate::item::ItemStack,
 ) -> super::ItemInteraction {
     use super::{Interaction, ItemInteraction};
-    use soulshale_data::item::ids as items;
+    use crate::compat::item_ids as items;
     let id = crate::item::item_id(stack);
     if id != items::FLINT_AND_STEEL && id != items::FIRE_CHARGE {
         return ItemInteraction::TryWithEmptyHand;

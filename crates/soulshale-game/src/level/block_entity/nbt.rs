@@ -15,7 +15,7 @@ pub(super) fn load(
     state: BlockState,
     nbt: &Compound,
 ) -> Option<BlockEntity> {
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
     let int = |name| match nbt.get(name) {
         Some(Tag::Int(v)) => Some(*v),
         _ => None,

@@ -228,7 +228,7 @@ fn closing_a_plugin_trade_lends_final_uses_and_returns_only_unspent_items() {
             MenuKind::Merchant,
             Storage::Local,
             BlockPos::new(0, 1, 0),
-            soulshale_data::block::ids::AIR,
+            crate::compat::block_ids::AIR,
         ),
     );
     let mut drops = Vec::new();

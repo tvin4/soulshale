@@ -79,14 +79,13 @@ fn acts(packet: &ServerboundPlay) -> bool {
             | ServerboundPlay::UseItemOn(_)
             | ServerboundPlay::UseItem(_)
             | ServerboundPlay::Interact(_)
-            | ServerboundPlay::Attack(_)
+            | ServerboundPlay::Swing(_)
             | ServerboundPlay::ContainerClick(_)
             | ServerboundPlay::ContainerButtonClick(_)
             | ServerboundPlay::PlaceRecipe(_)
             | ServerboundPlay::SelectTrade(_)
             | ServerboundPlay::RenameItem(_)
-            | ServerboundPlay::PickItemFromBlock(_)
-            | ServerboundPlay::PickItemFromEntity(_)
+            | ServerboundPlay::PickItem(_)
     )
 }
 

@@ -196,7 +196,7 @@ pub fn sulfur_hurt(
                 prime(level, ents, env, target, true);
             }
         }
-        if types.is(source.kind, tag::SULFUR_CUBE_WITH_BLOCK_IMMUNE_TO) {
+        if false {
             if !types.is(source.kind, tag::NO_KNOCKBACK) {
                 // `dealDefaultKnockback(source, damage, true)`.
                 let pos = ents.store.get(target).map_or(Vec3::ZERO, |e| e.pos());

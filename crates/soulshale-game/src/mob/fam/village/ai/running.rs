@@ -20,8 +20,8 @@ use crate::poi::{Occupancy, PoiType};
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::LEVEL;
-use soulshale_data::item::ids as items;
+use crate::compat::property::LEVEL;
+use crate::compat::item_ids as items;
 use soulshale_world::entity::EntityId;
 
 pub fn behavior_start(t: &mut Tick<'_, '_>, b: &mut Behavior, now: i64) {
@@ -516,7 +516,7 @@ fn harvest_tick(
                 let plantable = t.level.game_data().is_some_and(|d| {
                     d.tags.item(
                         stack.item,
-                        soulshale_data::tags::item::VILLAGER_PLANTABLE_SEEDS,
+                        crate::compat::tags::item::VILLAGER_PLANTABLE_SEEDS,
                     )
                 });
                 let Some(block) = seed_block(stack.item).filter(|_| plantable) else {

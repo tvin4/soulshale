@@ -3,7 +3,8 @@
 //! ([`crate::effect::thrown`]). Their data lives in
 //! [`Entities::specials`]; they tick in the world's entity tick like mobs.
 
-use soulshale_data::entity::{EntityTypeId, ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as ids;
 use soulshale_nbt::Compound;
 use soulshale_world::entity::EntityId;
 

@@ -114,7 +114,7 @@ impl TimerQueue {
             .values()
             .map(|e| {
                 let (kind, id) = match &e.callback {
-                    TimerCallback::Function(id) => (names::command_argument_type::FUNCTION, id),
+                    TimerCallback::Function(id) => (crate::compat::command_argument_type::FUNCTION, id),
                     TimerCallback::FunctionTag(id) => ("minecraft:function_tag", id),
                 };
                 let callback = Compound::new()
@@ -334,7 +334,7 @@ impl WaypointIcon {
             Tag::String(
                 self.style
                     .clone()
-                    .unwrap_or_else(|| names::dispense_behavior::DEFAULT.to_owned()),
+                    .unwrap_or_else(|| crate::compat::dispense_behavior::DEFAULT.to_owned()),
             ),
         );
         if let Some(color) = self.color {
@@ -362,7 +362,7 @@ impl WaypointIcon {
         let style = data
             .get("style")
             .and_then(Tag::as_str)
-            .filter(|s| *s != names::dispense_behavior::DEFAULT)
+            .filter(|s| *s != crate::compat::dispense_behavior::DEFAULT)
             .map(str::to_owned);
         let color = match data.get("color") {
             Some(Tag::Int(c)) => Some(*c),

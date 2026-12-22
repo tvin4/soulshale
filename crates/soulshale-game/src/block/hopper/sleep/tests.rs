@@ -3,9 +3,9 @@
 //! container entities must be the same. One test per wake condition.
 
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
-use soulshale_data::block::ids;
-use soulshale_data::block::property::{ENABLED, FACING};
-use soulshale_data::item::ids as items;
+use crate::compat::block_ids as ids;
+use crate::compat::property::{ENABLED, FACING};
+use crate::compat::item_ids as items;
 
 use crate::block::container::items_mut;
 use crate::item::ItemStack;

@@ -22,7 +22,7 @@ use soulshale_game::level::{
 use soulshale_protocol::SharedPacket;
 use soulshale_protocol::codec::{write_varint, write_varlong};
 use soulshale_protocol::ids::play::clientbound as ids;
-use soulshale_protocol::packets::play::clientbound::AddEntityMotion;
+use soulshale_protocol::packets::play::clientbound::SetEntityMotion;
 use soulshale_protocol::types::LpVec3;
 use soulshale_world::chunks::LightChange;
 
@@ -573,9 +573,9 @@ fn send_explosion(entities: &Entities, explosion: &soulshale_game::level::Explos
             .1
             .connection
             .sink
-            .send_shared(&SharedPacket::of(&AddEntityMotion {
+            .send_shared(&SharedPacket::of(&SetEntityMotion {
                 entity_id: entity.network_id().0,
-                impulse: LpVec3(soulshale_protocol::types::Vec3 {
+                movement: LpVec3(soulshale_protocol::types::Vec3 {
                     x: k.x,
                     y: k.y,
                     z: k.z,

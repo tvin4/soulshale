@@ -17,12 +17,13 @@ use crate::actions::{BlockNbt, Game, ItemEntityActions, MobCombat, PortalActions
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
 use soulshale_block::{self as shared, Class, class_of};
 use soulshale_block::{PosExt, StateExt};
-use soulshale_data::block::property::{
+use crate::compat::property::{
     BOTTOM, DISTANCE, FACING, LAYERS, THICKNESS, VERTICAL_DIRECTION, WATERLOGGED,
 };
-use soulshale_data::block::values::DripstoneThickness;
-use soulshale_data::block::{BlockId, BlockState, ids};
-use soulshale_data::entity::ids as entity_ids;
+use crate::compat::values::DripstoneThickness;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_world::entity::{EntityFlags, EntityId, NewEntity};
 
 use super::{can_be_replaced, drops, fluid, is_fire};
@@ -960,11 +961,10 @@ fn collide_with_snow(
     })
 }
 
-/// `FallingBlockEntity.tick` after placing the block: `block_update` and
-/// `add_transient_block` of the new state to the players tracking the entity, so the client
-/// shows the block before the entity disappears.
+/// `FallingBlockEntity.tick` after placing the block: `block_update` of the new state to the
+/// players tracking the entity.
 fn landed_packets(level: &mut Level, id: EntityId, pos: BlockPos) {
-    use soulshale_protocol::packets::play::clientbound::{AddTransientBlock, BlockUpdate};
+    use soulshale_protocol::packets::play::clientbound::BlockUpdate;
     let Some(at) = level.entities.store.get(id).map(|e| e.pos()) else {
         return;
     };
@@ -975,11 +975,6 @@ fn landed_packets(level: &mut Level, id: EntityId, pos: BlockPos) {
         at,
         range,
         soulshale_protocol::SharedPacket::of(&BlockUpdate { pos, state }),
-    ));
-    out.push_nearby((
-        at,
-        range,
-        soulshale_protocol::SharedPacket::of(&AddTransientBlock { pos, state }),
     ));
 }
 

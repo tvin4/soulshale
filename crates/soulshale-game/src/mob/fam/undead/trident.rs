@@ -340,7 +340,7 @@ pub fn tick(t: &mut MissileTick<'_, '_>) {
                     t.level.game_data(),
                     t.ents,
                     target,
-                    soulshale_data::entity::ids::TRIDENT,
+                    crate::compat::entity_ids::TRIDENT,
                 )
             });
             if let Some(target) = deflector {
@@ -753,7 +753,7 @@ mod tests {
         d.owner_uuid = Some(OWNER);
         d.in_ground = true;
         d.pickup = 1;
-        *d.item = ItemStack::new(soulshale_data::item::ids::TRIDENT.0, 1);
+        *d.item = ItemStack::new(crate::compat::item_ids::TRIDENT.0, 1);
         let network_ids = std::sync::Arc::clone(level.network_ids_arc());
         let trident = crate::mob::missile::spawn(
             &mut level.entities,
@@ -784,7 +784,7 @@ mod tests {
         d.shake = 5;
         d.arrow_hit_sound = true;
         d.in_ground = true;
-        d.ints[1] = i32::from(soulshale_data::block::ids::STONE.default_state().0) + 1;
+        d.ints[1] = i32::from(crate::compat::block_ids::STONE.default_state().0) + 1;
         let mut out = Compound::new();
         save(&d, &mut out);
         assert_eq!(out.get("damage"), Some(&Tag::Double(2.0)));

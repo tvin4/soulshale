@@ -136,7 +136,7 @@ pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
         || !item_in_tag(
             ix.level.game_data(),
             ix.stack.item,
-            soulshale_data::tags::item::FISHES,
+            crate::compat::tags::item::FISHES,
         )
     {
         return crate::mob::age_lock::interact_pub(ix).unwrap_or(Interaction::Pass);
@@ -299,7 +299,7 @@ fn motion_steps(y_rot: f32) -> (i32, i32) {
 /// `BreathAirGoal.givesAir`.
 fn gives_air(t: &Tick<'_, '_>, pos: BlockPos) -> bool {
     let state = t.level.block(pos);
-    (state.fluid_state().is_empty() || state.block() == soulshale_data::block::ids::BUBBLE_COLUMN)
+    (state.fluid_state().is_empty() || state.block() == crate::compat::block_ids::BUBBLE_COLUMN)
         && crate::mob::path::is_pathfindable_land(state)
 }
 

@@ -274,7 +274,7 @@ pub fn nautilus_brain(m: &mut MobData) {
                 SensorKind::NearestAdult,
                 SensorKind::NearestPlayers,
                 SensorKind::HurtBy,
-                SensorKind::Tempting(Some(soulshale_data::tags::item::NAUTILUS_FOOD)),
+                SensorKind::Tempting(Some(crate::compat::tags::item::NAUTILUS_FOOD)),
             ],
             activities: vec![
                 ActivitySpec::new(Activity::Core, 0, core),
@@ -329,7 +329,7 @@ fn nautilus_target(t: &mut Tick<'_, '_>) -> Option<EntityId> {
             && crate::mob::brain::sensor::in_entity_tag(
                 t,
                 id,
-                soulshale_data::tags::entity_type::NAUTILUS_HOSTILES,
+                crate::compat::tags::entity_type::NAUTILUS_HOSTILES,
             )
     })
 }

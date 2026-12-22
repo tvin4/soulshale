@@ -40,7 +40,7 @@ pub fn spawn_egg_kind(stack: &ItemStack) -> Option<Kind> {
 /// `EntityType.onlyOpCanSetNbt` (`EntityTypes.OP_ONLY_CUSTOM_DATA`): the types whose
 /// `entity_data` on an item only an operator may apply.
 pub fn only_op_can_set_nbt(ty: EntityTypeId) -> bool {
-    use soulshale_data::entity::ids;
+    use crate::compat::entity_ids as ids;
     ty == ids::FALLING_BLOCK || ty == ids::COMMAND_BLOCK_MINECART || ty == ids::SPAWNER_MINECART
 }
 

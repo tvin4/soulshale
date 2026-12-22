@@ -28,9 +28,6 @@ impl Session {
                     self.java_send(&csb::ResourcePack { id: p.id, action });
                 }
             }
-            Ok(ClientboundConfiguration::CodeOfConduct(_)) => {
-                self.java_send(&csb::AcceptCodeOfConduct);
-            }
             Ok(ClientboundConfiguration::CookieRequest(c)) => {
                 self.java_send(&csb::CookieResponse {
                     key: c.key,

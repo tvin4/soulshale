@@ -5,7 +5,7 @@ use soulshale_data::names;
 
 use super::{CloneFilter, CloneMode, CommandId, FillMode, PlaceOp, SetBlockMode, level, suggest};
 
-const BIOMES: &str = names::registry::WORLDGEN_BIOME;
+const BIOMES: &str = crate::compat::registry::WORLDGEN_BIOME;
 
 fn clone_id(filter: CloneFilter, mode: CloneMode, strict: bool) -> CommandId {
     CommandId::Clone {
@@ -137,7 +137,7 @@ pub(super) fn register_place(d: &mut Dispatcher<CommandId>) {
             .requires(level::GAMEMASTERS)
             .then(
                 literal("feature").then(
-                    argument("feature", ArgumentType::Feature)
+                    argument("feature", ArgumentType::Identifier)
                         .executes(CommandId::Place(PlaceOp::Feature))
                         .then(pos("pos", PlaceOp::Feature)),
                 ),
@@ -147,7 +147,7 @@ pub(super) fn register_place(d: &mut Dispatcher<CommandId>) {
                     argument(
                         "pool",
                         ArgumentType::ResourceKey {
-                            registry: names::registry::WORLDGEN_TEMPLATE_POOL,
+                            registry: crate::compat::registry::WORLDGEN_TEMPLATE_POOL,
                         },
                     )
                     .then(
@@ -170,7 +170,7 @@ pub(super) fn register_place(d: &mut Dispatcher<CommandId>) {
                     argument(
                         "structure",
                         ArgumentType::ResourceKey {
-                            registry: names::registry::WORLDGEN_STRUCTURE,
+                            registry: crate::compat::registry::WORLDGEN_STRUCTURE,
                         },
                     )
                     .executes(CommandId::Place(PlaceOp::Structure))

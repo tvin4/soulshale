@@ -9,7 +9,7 @@
 use crate::hooks::EventKind;
 use soulshale_base::{Aabb, BlockPos, Direction};
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::FACING;
+use crate::compat::property::FACING;
 
 use crate::block::container::ContainerRef;
 use crate::state::level::Level;

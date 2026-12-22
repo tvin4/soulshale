@@ -686,7 +686,7 @@ pub fn create_wither_rose(
     pos: Vec3,
     killer: Option<EntityId>,
 ) {
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
     if !killer.is_some_and(|k| ents.mob(k).is_some_and(|m| m.kind == Kind::Wither)) {
         return;
     }

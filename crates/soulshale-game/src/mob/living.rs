@@ -524,7 +524,7 @@ fn ai_step(t: &mut Tick<'_, '_>) {
         .equipment
         .items
         .iter()
-        .any(|s| s.item == soulshale_data::item::ids::COMPASS.0)
+        .any(|s| s.item == crate::compat::item_ids::COMPASS.0)
     {
         tick_equipment_compasses(t);
     }
@@ -948,7 +948,7 @@ pub(super) fn check_fall_damage(
                 crate::gameplay_actions::entity_land(t.level, t.ents, t.id, on_pos, distance)
         {
             // `TurtleEggBlock.fallOn`: zombies land on eggs without breaking them.
-            if on_state.block() == soulshale_data::block::ids::TURTLE_EGG
+            if on_state.block() == crate::compat::block_ids::TURTLE_EGG
                 && !crate::mob::fam::undead::zombies::is_zombie(t.mob_ref().kind)
             {
                 trample_turtle_egg(t, 3);

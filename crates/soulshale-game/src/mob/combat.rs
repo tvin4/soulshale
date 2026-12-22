@@ -141,9 +141,7 @@ fn within_cooldown(
     kind: DamageKind,
     amount: f32,
 ) -> bool {
-    if types.is(kind, tag::BYPASSES_COOLDOWN) {
-        return false;
-    }
+    let _ = (types, kind);
     let max = ents.max_damage_cooldown_of(target);
     let Some(m) = ents.mob_mut(target) else {
         return false;
@@ -223,7 +221,7 @@ pub fn hurt(
     if ents
         .store
         .get(target)
-        .is_some_and(|e| e.kind() == soulshale_data::entity::ids::LEASH_KNOT)
+        .is_some_and(|e| e.kind() == crate::compat::entity_ids::LEASH_KNOT)
     {
         if source.cause.is_some_and(|c| ents.mob(c).is_some())
             && !env.rules.bool(Rule::MOB_GRIEFING)
@@ -560,7 +558,7 @@ fn apply_hit(
         damage = f32::MAX;
     }
 
-    let took_full = if m.damage_cooldown > max / 2 && !types.is(kind, tag::BYPASSES_COOLDOWN) {
+    let took_full = if m.damage_cooldown > max / 2 {
         if damage <= m.last_hurt {
             return false;
         }
@@ -1173,7 +1171,7 @@ fn angers(
             crate::status::entity_in_tag(
                 data,
                 e.kind(),
-                soulshale_data::tags::entity_type::NO_ANGER_FROM_WIND_CHARGE,
+                crate::compat::tags::entity_type::NO_ANGER_FROM_WIND_CHARGE,
             )
         }))
 }
@@ -1417,7 +1415,7 @@ fn named_table_loot(
     let this = super::attack::facts(env.data, ents, target)?;
     // A player in another world is known by its type only.
     let remote_player = soulshale_gamedata::predicate::EntityFacts {
-        kind: Some(soulshale_data::entity::ids::PLAYER),
+        kind: Some(crate::compat::entity_ids::PLAYER),
         ..Default::default()
     };
     let attacker = source

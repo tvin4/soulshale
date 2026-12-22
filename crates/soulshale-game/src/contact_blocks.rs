@@ -3,9 +3,10 @@
 
 pub(crate) use crate::contact_inside::fluid_height;
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
-use soulshale_data::block::property::{AGE, EXTENDED, LIT, THICKNESS, VERTICAL_DIRECTION};
-use soulshale_data::block::values::DripstoneThickness;
+use crate::compat::property::{AGE, EXTENDED, LIT, THICKNESS, VERTICAL_DIRECTION};
+use crate::compat::values::DripstoneThickness;
 use soulshale_data::block::{BlockId, BlockState, flags};
+
 use soulshale_data::fluid::FluidState;
 use soulshale_data::names;
 
@@ -15,7 +16,8 @@ pub use crate::state::survival::blocks::{
 
 /// Blocks with own behaviour.
 mod special {
-    use soulshale_data::block::{BlockId, ids};
+    use soulshale_data::block::{BlockId};
+use crate::compat::block_ids as ids;
 
     pub const FIRE: BlockId = ids::FIRE;
     pub const SOUL_FIRE: BlockId = ids::SOUL_FIRE;
@@ -143,7 +145,7 @@ impl BlockFacts {
 
     /// Entity.isStateClimbable for movement sounds and vibrations.
     pub(crate) fn step_climbable(&self, block: BlockId) -> bool {
-        self.is_climbable(block) || block == soulshale_data::block::ids::POWDER_SNOW
+        self.is_climbable(block) || block == crate::compat::block_ids::POWDER_SNOW
     }
 
     /// `#minecraft:trapdoors`.
@@ -168,8 +170,8 @@ impl BlockFacts {
         if special::ALWAYS_SUFFOCATING.contains(&block) {
             return true;
         }
-        if block == soulshale_data::block::ids::PISTON
-            || block == soulshale_data::block::ids::STICKY_PISTON
+        if block == crate::compat::block_ids::PISTON
+            || block == crate::compat::block_ids::STICKY_PISTON
         {
             return state.get(EXTENDED) == Some(false);
         }
@@ -188,14 +190,14 @@ impl BlockFacts {
         } else if block == special::HONEY_BLOCK {
             Landing::Honey
         } else if (block == special::POINTED_DRIPSTONE
-            || block == soulshale_data::block::ids::ICICLE)
+            || block == crate::compat::block_ids::ICICLE)
             && state.get(VERTICAL_DIRECTION) == Some(Direction::Up)
             && state.get(THICKNESS) == Some(DripstoneThickness::Tip)
         {
             Landing::Stalagmite
-        } else if block == soulshale_data::block::ids::FARMLAND {
+        } else if block == crate::compat::block_ids::FARMLAND {
             Landing::Farmland
-        } else if block == soulshale_data::block::ids::POWDER_SNOW {
+        } else if block == crate::compat::block_ids::POWDER_SNOW {
             Landing::PowderSnow
         } else if bounce_restitution(block) > 0.0 && block != special::SLIME_BLOCK {
             Landing::Bed
@@ -645,13 +647,13 @@ impl Fold {
         let (out, step) = (&mut self.out, &mut self.step);
         let (state, pos) = (cell.state, cell.pos);
         let block = state.block();
-        if block == soulshale_data::block::ids::LAVA_CAULDRON {
+        if block == crate::compat::block_ids::LAVA_CAULDRON {
             // `LavaCauldronBlock.entityInside`: `LAVA_IGNITE` and `lavaHurt`.
             step.clear_freeze = true;
             step.lava_blocks = step.lava_blocks.saturating_add(1);
             step.lava_pos.get_or_insert(pos);
-        } else if block == soulshale_data::block::ids::WATER_CAULDRON
-            || block == soulshale_data::block::ids::POWDER_SNOW_CAULDRON
+        } else if block == crate::compat::block_ids::WATER_CAULDRON
+            || block == crate::compat::block_ids::POWDER_SNOW_CAULDRON
         {
             step.extinguish = true;
             step.cauldron.get_or_insert(pos);
@@ -663,7 +665,7 @@ impl Fold {
                 out.berry_bush = Some(out.berry_bush.unwrap_or(false) || grown);
             }
             soulshale_data::block::BlockKind::CampfireBlock if state.flag(LIT) => {
-                let damage = if block == soulshale_data::block::ids::SOUL_CAMPFIRE {
+                let damage = if block == crate::compat::block_ids::SOUL_CAMPFIRE {
                     2.0
                 } else {
                     1.0
@@ -722,7 +724,7 @@ pub fn portal_cells(swept: Aabb) -> (BlockPos, BlockPos) {
 /// Whether a portal block ([`inside_portals`]) may be in the sections of `swept`'s blocks
 /// by their palettes; `false` only if none can be there.
 pub fn portal_may_be_in(chunks: &soulshale_world::chunks::ChunkView<'_>, swept: Aabb) -> bool {
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
     let b = portal_box(swept);
     let (x0, y0, z0) = (
         floor(b.min_x) >> 4,
@@ -816,7 +818,7 @@ fn portal_touched(
     b: &Aabb,
 ) -> Option<crate::state::portal::PortalKind> {
     use crate::state::portal::PortalKind;
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
     let block = state.block();
     if block == ids::NETHER_PORTAL {
         Some(PortalKind::Nether)

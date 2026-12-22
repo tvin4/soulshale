@@ -667,7 +667,7 @@ fn in_tag(
 
 /// `#sulfur_cube_food` (what babies eat).
 pub fn sulfur_is_food(data: Option<&soulshale_gamedata::GameData>, item: u16) -> bool {
-    in_tag(data, item, soulshale_data::tags::item::SULFUR_CUBE_FOOD)
+    in_tag(data, item, crate::compat::tags::item::SULFUR_CUBE_FOOD)
 }
 
 /// `isSwallowableItem`.
@@ -676,7 +676,7 @@ pub(crate) fn swallowable(data: Option<&soulshale_gamedata::GameData>, s: &ItemS
         && in_tag(
             data,
             s.item,
-            soulshale_data::tags::item::SULFUR_CUBE_SWALLOWABLE,
+            crate::compat::tags::item::SULFUR_CUBE_SWALLOWABLE,
         )
 }
 

@@ -100,7 +100,7 @@ fn swallowed_block_goes_out_to_trackers() {
         })
     };
     assert!(!sends_equipment(&mut level), "nothing changed yet");
-    let mut stack = ItemStack::new(soulshale_data::item::ids::STONE.0, 1);
+    let mut stack = ItemStack::new(crate::compat::item_ids::STONE.0, 1);
     let at = soulshale_base::BlockPos::new(0, -60, 0);
     assert!(dispense_swallow(&mut level, at, &mut stack));
     assert!(sends_equipment(&mut level), "the swallowed block goes out");

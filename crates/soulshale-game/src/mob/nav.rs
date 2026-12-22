@@ -168,7 +168,7 @@ pub fn is_stable_destination(t: &Tick<'_, '_>, pos: BlockPos) -> bool {
         (NavKind::Amphibious, NavVariant::Turtle)
             if super::fam::wildlife::turtle::travelling(t.mob_ref()) =>
         {
-            t.level.block(pos).block() == soulshale_data::block::ids::WATER
+            t.level.block(pos).block() == crate::compat::block_ids::WATER
         }
         (NavKind::Amphibious, _) | (NavKind::Flying, NavVariant::Bee) => {
             !t.level.block(below).is_air()
@@ -176,7 +176,7 @@ pub fn is_stable_destination(t: &Tick<'_, '_>, pos: BlockPos) -> bool {
         // `entityCanStandOn`: a full top face.
         (NavKind::Flying, _) => t.level.block(pos).misc().sturdy_full & 2 != 0,
         (_, NavVariant::Strider) => {
-            t.level.block(pos).block() == soulshale_data::block::ids::LAVA || solid_below()
+            t.level.block(pos).block() == crate::compat::block_ids::LAVA || solid_below()
         }
         _ => solid_below(),
     }

@@ -17,13 +17,14 @@
 use crate::actions::{Game, MobActions, MobVillage, RidingActions};
 use soulshale_data::names;
 
-use soulshale_data::block::property::{EXTENDED, OCCUPIED, PART};
-use soulshale_data::block::values::BedPart;
+use crate::compat::property::{EXTENDED, OCCUPIED, PART};
+use crate::compat::values::BedPart;
 use std::sync::Arc;
 
 use soulshale_base::{Aabb, BlockPos, Vec3};
 use soulshale_config::GameMode;
-use soulshale_data::block::{BlockState, ids};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_protocol::SharedPacket;
 use soulshale_protocol::packets::play::clientbound::{Animate, BlockUpdate, SystemChat};
 use soulshale_protocol::text::Component;
@@ -37,7 +38,7 @@ use crate::stats::custom;
 use crate::survival::player::RespawnConfig;
 
 /// `ClientboundAnimatePacket.WAKE_UP`.
-const WAKE_UP: u8 = 0;
+const WAKE_UP: u8 = 2;
 
 pub use crate::state::survival::sleep::SleepStatus;
 
@@ -315,7 +316,7 @@ fn free_at(level: &Level, pos: BlockPos) -> bool {
         && !crate::survival::blocks::never_suffocating(block)
         && level.game_data().is_none_or(|d| {
             d.tags
-                .block(block.0, soulshale_data::tags::block::CAUSES_SUFFOCATION)
+                .block(block.0, crate::compat::tags::block::CAUSES_SUFFOCATION)
         }))
 }
 
@@ -533,7 +534,7 @@ pub fn stop_sleep_in_bed(
         if bed::bed_rule(level, state, bed_pos).destroy_on_leave && bed::is_straw_bed(state) {
             destroy_straw_bed(level, bed_pos);
         }
-        let dims = soulshale_world::entity::Dimensions::of(soulshale_data::entity::ids::PLAYER);
+        let dims = soulshale_world::entity::Dimensions::of(crate::compat::entity_ids::PLAYER);
         let stand = bed::stand_up_position(level, bed_pos, bed::facing(state), yaw, dims, true)
             .unwrap_or(Vec3::new(
                 f64::from(bed_pos.x) + 0.5,

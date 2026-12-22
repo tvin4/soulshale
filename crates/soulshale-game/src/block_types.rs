@@ -3,9 +3,10 @@
 use soulshale_base::Direction;
 use soulshale_block as shared;
 use soulshale_data::block::BlockId;
-use soulshale_data::block::property::{DOUBLE_BLOCK_HALF, WATERLOGGED};
-use soulshale_data::block::values::DoubleBlockHalf;
+use crate::compat::property::{DOUBLE_BLOCK_HALF, WATERLOGGED};
+use crate::compat::values::DoubleBlockHalf;
 use soulshale_data::block::{BlockState, flags};
+
 use soulshale_data::names;
 
 /// Whether a block has a `BannerBlockEntity`.
@@ -44,7 +45,7 @@ pub const VOID_AIR: BlockState = BlockState(ids_void_air());
 
 const fn ids_void_air() -> u16 {
     // `minecraft:void_air` has a single state.
-    soulshale_data::block::BLOCKS[soulshale_data::block::ids::VOID_AIR.0 as usize].first_state
+    soulshale_data::block::BLOCKS[crate::compat::block_ids::VOID_AIR.0 as usize].first_state
 }
 
 /// The tags block behaviour resolved from the data packs.
@@ -67,6 +68,6 @@ pub(crate) fn attracts_bees(state: soulshale_data::block::BlockState) -> bool {
     if state.get(WATERLOGGED) == Some(true) {
         return false;
     }
-    state.block() != soulshale_data::block::ids::SUNFLOWER
+    state.block() != crate::compat::block_ids::SUNFLOWER
         || state.get(DOUBLE_BLOCK_HALF) == Some(DoubleBlockHalf::Upper)
 }

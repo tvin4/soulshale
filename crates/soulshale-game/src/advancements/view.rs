@@ -457,7 +457,7 @@ pub fn take_remote_kills(
             world,
             victim: uuid,
             victim_name: name.clone(),
-            victim_kind: soulshale_data::entity::ids::PLAYER,
+            victim_kind: crate::compat::entity_ids::PLAYER,
             victim_view: snapshot(data, ents, player),
             damage: damage_view(data, ents, types, &source),
             victim_listens,
@@ -548,7 +548,7 @@ fn eye_height(
     e: &soulshale_world::entity::EntityRef<'_>,
 ) -> f64 {
     let dims = e.dims();
-    if e.kind() == soulshale_data::entity::ids::PLAYER {
+    if e.kind() == crate::compat::entity_ids::PLAYER {
         return crate::player_size::player_eye_height(ents, id);
     }
     let info = e.kind().info();

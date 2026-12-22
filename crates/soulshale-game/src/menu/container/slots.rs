@@ -8,7 +8,7 @@ use crate::inventory::{Drop, PlayerInventory};
 use crate::item::{self, ItemStack};
 use crate::level::BlockEntity;
 use crate::state::advancements::trigger::Event;
-use soulshale_data::item::ids as items;
+use crate::compat::item_ids as items;
 
 impl crate::hooks::LentMenu for ContainerView<'_> {
     fn inventory(&self) -> &crate::inventory::PlayerInventory {
@@ -268,7 +268,7 @@ impl MenuSlots for ContainerView<'_> {
             // `BeaconMenu.PaymentSlot`.
             MenuKind::Beacon => game_data.is_some_and(|d| {
                 d.tags
-                    .item(stack.item, soulshale_data::tags::item::BEACON_PAYMENT_ITEMS)
+                    .item(stack.item, crate::compat::tags::item::BEACON_PAYMENT_ITEMS)
             }),
             MenuKind::Mount { .. } => match self.menu.storage {
                 Storage::Mount(id) => self.mount_may_place(game_data, id, i, stack),

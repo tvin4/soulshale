@@ -16,8 +16,9 @@ use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{BlockPos, ChunkPos, Direction};
 use soulshale_block::{HorizontalAxis, PortalShape, PosExt, StateExt};
 use soulshale_chunk::ProtoChunk;
-use soulshale_data::block::property::{EYE, FACING};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{EYE, FACING};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 
 use super::BlockBehaviour;

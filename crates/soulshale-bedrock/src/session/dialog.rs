@@ -453,24 +453,8 @@ impl Session {
         }
     }
 
-    fn custom_click(&mut self, id: &str, payload: Option<&Tag>) {
-        let Ok(id) = soulshale_protocol::types::Identifier::new(id) else {
-            return;
-        };
-        let mut bytes = Vec::new();
-        match payload {
-            Some(tag) => {
-                if soulshale_nbt::write::write_network(tag, &mut bytes).is_err() {
-                    return;
-                }
-            }
-            None => bytes.push(0),
-        }
-        self.java_send(&psb::CustomClickAction {
-            id,
-            payload: soulshale_protocol::types::RawBytes(bytes),
-        });
-    }
+    /// `custom_click_action`: 1.21.1 has no such packet; plugins' dialog clicks stay local.
+    fn custom_click(&mut self, _id: &str, _payload: Option<&Tag>) {}
 
     /// `show_dialog`: an inline dialog, or a registered one (Vanilla's own dialogs come
     /// without data from the known packs; of those only the server links can be shown).

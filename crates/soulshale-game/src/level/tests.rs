@@ -6,10 +6,10 @@
     reason = "test data: golden counts, indices and hashes fit the target types"
 )]
 
-use soulshale_data::block::property::{
+use crate::compat::property::{
     ATTACHED, ENABLED, FACING, LEVEL, POWER, POWERED, RAIL_SHAPE, SCULK_SENSOR_PHASE, TRIGGERED,
 };
-use soulshale_data::block::values::{RailShape, SculkSensorPhase};
+use crate::compat::values::{RailShape, SculkSensorPhase};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -22,7 +22,8 @@ use soulshale_chunk::slots::{
     ChunkGenerator, ChunkStatus, FlatGenerator, LightEngine, Neighbours, NullCodec, NullStore,
     WorldInfo,
 };
-use soulshale_data::block::{BlockState, ids};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::chunks::{
     ChunkSettings, ChunkSlots, Chunks, Executor, InlineExecutor, Visibility,
 };
@@ -203,7 +204,7 @@ fn generation_entities_come_alive_when_their_chunk_is_full() {
         .store
         .ids()
         .filter_map(|id| level.entities.store.get(id))
-        .filter(|e| e.kind() == soulshale_data::entity::ids::END_CRYSTAL)
+        .filter(|e| e.kind() == crate::compat::entity_ids::END_CRYSTAL)
         .map(|e| e.uuid())
         .collect();
     assert_eq!(crystals.len(), 1);
@@ -336,7 +337,7 @@ fn chunks_going_live_between_ticks_end_as_in_the_next_tick() {
             .store
             .ids()
             .filter_map(|id| level.entities.store.get(id))
-            .filter(|e| e.kind() == soulshale_data::entity::ids::END_CRYSTAL)
+            .filter(|e| e.kind() == crate::compat::entity_ids::END_CRYSTAL)
             .count()
     };
     assert_eq!(crystals(&in_tick), 1);
@@ -408,8 +409,9 @@ fn sand_falls_as_entity_and_lands_on_the_ground() {
 mod pistons {
     use soulshale_base::{BlockPos, Direction};
     use soulshale_block::StateExt;
-    use soulshale_data::block::property::{EXTENDED, FACING};
-    use soulshale_data::block::{BlockState, ids};
+    use crate::compat::property::{EXTENDED, FACING};
+    use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 
     use super::{flat_level_with, tick};
     use crate::block::{Behaviours, BlockBehaviour};
@@ -587,7 +589,7 @@ mod pistons {
     /// A rail on a slime block that a sticky piston pushes stays one rail (block or item).
     #[test]
     fn rail_on_pushed_slime_is_not_duplicated_without_the_rule() {
-        use soulshale_data::item::ids as items;
+        use crate::compat::item_ids as items;
         for allowed in [true, false] {
             let mut level = level();
             level.settings.exploits.rail_duplication = allowed;
@@ -928,6 +930,7 @@ fn villager_checks_a_stored_bed_only_when_the_search_is_due() {
     use crate::mob::fam::village::ai::{Acquire, Behavior as Village};
     use soulshale_data::block::{property::PART, values::BedPart};
 
+
     let mut level = flat_level();
     let bed = BlockPos::new(96, -60, 4);
     level.load_chunk(bed.chunk());
@@ -1008,8 +1011,8 @@ fn unloading_a_chunk_takes_the_passengers_of_its_vehicles() {
                     .is_some_and(|e| e.kind() == kind)
             })
         };
-        let pig = find(&level, soulshale_data::entity::ids::PIG).expect("pig");
-        let chicken = find(&level, soulshale_data::entity::ids::CHICKEN).expect("chicken");
+        let pig = find(&level, crate::compat::entity_ids::PIG).expect("pig");
+        let chicken = find(&level, crate::compat::entity_ids::CHICKEN).expect("chicken");
         level.entities.add_passenger(chicken, pig, false);
         // The rider sits across the chunk line.
         let rider_x = if vehicle_in_unloaded { 16.2 } else { 15.8 };
@@ -1017,8 +1020,8 @@ fn unloading_a_chunk_takes_the_passengers_of_its_vehicles() {
             e.set_pos(Vec3::new(rider_x, -60.0, 4.5));
         }
         level.remove_entities(ChunkPos::new(0, 0));
-        let pig = find(&level, soulshale_data::entity::ids::PIG);
-        let chicken = find(&level, soulshale_data::entity::ids::CHICKEN);
+        let pig = find(&level, crate::compat::entity_ids::PIG);
+        let chicken = find(&level, crate::compat::entity_ids::CHICKEN);
         if vehicle_in_unloaded {
             assert!(pig.is_none() && chicken.is_none(), "rider stayed behind");
         } else {

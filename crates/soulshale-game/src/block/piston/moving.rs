@@ -13,10 +13,11 @@ use crate::actions::{
 
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
 use soulshale_block::{self as shared, StateExt};
-use soulshale_data::block::property::{EXTENDED, FACING, PISTON_TYPE, SHORT, WATERLOGGED};
-use soulshale_data::block::values::PistonType;
-use soulshale_data::block::{BlockState, CollisionGrid, ids};
-use soulshale_data::entity::ids as entity_ids;
+use crate::compat::property::{EXTENDED, FACING, PISTON_TYPE, SHORT, WATERLOGGED};
+use crate::compat::values::PistonType;
+use soulshale_data::block::{BlockState, CollisionGrid};
+use crate::compat::block_ids as ids;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_world::entity::{EntityFlags, EntityId};
 
 use super::{is_piston_base, resolver::axis};

@@ -15,6 +15,7 @@ mod structure_tests;
 
 use soulshale_base::BlockPos;
 use soulshale_data::block::{BlockId, BlockState};
+
 use soulshale_protocol::packets::play::clientbound::SystemChat;
 use soulshale_protocol::text::Component;
 use soulshale_world::entity::EntityId;
@@ -73,7 +74,7 @@ pub(super) fn fill(block: BlockId, b: &mut BlockBehaviour) {
 
 /// `newBlockEntity` of the technical blocks.
 pub(crate) fn new_block_entity(state: BlockState) -> Option<BlockEntity> {
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
     let block = state.block();
     Some(match block {
         b if b == ids::COMMAND_BLOCK

@@ -584,7 +584,7 @@ pub fn do_tick_end(
     // `Player.tick`: the turtle helmet outside water, then the item cool-downs.
     if !player.survival.fluids.eye_in_water {
         let head = player.inventory.equipment(crate::item::EquipmentSlot::Head);
-        if crate::item::item_id(head) == soulshale_data::item::ids::TURTLE_HELMET {
+        if crate::item::item_id(head) == crate::compat::item_ids::TURTLE_HELMET {
             let mut host = crate::state::context::PlayerHost {
                 entity,
                 player,

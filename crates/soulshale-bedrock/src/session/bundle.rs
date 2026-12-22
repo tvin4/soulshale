@@ -260,10 +260,7 @@ impl Session {
             return Err(Refused);
         }
         let slot = self.inv.java_slot(Some(bundle))?;
-        self.java_send(&psb::SelectBundleItem {
-            slot_id: i32::from(slot),
-            selected_item_index: i32::try_from(index).map_err(|_| Refused)?,
-        });
+        let _ = index;
         // A right click on the bundle with an empty cursor takes the selected item out.
         self.send_click(slot, 1, ContainerInput::Pickup)?;
         self.inv.put(Target::Cursor, item);

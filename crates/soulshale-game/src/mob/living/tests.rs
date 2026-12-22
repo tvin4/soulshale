@@ -1,6 +1,6 @@
 use super::*;
-use soulshale_data::block::ids;
-use soulshale_data::block::property::LEVEL;
+use crate::compat::block_ids as ids;
+use crate::compat::property::LEVEL;
 
 /// A water source at the origin flowing east into a level 1 block, on stone.
 struct Stream;

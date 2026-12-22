@@ -195,37 +195,31 @@ fn decode(v: &[u8]) -> Option<BlocksAttacks> {
     })
 }
 
-/// The stack's `blocks_attacks` component.
+/// The stack's `blocks_attacks` component (1.21.1: the item's own defaults).
 pub fn blocks_attacks(stack: &ItemStack) -> Option<BlocksAttacks> {
     if stack.is_empty() {
         return None;
     }
-    match patched(stack, ids::BLOCKS_ATTACKS) {
-        Patched::Value(v) => decode(v),
-        Patched::Removed => None,
-        Patched::Default => {
-            let b = item::item_id(stack).info().blocks_attacks?;
-            let sound = |s: &'static str| (!s.is_empty()).then_some(Cow::Borrowed(s));
-            Some(BlocksAttacks {
-                block_delay_seconds: b.block_delay_seconds,
-                disable_cooldown_scale: b.disable_cooldown_scale,
-                damage_reductions: b
-                    .damage_reductions
-                    .iter()
-                    .map(|r| DamageReduction {
-                        horizontal_blocking_angle: r.horizontal_blocking_angle,
-                        types: DamageSet::of_names(r.types),
-                        base: r.base,
-                        factor: r.factor,
-                    })
-                    .collect(),
-                item_damage: b.item_damage,
-                bypassed_by: DamageSet::of_names(b.bypassed_by),
-                block_sound: sound(b.block_sound),
-                disabled_sound: sound(b.disabled_sound),
+    let b = item::item_id(stack).info().blocks_attacks?;
+    let sound = |s: &'static str| (!s.is_empty()).then_some(Cow::Borrowed(s));
+    Some(BlocksAttacks {
+        block_delay_seconds: b.block_delay_seconds,
+        disable_cooldown_scale: b.disable_cooldown_scale,
+        damage_reductions: b
+            .damage_reductions
+            .iter()
+            .map(|r| DamageReduction {
+                horizontal_blocking_angle: r.horizontal_blocking_angle,
+                types: DamageSet::of_names(r.types),
+                base: r.base,
+                factor: r.factor,
             })
-        }
-    }
+            .collect(),
+        item_damage: b.item_damage,
+        bypassed_by: DamageSet::of_names(b.bypassed_by),
+        block_sound: sound(b.block_sound),
+        disabled_sound: sound(b.disabled_sound),
+    })
 }
 
 /// `blockDelayTicks` of the stack's `blocks_attacks` component, `None` without one.
@@ -233,29 +227,13 @@ pub fn block_delay_ticks(stack: &ItemStack) -> Option<i32> {
     if stack.is_empty() {
         return None;
     }
-    let seconds = match patched(stack, ids::BLOCKS_ATTACKS) {
-        Patched::Value(v) => Reader::new(v).f32().ok()?,
-        Patched::Removed => return None,
-        Patched::Default => {
-            item::item_id(stack)
-                .info()
-                .blocks_attacks?
-                .block_delay_seconds
-        }
-    };
+    let seconds = item::item_id(stack).info().blocks_attacks?.block_delay_seconds;
     Some(round(seconds * 20.0))
 }
 
 /// Whether the stack has a `blocks_attacks` component.
 pub fn has_blocks_attacks(stack: &ItemStack) -> bool {
-    if stack.is_empty() {
-        return false;
-    }
-    match patched(stack, ids::BLOCKS_ATTACKS) {
-        Patched::Value(_) => true,
-        Patched::Removed => false,
-        Patched::Default => item::item_id(stack).info().blocks_attacks.is_some(),
-    }
+    !stack.is_empty() && item::item_id(stack).info().blocks_attacks.is_some()
 }
 
 #[cfg(test)]

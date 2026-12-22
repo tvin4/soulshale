@@ -129,7 +129,8 @@ pub use weather::Climate;
 
 use soulshale_base::BlockPos;
 use soulshale_block::{Class, class_of_block};
-use soulshale_data::block::{BLOCK_COUNT, BlockId, BlockState, ids};
+use soulshale_data::block::{BLOCK_COUNT, BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::EntityId;
 
 use crate::state::Level;

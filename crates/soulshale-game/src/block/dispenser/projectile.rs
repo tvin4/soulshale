@@ -6,7 +6,7 @@ use crate::actions::{
 };
 
 use soulshale_base::{Direction, Vec3};
-use soulshale_data::item::ids as items;
+use crate::compat::item_ids as items;
 
 use super::{SOUND_BLOCKS, Source, sound_id};
 use crate::item::{self, ItemStack};

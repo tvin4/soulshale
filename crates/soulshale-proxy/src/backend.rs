@@ -200,14 +200,20 @@ async fn login(name: Arc<str>, address: &str, player: &Player) -> Result<Backend
                     payload: None,
                 })
                 .map_err(fail)?,
-            // 26.4: announced here, turned on after `login_acknowledged`.
-            ClientboundLogin::SetupCompression(c) => threshold = c.threshold,
-            ClientboundLogin::ApplyOptions(_) | ClientboundLogin::KeyRequest(_) => {
+            // An online-mode backend without forwarding would need the client's own
+            // account; the proxy does not forward the encryption to the client.
+            ClientboundLogin::Hello(_) => {
                 return Err(
                     "the server is in online mode without proxy forwarding (configure modern \
                      forwarding with the proxy's secret)"
                         .into(),
                 );
+            }
+            // 1.21.1: compression turns on as soon as the threshold arrives.
+            ClientboundLogin::SetupCompression(c) => {
+                threshold = c.threshold;
+                rx.decoder.set_compression(threshold);
+                tx.encoder.set_compression(threshold);
             }
             ClientboundLogin::LoginDisconnect(d) => {
                 return Err(Refusal::Kicked(Box::new(d.reason.0)));
@@ -219,10 +225,6 @@ async fn login(name: Arc<str>, address: &str, player: &Player) -> Result<Backend
                 }
                 tx.send(&LoginAcknowledged).map_err(fail)?;
                 tx.flush(flush_timeout).await.map_err(io)?;
-                if f.options & soulshale_protocol::packets::login::options::COMPRESSION != 0 {
-                    rx.decoder.set_compression(threshold);
-                    tx.encoder.set_compression(threshold);
-                }
                 // From here on the backend sends configuration and play packets.
                 rx.set_state(State::Play);
                 // Passing frames on is only valid with the threshold the client uses.

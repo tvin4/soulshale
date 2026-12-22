@@ -84,11 +84,6 @@ pub(super) fn observe_dig(
         DigAction::StartDestroyBlock if tick < boundary => {
             dig.start = Some((tick, p.pos, p.direction));
         }
-        DigAction::ChangeDestroyDirection if tick < boundary => {
-            if let Some((_, _, face)) = dig.start.as_mut() {
-                *face = p.direction;
-            }
-        }
         DigAction::AbortDestroyBlock | DigAction::StartDestroyBlock => dig.start = None,
         DigAction::StopDestroyBlock => {
             if let Some((start, pos, face)) = dig.start.take()

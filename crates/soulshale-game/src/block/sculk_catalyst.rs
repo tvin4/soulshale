@@ -16,8 +16,9 @@ use soulshale_base::jcast;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::{StateExt, can_be_replaced, direction_property, tags};
-use soulshale_data::block::property::{BLOOM, CAN_SUMMON, WATERLOGGED};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{BLOOM, CAN_SUMMON, WATERLOGGED};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_data::names;
 use soulshale_nbt::{Compound, List, Tag};
 

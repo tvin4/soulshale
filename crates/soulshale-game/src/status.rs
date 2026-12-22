@@ -31,13 +31,12 @@ pub fn can_be_affected(
     effect: MobEffect,
 ) -> bool {
     let tag = match effect {
-        MobEffect::INFESTED => soulshale_data::tags::entity_type::IMMUNE_TO_INFESTED,
-        MobEffect::FREEZING => soulshale_data::tags::entity_type::IMMUNE_TO_FREEZING,
-        MobEffect::OOZING => soulshale_data::tags::entity_type::IMMUNE_TO_OOZING,
-        MobEffect::REGENERATION => soulshale_data::tags::entity_type::IMMUNE_TO_REGENERATION,
-        MobEffect::POISON => soulshale_data::tags::entity_type::IMMUNE_TO_POISON,
-        MobEffect::WITHER => soulshale_data::tags::entity_type::IMMUNE_TO_WITHER,
-        MobEffect::WEAKNESS => soulshale_data::tags::entity_type::IMMUNE_TO_WEAKNESS,
+        MobEffect::INFESTED => crate::compat::tags::entity_type::IMMUNE_TO_INFESTED,
+        MobEffect::OOZING => crate::compat::tags::entity_type::IMMUNE_TO_OOZING,
+        MobEffect::REGENERATION => crate::compat::tags::entity_type::IMMUNE_TO_REGENERATION,
+        MobEffect::POISON => crate::compat::tags::entity_type::IMMUNE_TO_POISON,
+        MobEffect::WITHER => crate::compat::tags::entity_type::IMMUNE_TO_WITHER,
+        MobEffect::WEAKNESS => crate::compat::tags::entity_type::IMMUNE_TO_WEAKNESS,
         _ => return true,
     };
     !entity_in_tag(data, kind, tag)
@@ -51,6 +50,6 @@ pub fn inverted_heal_and_harm(
     entity_in_tag(
         data,
         kind,
-        soulshale_data::tags::entity_type::INVERTED_HEALING_AND_HARM,
+        crate::compat::tags::entity_type::INVERTED_HEALING_AND_HARM,
     )
 }

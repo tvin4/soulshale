@@ -667,7 +667,7 @@ fn waypoint(
             let range = soulshale_game::effect::attribute_map::value(
                 entities,
                 id,
-                soulshale_game::effect::attribute::Attribute::WAYPOINT_TRANSMIT_RANGE,
+                soulshale_game::effect::attribute::Attribute::FOLLOW_RANGE,
             )
             .ok()?;
             (range > 0.0)

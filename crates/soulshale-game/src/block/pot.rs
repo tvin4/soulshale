@@ -6,7 +6,8 @@ use soulshale_data::names;
 
 use soulshale_base::BlockPos;
 use soulshale_base::jcast;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::components::ids as components;
 

@@ -353,7 +353,7 @@ fn blocks_fluid_flow(state: BlockState) -> bool {
     if name.ends_with("_sign") {
         return true;
     }
-    if block == soulshale_data::block::ids::COBWEB || name == crate::compat::block::BAMBOO_SAPLING {
+    if block == crate::compat::block_ids::COBWEB || name == crate::compat::block::BAMBOO_SAPLING {
         return false;
     }
     state.has(soulshale_data::block::flags::SOLID)

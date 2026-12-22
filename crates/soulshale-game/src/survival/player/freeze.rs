@@ -16,7 +16,7 @@ pub(super) fn player_can_freeze(
     player: &PlayerData,
 ) -> bool {
     use crate::item::EquipmentSlot;
-    use soulshale_data::item::ids;
+    use crate::compat::item_ids as ids;
     if player.game_mode == GameMode::Spectator || player.survival.fire_ticks > 0 {
         return false;
     }
@@ -40,7 +40,7 @@ pub(super) fn player_can_freeze(
         crate::tags::item_known(
             data,
             id.0,
-            soulshale_data::tags::item::FREEZE_IMMUNE_WEARABLES,
+            crate::compat::tags::item::FREEZE_IMMUNE_WEARABLES,
         )
         .unwrap_or_else(|| leather.contains(&id))
     })
@@ -56,7 +56,7 @@ pub(super) fn tick_freezing(
     use crate::status::attribute::Attribute;
     let freezes = player_can_freeze(env.data, player);
     let s = &mut player.survival;
-    let effect = s.effects.has(soulshale_item::effect::MobEffect::FREEZING);
+    let effect = false;
     if (!freezes || !s.in_powder_snow && !effect) && !freeze_locked(entity) {
         s.ticks_frozen = (s.ticks_frozen - 2).max(0);
     }

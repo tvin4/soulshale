@@ -16,8 +16,8 @@
 
 use crate::actions::{Game, Spawn};
 
-use soulshale_data::block::property::{OMINOUS, TRIAL_SPAWNER_STATE};
-use soulshale_data::block::values::TrialSpawnerState;
+use crate::compat::property::{OMINOUS, TRIAL_SPAWNER_STATE};
+use crate::compat::values::TrialSpawnerState;
 
 use soulshale_base::random::RandomSource;
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};

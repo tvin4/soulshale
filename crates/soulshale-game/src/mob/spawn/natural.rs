@@ -20,7 +20,8 @@ use soulshale_base::hash::FxHashMap;
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{BlockPos, ChunkPos, Vec3};
 use soulshale_chunk::{HeightmapKind, ProtoChunk};
-use soulshale_data::block::{BlockState, flags, ids};
+use soulshale_data::block::{BlockState, flags};
+use crate::compat::block_ids as ids;
 use soulshale_platform::time::{Duration, Instant};
 use std::sync::Arc;
 
@@ -798,7 +799,7 @@ pub(super) fn can_spawn_entities_in_chunk(level: &Level, chunk: ChunkPos) -> boo
 
 /// The nether fortress enemies (`NetherFortressStructure.FORTRESS_ENEMIES`).
 pub(super) fn fortress_enemies() -> &'static [SpawnEntry] {
-    use soulshale_data::entity::ids as e;
+    use crate::compat::entity_ids as e;
     static LIST: std::sync::OnceLock<[SpawnEntry; 5]> = std::sync::OnceLock::new();
     LIST.get_or_init(|| {
         let entry = |type_id, weight, min, max| SpawnEntry {
@@ -1099,7 +1100,7 @@ fn random_spawn_mob_at<'t, R: Round>(
     if category == Category::WaterAmbient
         && table
             .biome(round.level().biome(pos))
-            .is_some_and(|b| b.is(soulshale_data::tags::biome::REDUCE_WATER_AMBIENT_SPAWNS))
+            .is_some_and(|b| b.is(crate::compat::tags::biome::REDUCE_WATER_AMBIENT_SPAWNS))
         && round.random().next_float() < 0.98
     {
         return None;

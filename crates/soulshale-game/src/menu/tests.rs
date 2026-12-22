@@ -5,13 +5,13 @@
     reason = "test data: golden counts, indices and hashes fit the target types"
 )]
 
-use soulshale_data::block::property::{HAS_BOTTLE_0, LIT};
+use crate::compat::property::{HAS_BOTTLE_0, LIT};
 use std::sync::Arc;
 
 use soulshale_base::random::{RandomSource, XoroshiroRandom};
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::ids as blocks;
-use soulshale_data::item::ids as items;
+use crate::compat::block_ids as blocks;
+use crate::compat::item_ids as items;
 use soulshale_data::registry::ITEM;
 use soulshale_protocol::packets::play::serverbound::ContainerInput;
 

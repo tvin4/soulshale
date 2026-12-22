@@ -470,7 +470,7 @@ pub fn allied(t: &Tick<'_, '_>, other: EntityId) -> bool {
             && crate::tags::entity_known(
                 t.level.game_data(),
                 m.kind.type_id(),
-                soulshale_data::tags::entity_type::ILLAGER_FRIENDS,
+                crate::compat::tags::entity_type::ILLAGER_FRIENDS,
             )
             .unwrap_or_else(|| is_illager(m.kind))
     })
@@ -740,7 +740,7 @@ pub fn pick_up_item(t: &mut Tick<'_, '_>, item: EntityId) -> bool {
     let rules = if t.mob_ref().kind == Kind::Pillager {
         equipment::PickupRules {
             wants: |_, _, s| crate::item::item_id(s).name().ends_with("_banner"),
-            preferred_weapon: Some(soulshale_data::tags::item::PILLAGER_PREFERRED_WEAPONS),
+            preferred_weapon: Some(crate::compat::tags::item::PILLAGER_PREFERRED_WEAPONS),
         }
     } else {
         equipment::PickupRules::default()

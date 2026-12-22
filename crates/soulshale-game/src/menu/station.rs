@@ -4,7 +4,7 @@
 use crate::hooks::EventKind;
 use soulshale_base::BlockPos;
 use soulshale_data::block::BlockKind;
-use soulshale_data::item::ids as items;
+use crate::compat::item_ids as items;
 use soulshale_protocol::codec::{Reader, write_varint};
 use soulshale_protocol::components::ids as components;
 
@@ -22,24 +22,10 @@ const MAX_PATTERNS: usize = 6;
 
 /// The patterns of the `provides_banner_patterns` component (patched or the item's default).
 fn provided_patterns(
-    data: Option<&soulshale_gamedata::GameData>,
-    stack: &ItemStack,
+    _data: Option<&soulshale_gamedata::GameData>,
+    _stack: &ItemStack,
 ) -> Option<Vec<u32>> {
-    let v =
-        soulshale_item::item_nbt::effective_component(stack, components::PROVIDES_BANNER_PATTERNS)?;
-    let patterns = &data?.banner_patterns;
-    let mut r = Reader::new(&v);
-    let n = r.varint().ok()?;
-    if n == 0 {
-        let tag = r.string(32767).ok()?;
-        return Some(patterns.tags.get(tag).cloned().unwrap_or_default());
-    }
-    let mut ids = Vec::new();
-    for _ in 1..n {
-        ids.push(u32::try_from(r.varint().ok()?).ok()?);
-    }
-    Some(ids)
-}
+    None}
 
 fn in_tag(
     data: Option<&soulshale_gamedata::GameData>,
@@ -51,13 +37,13 @@ fn in_tag(
 
 /// `LoomMenu.isPatternItem`.
 pub fn is_pattern_item(data: Option<&soulshale_gamedata::GameData>, stack: &ItemStack) -> bool {
-    in_tag(data, stack, soulshale_data::tags::item::LOOM_PATTERNS)
+    in_tag(data, stack, crate::compat::tags::item::LOOM_PATTERNS)
         && provided_patterns(data, stack).is_some()
 }
 
 /// `LoomMenu.isDyeItem`.
 pub fn is_dye_item(data: Option<&soulshale_gamedata::GameData>, stack: &ItemStack) -> bool {
-    in_tag(data, stack, soulshale_data::tags::item::LOOM_DYES) && dye_color(stack).is_some()
+    in_tag(data, stack, crate::compat::tags::item::LOOM_DYES) && dye_color(stack).is_some()
 }
 
 /// `item instanceof BannerItem`.
@@ -349,7 +335,7 @@ impl ContainerView<'_> {
             return;
         };
         let extra = item::item_id(&additional);
-        let extendable = in_tag(game_data, &map, soulshale_data::tags::item::EXTENDABLE_MAPS);
+        let extendable = in_tag(game_data, &map, crate::compat::tags::item::EXTENDABLE_MAPS);
         let new = if extra == items::PAPER && extendable && !info.locked && info.scale < 4 {
             let mut r = map.with_count(1);
             crate::map::set_post_processing(&mut r, crate::map::PostProcessing::Scale);

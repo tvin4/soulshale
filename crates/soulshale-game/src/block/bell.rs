@@ -5,9 +5,10 @@
 use crate::actions::{EffectActions, Game};
 
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::property::{ATTACHMENT, FACING, POWERED};
-use soulshale_data::block::values::BellAttachType;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{ATTACHMENT, FACING, POWERED};
+use crate::compat::values::BellAttachType;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::EntityId;
 
 use super::{BlockBehaviour, Interaction, UseContext, sound_id};
@@ -93,7 +94,7 @@ pub fn on_hit(
                 .entities
                 .store
                 .get(p)
-                .is_some_and(|e| e.kind() == soulshale_data::entity::ids::PLAYER)
+                .is_some_and(|e| e.kind() == crate::compat::entity_ids::PLAYER)
         });
         if rang && let Some(player) = player {
             level.award_stat(player, crate::stats::custom::BELL_RING, 1);
@@ -251,7 +252,7 @@ fn is_raider_near(level: &Level, pos: BlockPos, id: EntityId, dist: f64) -> bool
             && crate::tags::entity_known(
                 level.game_data(),
                 m.kind.type_id(),
-                soulshale_data::tags::entity_type::RAIDERS,
+                crate::compat::tags::entity_type::RAIDERS,
             )
             .unwrap_or_else(|| m.kind.is_raider())
     }) && closer_to_center(level, pos, id, dist)

@@ -19,10 +19,12 @@ use soulshale_data::names;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::{FACING, HONEY_LEVEL, LIT};
-use soulshale_data::block::{BlockId, BlockState, ids};
-use soulshale_data::entity::{EntityTypeId, ids as entity_ids};
-use soulshale_data::item::ids as items;
+use crate::compat::property::{FACING, HONEY_LEVEL, LIT};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as entity_ids;
+use crate::compat::item_ids as items;
 use soulshale_nbt::{Compound, List, Tag};
 use soulshale_protocol::components::ids as components;
 use soulshale_world::entity::{EntityFlags, EntityId};
@@ -376,7 +378,7 @@ fn release_occupant(
     let inhabitor = match level.game_data() {
         Some(d) => d
             .tags
-            .entity(kind, soulshale_data::tags::entity_type::BEEHIVE_INHABITORS),
+            .entity(kind, crate::compat::tags::entity_type::BEEHIVE_INHABITORS),
         None => kind == entity_ids::BEE,
     };
     if !inhabitor {

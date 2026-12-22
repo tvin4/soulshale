@@ -204,7 +204,7 @@ pub fn use_on(
         f64::from(at.y),
         f64::from(at.z) + 0.5,
     );
-    let aabb = Dimensions::of(soulshale_data::entity::ids::ARMOR_STAND).bounding_box(bottom);
+    let aabb = Dimensions::of(crate::compat::entity_ids::ARMOR_STAND).bounding_box(bottom);
     let mut scratch = Vec::new();
     if !crate::mob::physics::no_collision(&level.view(), &aabb, &mut scratch) {
         return false;
@@ -906,7 +906,7 @@ fn breaking_particles(ents: &Entities, env: &mut Env<'_>, id: EntityId) {
     let mut options = Vec::new();
     soulshale_protocol::codec::write_varint(
         &mut options,
-        i32::from(soulshale_data::block::ids::OAK_PLANKS.default_state().0),
+        i32::from(crate::compat::block_ids::OAK_PLANKS.default_state().0),
     );
     env.out.push(Effect::Nearby {
         pos,

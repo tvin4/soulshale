@@ -926,7 +926,7 @@ mod tests {
         let mut store = soulshale_world::entity::EntityStore::new();
         let cloud = store.spawn(
             soulshale_world::entity::NewEntity::new(
-                soulshale_data::entity::ids::AREA_EFFECT_CLOUD,
+                crate::compat::entity_ids::AREA_EFFECT_CLOUD,
                 soulshale_world::entity::NetworkId(1),
                 1,
                 Vec3::ZERO,

@@ -9,8 +9,9 @@ use soulshale_base::jcast;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{Aabb, BlockPos, Direction};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::{ATTACHED, DISARMED, FACING, POWERED};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{ATTACHED, DISARMED, FACING, POWERED};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::EntityId;
 
 use super::plate::ignores_block_triggers;

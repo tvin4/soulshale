@@ -11,7 +11,7 @@ use soulshale_data::names;
 
 use soulshale_base::random::RandomSource;
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
-use soulshale_data::entity::ids;
+use crate::compat::entity_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::SharedPacket;
 use soulshale_protocol::packets::play::clientbound::{LevelParticles, Particle};
@@ -102,7 +102,7 @@ fn suffocating(
         && data.is_none_or(|d| {
             d.tags.block(
                 state.block().0,
-                soulshale_data::tags::block::CAUSES_SUFFOCATION,
+                crate::compat::tags::block::CAUSES_SUFFOCATION,
             )
         })
 }
@@ -267,7 +267,7 @@ pub fn use_on(
         Some(d)
             if d.tags.block(
                 state.block().0,
-                soulshale_data::tags::block::CUSHION_USES_COLLISION_SHAPE,
+                crate::compat::tags::block::CUSHION_USES_COLLISION_SHAPE,
             ) =>
         {
             match state
@@ -480,7 +480,7 @@ fn in_fire(level: &Level, aabb: &Aabb) -> bool {
             for z in floor(d.min_z)..=floor(d.max_z) {
                 let state = level.block(BlockPos::new(x, y, z));
                 if g.tags
-                    .block(state.block().0, soulshale_data::tags::block::FIRE)
+                    .block(state.block().0, crate::compat::tags::block::FIRE)
                 {
                     return true;
                 }

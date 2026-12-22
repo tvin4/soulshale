@@ -24,10 +24,10 @@ use serde_json::{Value, json};
 use soulshale_config::GameMode;
 use soulshale_protocol::item::ItemStack;
 use soulshale_protocol::packets::play::serverbound::{
-    Attack, ChangeDifficultyServerbound, ChangeGameMode, ClientCommand, ClientCommandAction,
-    ContainerInput, DigAction, Hand, Interact, LockDifficulty, MoveFlags, MovePlayerPos,
-    PlayerAbilitiesServerbound, PlayerActionPacket, SetCarriedItem, SetCreativeModeSlot,
-    SpectatorAction, TeleportToEntity, UseItem,
+    ChangeDifficultyServerbound, ClientCommand, ClientCommandAction, ContainerInput, DigAction,
+    Hand, Interact, InteractAction, LockDifficulty, MoveFlags, MovePlayerPos,
+    PlayerAbilitiesServerbound, PlayerActionPacket, SetCarriedItem, SetCreativeModeSlot, Swing,
+    TeleportToEntity, UseItem,
 };
 use soulshale_protocol::types::{BlockPos as WirePos, LpVec3, Vec3};
 
@@ -296,12 +296,12 @@ fn interact_cow(s: &mut Script) {
     s.packet(
         &Interact {
             entity_id: 0,
-            hand: Hand::MainHand,
-            location: LpVec3(Vec3 {
+            action: InteractAction::InteractAt {
                 x: 0.0,
                 y: 0.7,
                 z: 0.0,
-            }),
+            },
+            hand: Some(Hand::MainHand),
             using_secondary_action: false,
         },
         Some("cow"),
@@ -323,10 +323,28 @@ fn interact(s: &mut Script) -> bool {
 fn attack(s: &mut Script) -> bool {
     s.give(1, "minecraft:diamond_sword", 1);
     s.wait(1);
-    s.packet(&Attack { entity_id: 0 }, Some("cow"));
+    s.packet(
+        &Interact {
+            entity_id: 0,
+            action: InteractAction::Attack,
+            hand: None,
+            using_secondary_action: false,
+        },
+        Some("cow"),
+    );
+    s.packet(&Swing { hand: Hand::MainHand }, None);
     s.wait(12);
     select(s, 1);
-    s.packet(&Attack { entity_id: 0 }, Some("cow"));
+    s.packet(
+        &Interact {
+            entity_id: 0,
+            action: InteractAction::Attack,
+            hand: None,
+            using_secondary_action: false,
+        },
+        Some("cow"),
+    );
+    s.packet(&Swing { hand: Hand::MainHand }, None);
     s.wait(12);
     false
 }
@@ -510,21 +528,8 @@ fn spectate(s: &mut Script) -> bool {
         },
         Some("cow"),
     );
-    s.wait(5);
-    s.packet(
-        &SpectatorAction {
-            spectate_entity_id: None,
-        },
-        Some("cow"),
-    );
-    s.wait(10);
-    s.packet(
-        &SpectatorAction {
-            spectate_entity_id: None,
-        },
-        Some("none"),
-    );
-    s.wait(5);
+    // 1.21.1 has no spectator action packet.
+    s.wait(20);
     false
 }
 
@@ -554,11 +559,7 @@ fn gamemode(s: &mut Script, mode: &Variant) -> bool {
     }
     s.command(format!("gamemode {} {PLAYER}", mode.game_mode.name()));
     s.wait(3);
-    // The F3+F4 switcher, every mode's id, then back.
-    for id in 0..4 {
-        s.packet(&ChangeGameMode { mode: id }, None);
-        s.wait(3);
-    }
+    // 1.21.1 has no F3+F4 gamemode switcher packet.
     s.command(format!("gamemode {} {PLAYER}", mode.game_mode.name()));
     s.wait(3);
     true

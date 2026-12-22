@@ -17,8 +17,8 @@ use soulshale_protocol::codec::write_varint;
 use soulshale_protocol::frame::encode_body;
 use soulshale_protocol::packets::handshake::Intent;
 use soulshale_protocol::packets::play::serverbound::{
-    AcceptTeleportation, ChunkBatchReceived, ClientCommand, ClientCommandAction, ClientTickEnd,
-    Input, KeepAlive, MoveFlags, MovePlayerPosRot, PlayerInput, PlayerLoaded,
+    AcceptTeleportation, ChunkBatchReceived, ClientCommand, ClientCommandAction, Input, KeepAlive,
+    MoveFlags, MovePlayerPosRot, PlayerInput,
 };
 use soulshale_protocol::sets::ClientboundPlay;
 use soulshale_protocol::types::{GameProfile, Uuid};
@@ -213,7 +213,6 @@ fn walk(play: &mut Play, n: f64) -> Result<(), String> {
                     last = (p.x, p.z);
                     match center {
                         None => {
-                            play.send(&PlayerLoaded)?;
                             center = Some((p.x, p.y, p.z));
                             radius = RADIUS * n;
                             distance = 0.0;
@@ -292,7 +291,6 @@ fn walk(play: &mut Play, n: f64) -> Result<(), String> {
                     ..Input::default()
                 }))?;
             }
-            play.send(&ClientTickEnd)?;
         }
         ticks += 1;
         next += tick;

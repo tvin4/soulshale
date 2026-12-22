@@ -762,7 +762,7 @@ pub fn knot_at(
         if ents
             .store
             .get(id)
-            .is_some_and(|e| e.kind() == soulshale_data::entity::ids::LEASH_KNOT)
+            .is_some_and(|e| e.kind() == crate::compat::entity_ids::LEASH_KNOT)
         {
             found = Some(id);
         }
@@ -787,7 +787,7 @@ pub fn new_knot(
         f64::from(pos.z) + 0.5,
     );
     let new = NewEntity::new(
-        soulshale_data::entity::ids::LEASH_KNOT,
+        crate::compat::entity_ids::LEASH_KNOT,
         network_ids.next(),
         uuid,
         center,
@@ -850,8 +850,8 @@ fn leashed_to_attachable_around(
         }
         let snap = match ents.store.get(m).map(|e| e.kind()) {
             Some(k)
-                if k == soulshale_data::entity::ids::GHAST
-                    || k == soulshale_data::entity::ids::HAPPY_GHAST =>
+                if k == crate::compat::entity_ids::GHAST
+                    || k == crate::compat::entity_ids::HAPPY_GHAST =>
             {
                 16.0
             }

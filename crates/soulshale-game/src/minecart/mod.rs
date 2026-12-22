@@ -21,10 +21,13 @@ use soulshale_data::names;
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::PosExt;
-use soulshale_data::block::property::{FACING, LIT};
-use soulshale_data::block::{BlockState, ids as block_ids};
-use soulshale_data::entity::{EntityTypeId, ids};
-use soulshale_data::item::{ItemId, ids as item_ids};
+use crate::compat::property::{FACING, LIT};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as block_ids;
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as ids;
+use soulshale_data::item::{ItemId};
+use crate::compat::item_ids as item_ids;
 use soulshale_nbt::Compound;
 use soulshale_protocol::SharedPacket;
 use soulshale_protocol::packets::play::clientbound::{EntityEvent, SoundSource};
@@ -1002,7 +1005,7 @@ pub fn interact(
             let fuel = env.data.is_some_and(|d| {
                 d.tags.item(
                     stack.item,
-                    soulshale_data::tags::item::FURNACE_MINECART_FUEL,
+                    crate::compat::tags::item::FURNACE_MINECART_FUEL,
                 )
             });
             let ppos = ents.store.get(player).map(|e| e.pos());

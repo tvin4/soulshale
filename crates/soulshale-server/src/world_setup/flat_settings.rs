@@ -90,7 +90,7 @@ pub(super) fn flat_generator(
         .get("biome")
         .and_then(Value::as_str)
         .and_then(identifier)
-        .filter(|id| exists(names::registry::WORLDGEN_BIOME, id))
+        .filter(|id| exists(crate::compat::registry::WORLDGEN_BIOME, id))
         .unwrap_or_else(|| names::worldgen::biome::PLAINS.to_owned());
     flat.insert("biome".to_owned(), Value::from(biome));
     let mut generator = Map::new();
@@ -151,7 +151,7 @@ fn flag(settings: &Map<String, Value>, name: &str) -> bool {
 /// `RegistryCodecs.holderSet(STRUCTURE_SET)` read leniently: a `#tag`, one id or a list of
 /// ids, all of them known; anything else is dropped (every structure set).
 fn structure_overrides(value: &Value, exists: &dyn Fn(&str, &str) -> bool) -> Option<Value> {
-    const REGISTRY: &str = names::registry::WORLDGEN_STRUCTURE_SET;
+    const REGISTRY: &str = crate::compat::registry::WORLDGEN_STRUCTURE_SET;
     let known = |id: &str| -> Option<String> {
         let entry = HolderSetRef::parse(id);
         let id = identifier(entry.name())?;

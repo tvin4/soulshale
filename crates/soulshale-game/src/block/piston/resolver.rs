@@ -2,7 +2,8 @@
 
 use soulshale_base::jcast;
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::{BlockState, ids};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 
 use super::{is_pushable, push_reaction_of};
 use crate::state::Level;
@@ -55,7 +56,7 @@ impl Resolver {
             false,
             self.piston_direction,
         ) {
-            if self.extending && push_reaction_of(next) == PushReaction::Popped {
+            if self.extending && push_reaction_of(next) == PushReaction::Destroy {
                 out.to_destroy.push(self.start_pos);
                 return true;
             }
@@ -147,7 +148,7 @@ impl Resolver {
             {
                 return false;
             }
-            if push_reaction_of(next) == PushReaction::Popped {
+            if push_reaction_of(next) == PushReaction::Destroy {
                 out.to_destroy.push(pos);
                 return true;
             }

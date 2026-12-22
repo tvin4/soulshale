@@ -10,7 +10,7 @@ use super::{
 use crate::Parts;
 use crate::WorldId;
 use soulshale_base::Aabb;
-use soulshale_data::block::ids;
+use crate::compat::block_ids as ids;
 use soulshale_data::names;
 use soulshale_game::block::{
     self,
@@ -594,7 +594,7 @@ fn start_test(info: &mut Info, level: &mut Level) {
     }
     match info.test.function.clone() {
         // `BuiltinTestFunctions.ALWAYS_PASS`.
-        Some(f) if f == names::permission_check_type::ALWAYS_PASS => succeed(info, level),
+        Some(f) if f == crate::compat::permission_check_type::ALWAYS_PASS => succeed(info, level),
         Some(f) => {
             info.error = Some(TestError::Unknown(format!(
                 "Trying to access missing test function: {f}"

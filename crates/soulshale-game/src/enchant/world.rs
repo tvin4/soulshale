@@ -480,7 +480,7 @@ impl BlockTestExt for BlockTest {
             BlockTest::Not(t) => !t.test(level, pos),
             BlockTest::Unobstructed => crate::enchant::location::unobstructed(
                 level,
-                soulshale_data::block::ids::STONE.default_state(),
+                crate::compat::block_ids::STONE.default_state(),
                 pos,
             ),
             BlockTest::VolumeMatch(min, max, t) => (min[0]..=max[0]).all(|x| {

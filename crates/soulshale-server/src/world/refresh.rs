@@ -88,7 +88,7 @@ impl ServerWorld {
         player::send_abilities(sink.as_ref(), &data.survival);
         data.inventory.send_all(sink.as_ref());
         sink.send(&SetHeldSlot {
-            slot: i32::try_from(data.inventory.selected).unwrap_or(0),
+            slot: i8::try_from(data.inventory.selected).unwrap_or(0),
         });
         for e in &effects {
             sink.send(&soulshale_game::effect::living_update_packet(

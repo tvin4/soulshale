@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex};
 
 use soulshale_base::{BlockPos, ChunkPos};
-use soulshale_data::block::ids;
+use crate::compat::block_ids as ids;
 
 use crate::hooks::{Event, EventKind, GameHooks, LentLevel, LentWrites};
 use crate::level::tests::flat_level;

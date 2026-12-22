@@ -212,7 +212,7 @@ pub(super) fn surface_water_rules(level: &Level, pos: BlockPos) -> bool {
         && pos.y <= sea_level
         && is_water(level.block(BlockPos::new(pos.x, pos.y - 1, pos.z)))
         && level.block(BlockPos::new(pos.x, pos.y + 1, pos.z)).block()
-            == soulshale_data::block::ids::WATER
+            == crate::compat::block_ids::WATER
 }
 
 /// `TropicalFish.checkTropicalFishSpawnRules`: water below and above, and either a biome of
@@ -220,11 +220,11 @@ pub(super) fn surface_water_rules(level: &Level, pos: BlockPos) -> bool {
 pub(super) fn tropical_rules(level: &Level, pos: BlockPos) -> bool {
     is_water(level.block(BlockPos::new(pos.x, pos.y - 1, pos.z)))
         && level.block(BlockPos::new(pos.x, pos.y + 1, pos.z)).block()
-            == soulshale_data::block::ids::WATER
+            == crate::compat::block_ids::WATER
         && (crate::mob::fam::undead::zombies::biome_is(
             level,
             pos,
-            soulshale_data::tags::biome::ALLOWS_TROPICAL_FISH_SPAWNS_AT_ANY_HEIGHT,
+            crate::compat::tags::biome::ALLOWS_TROPICAL_FISH_SPAWNS_AT_ANY_HEIGHT,
         ) || surface_water_rules(level, pos))
 }
 
@@ -365,7 +365,7 @@ fn scary(t: &Tick<'_, '_>, id: EntityId) -> bool {
         && !crate::tags::entity_known(
             t.level.game_data(),
             m.kind.type_id(),
-            soulshale_data::tags::entity_type::NOT_SCARY_FOR_PUFFERFISH,
+            crate::compat::tags::entity_type::NOT_SCARY_FOR_PUFFERFISH,
         )
         .unwrap_or(matches!(
             m.kind,

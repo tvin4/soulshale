@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_config::{GameMode, Profile};
-use soulshale_data::block::{BlockState, ids as blocks};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as blocks;
 use soulshale_protocol::SharedPacket;
 use soulshale_protocol::packets::play::serverbound::{DigAction, Hand, UseItemOn};
 
@@ -191,7 +192,7 @@ const FLOOR: BlockPos = BlockPos::new(1, -1, 0);
 #[test]
 fn player_break_drops_contents_once_when_physics_replaces_the_barrel() {
     use crate::hooks::{EventKind, GameHooks, NoHooks};
-    use soulshale_data::item::ids::DIAMOND;
+    use crate::compat::item_ids::DIAMOND;
 
     struct Listen;
     impl GameHooks for Listen {
@@ -450,7 +451,7 @@ fn out_of_reach_blocks_are_untouched() {
         },
     );
     assert!(level.block(far).is(blocks::STONE));
-    let stone = ItemStack::new(soulshale_data::item::ids::STONE.0, 1);
+    let stone = ItemStack::new(crate::compat::item_ids::STONE.0, 1);
     with_ctx(data, &mut level, GameMode::Creative, stone, |ctx| {
         digging.use_item_on(ctx, &use_on(far, 0.5), &sink);
     });
@@ -487,8 +488,8 @@ fn use_on(pos: BlockPos, cursor_y: f32) -> UseItemOn {
 fn bed_entry_syncs_the_head_immediately_for_both_players() {
     use soulshale_base::{ChunkPos, Direction};
     use soulshale_config::{RuleSet, WorldRules};
-    use soulshale_data::block::property::{FACING, OCCUPIED, PART};
-    use soulshale_data::block::values::BedPart;
+    use crate::compat::property::{FACING, OCCUPIED, PART};
+    use crate::compat::values::BedPart;
     use soulshale_world::entity::{NetworkId, NewEntity};
     use soulshale_world::tracking::{
         ChunkTracker, EntityTracker, EntityUpdate, PathStep, TrackerInput, TrackerOutput,
@@ -514,7 +515,7 @@ fn bed_entry_syncs_the_head_immediately_for_both_players() {
     let mode = GameMode::Survival;
     let player = crate::block::spawner_tests::add_player(&mut world, start, mode);
     let other = NewEntity::new(
-        soulshale_data::entity::ids::PLAYER,
+        crate::compat::entity_ids::PLAYER,
         NetworkId(99),
         99,
         Vec3::new(3.5, -60.0, 3.5),
@@ -616,8 +617,8 @@ fn bed_entry_syncs_the_head_immediately_for_both_players() {
 #[test]
 fn replacing_water_after_a_turn_uses_head_yaw_for_wall_torches() {
     use soulshale_base::Direction;
-    use soulshale_data::block::property::FACING;
-    use soulshale_data::item::ids::TORCH;
+    use crate::compat::property::FACING;
+    use crate::compat::item_ids::TORCH;
 
     let mut world = crate::level::tests::flat_level();
     let pos = BlockPos::new(2, 0, 2);
@@ -652,7 +653,7 @@ fn replacing_water_after_a_turn_uses_head_yaw_for_wall_torches() {
 #[test]
 fn forged_hit_locations_are_rejected() {
     let data: Option<&soulshale_gamedata::GameData> = None;
-    let stone = ItemStack::new(soulshale_data::item::ids::STONE.0, 2);
+    let stone = ItemStack::new(crate::compat::item_ids::STONE.0, 2);
     let above = BlockPos::new(1, 0, 0);
     for cursor_y in [3.0, f32::NAN, f32::INFINITY] {
         let mut level = TestLevel::default();
@@ -675,7 +676,7 @@ fn forged_hit_locations_are_rejected() {
 
 #[test]
 fn pending_teleport_keeps_block_and_stack_unchanged() {
-    let stone = ItemStack::new(soulshale_data::item::ids::STONE.0, 2);
+    let stone = ItemStack::new(crate::compat::item_ids::STONE.0, 2);
     let mut level = TestLevel::default();
     let mut digging = Digging::new();
     let inventory = with_ctx(None, &mut level, GameMode::Survival, stone, |ctx| {
@@ -688,7 +689,7 @@ fn pending_teleport_keeps_block_and_stack_unchanged() {
 #[test]
 fn creative_slot_reads_live_inventory_before_cancellation() {
     use crate::hooks::{Event, EventKind, GameHooks, HookWorld, item_snbt};
-    use soulshale_data::item::ids::{DIAMOND, STONE};
+    use crate::compat::item_ids::{DIAMOND, STONE};
 
     struct Listener;
     impl GameHooks for Listener {
@@ -743,17 +744,17 @@ fn oversized_creative_stacks_are_refused() {
             digging.set_creative_slot(
                 ctx,
                 36,
-                ItemStack::new(soulshale_data::item::ids::STONE.0, 65),
+                ItemStack::new(crate::compat::item_ids::STONE.0, 65),
             );
             digging.set_creative_slot(
                 ctx,
                 37,
-                ItemStack::new(soulshale_data::item::ids::DIAMOND_SWORD.0, 2),
+                ItemStack::new(crate::compat::item_ids::DIAMOND_SWORD.0, 2),
             );
             digging.set_creative_slot(
                 ctx,
                 38,
-                ItemStack::new(soulshale_data::item::ids::STONE.0, 64),
+                ItemStack::new(crate::compat::item_ids::STONE.0, 64),
             );
         },
     );
@@ -765,7 +766,7 @@ fn oversized_creative_stacks_are_refused() {
 #[test]
 fn pick_block_uses_live_slots_after_listener_writes() {
     use crate::hooks::{Event, EventKind, GameHooks, LentPlay};
-    use soulshale_data::item::ids::{GOLD_INGOT, STONE};
+    use crate::compat::item_ids::{GOLD_INGOT, STONE};
 
     struct Pick;
     impl GameHooks for Pick {
@@ -815,7 +816,7 @@ fn creative_slots_need_creative_mode() {
             digging.set_creative_slot(
                 ctx,
                 36,
-                ItemStack::new(soulshale_data::item::ids::STONE.0, 64),
+                ItemStack::new(crate::compat::item_ids::STONE.0, 64),
             );
         },
     );
@@ -827,13 +828,13 @@ fn creative_slots_need_creative_mode() {
 #[test]
 fn powder_snow_bucket_leaves_an_empty_bucket() {
     let data: Option<&soulshale_gamedata::GameData> = None;
-    let bucket = ItemStack::new(soulshale_data::item::ids::POWDER_SNOW_BUCKET.0, 1);
+    let bucket = ItemStack::new(crate::compat::item_ids::POWDER_SNOW_BUCKET.0, 1);
     let above = BlockPos::new(1, 0, 0);
     for (mode, left) in [
-        (GameMode::Survival, soulshale_data::item::ids::BUCKET),
+        (GameMode::Survival, crate::compat::item_ids::BUCKET),
         (
             GameMode::Creative,
-            soulshale_data::item::ids::POWDER_SNOW_BUCKET,
+            crate::compat::item_ids::POWDER_SNOW_BUCKET,
         ),
     ] {
         let mut level = TestLevel::default();
@@ -857,7 +858,7 @@ fn powder_snow_bucket_leaves_an_empty_bucket() {
 /// creative players with permission level 2 (#119).
 #[test]
 fn game_master_blocks_need_creative_and_op() {
-    use soulshale_data::item::ids as items;
+    use crate::compat::item_ids as items;
     let data: Option<&soulshale_gamedata::GameData> = None;
     let above = BlockPos::new(1, 0, 0);
     for item in [
@@ -920,7 +921,7 @@ impl crate::hooks::GameHooks for DenyLeftClick {
 #[test]
 fn cancelled_left_click_keeps_the_block() {
     let data: Option<&soulshale_gamedata::GameData> = None;
-    let axe = ItemStack::new(soulshale_data::item::ids::WOODEN_AXE.0, 1);
+    let axe = ItemStack::new(crate::compat::item_ids::WOODEN_AXE.0, 1);
     for mode in [GameMode::Creative, GameMode::Survival] {
         let hooks = DenyLeftClick::default();
         let mut level = TestLevel::default();
@@ -953,7 +954,7 @@ fn cancelled_left_click_keeps_the_block() {
 #[test]
 fn placement_keeps_a_hand_the_handlers_replaced() {
     use crate::hooks::{BlockPlaced, Event, EventKind, GameHooks, LentPlay};
-    use soulshale_data::item::ids::{DIAMOND, STONE};
+    use crate::compat::item_ids::{DIAMOND, STONE};
 
     struct Swap(EventKind);
     impl GameHooks for Swap {
@@ -1002,7 +1003,7 @@ fn placement_keeps_a_hand_the_handlers_replaced() {
 #[test]
 fn place_event_writes_at_the_target_neither_dupe_nor_lose_the_item() {
     use crate::hooks::{BlockPlaced, EventKind, GameHooks, LentPlay};
-    use soulshale_data::item::ids::STONE;
+    use crate::compat::item_ids::STONE;
 
     struct Rewrite {
         cancel: bool,
@@ -1120,7 +1121,7 @@ fn inventory_resends(sink: &Sink) -> usize {
 #[test]
 fn denied_placements_keep_the_stack() {
     let data: Option<&soulshale_gamedata::GameData> = None;
-    let stone = ItemStack::new(soulshale_data::item::ids::STONE.0, 2);
+    let stone = ItemStack::new(crate::compat::item_ids::STONE.0, 2);
     let above = BlockPos::new(1, 0, 0);
     let cases = [
         (

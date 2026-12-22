@@ -5,8 +5,9 @@ use crate::hooks::EventKind;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{PosExt, StateExt, merged_face_occludes};
-use soulshale_data::block::property::{DISTANCE, FACING, LAYERS, PERSISTENT, SNOWY, WATERLOGGED};
-use soulshale_data::block::{BlockId, BlockKind, BlockState, flags, ids};
+use crate::compat::property::{DISTANCE, FACING, LAYERS, PERSISTENT, SNOWY, WATERLOGGED};
+use soulshale_data::block::{BlockId, BlockKind, BlockState, flags};
+use crate::compat::block_ids as ids;
 
 use super::hook_events as he;
 use super::{block_tags, drops, fluid};

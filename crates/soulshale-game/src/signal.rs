@@ -1,7 +1,8 @@
 use soulshale_base::{Direction, jcast};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::{POWER, POWERED};
-use soulshale_data::block::{BlockState, ids};
+use crate::compat::property::{POWER, POWERED};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 /// `Direction.values()`: the order of `getBestNeighborSignal`.
 pub const DIRECTIONS: [Direction; 6] = [
     Direction::Down,

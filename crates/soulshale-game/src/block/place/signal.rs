@@ -4,9 +4,10 @@
 //! comparator gives 15; trapped chests, jukeboxes and test blocks give 0.
 
 use soulshale_base::{BlockPos, Direction};
-use soulshale_data::block::property::{FACE, FACING, LIT, POWER, POWERED};
-use soulshale_data::block::values::AttachFace;
+use crate::compat::property::{FACE, FACING, LIT, POWER, POWERED};
+use crate::compat::values::AttachFace;
 use soulshale_data::block::{BlockKind, BlockState};
+
 
 use super::BlockReader;
 use super::functional::{horizontal_index, wire_connection_sides, wire_sides};

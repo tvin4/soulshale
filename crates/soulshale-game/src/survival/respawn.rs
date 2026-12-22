@@ -12,8 +12,9 @@ use crate::actions::{Game, MobActions, PortalActions};
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, BlockPos, ChunkPos, Vec3};
 use soulshale_chunk::HeightmapKind;
-use soulshale_data::block::property::CHARGES;
-use soulshale_data::block::{BlockState, ids};
+use crate::compat::property::CHARGES;
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::Dimensions;
 
 use crate::block::bed;
@@ -21,7 +22,7 @@ use crate::state::Level;
 use crate::survival::player::RespawnConfig;
 
 fn player_dims() -> Dimensions {
-    Dimensions::of(soulshale_data::entity::ids::PLAYER)
+    Dimensions::of(crate::compat::entity_ids::PLAYER)
 }
 
 /// `RespawnPosAngle.calculateLookAtYaw`: the yaw from `position` towards the block.

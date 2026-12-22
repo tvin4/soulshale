@@ -15,8 +15,8 @@ use soulshale_game::level::BlockEntity;
 use soulshale_plugin_host::Text;
 use soulshale_plugin_host::api::{Error, Result};
 use soulshale_protocol::packets::play::clientbound::{
-    BlockEntityData, BlockUpdate, OpenBook, OpenSignEditor, PlayerInfoRemove, PlayerInfoUpdate,
-    ResourcePackPop, ResourcePackPush, SectionBlocksUpdate, SetEquipment, SetPlayerInventory,
+    BlockEntityData, BlockUpdate, ContainerSetSlot, OpenBook, OpenSignEditor, PlayerInfoRemove,
+    PlayerInfoUpdate, ResourcePackPop, ResourcePackPush, SectionBlocksUpdate, SetEquipment,
     info_action,
 };
 use soulshale_protocol::packets::play::serverbound::Hand;
@@ -367,17 +367,31 @@ pub(super) fn open_book(w: &mut PluginWorld<'_>, player: u128, book: Handle) -> 
     );
     let p = level
         .entities
-        .player(id)
+        .player_mut(id)
         .ok_or_else(|| Error::not_found("no such player"))?;
     let selected = p.inventory.selected;
     let own = p.inventory.get(selected).clone();
-    let slot = i32::try_from(selected).map_err(|_| Error::code(soulshale_abi::status::ERROR))?;
-    let sink = &p.connection.sink;
-    sink.send(&SetPlayerInventory { slot, item: stack });
+    let menu_slot = i16::try_from(36 + selected)
+        .map_err(|_| Error::code(soulshale_abi::status::ERROR))?;
+    let state_id = p.inventory.menu.next_state_id();
+    let sink = Arc::clone(&p.connection.sink);
+    // 1.21.1 has no `set_player_inventory`: the client reads the book from the selected
+    // hotbar slot, so it is patched in and restored around the open packet.
+    sink.send(&ContainerSetSlot {
+        container_id: 0,
+        state_id,
+        slot: menu_slot,
+        item: stack,
+    });
     sink.send(&OpenBook {
         hand: Hand::MainHand,
     });
-    sink.send(&SetPlayerInventory { slot, item: own });
+    sink.send(&ContainerSetSlot {
+        container_id: 0,
+        state_id,
+        slot: menu_slot,
+        item: own,
+    });
     Ok(())
 }
 

@@ -3,8 +3,9 @@
 
 use soulshale_base::random::LegacyRandom;
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::{BlockState, ids as block_ids};
-use soulshale_data::entity::ids as entity_ids;
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as block_ids;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_world::entity::{EntityId, NewEntity, Rotation};
 
 use super::super::special::SpecialTick;

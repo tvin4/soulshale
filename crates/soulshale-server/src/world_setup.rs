@@ -40,15 +40,15 @@ pub(crate) fn install_facts(packs: Option<&LoadedPacks>) -> Result<(), StartErro
     };
     let tag = |name: &str| {
         packs
-            .tag_ids(names::registry::BLOCK, name)
+            .tag_ids(crate::compat::registry::BLOCK, name)
             .map_err(|e| StartError::Io(format!("data packs: {e:?}")))
     };
     let biomes = packs
-        .registry(names::registry::WORLDGEN_BIOME)
+        .registry(crate::compat::registry::WORLDGEN_BIOME)
         .map_or(0, |r| r.entries().len());
     soulshale_chunk::facts::install_vanilla(
-        &tag(soulshale_data::tags::block::BLOCKS_MOTION_IN_HEIGHTMAP.name())?,
-        &tag(soulshale_data::tags::block::BLOCKS_MOTION_IN_HEIGHTMAP_NO_LEAVES.name())?,
+        &tag("minecraft:blocks_motion_in_heightmap")?,
+        &tag("minecraft:blocks_motion_in_heightmap_no_leaves")?,
         u32::try_from(biomes).unwrap_or(u32::MAX),
     );
     Ok(())
@@ -156,7 +156,7 @@ impl WorldGen {
     /// over the saved ones, and orders them like `WorldDimensions.bake`: the overworld, the
     /// nether and the end first (always present here), then the others by key.
     pub(crate) fn bake(mut self, packs: Option<&LoadedPacks>) -> Self {
-        if let Some(registry) = packs.and_then(|p| p.registry(names::registry::DIMENSION)) {
+        if let Some(registry) = packs.and_then(|p| p.registry(crate::compat::registry::DIMENSION)) {
             for entry in registry.entries() {
                 let Ok(json) = serde_json::from_str::<serde_json::Value>(entry.json.get()) else {
                     log::warn!("dimension {}: invalid JSON, skipped", entry.id);
@@ -218,13 +218,13 @@ impl WorldGen {
         }
         let seed = crate::world_format::new_world_seed(level_dir, &properties.level_seed);
         let preset = match properties.level_type.trim().to_lowercase().as_str() {
-            "" | "default" | names::dispense_behavior::DEFAULT => {
+            "" | "default" | crate::compat::dispense_behavior::DEFAULT => {
                 names::worldgen::world_preset::NORMAL.to_owned()
             }
             name => soulshale_data::registry::qualify(name).into_owned(),
         };
         let dimensions = packs
-            .and_then(|p| p.registry(names::registry::WORLDGEN_WORLD_PRESET))
+            .and_then(|p| p.registry(crate::compat::registry::WORLDGEN_WORLD_PRESET))
             .and_then(|r| r.get(&preset))
             .and_then(|entry| serde_json::from_str::<serde_json::Value>(entry.json.get()).ok())
             .and_then(|json| json.get("dimensions").cloned());
@@ -436,7 +436,7 @@ impl WorldGen {
         self.generator(dimension)
             .and_then(|g| match g.get("settings")? {
                 serde_json::Value::String(id) => packs?
-                    .registry(names::registry::WORLDGEN_NOISE_SETTINGS)?
+                    .registry(crate::compat::registry::WORLDGEN_NOISE_SETTINGS)?
                     .get(id)
                     .and_then(|entry| serde_json::from_str(entry.json.get()).ok()),
                 inline => Some(inline.clone()),
@@ -750,7 +750,7 @@ pub(crate) fn world_info(
     let json: serde_json::Value = match packs {
         Some(packs) => {
             let entry = packs
-                .registry(names::registry::DIMENSION_TYPE)
+                .registry(crate::compat::registry::DIMENSION_TYPE)
                 .and_then(|r| r.get(kind))
                 .ok_or_else(|| {
                     StartError::Io(format!("{dimension}: unknown dimension type {kind}"))
@@ -773,7 +773,7 @@ pub(crate) fn world_info(
         .get("has_skylight")
         .and_then(serde_json::Value::as_bool)
         .unwrap_or(false);
-    let biome_registry = packs.and_then(|p| p.registry(names::registry::WORLDGEN_BIOME));
+    let biome_registry = packs.and_then(|p| p.registry(crate::compat::registry::WORLDGEN_BIOME));
     let biomes: Arc<[String]> = biome_registry.map_or_else(
         || Arc::from([names::worldgen::biome::PLAINS.to_owned()]),
         |r| r.entries().iter().map(|e| e.id.clone()).collect(),
@@ -842,14 +842,14 @@ pub(crate) fn level_settings(
 ) -> soulshale_game::level::LevelSettings {
     let attribute = |name: &str| {
         packs
-            .and_then(|p| p.registry(names::registry::DIMENSION_TYPE))
+            .and_then(|p| p.registry(crate::compat::registry::DIMENSION_TYPE))
             .and_then(|r| r.get(kind))
             .and_then(|entry| serde_json::from_str::<serde_json::Value>(entry.json.get()).ok())
             .and_then(|json| json.get("attributes")?.get(name)?.as_bool())
             .unwrap_or(false)
     };
     let infiniburn = packs
-        .and_then(|p| p.registry(names::registry::DIMENSION_TYPE))
+        .and_then(|p| p.registry(crate::compat::registry::DIMENSION_TYPE))
         .and_then(|r| r.get(kind))
         .and_then(|entry| serde_json::from_str::<serde_json::Value>(entry.json.get()).ok())
         .and_then(|json| Some(json.get("infiniburn")?.as_str()?.to_owned()))
@@ -858,7 +858,7 @@ pub(crate) fn level_settings(
         });
     let attribute_value = |name: &str| {
         packs
-            .and_then(|p| p.registry(names::registry::DIMENSION_TYPE))
+            .and_then(|p| p.registry(crate::compat::registry::DIMENSION_TYPE))
             .and_then(|r| r.get(kind))
             .and_then(|entry| serde_json::from_str::<serde_json::Value>(entry.json.get()).ok())
             .and_then(|json| json.get("attributes")?.get(name).cloned())
@@ -870,31 +870,31 @@ pub(crate) fn level_settings(
     };
     let mut settings = soulshale_game::level::LevelSettings {
         bed_rule: bed_rule(
-            names::environment_attribute::GAMEPLAY_BED_RULE,
+            crate::compat::environment_attribute::GAMEPLAY_BED_RULE,
             soulshale_game::block::BedRule::can_sleep_when_dark(),
         ),
         straw_bed_rule: bed_rule(
-            names::environment_attribute::GAMEPLAY_STRAW_BED_RULE,
+            crate::compat::environment_attribute::GAMEPLAY_STRAW_BED_RULE,
             soulshale_game::block::BedRule::destroy_on_leave(),
         ),
         respawn_anchor_works: attribute(
-            names::environment_attribute::GAMEPLAY_RESPAWN_ANCHOR_WORKS,
+            crate::compat::environment_attribute::GAMEPLAY_RESPAWN_ANCHOR_WORKS,
         ),
         dimension: info.dimension.clone(),
         infiniburn,
-        fast_lava: attribute(names::environment_attribute::GAMEPLAY_FAST_LAVA),
-        piglins_zombify: attribute_value(names::environment_attribute::GAMEPLAY_PIGLINS_ZOMBIFY)
+        fast_lava: attribute(crate::compat::environment_attribute::GAMEPLAY_FAST_LAVA),
+        piglins_zombify: attribute_value(crate::compat::environment_attribute::GAMEPLAY_PIGLINS_ZOMBIFY)
             .and_then(|v| v.as_bool())
             .unwrap_or(packs.is_some() || info.dimension != names::dimension::THE_NETHER),
-        water_evaporates: attribute(names::environment_attribute::GAMEPLAY_WATER_EVAPORATES),
-        snow_golem_melts: attribute(names::environment_attribute::GAMEPLAY_SNOW_GOLEM_MELTS),
+        water_evaporates: attribute(crate::compat::environment_attribute::GAMEPLAY_WATER_EVAPORATES),
+        snow_golem_melts: attribute(crate::compat::environment_attribute::GAMEPLAY_SNOW_GOLEM_MELTS),
         cloud_height: cloud_height(
-            attribute_value(names::environment_attribute::VISUAL_CLOUD_COLOR).as_ref(),
-            attribute_value(names::environment_attribute::VISUAL_CLOUD_HEIGHT).as_ref(),
+            attribute_value(crate::compat::environment_attribute::VISUAL_CLOUD_COLOR).as_ref(),
+            attribute_value(crate::compat::environment_attribute::VISUAL_CLOUD_HEIGHT).as_ref(),
             packs.is_none() && info.dimension == names::dimension::OVERWORLD,
         ),
         increased_fire_burnout: attribute(
-            names::environment_attribute::GAMEPLAY_INCREASED_FIRE_BURNOUT,
+            crate::compat::environment_attribute::GAMEPLAY_INCREASED_FIRE_BURNOUT,
         ),
         has_sky_light: info.has_sky_light,
         // `BaseFireBlock.inPortalDimension`.

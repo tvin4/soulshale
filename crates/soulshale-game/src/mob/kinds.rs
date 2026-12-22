@@ -13,7 +13,8 @@ use soulshale_data::names;
 
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::{BlockState, ids};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_data::entity::EntityTypeId;
 use soulshale_protocol::packets::play::clientbound::SoundSource;
 use soulshale_world::entity::{Dimensions, EntityId};
@@ -156,7 +157,7 @@ impl Kind {
     /// `#burn_in_daylight` (the built-in lists without data packs).
     pub fn burns_in_daylight(self, game_data: Option<&soulshale_gamedata::GameData>) -> bool {
         use crate::tags::entity_known as has;
-        use soulshale_data::tags::entity_type as bit;
+        use crate::compat::tags::entity_type as bit;
         if let Some(b) = has(game_data, self.type_id(), bit::BURN_IN_DAYLIGHT) {
             return b;
         }
@@ -172,7 +173,7 @@ impl Kind {
     /// `#can_breathe_under_water` (the built-in lists without data packs).
     pub fn breathes_underwater(self, game_data: Option<&soulshale_gamedata::GameData>) -> bool {
         use crate::tags::entity_known as has;
-        use soulshale_data::tags::entity_type as bit;
+        use crate::compat::tags::entity_type as bit;
         if let Some(b) = has(game_data, self.type_id(), bit::CAN_BREATHE_UNDER_WATER) {
             return b;
         }
@@ -193,7 +194,7 @@ impl Kind {
     /// `#fall_damage_immune` (the built-in lists without data packs).
     pub fn fall_damage_immune(self, data: Option<&soulshale_gamedata::GameData>) -> bool {
         use crate::tags::entity_known as has;
-        use soulshale_data::tags::entity_type as bit;
+        use crate::compat::tags::entity_type as bit;
         if let Some(b) = has(data, self.type_id(), bit::FALL_DAMAGE_IMMUNE) {
             return b;
         }

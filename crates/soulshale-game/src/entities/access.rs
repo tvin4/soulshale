@@ -2,7 +2,7 @@
 //! leashes, and lending the players' data out.
 
 use soulshale_base::hash::FxHashMap;
-use soulshale_data::entity::ids;
+use crate::compat::entity_ids as ids;
 use soulshale_world::entity::{Dense, EntityId, EntityStore, NewEntity};
 
 use super::{Entities, KindData, KnotData, PrimedTntData, is_mob_kind};

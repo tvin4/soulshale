@@ -131,7 +131,7 @@ pub(crate) fn run(
                         "argument.resource.not_found",
                         vec![
                             ErrArg::Str(id.clone()),
-                            ErrArg::Str(names::entity_sub_predicate_type::ENTITY_TYPE.into()),
+                            ErrArg::Str(crate::compat::entity_sub_predicate_type::ENTITY_TYPE.into()),
                         ],
                     )
                 })?),

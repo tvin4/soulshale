@@ -14,7 +14,7 @@ use soulshale_base::{BlockPos, ChunkPos};
 use soulshale_block::StateExt;
 use soulshale_chunk::slots::BlockEntityData;
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::TRIGGERED;
+use crate::compat::property::TRIGGERED;
 use soulshale_nbt::{Compound, Tag};
 
 use super::Level;
@@ -511,7 +511,7 @@ fn listener_of(pos: BlockPos, entity: &BlockEntity) -> Option<Listener> {
 
 /// `EntityBlock.newBlockEntity(pos, state)` for the kinds that exist.
 pub fn new_block_entity(state: BlockState) -> Option<BlockEntity> {
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
     let block = state.block();
     if block == ids::COMPARATOR {
         Some(BlockEntity::Comparator { output: 0 })
@@ -600,7 +600,7 @@ pub fn is_golem_statue(block: soulshale_data::block::BlockId) -> bool {
 
 /// Whether `entity` belongs to a block of `state` (`BlockEntityType.isValid(state)`).
 fn is_valid(entity: &BlockEntity, state: BlockState) -> bool {
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
     match entity {
         BlockEntity::Comparator { .. } => state.block() == ids::COMPARATOR,
         BlockEntity::MovingPiston(_) => state.block() == ids::MOVING_PISTON,
@@ -884,7 +884,7 @@ impl Level {
 /// Whether the live world models the block entity of `state` (its stored data is replaced by
 /// the live one on save).
 fn modelled(state: BlockState) -> bool {
-    use soulshale_data::block::ids;
+    use crate::compat::block_ids as ids;
     state.is(ids::MOVING_PISTON) || new_block_entity(state).is_some()
 }
 
@@ -954,7 +954,7 @@ impl Level {
     pub fn load_block_entity_nbt(&mut self, pos: BlockPos, nbt: &Compound) -> bool {
         let state = self.block(pos);
         let kind = state.block().info().block_entity;
-        if kind == u16::MAX && !state.is(soulshale_data::block::ids::MOVING_PISTON) {
+        if kind == u16::MAX && !state.is(crate::compat::block_ids::MOVING_PISTON) {
             return false;
         }
         if modelled(state) {
@@ -1027,7 +1027,7 @@ impl Level {
         for data in order.into_iter().map(|i| &stored[i]) {
             let state = self.block(data.pos);
             if data.kind != Some(state.block().info().block_entity)
-                && !state.is(soulshale_data::block::ids::MOVING_PISTON)
+                && !state.is(crate::compat::block_ids::MOVING_PISTON)
             {
                 continue;
             }

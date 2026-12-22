@@ -12,7 +12,7 @@ use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_data::names;
 use soulshale_protocol::SharedPacket;
-use soulshale_protocol::packets::play::clientbound::SwingAnimation;
+use soulshale_protocol::packets::play::clientbound::Animate;
 use soulshale_protocol::packets::play::serverbound::Hand;
 use soulshale_world::entity::EntityId;
 
@@ -850,22 +850,21 @@ fn send_swing_with(
     out: &mut Vec<Effect>,
     id: EntityId,
     hand: Hand,
-    kind: i32,
-    duration: i32,
+    _kind: i32,
+    _duration: i32,
 ) {
     let Some(e) = ents.store.get(id) else {
         return;
     };
     let entity_id = e.network_id().0;
+    let action = match hand {
+        Hand::MainHand => 0,
+        Hand::OffHand => 3,
+    };
     out.push(Effect::Tracking {
         entity: id,
         with_self: false,
-        packet: SharedPacket::of(&SwingAnimation {
-            entity_id,
-            hand,
-            kind,
-            duration,
-        }),
+        packet: SharedPacket::of(&Animate { entity_id, action }),
     });
 }
 

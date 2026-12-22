@@ -168,7 +168,7 @@ impl Entities {
         let Some(e) = self.store.get(id) else {
             return;
         };
-        if e.kind() == soulshale_data::entity::ids::PLAYER {
+        if e.kind() == crate::compat::entity_ids::PLAYER {
             return;
         }
         let origin = Some(e.pos());

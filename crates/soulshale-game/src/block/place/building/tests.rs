@@ -1,6 +1,6 @@
 use soulshale_base::{BlockPos, Direction, Vec3};
-use soulshale_data::block::property::{FACING, LAYERS, SLAB_TYPE};
-use soulshale_data::block::values::SlabType;
+use crate::compat::property::{FACING, LAYERS, SLAB_TYPE};
+use crate::compat::values::SlabType;
 
 use super::super::tests::*;
 use super::super::{can_survive, destroy_extra, placed_extra, state_for_placement};

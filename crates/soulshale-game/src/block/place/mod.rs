@@ -46,7 +46,8 @@ mod tests;
 use std::sync::OnceLock;
 
 use soulshale_base::{BlockPos, Direction, Vec3};
-use soulshale_data::block::{BLOCKS, BlockId, BlockKind, BlockState, ids};
+use soulshale_data::block::{BLOCKS, BlockId, BlockKind, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_data::item::ItemId;
 
 use util::{DirExt, StateExt};
@@ -287,9 +288,10 @@ enum Group {
 fn group(kind: BlockKind) -> Group {
     use BlockKind as K;
     match kind {
-        K::AirBlock | K::AmethystBlock | K::Block => Group::Default,
+        K::AirBlock | K::AmethystBlock | K::Block | K::MossBlock => Group::Default,
         K::BonemealableFeaturePlacerBlock | K::BuddingAmethystBlock => Group::Default,
         K::CartographyTableBlock | K::ColoredFallingBlock | K::CraftingTableBlock => Group::Default,
+        K::FletchingTableBlock => Group::Default,
         K::CryingObsidianBlock | K::DragonEggBlock | K::DropExperienceBlock => Group::Default,
         K::HalfTransparentBlock | K::HoneyBlock | K::IceBlock | K::InfestedBlock => Group::Default,
         K::MagmaBlock | K::MudBlock | K::NetherrackBlock | K::NyliumBlock => Group::Default,
@@ -319,7 +321,9 @@ fn group(kind: BlockKind) -> Group {
         K::DecoratedPotBlock | K::CopperGolemStatueBlock => Group::Building,
         K::WeatheringCopperGolemStatueBlock | K::LanternBlock => Group::Building,
         K::WeatheringLanternBlock | K::HugeMushroomBlock | K::LeavesBlock => Group::Building,
-        K::MangroveLeavesBlock | K::TintedParticleLeavesBlock => Group::Building,
+        K::MangroveLeavesBlock | K::CherryLeavesBlock | K::TintedParticleLeavesBlock => {
+            Group::Building
+        }
         K::UntintedParticleLeavesBlock | K::ChorusPlantBlock | K::AnvilBlock => Group::Building,
         K::MangroveRootsBlock | K::CakeBlock | K::FlowerPotBlock | K::GrassBlock => Group::Building,
         K::MyceliumBlock | K::SnowyBlock | K::FarmlandBlock | K::PathBlock => Group::Building,
@@ -342,7 +346,10 @@ fn group(kind: BlockKind) -> Group {
         K::WeepingVinesPlantBlock | K::TwistingVinesBlock => Group::Attached,
         K::TwistingVinesPlantBlock | K::KelpBlock | K::KelpPlantBlock => Group::Attached,
         K::CandleBlock | K::CandleCakeBlock | K::SeaPickleBlock => Group::Attached,
-        K::BushBlock | K::FlowerBlock | K::WitherRoseBlock | K::EyeblossomBlock => Group::Plants,
+        K::BushBlock | K::FlowerBlock | K::WitherRoseBlock | K::EyeblossomBlock | K::DeadBushBlock => {
+            Group::Plants
+        }
+        K::PinkPetalsBlock => Group::Plants,
         K::TallGrassBlock | K::FireflyBushBlock | K::DryVegetationBlock => Group::Plants,
         K::ShortDryGrassBlock | K::TallDryGrassBlock | K::SaplingBlock => Group::Plants,
         K::AzaleaBlock | K::MangrovePropaguleBlock | K::MushroomBlock => Group::Plants,
@@ -373,7 +380,8 @@ fn group(kind: BlockKind) -> Group {
         K::SculkCatalystBlock | K::FurnaceBlock | K::BlastFurnaceBlock => Group::Functional,
         K::SmokerBlock | K::BarrelBlock | K::BeehiveBlock | K::CampfireBlock => Group::Functional,
         K::ChiseledBookShelfBlock | K::LoomBlock | K::StonecutterBlock => Group::Functional,
-        K::CarvedPumpkinBlock | K::EndPortalFrameBlock | K::ShulkerBoxBlock => Group::Functional,
+        K::CarvedPumpkinBlock | K::EquipableCarvedPumpkinBlock | K::EndPortalFrameBlock
+        | K::ShulkerBoxBlock => Group::Functional,
         K::VaultBlock | K::TrialSpawnerBlock | K::BrewingStandBlock => Group::Functional,
         K::ComposterBlock | K::JukeboxBlock | K::RespawnAnchorBlock => Group::Functional,
         K::CauldronBlock | K::LavaCauldronBlock | K::LayeredCauldronBlock => Group::Functional,

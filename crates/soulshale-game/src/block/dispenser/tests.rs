@@ -2,10 +2,10 @@
 
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{PosExt, StateExt};
-use soulshale_data::block::ids;
-use soulshale_data::block::property::{AGE, CHARGES, DOUBLE_BLOCK_HALF, FACING, HONEY_LEVEL};
-use soulshale_data::block::values::DoubleBlockHalf;
-use soulshale_data::item::ids as items;
+use crate::compat::block_ids as ids;
+use crate::compat::property::{AGE, CHARGES, DOUBLE_BLOCK_HALF, FACING, HONEY_LEVEL};
+use crate::compat::values::DoubleBlockHalf;
+use crate::compat::item_ids as items;
 
 use super::{Behaviour, behaviour_of, tick};
 use crate::block::container;

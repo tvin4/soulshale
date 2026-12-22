@@ -3,6 +3,7 @@
 //! rate ([`parts::Ticking`]), with the [`WorldId`] of a world. Each part names its one owner;
 //! the server composes them with its other parts into its `Global`.
 
+mod compat;
 use soulshale_data::names;
 pub mod access;
 pub mod clock;

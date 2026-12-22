@@ -89,7 +89,7 @@ pub fn locate(
                 ResourceOrTag::Resource(id)
                     if !soulshale_command::Source::resource_exists(
                         source,
-                        names::registry::WORLDGEN_STRUCTURE,
+                        crate::compat::registry::WORLDGEN_STRUCTURE,
                         id,
                     ) =>
                 {
@@ -101,7 +101,7 @@ pub fn locate(
                 ResourceOrTag::Resource(id) => vec![id.clone()],
                 ResourceOrTag::Tag(tag) => {
                     let tags = env.global.systems.game.tags();
-                    tags.get(names::registry::WORLDGEN_STRUCTURE)
+                    tags.get(crate::compat::registry::WORLDGEN_STRUCTURE)
                         .and_then(|t| t.get(tag))
                         .cloned()
                         .ok_or_else(|| {
@@ -163,7 +163,7 @@ pub fn locate(
                     match arg {
                         ResourceOrTag::Resource(r) => r == name,
                         ResourceOrTag::Tag(tag) => env.global.systems.game.in_tag(
-                            names::registry::WORLDGEN_BIOME,
+                            crate::compat::registry::WORLDGEN_BIOME,
                             tag,
                             name,
                         ),
@@ -484,7 +484,7 @@ fn place_in(
             let max_depth = args.int("max_depth").copied().unwrap_or(1);
             let failed = || CommandError::new("commands.place.jigsaw.failed", vec![]);
             let (packs, generator) = generation(env).ok_or_else(failed)?;
-            if !wgp::has_entry(&packs, names::registry::WORLDGEN_TEMPLATE_POOL, pool) {
+            if !wgp::has_entry(&packs, crate::compat::registry::WORLDGEN_TEMPLATE_POOL, pool) {
                 return Err(CommandError::new(
                     "commands.place.jigsaw.invalid",
                     vec![ErrArg::Str(pool.clone())],
@@ -568,7 +568,7 @@ pub fn plugin_locate_biome(
 ) -> Option<(BlockPos, String)> {
     let g = level.generation.as_ref()?;
     let terrain = g.terrain();
-    let biome_tags = tags.get(names::registry::WORLDGEN_BIOME);
+    let biome_tags = tags.get(crate::compat::registry::WORLDGEN_BIOME);
     let accepted = |id: u16| {
         let name = &terrain.biomes().get(id).name;
         biomes.iter().any(|b| match HolderSetRef::parse(b) {
@@ -622,7 +622,7 @@ pub fn plugin_locate(
     for entry in structure.split_ascii_whitespace() {
         match HolderSetRef::parse(entry) {
             HolderSetRef::Tag(tag) => wanted.extend(
-                tags.get(names::registry::WORLDGEN_STRUCTURE)
+                tags.get(crate::compat::registry::WORLDGEN_STRUCTURE)
                     .and_then(|t| t.get(&*tag))
                     .into_iter()
                     .flatten()
@@ -664,7 +664,7 @@ pub fn plugin_locate(
 impl soulshale_game::map::Explorer for MapExplorer {
     fn structures(&self, terrain: &TerrainGenerator, destination: &[String]) -> Vec<StructureId> {
         // The holder set: structure ids and `#tag`s.
-        let tags = self.tags.get(names::registry::WORLDGEN_STRUCTURE);
+        let tags = self.tags.get(crate::compat::registry::WORLDGEN_STRUCTURE);
         let mut wanted: Vec<StructureId> = Vec::new();
         for entry in destination {
             match HolderSetRef::parse(entry) {
@@ -686,7 +686,7 @@ impl soulshale_game::map::Explorer for MapExplorer {
     ) -> Box<dyn FnMut(BlockPos) -> bool + 'a> {
         let watery = self
             .tags
-            .get(names::registry::WORLDGEN_BIOME)
+            .get(crate::compat::registry::WORLDGEN_BIOME)
             .and_then(|t| t.get(soulshale_data::tags::biome::WATER_ON_MAP_OUTLINES.name()));
         let mut resolver = terrain
             .biome_source()

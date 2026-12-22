@@ -22,7 +22,7 @@ use soulshale_base::{Aabb, Vec3};
 use soulshale_config::GameMode;
 use soulshale_protocol::SharedPacket;
 use soulshale_protocol::codec::Reader;
-use soulshale_protocol::packets::play::clientbound::{EntityEvent, SoundSource, SwingAnimation};
+use soulshale_protocol::packets::play::clientbound::{Animate, EntityEvent, SoundSource};
 use soulshale_protocol::packets::play::serverbound::Hand;
 use soulshale_world::entity::EntityId;
 
@@ -711,7 +711,7 @@ pub fn stab_attack(
         !crate::status::entity_in_tag(
             env.data,
             e.kind(),
-            soulshale_data::tags::entity_type::CANNOT_BE_DISMOUNTED_BY_ITEM_USAGE,
+            crate::compat::tags::entity_type::CANNOT_BE_DISMOUNTED_BY_ITEM_USAGE,
         )
     });
     if dismounts && ents.vehicle_of(target).is_some() && dismountable {
@@ -806,7 +806,7 @@ fn player_stab_attack(
         !crate::status::entity_in_tag(
             env.data,
             e.kind(),
-            soulshale_data::tags::entity_type::CANNOT_BE_DISMOUNTED_BY_ITEM_USAGE,
+            crate::compat::tags::entity_type::CANNOT_BE_DISMOUNTED_BY_ITEM_USAGE,
         )
     });
     let mut dismounted = false;
@@ -1098,11 +1098,9 @@ fn piercing_attack(
         env.out.push(Effect::Tracking {
             entity: attacker,
             with_self: false,
-            packet: SharedPacket::of(&SwingAnimation {
+            packet: SharedPacket::of(&Animate {
                 entity_id: network_id,
-                hand: Hand::MainHand,
-                kind: 2,
-                duration: stab_swing_ticks(weapon),
+                action: 0,
             }),
         });
     }

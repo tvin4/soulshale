@@ -11,8 +11,8 @@
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::{OMINOUS, VAULT_STATE};
-pub use soulshale_data::block::values::VaultState;
+use crate::compat::property::{OMINOUS, VAULT_STATE};
+pub use crate::compat::values::VaultState;
 use soulshale_data::names;
 use soulshale_data::registry::qualify;
 use soulshale_nbt::{Compound, List, Tag};

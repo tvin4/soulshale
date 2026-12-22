@@ -162,7 +162,7 @@ fn argument_type(node: &CommandNode, kind: u32) -> ArgumentType {
             }
         }
         arg::NAMED_COLOR => ArgumentType::TeamColor,
-        arg::HEX_COLOR => ArgumentType::HexColor,
+        arg::HEX_COLOR => ArgumentType::TeamColor,
         arg::ITEM_PREDICATE => ArgumentType::ItemPredicate,
         arg::BLOCK_PREDICATE => ArgumentType::BlockPredicate,
         arg::INTEGER_RANGE => ArgumentType::IntRange,

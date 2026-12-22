@@ -217,7 +217,7 @@ pub(super) fn frog_brain() -> BrainSpec {
             SensorKind::NearestLivingEntities,
             SensorKind::HurtBy,
             super::sensor(super::Sensor::FrogAttackables),
-            SensorKind::Tempting(Some(soulshale_data::tags::item::FROG_FOOD)),
+            SensorKind::Tempting(Some(crate::compat::tags::item::FROG_FOOD)),
             SensorKind::IsInWater,
         ],
         activities: vec![core, idle, swim, lay_spawn, tongue, long_jump],
@@ -268,7 +268,7 @@ pub(super) fn tadpole_brain() -> BrainSpec {
             SensorKind::NearestLivingEntities,
             SensorKind::NearestPlayers,
             SensorKind::HurtBy,
-            SensorKind::Tempting(Some(soulshale_data::tags::item::FROG_FOOD)),
+            SensorKind::Tempting(Some(crate::compat::tags::item::FROG_FOOD)),
         ],
         activities: vec![core, idle],
         ..BrainSpec::default()
@@ -350,7 +350,7 @@ pub fn can_eat(t: &Tick<'_, '_>, id: EntityId) -> bool {
     }) {
         return false;
     }
-    brain::sensor::in_entity_tag(t, id, soulshale_data::tags::entity_type::FROG_FOOD)
+    brain::sensor::in_entity_tag(t, id, crate::compat::tags::entity_type::FROG_FOOD)
 }
 
 /// The size of a cube mob (its width / 0.52).

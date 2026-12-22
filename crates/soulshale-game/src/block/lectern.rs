@@ -6,8 +6,9 @@ use crate::hooks::EventKind;
 use soulshale_base::jcast;
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{PosExt, StateExt};
-use soulshale_data::block::property::{FACING, HAS_BOOK, POWERED};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{FACING, HAS_BOOK, POWERED};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::EntityId;
 
 use super::{BlockBehaviour, Interaction, ItemInteraction, UseContext, sound_id};
@@ -164,7 +165,7 @@ fn use_item_on(
     }
     let is_book = level.game_data().is_some_and(|d| {
         d.tags
-            .item(stack.item, soulshale_data::tags::item::LECTERN_BOOKS)
+            .item(stack.item, crate::compat::tags::item::LECTERN_BOOKS)
     });
     if is_book {
         // Paper's `PlayerInsertLecternBookEvent`: a cancelled book stays in the hand, plugins

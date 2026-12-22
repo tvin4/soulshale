@@ -45,7 +45,7 @@ fn compute(id: impl Fn(ComputeType) -> CommandId, scale: bool) -> Builder<Comman
     let integer = id(ComputeType::Integer);
     let providers = |node: Builder<CommandId>, context: &'static str| {
         let mut float_provider =
-            argument("provider", ArgumentType::ContextFloatProvider { context }).executes(float);
+            argument("provider", ArgumentType::Identifier).executes(float);
         if scale {
             float_provider = float_provider.then(
                 argument(
@@ -61,7 +61,7 @@ fn compute(id: impl Fn(ComputeType) -> CommandId, scale: bool) -> Builder<Comman
         node.then(literal("float").then(float_provider))
             .then(
                 literal("integer").then(
-                    argument("provider", ArgumentType::ContextIntProvider { context })
+                    argument("provider", ArgumentType::Identifier)
                         .executes(integer),
                 ),
             )
@@ -69,15 +69,15 @@ fn compute(id: impl Fn(ComputeType) -> CommandId, scale: bool) -> Builder<Comman
     literal("compute")
         .then(providers(
             literal("default"),
-            names::context_key_set::COMMAND_COMPUTE_DEFAULT,
+            crate::compat::context_key_set::COMMAND_COMPUTE_DEFAULT,
         ))
         .then(literal("block").then(providers(
             argument("computePos", ArgumentType::BlockPos),
-            names::context_key_set::COMMAND_COMPUTE_POSITION,
+            crate::compat::context_key_set::COMMAND_COMPUTE_POSITION,
         )))
         .then(literal("entity").then(providers(
             argument("computeTarget", entity()),
-            names::context_key_set::COMMAND_COMPUTE_ENTITY,
+            crate::compat::context_key_set::COMMAND_COMPUTE_ENTITY,
         )))
 }
 

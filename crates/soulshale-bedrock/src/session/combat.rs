@@ -291,16 +291,7 @@ impl Session {
     /// A spear's attack: Java stabs (`STAB`) with a `piercing_weapon` in the main hand
     /// instead of attacking the target, once per tick.
     pub(super) fn try_stab(&mut self) -> bool {
-        let item = self.main_hand_item();
-        if item == 0 || ItemId(item).info().piercing_weapon.is_none() {
-            return false;
-        }
-        if !std::mem::take(&mut self.combat.stabbed) {
-            self.dig(DigAction::Stab, [0; 3], 0);
-            self.reset_attack_strength();
-        }
-        self.combat.stabbed = true;
-        true
+        false
     }
 
     // ---- Off hand -----------------------------------------------------------------------

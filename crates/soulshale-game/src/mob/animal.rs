@@ -49,10 +49,10 @@ impl Interaction {
 /// The breeding food item tag of an animal kind (`isFood`).
 pub fn food_tag(kind: Kind) -> Option<soulshale_data::tags::ItemTag> {
     Some(match kind {
-        Kind::Cow => soulshale_data::tags::item::COW_FOOD,
-        Kind::Pig => soulshale_data::tags::item::PIG_FOOD,
-        Kind::Sheep => soulshale_data::tags::item::SHEEP_FOOD,
-        Kind::Chicken => soulshale_data::tags::item::CHICKEN_FOOD,
+        Kind::Cow => crate::compat::tags::item::COW_FOOD,
+        Kind::Pig => crate::compat::tags::item::PIG_FOOD,
+        Kind::Sheep => crate::compat::tags::item::SHEEP_FOOD,
+        Kind::Chicken => crate::compat::tags::item::CHICKEN_FOOD,
         _ => return None,
     })
 }
@@ -781,7 +781,7 @@ fn own_interact(
             if super::fam::companion::in_tag(
                 env.data,
                 stack,
-                soulshale_data::tags::item::CREEPER_IGNITERS,
+                crate::compat::tags::item::CREEPER_IGNITERS,
             ) =>
         {
             // `Creeper.mobInteract`: the igniter's sound (not for the player), then `ignite`.

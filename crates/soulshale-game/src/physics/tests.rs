@@ -4,7 +4,7 @@ struct Floor;
 impl Blocks for Floor {
     fn state(&self, pos: BlockPos) -> BlockState {
         if pos.y < 64 || (pos.y == 64 && pos.x == 2) {
-            soulshale_data::block::ids::STONE.default_state()
+            crate::compat::block_ids::STONE.default_state()
         } else {
             BlockState::AIR
         }

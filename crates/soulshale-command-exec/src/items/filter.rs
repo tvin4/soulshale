@@ -157,7 +157,7 @@ fn enchantment_set(tag: &Tag, env: &Env<'_>) -> Option<Vec<u32>> {
                     .systems
                     .game
                     .tags()
-                    .get(names::registry::ENCHANTMENT)
+                    .get(crate::compat::registry::ENCHANTMENT)
                     .and_then(|tags| tags.get(&*t))
                     .map(|members| members.iter().filter_map(|m| id(m)).collect())
                     .unwrap_or_default(),
@@ -201,7 +201,7 @@ fn check(test: &ItemTest, env: &Env<'_>) -> Result<ItemCheck, CommandError> {
                 names::worldgen::placement_modifier_type::COUNT => {
                     ItemCheck::Count(int_bounds(value).ok_or_else(bad)?)
                 }
-                names::data_component_type::DAMAGE => {
+                crate::compat::data_component_type::DAMAGE => {
                     let Tag::Compound(c) = value else {
                         return Err(bad());
                     };
@@ -211,12 +211,12 @@ fn check(test: &ItemTest, env: &Env<'_>) -> Result<ItemCheck, CommandError> {
                         field("damage").ok_or_else(bad)?,
                     )
                 }
-                names::data_component_type::CUSTOM_DATA => ItemCheck::CustomData(match value {
+                crate::compat::data_component_type::CUSTOM_DATA => ItemCheck::CustomData(match value {
                     Tag::Compound(c) => c.clone(),
                     Tag::String(s) => soulshale_nbt::snbt::parse_compound(s).map_err(|_| bad())?,
                     _ => return Err(bad()),
                 }),
-                names::data_component_type::ENCHANTMENTS => {
+                crate::compat::data_component_type::ENCHANTMENTS => {
                     let Tag::List(list) = value else {
                         return Err(bad());
                     };
@@ -238,18 +238,18 @@ fn check(test: &ItemTest, env: &Env<'_>) -> Result<ItemCheck, CommandError> {
                     ItemCheck::Enchantments(entries)
                 }
                 // The other predicate types are not supported yet.
-                names::data_component_type::STORED_ENCHANTMENTS
-                | names::data_component_type::POTION_CONTENTS
-                | names::data_component_type::CONTAINER
-                | names::data_component_type::BUNDLE_CONTENTS
-                | names::data_component_type::FIREWORK_EXPLOSION
-                | names::data_component_type::FIREWORKS
-                | names::data_component_type::WRITABLE_BOOK_CONTENT
-                | names::data_component_type::WRITTEN_BOOK_CONTENT
-                | names::data_component_type::ATTRIBUTE_MODIFIERS
-                | names::data_component_type::TRIM
-                | names::data_component_type::JUKEBOX_PLAYABLE
-                | names::data_component_type::VILLAGER_VARIANT => {
+                crate::compat::data_component_type::STORED_ENCHANTMENTS
+                | crate::compat::data_component_type::POTION_CONTENTS
+                | crate::compat::data_component_type::CONTAINER
+                | crate::compat::data_component_type::BUNDLE_CONTENTS
+                | crate::compat::data_component_type::FIREWORK_EXPLOSION
+                | crate::compat::data_component_type::FIREWORKS
+                | crate::compat::data_component_type::WRITABLE_BOOK_CONTENT
+                | crate::compat::data_component_type::WRITTEN_BOOK_CONTENT
+                | crate::compat::data_component_type::ATTRIBUTE_MODIFIERS
+                | crate::compat::data_component_type::TRIM
+                | crate::compat::data_component_type::JUKEBOX_PLAYABLE
+                | crate::compat::data_component_type::VILLAGER_VARIANT => {
                     let json = serde_json::json!({
                         "predicates": { name.as_str(): crate::nbt_json::nbt_to_json(value) }
                     });
@@ -306,7 +306,7 @@ impl ItemCheck {
             }
             ItemCheck::CustomData(expected) => {
                 let actual = DATA_COMPONENT_TYPE
-                    .id(names::data_component_type::CUSTOM_DATA)
+                    .id(crate::compat::data_component_type::CUSTOM_DATA)
                     .and_then(|t| Some((t, stack.component(t)?)))
                     .and_then(|(t, v)| soulshale_item::item_nbt::component_to_nbt(t, v));
                 let empty = Compound::new();
@@ -377,7 +377,7 @@ pub fn accepted_items_of(
                 .systems
                 .game
                 .tags()
-                .get(names::registry::ITEM)
+                .get(crate::compat::registry::ITEM)
                 .and_then(|t| t.get(tag))
                 .map(|entries| entries.iter().filter_map(|e| ITEM.id(e)).collect())
                 .unwrap_or_default(),

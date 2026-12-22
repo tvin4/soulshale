@@ -13,8 +13,8 @@ use soulshale_data::names;
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{Aabb, BlockPos, Vec3};
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::DRAG;
-use soulshale_data::entity::ids as entity_ids;
+use crate::compat::property::DRAG;
+use crate::compat::entity_ids as entity_ids;
 use soulshale_protocol::packets::play::clientbound::SoundSource;
 use soulshale_world::entity::{EntityFlags, EntityId, NewEntity, Rotation};
 
@@ -227,7 +227,7 @@ pub fn skeleton_shoot(t: &mut Tick<'_, '_>, target: EntityId, power: f32) {
     let (weapon, ammo) = {
         use crate::item::EquipmentSlot;
         let m = t.mob_ref();
-        let bow = soulshale_data::item::ids::BOW.0;
+        let bow = crate::compat::item_ids::BOW.0;
         let main = m.equipment.get(EquipmentSlot::MainHand);
         let off = m.equipment.get(EquipmentSlot::OffHand);
         let weapon = if !main.is_empty() && main.item == bow {
@@ -239,7 +239,7 @@ pub fn skeleton_shoot(t: &mut Tick<'_, '_>, target: EntityId, power: f32) {
             !s.is_empty()
                 && t.level
                     .game_data()
-                    .is_some_and(|d| d.tags.item(s.item, soulshale_data::tags::item::ARROWS))
+                    .is_some_and(|d| d.tags.item(s.item, crate::compat::tags::item::ARROWS))
         };
         let ammo = if is_arrow(off) {
             Some(off.clone())
@@ -567,7 +567,7 @@ pub fn bubble_columns(
     drag: BubbleDrag,
 ) {
     use soulshale_base::math::floor;
-    use soulshale_data::block::ids::BUBBLE_COLUMN;
+    use crate::compat::block_ids::BUBBLE_COLUMN;
     let Some(e) = ents.store.get(id) else {
         return;
     };
@@ -606,11 +606,11 @@ pub fn bubble_columns(
                 if cell.in_block && cell.precise && cell.state.block() == BUBBLE_COLUMN {
                     bubble(cell.pos, drag_down(cell.state), &mut v, random, cx);
                 } else if cell.in_block
-                    && cell.state.block() == soulshale_data::block::ids::HONEY_BLOCK
+                    && cell.state.block() == crate::compat::block_ids::HONEY_BLOCK
                 {
                     crate::block::contact::honey_slide(cell.pos, pos, false, dims.width, &mut v);
                 } else if cell.in_block
-                    && cell.state.block() == soulshale_data::block::ids::POWDER_SNOW
+                    && cell.state.block() == crate::compat::block_ids::POWDER_SNOW
                 {
                     snowflakes(random, cx, pos, v, cell.pos.y);
                 }
@@ -709,7 +709,7 @@ fn fire_effects(
         None,
         veto,
         |cell| {
-            if cell.state.block() == soulshale_data::block::ids::POWDER_SNOW {
+            if cell.state.block() == crate::compat::block_ids::POWDER_SNOW {
                 snowflakes(env.random, cx, to, v, cell.pos.y);
             }
         },

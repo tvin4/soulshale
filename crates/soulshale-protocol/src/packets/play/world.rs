@@ -49,15 +49,12 @@ pub mod serverbound {
         /// Action of `player_action` (`ServerboundPlayerActionPacket.Action`).
         pub enum DigAction {
             StartDestroyBlock,
-            ChangeDestroyDirection,
             AbortDestroyBlock,
             StopDestroyBlock,
             DropAllItems,
             DropItem,
             ReleaseUseItem,
-            CancelUseItem,
             SwapItemWithOffhand,
-            Stab,
         }
     }
 
@@ -267,9 +264,7 @@ pub mod serverbound {
     pub struct PlaceRecipe {
         #[field(varint)]
         pub container_id: i32,
-        /// `RecipeDisplayId`.
-        #[field(varint)]
-        pub recipe: i32,
+        pub recipe: crate::types::Identifier,
         pub use_max_items: bool,
     }
 
@@ -277,8 +272,7 @@ pub mod serverbound {
     #[derive(Debug, Clone, PartialEq, Eq, Packet)]
     #[packet(state = Play, dir = Serverbound, name = "recipe_book_seen_recipe", bucket = "inventory")]
     pub struct RecipeBookSeenRecipe {
-        #[field(varint)]
-        pub recipe: i32,
+        pub recipe: crate::types::Identifier,
     }
 
     /// `recipe_book_change_settings`.

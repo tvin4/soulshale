@@ -9,7 +9,7 @@ use soulshale_data::names;
 
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::property::LIT;
+use crate::compat::property::LIT;
 use soulshale_nbt::{Compound, List, Tag};
 use soulshale_world::entity::EntityId;
 
@@ -104,7 +104,7 @@ pub fn player_holding_loved(t: &Tick<'_, '_>, id: EntityId) -> bool {
 /// `PiglinAi.isLovedItem`.
 pub fn is_loved(data: Option<&soulshale_gamedata::GameData>, stack: &ItemStack) -> bool {
     !stack.is_empty()
-        && super::item_in_tag(data, stack.item, soulshale_data::tags::item::PIGLIN_LOVED)
+        && super::item_in_tag(data, stack.item, crate::compat::tags::item::PIGLIN_LOVED)
 }
 
 /// [`is_loved`] with the piglin's own interest items (Paper's `interestItems`).
@@ -352,7 +352,7 @@ fn wears_safe_armor(t: &Tick<'_, '_>, id: EntityId) -> bool {
                 && super::item_in_tag(
                     t.level.game_data(),
                     st.item,
-                    soulshale_data::tags::item::PIGLIN_SAFE_ARMOR,
+                    crate::compat::tags::item::PIGLIN_SAFE_ARMOR,
                 )
         })
     })
@@ -903,7 +903,7 @@ fn wants_item(data: Option<&soulshale_gamedata::GameData>, m: &MobData, stack: &
         && super::item_in_tag(
             data,
             stack.item,
-            soulshale_data::tags::item::IGNORED_BY_PIGLIN_BABIES,
+            crate::compat::tags::item::IGNORED_BY_PIGLIN_BABIES,
         )
     {
         return false;
@@ -911,7 +911,7 @@ fn wants_item(data: Option<&soulshale_gamedata::GameData>, m: &MobData, stack: &
     if super::item_in_tag(
         data,
         stack.item,
-        soulshale_data::tags::item::PIGLIN_REPELLENTS,
+        crate::compat::tags::item::PIGLIN_REPELLENTS,
     ) {
         return false;
     }
@@ -928,7 +928,7 @@ fn wants_item(data: Option<&soulshale_gamedata::GameData>, m: &MobData, stack: &
     if super::is_item(stack, crate::compat::item::GOLD_NUGGET) {
         return space;
     }
-    if super::item_in_tag(data, stack.item, soulshale_data::tags::item::PIGLIN_FOOD) {
+    if super::item_in_tag(data, stack.item, crate::compat::tags::item::PIGLIN_FOOD) {
         return !b.is_some_and(|b| b.has(M::AteRecently)) && space;
     }
     if !loved_by(data, m, stack) {
@@ -946,7 +946,7 @@ fn can_replace(
     current: &ItemStack,
     slot: EquipmentSlot,
 ) -> bool {
-    let preferred = (!m.baby).then_some(soulshale_data::tags::item::PIGLIN_PREFERRED_WEAPONS);
+    let preferred = (!m.baby).then_some(crate::compat::tags::item::PIGLIN_PREFERRED_WEAPONS);
     let wanted = |s: &ItemStack| {
         loved_by(data, m, s)
             || preferred.is_some_and(|tag| !s.is_empty() && super::item_in_tag(data, s.item, tag))
@@ -995,7 +995,7 @@ fn pick_up_item(t: &mut Tick<'_, '_>, item: EntityId) -> bool {
     } else if super::item_in_tag(
         t.level.game_data(),
         taken.item,
-        soulshale_data::tags::item::PIGLIN_FOOD,
+        crate::compat::tags::item::PIGLIN_FOOD,
     ) && !brain_ref(t).has(M::AteRecently)
     {
         brain::brain(t).set_with_expiry(M::AteRecently, MemValue::Bool(true), 200);

@@ -17,7 +17,7 @@ use crate::mob::{EntityId, MobData, Tick, nav};
 use crate::rules::Difficulty;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::item::ids as items;
+use crate::compat::item_ids as items;
 use soulshale_data::names;
 
 /// `getMaxRangedAttackDistance`.
@@ -190,7 +190,7 @@ pub(super) fn freeze_target(t: &mut Tick<'_, '_>, target: EntityId) {
             t.level.game_data(),
             t.ents,
             target,
-            EffectInstance::new(MobEffect::FREEZING, 60, 0),
+            EffectInstance::new(MobEffect::SLOWNESS, 60, 0),
             Some(me),
         );
     }

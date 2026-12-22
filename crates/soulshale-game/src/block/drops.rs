@@ -6,6 +6,7 @@ use crate::actions::{BlockNbt, Game};
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_data::block::{BlockId, BlockState};
+
 use soulshale_world::entity::EntityId;
 
 use crate::item::ItemStack;
@@ -153,7 +154,7 @@ pub fn block_loot(
 /// `spawnDestroyParticles`: `LevelEvent.PARTICLES_DESTROY_BLOCK` (the straw bed sends its
 /// particles without the break sound).
 pub fn destroy_particles(level: &mut Level, pos: BlockPos, state: BlockState) {
-    if state.block() == soulshale_data::block::ids::STRAW_BED {
+    if state.block() == crate::compat::block_ids::STRAW_BED {
         level.level_event(None, 2014, pos, i32::from(state.0));
     } else {
         level.level_event(None, 2001, pos, i32::from(state.0));
@@ -252,7 +253,7 @@ pub fn block_drop_event(
 /// The state whose loot `state` at `pos` drops: `MovingPistonBlock.getDrops` rolls the moved
 /// state of its block entity (nothing without one).
 fn loot_state(level: &Level, pos: BlockPos, state: BlockState) -> Option<BlockState> {
-    if state.block() != soulshale_data::block::ids::MOVING_PISTON {
+    if state.block() != crate::compat::block_ids::MOVING_PISTON {
         return Some(state);
     }
     match level.block_entity(pos) {

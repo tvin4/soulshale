@@ -230,7 +230,6 @@ impl Session {
             // sends an unconfirmed teleport again after 20 ticks.
             let near = feet.iter().zip(target).all(|(a, b)| (a - b).abs() < 0.1);
             if !(i.has(input::HANDLED_TELEPORT) || near) {
-                self.java_send(&psb::ClientTickEnd);
                 return;
             }
             w.pending_teleport = None;
@@ -354,7 +353,6 @@ impl Session {
                 flags,
             });
         }
-        self.java_send(&psb::ClientTickEnd);
     }
 
     // ---- Java input ---------------------------------------------------------------------

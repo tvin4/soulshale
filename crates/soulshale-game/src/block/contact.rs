@@ -6,7 +6,8 @@ use soulshale_data::names;
 
 use soulshale_base::{Aabb, BlockPos, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::EntityId;
 
 use crate::game_events::events;
@@ -401,7 +402,7 @@ pub fn push_entities_up_from(level: &mut Level, gap: Aabb) {
         } else {
             -1.0
         };
-        if e.as_ref().kind() == soulshale_data::entity::ids::PLAYER {
+        if e.as_ref().kind() == crate::compat::entity_ids::PLAYER {
             // `ServerPlayer.teleportRelative`: `connection.teleport(..., Relative.ALL)`; later
             // when the player's data is out of the level (its packets are being handled).
             if level.entities.player(id).is_some() {

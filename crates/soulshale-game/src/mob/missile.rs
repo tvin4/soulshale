@@ -13,7 +13,8 @@ use crate::actions::{Game, SpearActions};
 use soulshale_data::names;
 
 use soulshale_base::Vec3;
-use soulshale_data::entity::{EntityTypeId, ids};
+use soulshale_data::entity::{EntityTypeId};
+use crate::compat::entity_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_world::entity::{EntityId, EntityRef, NetworkIds, NewEntity, Rotation};
 
@@ -464,7 +465,7 @@ pub fn deflects(
         crate::status::entity_in_tag(
             data,
             e.kind(),
-            soulshale_data::tags::entity_type::DEFLECTS_PROJECTILES,
+            crate::compat::tags::entity_type::DEFLECTS_PROJECTILES,
         )
     })
 }

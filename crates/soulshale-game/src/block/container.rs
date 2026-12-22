@@ -14,9 +14,10 @@ use crate::actions::{BlockNbt, Game, MobMount};
 use soulshale_base::random::RandomSource;
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
 use soulshale_block::PosExt;
-use soulshale_data::block::property::{CHEST_TYPE, FACING, LEVEL, OPEN};
-use soulshale_data::block::values::ChestType;
+use crate::compat::property::{CHEST_TYPE, FACING, LEVEL, OPEN};
+use crate::compat::values::ChestType;
 use soulshale_data::block::{BlockId, BlockKind, BlockState};
+
 use soulshale_nbt::Compound;
 use soulshale_protocol::text::Component;
 use soulshale_world::entity::EntityId;

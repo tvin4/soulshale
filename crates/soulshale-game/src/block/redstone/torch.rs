@@ -3,8 +3,9 @@
 
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{PosExt, StateExt};
-use soulshale_data::block::property::{FACING, LIT};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{FACING, LIT};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 
 use crate::signal::DIRECTIONS;
 use crate::state::Level;

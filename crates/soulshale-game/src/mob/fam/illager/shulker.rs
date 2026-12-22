@@ -276,7 +276,7 @@ fn on_peek_change(t: &mut Tick<'_, '_>) {
             .ents
             .store
             .get(id)
-            .map_or(soulshale_data::entity::ids::PLAYER, |e| e.kind());
+            .map_or(crate::compat::entity_ids::PLAYER, |e| e.kind());
         if Game::decoration_ticks(kind) {
             // `BlockAttachedEntity.move`: item frames and paintings break.
             t.cx.actions
@@ -590,7 +590,7 @@ pub fn hurt_filter(h: &mut Hurt<'_, '_>, amount: f32) -> Option<f32> {
     let arrow = |d| {
         h.ents.store.get(d).is_some_and(|e| {
             crate::mob::projectile::is_arrow_kind(e.kind())
-                || e.kind() == soulshale_data::entity::ids::TRIDENT
+                || e.kind() == crate::compat::entity_ids::TRIDENT
         })
     };
     if closed && h.source.direct.is_some_and(arrow) {

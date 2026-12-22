@@ -9,7 +9,8 @@
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::StateExt;
 
-use soulshale_data::block::{BlockState, flags, ids};
+use soulshale_data::block::{BlockState, flags};
+use crate::compat::block_ids as ids;
 
 use super::Level;
 

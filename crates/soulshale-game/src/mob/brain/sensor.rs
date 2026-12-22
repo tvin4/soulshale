@@ -319,7 +319,7 @@ fn nearest_adult(t: &mut Tick<'_, '_>, any_type: bool) {
             in_entity_tag(
                 t,
                 id,
-                soulshale_data::tags::entity_type::FOLLOWABLE_FRIENDLY_MOBS,
+                crate::compat::tags::entity_type::FOLLOWABLE_FRIENDLY_MOBS,
             )
         } else {
             m.kind == own

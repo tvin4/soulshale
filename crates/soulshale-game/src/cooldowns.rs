@@ -2,8 +2,6 @@
 //! `use_cooldown` group or the item id) cannot be used until its end tick; the client is told
 //! when a cool-down starts and ends.
 
-use soulshale_protocol::codec::Reader;
-use soulshale_protocol::components::ids;
 use soulshale_protocol::packets::play::clientbound::Cooldown;
 
 use crate::item::{self, ItemStack};
@@ -17,29 +15,17 @@ pub struct ItemCooldowns {
     tick_count: i32,
 }
 
-/// The `use_cooldown` component: seconds and the optional group (patched, else the item's
-/// default component, which has no group).
+/// The 1.21.1 item cooldown in seconds (items with a cooldown use it in their `use`).
 fn use_cooldown(stack: &ItemStack) -> Option<(f32, Option<String>)> {
     if stack.is_empty() {
         return None;
     }
-    let Some(value) = stack.component(ids::USE_COOLDOWN) else {
-        if stack
-            .patch()
-            .is_some_and(|p| p.is_removed(ids::USE_COOLDOWN))
-        {
-            return None;
-        }
-        let seconds = item::item_id(stack).info().use_cooldown;
-        return (seconds > 0.0).then_some((seconds, None));
+    let seconds = match item::item_id(stack).name() {
+        "minecraft:ender_pearl" | "minecraft:chorus_fruit" => 1.0,
+        "minecraft:goat_horn" => 7.0,
+        _ => 0.0,
     };
-    let mut r = Reader::new(value);
-    let seconds = r.f32().ok()?;
-    let group = match r.u8().ok()? {
-        0 => None,
-        _ => Some(r.string(32767).ok()?.to_owned()),
-    };
-    Some((seconds, group))
+    (seconds > 0.0).then_some((seconds, None))
 }
 
 /// `getCooldownGroup`: the `use_cooldown` group, else the item id.

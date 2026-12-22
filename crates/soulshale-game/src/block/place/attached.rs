@@ -3,12 +3,13 @@
 
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::direction_property;
-use soulshale_data::block::property::{
+use crate::compat::property::{
     ATTACHED, ATTACHMENT, CANDLES, EAST, FACE, FACING, NORTH, PICKLES, POWERED, ROTATION, SOUTH,
     THICKNESS, UP, VERTICAL_DIRECTION, WATERLOGGED, WEST,
 };
-use soulshale_data::block::values::{AttachFace, BellAttachType, DripstoneThickness};
-use soulshale_data::block::{BlockId, BlockKind, BlockState, Shape, ids};
+use crate::compat::values::{AttachFace, BellAttachType, DripstoneThickness};
+use soulshale_data::block::{BlockId, BlockKind, BlockState, Shape};
+use crate::compat::block_ids as ids;
 
 use super::tags;
 use super::util::{self, DirExt, HORIZONTAL, StateExt, Support};
@@ -855,7 +856,7 @@ fn growing_plant_survives(
 #[cfg(test)]
 mod tests {
     use soulshale_base::{BlockPos, Direction, Vec3};
-    use soulshale_data::block::property::CANDLES;
+    use crate::compat::property::CANDLES;
 
     use super::super::tests::*;
 

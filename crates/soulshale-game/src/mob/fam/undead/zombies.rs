@@ -10,7 +10,7 @@
 
 use soulshale_base::random::{LegacyRandom, RandomSource};
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::item::ids as items;
+use crate::compat::item_ids as items;
 use soulshale_data::names;
 use soulshale_world::entity::{Dimensions, EntityFlags, EntityId};
 
@@ -233,7 +233,7 @@ pub fn cold_variant_rules(
     if biome_is(
         level,
         pos,
-        soulshale_data::tags::biome::SPAWNS_COLD_VARIANTS_UNDERGROUND,
+        crate::compat::tags::biome::SPAWNS_COLD_VARIANTS_UNDERGROUND,
     ) {
         return can_spawn;
     }
@@ -291,7 +291,7 @@ fn drowned_spawn_rules(
     let frequent = biome_is(
         level,
         pos,
-        soulshale_data::tags::biome::MORE_FREQUENT_DROWNED_SPAWNS,
+        crate::compat::tags::biome::MORE_FREQUENT_DROWNED_SPAWNS,
     );
     if frequent {
         random.next_int_bounded(15) == 0 && can_spawn
@@ -1029,23 +1029,23 @@ pub fn pick_up_items(t: &mut Tick<'_, '_>) {
         (Kind::Giant, _) => return,
         (Kind::Drowned, false) => PickupRules {
             wants: |d, _, s| {
-                zombie_wants(d, false, s) && !in_tag(d, s, soulshale_data::tags::item::SPEARS)
+                zombie_wants(d, false, s) && !in_tag(d, s, crate::compat::tags::item::SPEARS)
             },
-            preferred_weapon: Some(soulshale_data::tags::item::DROWNED_PREFERRED_WEAPONS),
+            preferred_weapon: Some(crate::compat::tags::item::DROWNED_PREFERRED_WEAPONS),
         },
         (Kind::Drowned, true) => PickupRules {
             wants: |d, _, s| {
-                zombie_wants(d, true, s) && !in_tag(d, s, soulshale_data::tags::item::SPEARS)
+                zombie_wants(d, true, s) && !in_tag(d, s, crate::compat::tags::item::SPEARS)
             },
-            preferred_weapon: Some(soulshale_data::tags::item::DROWNED_PREFERRED_WEAPONS),
+            preferred_weapon: Some(crate::compat::tags::item::DROWNED_PREFERRED_WEAPONS),
         },
         (Kind::Frostbite, false) => PickupRules {
             wants: |d, _, s| zombie_wants(d, false, s),
-            preferred_weapon: Some(soulshale_data::tags::item::FROSTBITE_PREFERRED_WEAPONS),
+            preferred_weapon: Some(crate::compat::tags::item::FROSTBITE_PREFERRED_WEAPONS),
         },
         (Kind::Frostbite, true) => PickupRules {
             wants: |d, _, s| zombie_wants(d, true, s),
-            preferred_weapon: Some(soulshale_data::tags::item::FROSTBITE_PREFERRED_WEAPONS),
+            preferred_weapon: Some(crate::compat::tags::item::FROSTBITE_PREFERRED_WEAPONS),
         },
         (Kind::ZombifiedPiglin, false) => PickupRules {
             wants: |d, _, s| zombie_can_hold(d, false, s),
@@ -1081,7 +1081,7 @@ fn zombie_can_hold(
     riding_baby: bool,
     s: &ItemStack,
 ) -> bool {
-    !(riding_baby && in_tag(data, s, soulshale_data::tags::item::EGGS))
+    !(riding_baby && in_tag(data, s, crate::compat::tags::item::EGGS))
 }
 
 /// `Zombie.wantsToPickUp`: never glow ink sacs.
@@ -1231,7 +1231,7 @@ pub fn goal_can_use(t: &mut Tick<'_, '_>, g: &mut Goal) -> bool {
                 let dy = 2 - r.next_int_bounded(8);
                 let dz = r.next_int_bounded(20) - 10;
                 let p = BlockPos::new(pos.x + dx, pos.y + dy, pos.z + dz);
-                if t.level.block(p).block() == soulshale_data::block::ids::WATER {
+                if t.level.block(p).block() == crate::compat::block_ids::WATER {
                     *wanted = randompos::bottom_center(p);
                     return true;
                 }

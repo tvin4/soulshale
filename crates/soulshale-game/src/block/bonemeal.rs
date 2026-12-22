@@ -17,12 +17,13 @@
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{HORIZONTAL, PosExt, StateExt, direction_property, tags};
-use soulshale_data::block::property::{
+use crate::compat::property::{
     AGE, BERRIES, BOTTOM, DOUBLE_BLOCK_HALF, FACING, FLOWER_AMOUNT, HANGING, LEAVES, PICKLES,
     STAGE, TIP, WATERLOGGED,
 };
-use soulshale_data::block::values::{BambooLeaves, DoubleBlockHalf};
-use soulshale_data::block::{BlockId, BlockKind, BlockState, flags, ids};
+use crate::compat::values::{BambooLeaves, DoubleBlockHalf};
+use soulshale_data::block::{BlockId, BlockKind, BlockState, flags};
+use crate::compat::block_ids as ids;
 use soulshale_data::names;
 
 use super::{block_tags, growth};
@@ -75,7 +76,7 @@ pub fn fertilize(level: &mut Level, pos: BlockPos, stack: &mut ItemStack, player
 /// block at `pos`, else in the water next to `face` of it, without an item or a player
 /// (`BLOCK_FERTILIZE` names none). Whether it was used; then the growth particles show.
 pub fn apply(level: &mut Level, pos: BlockPos, face: Direction) -> bool {
-    let mut stack = ItemStack::new(soulshale_data::item::ids::BONE_MEAL.0, 1);
+    let mut stack = ItemStack::new(crate::compat::item_ids::BONE_MEAL.0, 1);
     let relative = pos.relative(face);
     let at = if fertilize(level, pos, &mut stack, 0) {
         pos
@@ -187,7 +188,7 @@ fn full_collision(state: BlockState) -> bool {
 /// The biome is in `#minecraft:produces_corals_from_bonemeal` (the warm ocean without data packs).
 fn produces_corals(level: &Level, pos: BlockPos) -> bool {
     if let Some(b) = crate::spawn_data::biome_at(level, pos) {
-        return b.is(soulshale_data::tags::biome::PRODUCES_CORALS_FROM_BONEMEAL);
+        return b.is(crate::compat::tags::biome::PRODUCES_CORALS_FROM_BONEMEAL);
     }
     let biome = level.biome(pos);
     level

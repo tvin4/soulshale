@@ -14,9 +14,10 @@
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{PosExt, StateExt, is_solid_render, tags};
-use soulshale_data::block::property::{LEVEL, THICKNESS, VERTICAL_DIRECTION, WATERLOGGED};
-use soulshale_data::block::values::DripstoneThickness;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{LEVEL, THICKNESS, VERTICAL_DIRECTION, WATERLOGGED};
+use crate::compat::values::DripstoneThickness;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 
 use super::{falling, fluid};
 use crate::state::Level;
@@ -235,7 +236,7 @@ fn icicle_would_melt(level: &Level, pos: BlockPos) -> bool {
         let s = level.block(p);
         level.game_data().map_or(s.is(ids::MAGMA_BLOCK), |d| {
             d.tags
-                .block(s.block().0, soulshale_data::tags::block::MELTS_ICICLE_ABOVE)
+                .block(s.block().0, crate::compat::tags::block::MELTS_ICICLE_ABOVE)
         })
     };
     evaporates || level.light(pos).1 > 4 || melts(pos.below()) || melts(pos.offset(0, -2, 0))

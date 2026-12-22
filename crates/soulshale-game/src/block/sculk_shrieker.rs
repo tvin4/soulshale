@@ -11,8 +11,9 @@ use crate::actions::{Game, MobBoss, RidingActions};
 use soulshale_base::jcast;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::property::{CAN_SUMMON, SHRIEKING};
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::{CAN_SUMMON, SHRIEKING};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_world::entity::EntityId;
 
@@ -249,7 +250,7 @@ pub fn try_warn(level: &mut Level, pos: BlockPos, trigger: EntityId) -> Option<i
     let mut warden = false;
     level.entities.store.for_each_in(&area, false, |id| {
         warden |= level.entities.store.get(id).is_some_and(|e| {
-            e.kind() == soulshale_data::entity::ids::WARDEN && e.aabb().intersects(&area)
+            e.kind() == crate::compat::entity_ids::WARDEN && e.aabb().intersects(&area)
         });
     });
     if warden {

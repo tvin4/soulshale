@@ -10,9 +10,9 @@ use soulshale_data::names;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::ids;
-use soulshale_data::block::property::{CHARGES, ROTATION};
-use soulshale_data::item::ids as items;
+use crate::compat::block_ids as ids;
+use crate::compat::property::{CHARGES, ROTATION};
+use crate::compat::item_ids as items;
 
 use super::{
     Source, WAX_ON, consume_with_remainder, default_execute, dispense_equipment,
@@ -215,7 +215,7 @@ pub(super) fn wither_skull(
             _ => 270.0,
         };
         let segment = ((y_rot / 22.5 + 0.5).floor() as i32) & 15;
-        let skull = soulshale_data::block::ids::WITHER_SKELETON_SKULL
+        let skull = crate::compat::block_ids::WITHER_SKELETON_SKULL
             .default_state()
             .set(ROTATION, segment);
         level.set_block_and_update(target, skull);
@@ -239,7 +239,7 @@ pub(super) fn carved_pumpkin(
     success: &mut bool,
 ) -> ItemStack {
     if level.block(target).is_air() && Game::can_spawn_golem(level, target) {
-        let pumpkin = soulshale_data::block::ids::CARVED_PUMPKIN.default_state();
+        let pumpkin = crate::compat::block_ids::CARVED_PUMPKIN.default_state();
         level.set_block_and_update(target, pumpkin);
         level.game_event_at(None, events().block_place, target);
         stack.shrink(1);

@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use soulshale_base::{BlockPos, ChunkPos, Vec3};
 use soulshale_config::GameMode;
-use soulshale_data::block::ids;
+use crate::compat::block_ids as ids;
 use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::SharedPacket;
 use soulshale_world::entity::{EntityId, Rotation};

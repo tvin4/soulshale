@@ -11,7 +11,8 @@ use soulshale_base::BlockPos;
 use soulshale_base::hash::FxHashMap;
 use soulshale_base::random::{DecorationRandom, LegacyRandom, RandomSource};
 use soulshale_block::StateExt;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_data::names;
 use soulshale_data::registry::{HolderSetRef, is_identifier, qualify};
 use soulshale_datapack::LoadedPacks;
@@ -334,7 +335,7 @@ fn biome_flower_features(
 ) -> Vec<Vec<FeatureId>> {
     let tag: Vec<String> = packs
         .tags(crate::compat::registry::WORLDGEN_FEATURE)
-        .and_then(|t| t.get(soulshale_data::tags::feature::CAN_SPAWN_FROM_BONE_MEAL.name()))
+        .and_then(|t| t.get(crate::compat::tags::feature::CAN_SPAWN_FROM_BONE_MEAL.name()))
         .cloned()
         .unwrap_or_default();
     let placed_registry = packs.registry(crate::compat::registry::WORLDGEN_PLACED_FEATURE);

@@ -11,7 +11,7 @@ use super::{
 };
 use soulshale_base::{Aabb, BlockPos, Vec3};
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::{FACING, OPEN};
+use crate::compat::property::{FACING, OPEN};
 use soulshale_world::entity::EntityFlags;
 
 /// `computeModifiedFriction`.
@@ -71,7 +71,7 @@ pub(super) fn climbable_at(
         return false;
     }
     let below = level.block(BlockPos::new(pos.x, pos.y - 1, pos.z));
-    below.block() == soulshale_data::block::ids::LADDER && below.get(FACING) == state.get(FACING)
+    below.block() == crate::compat::block_ids::LADDER && below.get(FACING) == state.get(FACING)
 }
 
 /// `LivingEntity.travel`.
@@ -111,7 +111,7 @@ fn float_in_liquid_while_ridden(t: &mut Tick<'_, '_>) {
     let floats = crate::tags::entity_known(
         t.level.game_data(),
         kind.type_id(),
-        soulshale_data::tags::entity_type::CAN_FLOAT_WHILE_RIDDEN,
+        crate::compat::tags::entity_type::CAN_FLOAT_WHILE_RIDDEN,
     )
     .unwrap_or(matches!(
         kind,
@@ -193,9 +193,9 @@ fn travel_in_air(t: &mut Tick<'_, '_>, input: Vec3) {
         crate::status::entity_in_tag(
             t.level.game_data(),
             m.kind.type_id(),
-            soulshale_data::tags::entity_type::POWDER_SNOW_WALKABLE_MOBS,
+            crate::compat::tags::entity_type::POWDER_SNOW_WALKABLE_MOBS,
         ) || m.equipment.get(crate::item::EquipmentSlot::Feet).item
-            == soulshale_data::item::ids::LEATHER_BOOTS.0
+            == crate::compat::item_ids::LEATHER_BOOTS.0
     };
     if (t.mob_ref().horizontal_collision || t.mob_ref().jumping) && (climbable || snow_climb) {
         movement.y = 0.2;
@@ -410,9 +410,8 @@ struct PendingDoors<'a> {
 impl physics::Blocks for PendingDoors<'_> {
     fn state(&self, pos: BlockPos) -> BlockState {
         use soulshale_block::PosExt;
-        use soulshale_data::block::{
-            BlockKind, property::DOUBLE_BLOCK_HALF, values::DoubleBlockHalf,
-        };
+        use soulshale_data::block::{BlockKind, property::DOUBLE_BLOCK_HALF, values::DoubleBlockHalf};
+
 
         let state = self.blocks.state(pos);
         if !matches!(
@@ -613,7 +612,7 @@ fn restitute_after_collisions(
     }
     if bounced {
         // `bounceOn` (the shelf mushroom's sound) and the `bounce` game event.
-        if effect_state.block() == soulshale_data::block::ids::SHELF_MUSHROOM {
+        if effect_state.block() == crate::compat::block_ids::SHELF_MUSHROOM {
             let pos = pos_below_affecting_movement(t);
             crate::output::play_sound(
                 t.env.out,
@@ -649,13 +648,13 @@ fn snow_collision(
     } else if crate::tags::entity_known(
         data,
         m.kind.type_id(),
-        soulshale_data::tags::entity_type::POWDER_SNOW_WALKABLE_MOBS,
+        crate::compat::tags::entity_type::POWDER_SNOW_WALKABLE_MOBS,
     )
     .unwrap_or(matches!(
         m.kind,
         Kind::Rabbit | Kind::Endermite | Kind::Silverfish | Kind::Fox
     )) || crate::item::item_id(m.equipment.get(crate::item::EquipmentSlot::Feet))
-        == soulshale_data::item::ids::LEATHER_BOOTS
+        == crate::compat::item_ids::LEATHER_BOOTS
     {
         physics::SnowCollision::Walker(aabb.min_y)
     } else {

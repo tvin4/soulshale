@@ -8,7 +8,7 @@
 
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
-use soulshale_data::block::property::EGGS;
+use crate::compat::property::EGGS;
 use soulshale_data::names;
 use soulshale_world::entity::Rotation;
 
@@ -224,7 +224,7 @@ fn egg_target(t: &Tick<'_, '_>, pos: BlockPos) -> bool {
 
 /// `TurtleGoToWaterGoal.isValidTarget`.
 fn water_target(t: &Tick<'_, '_>, pos: BlockPos) -> bool {
-    t.level.block(pos).block() == soulshale_data::block::ids::WATER
+    t.level.block(pos).block() == crate::compat::block_ids::WATER
 }
 
 fn home_within(t: &Tick<'_, '_>, dist: f64) -> bool {
@@ -477,7 +477,7 @@ pub(super) fn tick(t: &mut Tick<'_, '_>, g: &mut Goal) {
                 );
                 let eggs = t.mob().random.next_int_bounded(4) + 1;
                 let egg_pos = BlockPos::new(b.x, b.y + 1, b.z);
-                let state = soulshale_data::block::ids::TURTLE_EGG.default_state();
+                let state = crate::compat::block_ids::TURTLE_EGG.default_state();
                 let state = state.with(EGGS, eggs).unwrap_or(state);
                 if !t.may_change_block(egg_pos, state) {
                     return;
@@ -522,7 +522,7 @@ pub(super) fn tick(t: &mut Tick<'_, '_>, g: &mut Goal) {
             if let Some(n) = next
                 && !close
                 && t.level.block(BlockPos::containing(n.x, n.y, n.z)).block()
-                    != soulshale_data::block::ids::WATER
+                    != crate::compat::block_ids::WATER
             {
                 next = randompos::default_pos_towards(t, 16, 5, home_v, randompos::half_pi());
             }

@@ -7,8 +7,9 @@
 use soulshale_base::jcast;
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::property::INVERTED;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::INVERTED;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_world::entity::EntityId;
 
 use super::{BlockBehaviour, Interaction, UseContext};
@@ -79,7 +80,7 @@ pub fn target_projectile_hit(
             .entities
             .store
             .get(o)
-            .is_some_and(|e| e.kind() == soulshale_data::entity::ids::PLAYER)
+            .is_some_and(|e| e.kind() == crate::compat::entity_ids::PLAYER)
     });
     if let Some(owner) = owner {
         level.award_stat(owner, crate::stats::custom::TARGET_HIT, 1);
@@ -220,7 +221,7 @@ mod tests {
     /// hit, for 8 ticks (20 for arrows) (`TargetBlock.onProjectileHit`, #119).
     #[test]
     fn projectiles_power_target_blocks() {
-        use soulshale_data::entity::ids as entities;
+        use crate::compat::entity_ids as entities;
         for (kind, at, strength) in [
             (entities::SNOWBALL, Vec3::new(0.5, -59.0, 0.5), 15),
             (entities::ARROW, Vec3::new(0.0, -59.75, 0.5), 8),

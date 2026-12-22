@@ -1071,7 +1071,7 @@ impl ScenarioWorld for ServerWorld {
     /// Every client player accepts the teleport the server waits for, and reports the world
     /// loaded in its first tick (`ScenarioEntities.clientBegin`).
     fn client_begin(&mut self) -> Result<(), String> {
-        use soulshale_protocol::packets::play::serverbound::{AcceptTeleportation, PlayerLoaded};
+        use soulshale_protocol::packets::play::serverbound::AcceptTeleportation;
         use soulshale_protocol::sets::ServerboundPlay;
         let names: Vec<String> = self.client_players.iter().map(|(n, _)| n.clone()).collect();
         for name in &names {
@@ -1097,26 +1097,14 @@ impl ScenarioWorld for ServerWorld {
             }
         }
         for i in 0..self.client_players.len() {
-            if !std::mem::replace(&mut self.client_players[i].1, true) {
-                let name = self.client_players[i].0.clone();
-                // The recorder handles `player_loaded` at once, before the tick's commands (a
-                // player whose client has not loaded takes no damage).
-                self.send(&name, ServerboundPlay::PlayerLoaded(PlayerLoaded))?;
-            }
+            // 1.21.1 has no `player_loaded` packet: the client counts as loaded at once.
+            self.client_players[i].1 = true;
         }
         Ok(())
     }
 
     /// `client_tick_end` of every client player.
     fn client_end(&mut self) -> Result<(), String> {
-        use soulshale_protocol::packets::play::serverbound::ClientTickEnd;
-        use soulshale_protocol::sets::ServerboundPlay;
-        if self.spec.client_tick_end {
-            let names: Vec<String> = self.client_players.iter().map(|(n, _)| n.clone()).collect();
-            for name in &names {
-                self.push(name, ServerboundPlay::ClientTickEnd(ClientTickEnd))?;
-            }
-        }
         // The recorder settles the chunks of the new player positions before scheduled
         // ticks. A snapshot can have overdue ticks in the strip that just started ticking.
         if self.spec.snapshot.is_some() {
@@ -1283,18 +1271,27 @@ impl ScenarioWorld for ServerWorld {
                 sequence: 0,
             })
         };
+        use soulshale_protocol::packets::play::serverbound::{InteractAction, Swing};
         let packet =
             match (&op.mode, target) {
                 (UseMode::Release, _) => action(DigAction::ReleaseUseItem),
-                (UseMode::Stab, _) => action(DigAction::Stab),
-                (UseMode::Attack(_), Some(entity_id)) => ServerboundPlay::Attack(
-                    soulshale_protocol::packets::play::serverbound::Attack { entity_id },
+                // 1.21.1 has no spear or `STAB` player action.
+                (UseMode::Stab, _) => ServerboundPlay::Swing(Swing {
+                    hand: Hand::MainHand,
+                }),
+                (UseMode::Attack(_), Some(entity_id)) => ServerboundPlay::Interact(
+                    soulshale_protocol::packets::play::serverbound::Interact {
+                        entity_id,
+                        action: InteractAction::Attack,
+                        hand: None,
+                        using_secondary_action: false,
+                    },
                 ),
                 (UseMode::Use, Some(entity_id)) => ServerboundPlay::Interact(
                     soulshale_protocol::packets::play::serverbound::Interact {
                         entity_id,
-                        hand: Hand::MainHand,
-                        location: soulshale_protocol::types::LpVec3::default(),
+                        action: InteractAction::Interact,
+                        hand: Some(Hand::MainHand),
                         using_secondary_action: false,
                     },
                 ),

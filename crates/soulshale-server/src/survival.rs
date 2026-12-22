@@ -26,7 +26,7 @@ use soulshale_protocol::SharedPacket;
 use soulshale_protocol::compress::Codec;
 use soulshale_protocol::frame::encode_frame;
 
-use soulshale_protocol::packets::play::clientbound::{ClockUpdate, GameEvent, SetTime};
+use soulshale_protocol::packets::play::clientbound::{GameEvent, SetTime};
 use soulshale_protocol::tap::BatchMark;
 use soulshale_protocol::text::Component;
 use soulshale_world::chunks::Chunks;
@@ -311,7 +311,7 @@ pub(crate) fn difficulty(d: soulshale_config::Difficulty) -> Difficulty {
 pub(crate) fn game_time_sync(game_time: i64) -> SetTime {
     SetTime {
         game_time,
-        clocks: Vec::<ClockUpdate>::new(),
+        day_time: game_time,
     }
 }
 

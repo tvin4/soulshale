@@ -98,12 +98,12 @@ pub mod suggest {
     pub const UNSELECTED_PACKS: &str = "datapack.unselected";
     /// Entity types `summon` may create; the client answers it itself.
     pub const SUMMONABLE_ENTITIES: &str =
-        soulshale_data::names::command_suggestion_type::SUMMONABLE_ENTITIES;
+        crate::compat::command_suggestion_type::SUMMONABLE_ENTITIES;
     /// Sound event ids; the client answers it itself.
     pub const AVAILABLE_SOUNDS: &str =
-        soulshale_data::names::command_suggestion_type::AVAILABLE_SOUNDS;
+        crate::compat::command_suggestion_type::AVAILABLE_SOUNDS;
     /// Post effect ids; the client answers it itself.
-    pub const POST_EFFECTS: &str = soulshale_data::names::command_suggestion_type::POST_EFFECTS;
+    pub const POST_EFFECTS: &str = crate::compat::command_suggestion_type::POST_EFFECTS;
     /// The criteria of the `advancement` argument (`/advancement ... only <advancement>`).
     pub const ADVANCEMENT_CRITERIA: &str = "advancement.criteria";
     /// Names of the server's plugins (`/version <plugin>`).

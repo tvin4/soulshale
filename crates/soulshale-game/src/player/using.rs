@@ -570,7 +570,7 @@ fn pickable(
     id: EntityId,
     kind: soulshale_data::entity::EntityTypeId,
 ) -> bool {
-    use soulshale_data::entity::ids;
+    use crate::compat::entity_ids as ids;
     if let Some(p) = level.entities.player(id) {
         return !p.unseen() && !p.survival.is_dead_or_dying();
     }
@@ -746,7 +746,7 @@ fn consume(
         }
         return false;
     }
-    let kind = soulshale_data::entity::ids::PLAYER;
+    let kind = crate::compat::entity_ids::PLAYER;
     let pos = ents.store.get(player).map_or(Vec3::ZERO, |e| e.pos());
     let creative = ents
         .player(player)
@@ -947,7 +947,7 @@ fn find_arrow(data: Option<&GameData>, ents: &Entities, player: EntityId) -> Opt
     let p = ents.player(player)?;
     let is_arrow = |s: &ItemStack| {
         !s.is_empty()
-            && crate::tags::item_known(data, s.item, soulshale_data::tags::item::ARROWS).unwrap_or(
+            && crate::tags::item_known(data, s.item, crate::compat::tags::item::ARROWS).unwrap_or(
                 matches!(
                     item::item_id(s).name(),
                     crate::compat::item::ARROW | crate::compat::item::TIPPED_ARROW | crate::compat::item::SPECTRAL_ARROW

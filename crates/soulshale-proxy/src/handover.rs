@@ -411,7 +411,6 @@ pub(crate) fn upgrade(_shared: &Arc<crate::Shared>) -> String {
     "proxy upgrade needs a Unix system.".to_owned()
 }
 
-/// Starts the successor with the inherited descriptors and waits for it on a thread.
 #[cfg(unix)]
 /// Lets the child `command` starts inherit `fds` (open in this process until the spawn
 /// returns): they lose close-on-exec in the child only, so no other program this process
@@ -433,6 +432,8 @@ fn inherit_in_child(command: &mut std::process::Command, fds: Vec<std::os::fd::R
     }
 }
 
+/// Starts the successor with the inherited descriptors and waits for it on a thread.
+#[cfg(unix)]
 fn start_successor(
     shared: &Arc<Shared>,
     program: &std::path::Path,

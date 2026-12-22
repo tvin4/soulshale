@@ -14,8 +14,8 @@
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_data::block::BlockState;
-use soulshale_data::block::property::LIT;
-use soulshale_data::item::ids as items;
+use crate::compat::property::LIT;
+use crate::compat::item_ids as items;
 use soulshale_nbt::{Compound, Tag};
 
 use crate::item::{self, ItemStack};

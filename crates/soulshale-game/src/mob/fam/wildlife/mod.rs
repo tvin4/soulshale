@@ -483,7 +483,7 @@ impl FamilyHooks for Hooks {
                 }
             }
             Kind::Mooshroom => {
-                if below.block() == soulshale_data::block::ids::MYCELIUM {
+                if below.block() == crate::compat::block_ids::MYCELIUM {
                     10.0
                 } else {
                     -light()
@@ -502,7 +502,7 @@ impl FamilyHooks for Hooks {
             // `AgeableWaterCreature`s are no `Animal`s: `PathfinderMob.getWalkTargetValue`.
             Kind::Squid | Kind::GlowSquid | Kind::Dolphin => 0.0,
             _ if Self::ageable(kind) => {
-                if below.block() == soulshale_data::block::ids::GRASS_BLOCK {
+                if below.block() == crate::compat::block_ids::GRASS_BLOCK {
                     10.0
                 } else {
                     -light()
@@ -543,10 +543,10 @@ impl FamilyHooks for Hooks {
 
     fn is_food(game_data: Option<&GameData>, kind: Kind, item: u16) -> bool {
         let tag = match kind {
-            Kind::Bee => soulshale_data::tags::item::BEE_FOOD,
-            Kind::Turtle => soulshale_data::tags::item::TURTLE_FOOD,
-            Kind::Mooshroom => soulshale_data::tags::item::COW_FOOD,
-            Kind::Strider => soulshale_data::tags::item::STRIDER_FOOD,
+            Kind::Bee => crate::compat::tags::item::BEE_FOOD,
+            Kind::Turtle => crate::compat::tags::item::TURTLE_FOOD,
+            Kind::Mooshroom => crate::compat::tags::item::COW_FOOD,
+            Kind::Strider => crate::compat::tags::item::STRIDER_FOOD,
             _ => return false,
         };
         item_in_tag(game_data, item, tag)

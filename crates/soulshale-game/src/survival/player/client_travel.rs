@@ -77,7 +77,7 @@ pub(super) fn handle_on_climbable(
     let max = f64::from(0.15_f32);
     let mut y = y.max(-max);
     if y < 0.0
-        && state.block() != soulshale_data::block::ids::SCAFFOLDING
+        && state.block() != crate::compat::block_ids::SCAFFOLDING
         && flags.contains(EntityFlags::CROUCHING)
     {
         y = 0.0;
@@ -498,7 +498,7 @@ fn bounced(player: &mut PlayerData, env: &mut Env<'_>, (to, effect): (Vec3, Bloc
     if env
         .blocks
         .block_state(effect)
-        .is_some_and(|s| s.block() == soulshale_data::block::ids::SHELF_MUSHROOM)
+        .is_some_and(|s| s.block() == crate::compat::block_ids::SHELF_MUSHROOM)
     {
         super::shelf_mushroom_bounce(env.seeds, env.out, to);
     }

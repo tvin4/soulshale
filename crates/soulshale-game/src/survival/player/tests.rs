@@ -179,7 +179,7 @@ fn swimming_up_lifts_the_player_off_the_bottom_before_the_next_dig_tick() {
     let mut level = crate::level::tests::flat_level();
     let at = Vec3::new(0.5, -60.0, 0.5);
     let id = crate::block::spawner_tests::add_player(&mut level, at, GameMode::Survival);
-    let water = soulshale_data::block::ids::WATER.default_state();
+    let water = crate::compat::block_ids::WATER.default_state();
     assert!(level.set_block(block_pos(at), water, crate::level::update::KNOWN_SHAPE));
     let velocity = crate::level::mob_env::with_mob_env(&mut level, |level, ents, env, _| {
         lend::lend_player(
@@ -215,7 +215,7 @@ fn a_client_moved_glide_into_a_wall_hurts() {
     let mut level = crate::level::tests::flat_level();
     let at = Vec3::new(0.5, -55.0, 0.5);
     let id = crate::block::spawner_tests::add_player(&mut level, at, GameMode::Survival);
-    let stone = soulshale_data::block::ids::STONE.default_state();
+    let stone = crate::compat::block_ids::STONE.default_state();
     for y in [-55, -54] {
         let wall = soulshale_base::BlockPos::new(1, y, 0);
         assert!(level.set_block(wall, stone, crate::level::update::KNOWN_SHAPE));
@@ -230,7 +230,7 @@ fn a_client_moved_glide_into_a_wall_hurts() {
             |entity, data, env| {
                 data.survival.simulate_movement = false;
                 data.connection.movement.mark_client_loaded();
-                let elytra = crate::item::ItemStack::new(soulshale_data::item::ids::ELYTRA.0, 1);
+                let elytra = crate::item::ItemStack::new(crate::compat::item_ids::ELYTRA.0, 1);
                 data.inventory.set(38, elytra);
                 entity.set_flags(EntityFlags::ON_GROUND, false);
                 entity.set_flags(EntityFlags::FALL_FLYING, true);
@@ -277,7 +277,7 @@ fn the_server_step_enters_an_end_portal() {
         let mut level = crate::level::tests::flat_level();
         let at = Vec3::new(0.5, -60.0, 0.5);
         let id = crate::block::spawner_tests::add_player(&mut level, at, GameMode::Survival);
-        let state = soulshale_data::block::ids::END_PORTAL.default_state();
+        let state = crate::compat::block_ids::END_PORTAL.default_state();
         assert!(level.set_block(portal, state, crate::level::update::KNOWN_SHAPE));
         crate::level::mob_env::with_mob_env(&mut level, |level, ents, env, _cx| {
             lend::lend_player(

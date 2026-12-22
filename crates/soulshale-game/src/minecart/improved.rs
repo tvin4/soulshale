@@ -11,7 +11,8 @@
 use soulshale_base::math::{floor, wrap_degrees_f};
 use soulshale_base::{BlockPos, Vec3};
 use soulshale_block::StateExt;
-use soulshale_data::block::{BlockState, ids as block_ids};
+use soulshale_data::block::{BlockState};
+use crate::compat::block_ids as block_ids;
 use soulshale_world::entity::{EntityFlags, EntityId, Rotation};
 
 use super::LerpStep;
@@ -721,7 +722,7 @@ fn pickup_entities(c: &mut Cart<'_, '_>, hitbox: soulshale_base::Aabb) -> bool {
             && c.ents
                 .store
                 .get(o)
-                .is_some_and(|e| e.kind() != soulshale_data::entity::ids::IRON_GOLEM)
+                .is_some_and(|e| e.kind() != crate::compat::entity_ids::IRON_GOLEM)
             && c.ents.mob(o).is_some()
             && !c.is_vehicle()
             && c.ents.vehicle_of(o).is_none();
@@ -752,7 +753,7 @@ fn push_entities(c: &mut Cart<'_, '_>, hitbox: soulshale_base::Aabb) -> bool {
                 || c.ents
                     .store
                     .get(o)
-                    .is_some_and(|e| e.kind() == soulshale_data::entity::ids::IRON_GOLEM)
+                    .is_some_and(|e| e.kind() == crate::compat::entity_ids::IRON_GOLEM)
                 || c.ents.minecart(o).is_some()
                 || c.is_vehicle()
                 || c.ents.vehicle_of(o).is_some();

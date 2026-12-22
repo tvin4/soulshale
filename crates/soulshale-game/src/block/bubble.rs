@@ -7,8 +7,9 @@
 
 use soulshale_base::BlockPos;
 use soulshale_block::{Class, PosExt, StateExt, class_of, tags};
-use soulshale_data::block::property::DRAG;
-use soulshale_data::block::{BlockId, BlockState, ids};
+use crate::compat::property::DRAG;
+use soulshale_data::block::{BlockId, BlockState};
+use crate::compat::block_ids as ids;
 use soulshale_data::names;
 
 use crate::state::level::Level;
@@ -20,9 +21,7 @@ const CHECK_DELAY: i32 = 20;
 /// `LiquidBlock.shouldBubbleColumnOccupy`: a full source of a fluid bubble columns occupy.
 fn should_occupy(state: BlockState) -> bool {
     let fluid = state.fluid_state();
-    tags().fluids.bubble_column_can_occupy.contains(fluid)
-        && fluid.info().source
-        && fluid.info().amount == 8
+    fluid.is_source_of(soulshale_block::fluid_water())
 }
 
 /// Whether the block below makes a bubble column (`ENABLES_BUBBLE_COLUMN_*`).
@@ -66,10 +65,7 @@ fn can_occupy(state: BlockState) -> bool {
         return true;
     }
     let fluid = state.fluid_state();
-    tags().fluids.bubble_column_can_occupy.contains(fluid)
-        && class_of(state) == Class::Liquid
-        && fluid.info().source
-        && fluid.info().amount >= 8
+    fluid.is_source_of(soulshale_block::fluid_water()) && class_of(state) == Class::Liquid
 }
 
 /// `BubbleColumnBlock.getColumnState`.

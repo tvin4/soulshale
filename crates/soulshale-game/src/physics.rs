@@ -12,8 +12,9 @@
 
 use soulshale_base::math::{floor, frac};
 use soulshale_base::{Aabb, BlockPos, Vec3};
-use soulshale_data::block::property::{BOTTOM, DISTANCE, LEVEL};
-use soulshale_data::block::{BlockState, CollisionGrid, Shape, flags, ids};
+use crate::compat::property::{BOTTOM, DISTANCE, LEVEL};
+use soulshale_data::block::{BlockState, CollisionGrid, Shape, flags};
+use crate::compat::block_ids as ids;
 use soulshale_data::fluid::FluidState;
 use soulshale_data::names;
 

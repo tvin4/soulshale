@@ -193,7 +193,7 @@ pub(super) fn dismount_vehicle(
             .zip(env.data)
             .is_some_and(|(s, d)| {
                 d.tags
-                    .block(s.block().0, soulshale_data::tags::block::PORTALS)
+                    .block(s.block().0, crate::compat::tags::block::PORTALS)
             })
     };
     if !removed && !in_portal {
