@@ -376,7 +376,6 @@ mod tests {
             cursor_y: 1.0,
             cursor_z: 0.5,
             inside: false,
-            world_border_hit: false,
             sequence: 1,
         });
         let command = ServerboundPlay::ChatCommand(ChatCommand {

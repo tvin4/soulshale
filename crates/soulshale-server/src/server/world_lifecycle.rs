@@ -400,6 +400,7 @@ impl Server {
                 world_gen.sea_level_of(packs.as_deref(), key),
             ),
             spawn,
+            world_gen.seed,
         );
         let players = crate::players::WorldPlayers::new(level, self.player_store.clone());
         let build = crate::worlds::WorldPlace {

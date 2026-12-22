@@ -168,7 +168,6 @@ pub struct MoveVehicle {
     pub y_rot: f32,
     #[field(finite)]
     pub x_rot: f32,
-    pub on_ground: bool,
 }
 
 /// `paddle_boat`: which paddles of its boat the client turns.
@@ -216,12 +215,12 @@ pub struct Animate {
     pub action: u8,
 }
 
-/// `cooldown`: an item group the client may not use for `duration` ticks.
+/// `cooldown` (1.21.1): an item the client may not use for `duration` ticks.
 #[derive(Debug, Clone, PartialEq, Eq, Packet)]
 #[packet(state = Play, dir = Clientbound, name = "cooldown")]
 pub struct Cooldown {
-    #[field(max_len = 32767)]
-    pub group: String,
+    #[field(varint, registry = soulshale_data::names::registry::ITEM)]
+    pub item: i32,
     #[field(varint)]
     pub duration: i32,
 }

@@ -507,7 +507,7 @@ pub fn initialize_packet(
         center_z: border.center_z(),
         old_size: border.size(),
         new_size: border.lerp_target(),
-        lerp_time: border.lerp_time(),
+        lerp_time: i32::try_from(border.lerp_time()).unwrap_or(i32::MAX),
         absolute_max_size: border.absolute_max_size(),
         warning_blocks: border.warning_blocks(),
         warning_time: border.warning_time(),

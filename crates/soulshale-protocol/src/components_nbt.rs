@@ -348,9 +348,8 @@ const SWINGS: [&str; 3] = ["none", "whack", "stab"];
 const SHAPES: [&str; 5] = ["small_ball", "large_ball", "star", "creeper", "burst"];
 const OPERATIONS: [&str; 3] = ["add_value", "add_multiplied_base", "add_multiplied_total"];
 /// `EquipmentSlotGroup` by id.
-const SLOT_GROUPS: [&str; 11] = [
+const SLOT_GROUPS: [&str; 10] = [
     "any", "mainhand", "offhand", "hand", "feet", "legs", "chest", "head", "armor", "body",
-    "saddle",
 ];
 /// `EquipmentSlot` by its network id.
 const SLOTS: [&str; 8] = [
@@ -527,14 +526,7 @@ fn schema(name: &str) -> Option<S> {
         "map_color" => const { S::Int },
         "custom_name" | "item_name" => const { S::Text },
         "note_block_sound" => const { S::Id },
-        "lore" => {
-            const {
-                S::Record(&[
-                    req("lines", S::List(&S::Text)),
-                    req("styled_lines", S::List(&S::Text)),
-                ])
-            }
-        }
+        "lore" => const { S::List(&S::Text) },
         "rarity" => const { S::Enum(&RARITY) },
         "enchantments" | "stored_enchantments" => {
             const {
@@ -550,25 +542,29 @@ fn schema(name: &str) -> Option<S> {
                 )
             }
         }
-        "can_place_on" | "can_break" => const { ADVENTURE },
+        "can_place_on" | "can_break" => {
+            const {
+                S::OrBare(
+                    "predicates",
+                    &[
+                        req("predicates", S::List(&BLOCK_PREDICATE)),
+                        def("show_in_tooltip", S::Bool, D::Bool(true)),
+                    ],
+                )
+            }
+        }
         "attribute_modifiers" => {
             const {
-                S::Record(&[
-                    req("modifiers", S::List(&ATTRIBUTE_MODIFIER)),
-                    def("show_in_tooltip", S::Bool, D::Bool(true)),
-                ])
+                S::OrBare(
+                    "modifiers",
+                    &[
+                        req("modifiers", S::List(&ATTRIBUTE_MODIFIER)),
+                        def("show_in_tooltip", S::Bool, D::Bool(true)),
+                    ],
+                )
             }
         }
-        "custom_model_data" => {
-            const {
-                S::Record(&[
-                    def("floats", S::List(&S::Float), D::EmptyList),
-                    def("flags", S::List(&S::Bool), D::EmptyList),
-                    def("strings", S::List(&S::Str), D::EmptyList),
-                    def("colors", S::List(&S::Rgb), D::EmptyList),
-                ])
-            }
-        }
+        "custom_model_data" => const { S::VarInt },
         "food" => {
             const {
                 S::Record(&[
@@ -617,6 +613,15 @@ fn schema(name: &str) -> Option<S> {
                 ])
             }
         }
+        "tool" => {
+            const {
+                S::Record(&[
+                    req("rules", S::List(&TOOL_RULE)),
+                    def("default_mining_speed", S::Float, D::Float(1.0)),
+                    def("damage_per_block", S::VarInt, D::Int(1)),
+                ])
+            }
+        }
         "trim" => {
             const {
                 S::Record(&[
@@ -633,7 +638,10 @@ fn schema(name: &str) -> Option<S> {
                 S::Record(&[
                     req(
                         "song",
-                        S::Holder(names::registry::JUKEBOX_SONG, Some(&JUKEBOX_SONG)),
+                        S::Either(
+                            &S::Holder(names::registry::JUKEBOX_SONG, Some(&JUKEBOX_SONG)),
+                            &S::Reg(names::registry::JUKEBOX_SONG),
+                        ),
                     ),
                     def("show_in_tooltip", S::Bool, D::Bool(true)),
                 ])
@@ -679,7 +687,8 @@ fn schema(name: &str) -> Option<S> {
         }
         // No stream codec: the persistent tag itself goes on the wire.
         "custom_data" => const { S::CustomData },
-        "intangible_projectile" | "lock" => const { S::Compound },
+        "intangible_projectile" => const { S::Compound },
+        "lock" => const { S::Tag },
         "map_decorations" | "debug_stick_state" | "recipes" | "container_loot" => const { S::Tag },
         _ => return None,
     })

@@ -253,7 +253,6 @@ impl Session {
             // Bedrock boats face 90 degrees off the Java ones.
             y_rot: if boat { yaw - 90.0 } else { yaw },
             x_rot: pitch,
-            on_ground: i.has(input::VERTICAL_COLLISION),
         });
         if boat {
             self.java_send(&psb::PaddleBoat {

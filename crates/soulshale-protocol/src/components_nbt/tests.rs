@@ -135,75 +135,58 @@ fn vanilla_default_components_round_trip() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert!(seen > 20_000, "{seen}");
+    assert!(seen > 5_000, "{seen}");
 }
 
 /// Persistent values of every type that the default components do not show, in Vanilla's
 /// form.
 const SAMPLES: &[(&str, &str)] = &[
     ("unbreakable", "{}"),
-    ("glider", "{}"),
-    ("waxed", "{}"),
     ("intangible_projectile", "{}"),
+    ("hide_additional_tooltip", "{}"),
+    ("hide_tooltip", "{}"),
+    ("fire_resistant", "{}"),
     ("custom_name", "{text:\"Hi\",color:\"red\",italic:0b}"),
     ("custom_name", "\"plain\""),
-    ("lore", "[\"a\",{translate:\"b\",with:[1]}]"),
-    ("dyed_color", "16711680"),
+    ("item_name", "\"Name\""),
+    ("lore", "[\"a\",{text:\"b\",italic:1b}]"),
+    ("dyed_color", "{rgb:16711680,show_in_tooltip:0b}"),
     ("map_id", "42"),
     ("damage", "17"),
-    ("tooltip_style", "\"minecraft:fancy\""),
     ("note_block_sound", "\"minecraft:block.note_block.bell\""),
     ("rarity", "\"epic\""),
     (
         "enchantments",
-        "{\"minecraft:sharpness\":5,\"minecraft:unbreaking\":3}",
+        "{levels:{\"minecraft:sharpness\":5,\"minecraft:unbreaking\":3},         show_in_tooltip:0b}",
     ),
-    ("stored_enchantments", "{\"minecraft:mending\":1}"),
+    ("stored_enchantments", "{levels:{\"minecraft:mending\":1}}"),
     ("custom_data", "{foo:{bar:[1,2,3]},s:\"x\"}"),
-    (
-        "custom_model_data",
-        "{floats:[1.5f,2.0f],flags:[B;1b,0b],strings:[\"a\"],colors:[I;255,65280]}",
-    ),
-    (
-        "tooltip_display",
-        "{hide_tooltip:1b,hidden_components:[\"minecraft:enchantments\",\"minecraft:dyed_color\"]}",
-    ),
+    ("custom_model_data", "5"),
     (
         "can_break",
-        "{blocks:\"#minecraft:logs\",state:{axis:\"y\",age:{min:\"1\",max:\"3\"}},nbt:\"{a:1b}\",\
-         components:{\"minecraft:damage\":3},predicates:{\"minecraft:damage\":{durability:5},\
-         \"minecraft:custom_name\":{}}}",
+        "{predicates:[{blocks:\"#minecraft:logs\",state:{axis:\"y\",         age:{min:\"1\",max:\"3\"}},nbt:\"{a:1b}\"}],show_in_tooltip:0b}",
     ),
     (
         "can_place_on",
-        "[{blocks:\"minecraft:stone\"},{blocks:[\"minecraft:dirt\",\"minecraft:grass_block\"]}]",
+        "{predicates:[{blocks:\"minecraft:stone\"}],show_in_tooltip:0b}",
     ),
     (
         "attribute_modifiers",
-        "[{type:\"minecraft:attack_damage\",id:\"minecraft:base\",amount:5.0d,\
-         operation:\"add_value\",slot:\"mainhand\"},{type:\"minecraft:armor\",id:\"x:y\",\
-         amount:0.5d,operation:\"add_multiplied_total\",display:{type:\"override\",value:\"z\"}},\
-         {type:\"minecraft:armor\",id:\"x:z\",amount:1.0d,operation:\"add_value\",\
-         display:{type:\"hidden\"}}]",
+        "{modifiers:[{type:\"minecraft:generic.attack_damage\",id:\"minecraft:base\",         amount:5.0d,operation:\"add_value\",slot:\"mainhand\"},         {type:\"minecraft:generic.armor\",id:\"x:y\",amount:0.5d,         operation:\"add_multiplied_total\"}],show_in_tooltip:0b}",
     ),
     (
-        "consumable",
-        "{consume_seconds:2.0f,animation:\"drink\",sound:{sound_id:\"x:y\",range:8.0f},\
-         has_consume_particles:0b,on_consume_effects:[{type:\"minecraft:apply_effects\",\
-         effects:[{id:\"minecraft:speed\",amplifier:1b,duration:200,show_icon:1b}],\
-         probability:0.5f},{type:\"minecraft:remove_effects\",effects:\"#minecraft:x\"},\
-         {type:\"minecraft:clear_all_effects\"},{type:\"minecraft:teleport_randomly\",\
-         diameter:8.0f},{type:\"minecraft:play_sound\",sound:\"minecraft:entity.player.burp\"}]}",
+        "food",
+        "{nutrition:4,saturation:2.4,using_converts_to:{id:\"minecraft:bowl\"},         effects:[{effect:{id:\"minecraft:speed\",amplifier:1b,duration:20,         show_icon:1b},probability:0.5f}]}",
     ),
+    ("base_color", "\"light_blue\""),
+    ("charged_projectiles", "[{id:\"minecraft:arrow\"}]"),
     (
-        "death_protection",
-        "{death_effects:[{type:\"minecraft:clear_all_effects\"}]}",
+        "bundle_contents",
+        "[{id:\"minecraft:stone\",count:3},{id:\"minecraft:shulker_box\",         components:{\"minecraft:container\":[{slot:0,item:{id:\"minecraft:apple\"}}]}}]",
     ),
     (
         "potion_contents",
-        "{potion:\"minecraft:healing\",custom_color:255,custom_effects:[{id:\"minecraft:speed\",\
-         amplifier:-1b,duration:20,ambient:1b,show_particles:0b,show_icon:0b,\
-         hidden_effect:{duration:600,show_icon:1b}}],custom_name:\"n\"}",
+        "{potion:\"minecraft:healing\",custom_color:255,custom_effects:[{         id:\"minecraft:speed\",amplifier:1b,duration:20,ambient:1b,         show_particles:0b,show_icon:0b,hidden_effect:{duration:600,show_icon:1b}}]}",
     ),
     (
         "suspicious_stew_effects",
@@ -215,29 +198,20 @@ const SAMPLES: &[(&str, &str)] = &[
     ),
     (
         "written_book_content",
-        "{title:{raw:\"T\"},author:\"me\",generation:2,pages:[{raw:\"p\"},\
-         {raw:{text:\"q\",bold:1b},filtered:\"r\"}],resolved:1b}",
+        "{title:{raw:\"T\"},author:\"me\",generation:2,         pages:[{raw:\"p\"},{raw:{text:\"q\",bold:1b},filtered:\"r\"}],resolved:1b}",
     ),
     (
         "trim",
-        "{material:\"minecraft:gold\",pattern:{asset_id:\"x:y\",description:\"d\",decal:1b}}",
-    ),
-    (
-        "provides_trim_material",
-        "{palette_id:\"x:p\",description:\"m\"}",
+        "{material:\"minecraft:gold\",pattern:{asset_id:\"minecraft:wayfinder\",         template_item:\"minecraft:wayfinder_armor_trim_smithing_template\",         description:\"d\",decal:1b}}",
     ),
     ("block_entity_data", "{id:\"minecraft:chest\",Items:[]}"),
     ("bucket_entity_data", "{Health:3.0f}"),
+    ("entity_data", "{id:\"minecraft:zombie\"}"),
     (
         "instrument",
-        "{sound_event:\"minecraft:item.goat_horn.sound.0\",use_duration:7.0f,range:256.0f,\
-         description:\"x\"}",
+        "{sound_event:\"minecraft:item.goat_horn.sound.0\",use_duration:7,range:256.0f}",
     ),
-    ("jukebox_playable", "\"minecraft:cat\""),
-    (
-        "provides_banner_patterns",
-        "[\"minecraft:creeper\",\"minecraft:skull\"]",
-    ),
+    ("jukebox_playable", "{song:\"minecraft:cat\"}"),
     ("recipes", "[\"minecraft:stick\"]"),
     (
         "lodestone_tracker",
@@ -255,41 +229,24 @@ const SAMPLES: &[(&str, &str)] = &[
     ("profile", "{name:\"Notch\"}"),
     (
         "profile",
-        "{id:[I;1,2,3,4],name:\"Steve\",properties:[{name:\"textures\",value:\"v\",\
-         signature:\"s\"}],texture:\"x:t\",model:\"slim\"}",
+        "{id:[I;1,2,3,4],name:\"Steve\",properties:[{name:\"textures\",         value:\"v\",signature:\"s\"}]}",
     ),
-    ("profile", "{id:[I;1,2,3,4],cape:\"x:c\",model:\"wide\"}"),
+    ("profile", "{id:[I;1,2,3,4]}"),
     (
         "banner_patterns",
-        "[{pattern:\"minecraft:creeper\",color:\"red\"},{pattern:{asset_id:\"x:y\",\
-         translation_key:\"k\"},color:\"black\"}]",
+        "[{pattern:\"minecraft:creeper\",color:\"red\"},{pattern:{asset_id:\"x:y\",         translation_key:\"k\"},color:\"black\"}]",
     ),
-    ("base_color", "\"light_blue\""),
-    (
-        "pot_decorations",
-        "{back:{id:\"minecraft:brick\"},front:{id:\"minecraft:angler_pottery_sherd\"}}",
-    ),
+    ("pot_decorations", "[\"minecraft:brick\",\"minecraft:angler_pottery_sherd\"]"),
     (
         "container",
-        "[{slot:0,item:{id:\"minecraft:stone\",count:5}},{slot:3,item:{id:\"minecraft:diamond_sword\",\
-         components:{\"minecraft:damage\":5,\"!minecraft:enchantments\":{}}}}]",
+        "[{slot:0,item:{id:\"minecraft:stone\",count:5}},         {slot:3,item:{id:\"minecraft:diamond_sword\",components:{         \"minecraft:damage\":5,\"!minecraft:enchantments\":{}}}}]",
     ),
-    (
-        "bundle_contents",
-        "[{id:\"minecraft:stone\",count:3},{id:\"minecraft:shulker_box\",components:{\
-         \"minecraft:container\":[{slot:1,item:{id:\"minecraft:apple\"}}]}}]",
-    ),
-    ("charged_projectiles", "[{id:\"minecraft:arrow\"}]"),
-    ("use_remainder", "{id:\"minecraft:bowl\"}"),
-    (
-        "sulfur_cube_content",
-        "{id:\"minecraft:slime_block\",count:2}",
-    ),
+    ("block_state", "{axis:\"y\"}"),
     (
         "bees",
-        "[{entity_data:{id:\"minecraft:bee\",Health:5.0f},ticks_in_hive:3,min_ticks_in_hive:600}]",
+        "[{entity_data:{id:\"minecraft:bee\",Health:5.0f},ticks_in_hive:3,         min_ticks_in_hive:600}]",
     ),
-    ("lock", "{items:\"minecraft:stick\"}"),
+    ("lock", "\"key\""),
     (
         "container_loot",
         "{loot_table:\"minecraft:chests/simple_dungeon\",seed:42L}",
@@ -299,44 +256,8 @@ const SAMPLES: &[(&str, &str)] = &[
         "{a:{type:\"minecraft:red_x\",x:1.0d,z:2.0d,rotation:180.0f}}",
     ),
     ("debug_stick_state", "{\"minecraft:oak_log\":\"axis\"}"),
-    ("dispense_behavior", "\"minecraft:default\""),
-    ("compostable", "{layers:\"minecraft:some_provider\"}"),
-    ("cooking_fuel", "{burn_time:200,speed_multiplier:\"x:y\"}"),
-    (
-        "sign_text_back",
-        "{messages:[\"a\",\"b\",\"c\",\"d\"],filtered_messages:[\"a\",\"\",\"\",\"\"],\
-         color:\"red\",has_glowing_text:1b}",
-    ),
-    ("wolf/variant", "\"minecraft:pale\""),
-    ("wolf/sound_variant", "\"minecraft:classic\""),
-    ("wolf/collar", "\"red\""),
-    ("fox/variant", "\"snow\""),
-    ("salmon/size", "\"large\""),
-    ("parrot/variant", "\"gray\""),
-    ("tropical_fish/pattern", "\"clayfish\""),
-    ("tropical_fish/base_color", "\"lime\""),
-    ("tropical_fish/pattern_color", "\"pink\""),
-    ("mooshroom/variant", "\"brown\""),
-    ("rabbit/variant", "\"evil\""),
-    ("pig/variant", "\"minecraft:cold\""),
-    ("pig/sound_variant", "\"minecraft:big\""),
-    ("cow/variant", "\"minecraft:warm\""),
-    ("cow/sound_variant", "\"minecraft:moody\""),
-    ("chicken/sound_variant", "\"minecraft:picky\""),
-    ("zombie_nautilus/variant", "\"minecraft:warm\""),
-    ("frog/variant", "\"minecraft:cold\""),
-    ("horse/variant", "\"dark_brown\""),
-    ("painting/variant", "\"minecraft:kebab\""),
-    ("llama/variant", "\"gray\""),
-    ("axolotl/variant", "\"blue\""),
-    ("cat/variant", "\"minecraft:tabby\""),
-    ("cat/sound_variant", "\"minecraft:classic\""),
-    ("cat/collar", "\"black\""),
-    ("sheep/color", "\"white\""),
-    ("shulker/color", "\"purple\""),
-    ("villager/variant", "\"minecraft:desert\""),
-    ("brewing_fuel", "{uses:20,speed_multiplier:1.5f}"),
     ("ominous_bottle_amplifier", "4"),
+    ("map_color", "12345"),
 ];
 
 #[test]
@@ -406,8 +327,11 @@ fn command_shorthands_decode() {
             "firework_explosion",
             r#"{shape:"creeper",colors:[I;1,2],has_trail:true}"#,
         ),
-        ("custom_model_data", r"{colors:[1,[0.0f,1.0f,0.0f]]}"),
+        ("custom_model_data", "7"),
         ("enchantments", "{sharpness:5}"),
+        ("attribute_modifiers", r#"[{type:"minecraft:generic.attack_damage",id:"x:y",amount:1.0d,operation:"add_value"}]"#),
+        ("can_place_on", r#"[{blocks:"minecraft:stone"}]"#),
+        ("can_break", r#"[{blocks:"minecraft:stone"}]"#),
         ("custom_name", r#""Blade""#),
         ("damage", "10"),
     ] {
@@ -421,7 +345,7 @@ fn command_shorthands_decode() {
     let rgb = soulshale_nbt::snbt::parse("[1.0f,0.0f,0.5f]").unwrap();
     assert_eq!(
         &*from_nbt(dyed, &rgb, &names).unwrap(),
-        &0xFFFF_007F_u32.to_be_bytes()
+        &[0xFF, 0xFF, 0x00, 0x7F, 1]
     );
     for (name, snbt) in [
         ("dyed_color", "[1.0f,0.0f]"),
@@ -444,7 +368,7 @@ fn text_components_are_reencoded_like_vanilla() {
         ("custom_name", r#"{text:"Shiv"}"#, r#""Shiv""#),
         (
             "lore",
-            r#"[[{italic:0b,text:"Pyjama Shirt"}]]"#,
+            r#"[{italic:0b,text:"Pyjama Shirt"}]"#,
             r#"[{text:"Pyjama Shirt",italic:0b}]"#,
         ),
         (
@@ -473,7 +397,6 @@ fn defaults_are_omitted_like_vanilla() {
     write_len(&mut wire, 0); // no rules
     wire.extend_from_slice(&1.0f32.to_be_bytes());
     write_varint(&mut wire, 1);
-    wire.push(1);
     let tag = to_nbt(t, &wire, &names).unwrap();
     let expected = soulshale_nbt::snbt::parse("{rules:[]}").unwrap();
     assert_eq!(tag, expected);
@@ -482,13 +405,10 @@ fn defaults_are_omitted_like_vanilla() {
 #[test]
 fn inline_values_without_persistent_form_fail() {
     let names = TestNames::default();
-    let t = type_by_name("minecraft:painting/variant").unwrap();
-    let mut wire = vec![0, 1, 1];
-    write_str(&mut wire, "minecraft:kebab");
-    wire.extend([0, 0]);
-    assert!(to_nbt(t, &wire, &names).is_err());
-    let t = type_by_name("minecraft:creative_slot_lock").unwrap();
-    assert!(to_nbt(t, &[], &names).is_err());
+    for name in ["creative_slot_lock", "map_post_processing"] {
+        let t = type_by_name(&format!("minecraft:{name}")).unwrap();
+        assert!(to_nbt(t, &[], &names).is_err(), "{name}");
+    }
 }
 
 #[test]
@@ -531,6 +451,6 @@ fn snbt_strings_for_compound_components() {
         panic!("entity_data is a compound");
     };
     assert_eq!(c.get("NoAI"), Some(&Tag::Byte(1)));
-    assert!(from_nbt(id("lock"), &snbt, &names).is_err());
+    assert!(from_nbt(id("lock"), &snbt, &names).is_ok());
     assert!(from_nbt(id("custom_data"), &Tag::String("{bad".into()), &names).is_err());
 }

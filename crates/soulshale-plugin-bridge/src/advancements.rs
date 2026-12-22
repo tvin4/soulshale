@@ -89,8 +89,8 @@ impl AdvancementsGlobal for Services {
                 show_toast: u32::from(d.show_toast),
                 announce_to_chat: u32::from(d.announce_to_chat),
                 hidden: u32::from(d.hidden),
-                x: entry.x,
-                y: entry.y,
+                x: entry.display.as_ref().map_or(0.0, |d| d.x),
+                y: entry.display.as_ref().map_or(0.0, |d| d.y),
             },
             None => AdvancementDisplay {
                 title: Str::new(""),
@@ -173,31 +173,28 @@ impl AdvancementsGlobal for Services {
                 display: Some(WireDisplay {
                     title,
                     description: Component::empty(),
-                    icon_item: i32::from(icon.item),
-                    icon_count: icon.count.max(1),
+                    icon: soulshale_protocol::item::ItemStack::new(icon.item, icon.count.max(1)),
                     frame: i32::try_from(spec.frame).unwrap_or(0),
                     background: None,
                     show_toast: true,
                     hidden: true,
+                    x: 0.0,
+                    y: 0.0,
                 }),
                 requirements: vec![vec!["toast".to_owned()]],
                 sends_telemetry_event: false,
-                x: 0.0,
-                y: 0.0,
             }],
             removed: Vec::new(),
             progress: vec![AdvancementProgress {
                 id: id.clone(),
                 criteria: vec![("toast".to_owned(), Some(now))],
             }],
-            show_advancements: false,
         });
         sink.send(&UpdateAdvancements {
             reset: false,
             added: Vec::new(),
             removed: vec![id],
             progress: Vec::new(),
-            show_advancements: false,
         });
         Ok(())
     }

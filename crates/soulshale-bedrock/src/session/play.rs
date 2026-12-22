@@ -115,7 +115,6 @@ impl Session {
                         cursor_y: 0.0,
                         cursor_z: 0.0,
                         inside: false,
-                        world_border_hit: false,
                         sequence,
                     });
                 }
@@ -220,7 +219,6 @@ impl Session {
                             cursor_y: click[1],
                             cursor_z: click[2],
                             inside: false,
-                            world_border_hit: false,
                             sequence,
                         });
                         self.offhand_after_block_use(sequence, pos, face, click);

@@ -254,21 +254,37 @@ impl Conv<'_> {
         Ok(Tag::Compound(c))
     }
 
-    /// [`S::Container`]: `[{slot, item}]`.
+    /// [`S::Container`]: `[{slot, item}]` from a 1.21.1 list of optional item stacks (count 0
+    /// for an empty slot).
     #[inline]
     fn container_to_nbt(&mut self, r: &mut Reader<'_>) -> Result<Tag> {
         let n = r.len_prefix("container slots", 256, 1)?;
         let mut items = Vec::new();
         for slot in 0..n {
-            if r.u8()? != 0 {
-                let mut c = Compound::new();
-                c.insert(
-                    "slot",
-                    i32::try_from(slot).map_err(|_| Error::Invalid("slot"))?,
-                );
-                c.insert("item", self.nbt(S::Template, r)?);
-                items.push(Tag::Compound(c));
+            let count = r.varint()?;
+            if count <= 0 {
+                continue;
             }
+            if count > 99 {
+                return Err(Error::Invalid("item stack count"));
+            }
+            let item = self.entry_name(names::registry::ITEM, Self::read_entry_id(r)?)?;
+            let mut stack = Compound::new();
+            stack.insert("id", item);
+            if count != 1 {
+                stack.insert("count", count);
+            }
+            let components = self.patch_to_nbt(r)?;
+            if !components.is_empty() {
+                stack.insert("components", components);
+            }
+            let mut entry = Compound::new();
+            entry.insert(
+                "slot",
+                i32::try_from(slot).map_err(|_| Error::Invalid("slot"))?,
+            );
+            entry.insert("item", Tag::Compound(stack));
+            items.push(Tag::Compound(entry));
         }
         Ok(Tag::List(List(items)))
     }
@@ -362,21 +378,15 @@ impl Conv<'_> {
     fn profile_to_nbt(&mut self, r: &mut Reader<'_>) -> Result<Tag> {
         let mut c = Compound::new();
         if r.u8()? != 0 {
+            c.insert("name", r.string(16)?.to_owned());
+        }
+        if r.u8()? != 0 {
             c.insert("id", self.nbt(S::Uuid, r)?);
-            c.insert("name", r.string(MAX_STRING)?);
-        } else {
-            if r.u8()? != 0 {
-                c.insert("name", r.string(MAX_STRING)?);
-            }
-            if r.u8()? != 0 {
-                c.insert("id", self.nbt(S::Uuid, r)?);
-            }
         }
         let properties = self.nbt(S::List(&PROPERTY), r)?;
         if !same(&properties, &D::EmptyList.tag()) {
             c.insert("properties", properties);
         }
-        self.fields_to_nbt(SKIN_PATCH, r, &mut c)?;
         Ok(Tag::Compound(c))
     }
 

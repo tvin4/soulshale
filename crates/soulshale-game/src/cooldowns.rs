@@ -35,6 +35,13 @@ pub fn group(stack: &ItemStack) -> String {
         .unwrap_or_else(|| item::item_id(stack).name().to_owned())
 }
 
+/// 1.21.1 sends cool-downs by item id; a custom group name without an item falls back to air.
+fn cooldown_item(group: &str) -> i32 {
+    soulshale_data::registry::ITEM
+        .id(group)
+        .map_or(0, i32::from)
+}
+
 /// `UseCooldown.ticks()` of a stack with the `use_cooldown` component.
 pub fn use_cooldown_ticks(stack: &ItemStack) -> Option<i32> {
     #[allow(
@@ -71,7 +78,7 @@ impl ItemCooldowns {
             None => self.entries.push((Box::from(group), self.tick_count, end)),
         }
         sink.send(&Cooldown {
-            group: group.to_owned(),
+            item: cooldown_item(group),
             duration: ticks,
         });
     }
@@ -89,7 +96,7 @@ impl ItemCooldowns {
         if let Some(at) = self.entries.iter().position(|(g, _, _)| **g == *group) {
             self.entries.remove(at);
             sink.send(&Cooldown {
-                group: group.to_owned(),
+                item: cooldown_item(group),
                 duration: 0,
             });
         }
@@ -115,7 +122,7 @@ impl ItemCooldowns {
             let keep = *end > now;
             if !keep {
                 sink.send(&Cooldown {
-                    group: group.to_string(),
+                    item: cooldown_item(group),
                     duration: 0,
                 });
             }

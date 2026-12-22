@@ -379,7 +379,6 @@ impl Session {
             cursor_y: u.click[1],
             cursor_z: u.click[2],
             inside: false,
-            world_border_hit: false,
             sequence,
         });
         // A block item placed itself; other items get their use like on Java.

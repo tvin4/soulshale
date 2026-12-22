@@ -1374,7 +1374,6 @@ impl ScenarioWorld for ServerWorld {
                 cursor_y: y as f32,
                 cursor_z: z as f32,
                 inside: false,
-                world_border_hit: false,
                 sequence: 0,
             })
         };

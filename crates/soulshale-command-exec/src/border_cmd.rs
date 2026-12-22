@@ -146,7 +146,7 @@ fn set_size(
         let packet = SetBorderLerpSize {
             old_size: border.size(),
             new_size: border.lerp_target(),
-            lerp_time: border.lerp_time(),
+            lerp_time: i32::try_from(border.lerp_time()).unwrap_or(i32::MAX),
         };
         broadcast(env, &packet);
         let key = if distance > current {

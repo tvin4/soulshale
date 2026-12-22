@@ -478,7 +478,7 @@ impl Connection {
             ServerboundPlay::MoveVehicle(p) => {
                 let target = self.movement.vehicle_target(&p, ctx)?;
                 if self.movement.has_client_loaded() {
-                    self.vehicle.moved = Some((target.0, target.1, target.2, p.on_ground));
+                    self.vehicle.moved = Some((target.0, target.1, target.2, false));
                     self.vehicle.too_fast_exempt = ctx.too_fast_exempt;
                 }
             }
@@ -670,6 +670,8 @@ impl Connection {
                                 self.entity_actions.push(EntityAction::StartFallFlying);
                             }
                         }
+                        PlayerAction::PressShiftKey => state.shift_key_down = true,
+                        PlayerAction::ReleaseShiftKey => state.shift_key_down = false,
                         // `if (player.isSleeping()) player.stopSleepInBed(false, true)`.
                         PlayerAction::StopSleeping => self.leave_bed = true,
                         PlayerAction::StopRidingJump => {}

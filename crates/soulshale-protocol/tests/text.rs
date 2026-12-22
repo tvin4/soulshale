@@ -143,7 +143,7 @@ fn json_uses_codec_field_order() {
         .append(Component::text("y"));
     assert_eq!(
         c.to_json_string(),
-        r##"{"text":"x","extra":["y"],"color":"#12AB34","bold":true,"click_event":{"command":"/say hi","action":"run_command"}}"##
+        r##"{"text":"x","extra":["y"],"color":"#12AB34","bold":true,"clickEvent":{"action":"run_command","value":"/say hi"}}"##
     );
     assert_eq!(Component::text("plain").to_json_string(), r#""plain""#);
 }
@@ -177,28 +177,44 @@ fn invalid_components_are_errors() {
         Tag::List(List(vec![])),
         Tag::Compound(Compound::new().with("color", "red")),
         Tag::Compound(Compound::new().with("text", "a").with("color", "nocolor")),
+        // 1.21.1 `ClickEvent`: `value` is required and `open_file` is not allowed from servers.
         Tag::Compound(
             Compound::new().with("text", "a").with(
-                "click_event",
-                Compound::new()
-                    .with("action", "run_command")
-                    .with("command", "say \u{a7}c"),
+                "clickEvent",
+                Compound::new().with("action", "run_command"),
             ),
         ),
         Tag::Compound(
             Compound::new().with("text", "a").with(
-                "click_event",
-                Compound::new()
-                    .with("action", "open_url")
-                    .with("url", "file:///etc/passwd"),
-            ),
-        ),
-        Tag::Compound(
-            Compound::new().with("text", "a").with(
-                "click_event",
+                "clickEvent",
                 Compound::new()
                     .with("action", "open_file")
-                    .with("path", "/etc/passwd"),
+                    .with("value", "/etc/passwd"),
+            ),
+        ),
+        Tag::Compound(
+            Compound::new().with("text", "a").with(
+                "clickEvent",
+                Compound::new()
+                    .with("action", "change_page")
+                    .with("value", "zero"),
+            ),
+        ),
+        Tag::Compound(
+            Compound::new().with("text", "a").with(
+                "hoverEvent",
+                Compound::new().with("action", "show_text"),
+            ),
+        ),
+        Tag::Compound(
+            Compound::new().with("text", "a").with(
+                "hoverEvent",
+                Compound::new()
+                    .with("action", "show_item")
+                    .with(
+                        "contents",
+                        Compound::new().with("id", "minecraft:nope"),
+                    ),
             ),
         ),
         Tag::Compound(
@@ -233,10 +249,10 @@ const WRAPS: [Wrap; 3] = [
     |inner| {
         Tag::Compound(
             Compound::new().with("text", "").with(
-                "hover_event",
+                "hoverEvent",
                 Compound::new()
                     .with("action", "show_text")
-                    .with("value", inner),
+                    .with("contents", inner),
             ),
         )
     },
@@ -292,8 +308,8 @@ fn plugin_layer_json_keeps_style() {
     let cases = [
         r##"{"extra":[{"color":"dark_green","extra":[{"bold":true,"text":"bold "}],"text":"[Chunky] "},{"italic":true,"text":"hi "},{"color":"#123456","text":"hex"}],"text":""}"##,
         r##"{"extra":[{"color":"dark_green","text":"chunky "},{"color":"#123456","text":"hex "},{"color":"red","text":"warn"}],"text":""}"##,
-        r##"{"extra":[{"extra":[{"extra":[{"color":"red","text":"g"},{"color":"#C6558E","text":"r"}],"text":""}],"text":""}," ",{"click_event":{"action":"run_command","command":"/help"},"hover_event":{"action":"show_text","value":{"color":"red","text":"tip"}},"text":"click"}," ",{"bold":true,"italic":true,"text":"bi"}," ",{"color":"#ABCDEF","text":"hex"}],"text":""}"##,
-        r##"{"bold":true,"color":"#FF8800","click_event":{"action":"open_url","url":"https://example.org"},"hover_event":{"action":"show_text","value":"tip"},"text":"bungee"}"##,
+        r##"{"extra":[{"extra":[{"extra":[{"color":"red","text":"g"},{"color":"#C6558E","text":"r"}],"text":""}],"text":""}," ",{"clickEvent":{"action":"run_command","value":"/help"},"hoverEvent":{"action":"show_text","contents":{"color":"red","text":"tip"}},"text":"click"}," ",{"bold":true,"italic":true,"text":"bi"}," ",{"color":"#ABCDEF","text":"hex"}],"text":""}"##,
+        r##"{"bold":true,"color":"#FF8800","clickEvent":{"action":"open_url","value":"https://example.org"},"hoverEvent":{"action":"show_text","contents":"tip"},"text":"bungee"}"##,
     ];
     for json in cases {
         let v: serde_json::Value = serde_json::from_str(json).unwrap();
@@ -313,7 +329,7 @@ fn plugin_layer_json_keeps_style() {
                 "{needle} in {back}"
             );
         }
-        for key in ["bold", "italic", "hover_event", "click_event"] {
+        for key in ["bold", "italic", "hoverEvent", "clickEvent"] {
             assert_eq!(json.contains(key), back.contains(key), "{key} in {back}");
         }
     }

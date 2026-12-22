@@ -5,7 +5,7 @@ use crate::Packet;
 use crate::codec::{Decode, Encode, Error, Reader, Result, write_len};
 use soulshale_base::ChunkPos;
 
-/// `initialize_border`.
+/// `initialize_border` (1.21.1 `speed` is a VarInt).
 #[derive(Debug, Clone, PartialEq, Packet)]
 #[packet(state = Play, dir = Clientbound, name = "initialize_border")]
 pub struct InitializeBorder {
@@ -13,8 +13,8 @@ pub struct InitializeBorder {
     pub center_z: f64,
     pub old_size: f64,
     pub new_size: f64,
-    #[field(varlong)]
-    pub lerp_time: i64,
+    #[field(varint)]
+    pub lerp_time: i32,
     #[field(varint)]
     pub absolute_max_size: i32,
     #[field(varint)]
@@ -37,8 +37,8 @@ pub struct SetBorderCenter {
 pub struct SetBorderLerpSize {
     pub old_size: f64,
     pub new_size: f64,
-    #[field(varlong)]
-    pub lerp_time: i64,
+    #[field(varint)]
+    pub lerp_time: i32,
 }
 
 /// `set_border_size`.

@@ -93,7 +93,7 @@ pub(super) fn set_border(w: &mut PluginWorld<'_>, b: &BorderInfo) -> Result<()> 
                 &SetBorderLerpSize {
                     old_size: border.size(),
                     new_size: border.lerp_target(),
-                    lerp_time: border.lerp_time(),
+                    lerp_time: i32::try_from(border.lerp_time()).unwrap_or(i32::MAX),
                 },
             );
         } else {

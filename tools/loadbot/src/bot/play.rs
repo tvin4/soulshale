@@ -669,7 +669,6 @@ fn survival_speed(
                 cursor_y: 1.0,
                 cursor_z: 0.5,
                 inside: false,
-                world_border_hit: false,
                 sequence: next(&mut st.sequence),
             })?;
             bot.metrics.placed.fetch_add(1, Ordering::Relaxed);

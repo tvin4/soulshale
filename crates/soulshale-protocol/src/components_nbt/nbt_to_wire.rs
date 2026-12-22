@@ -92,6 +92,22 @@ impl Conv<'_> {
             }
             S::Record(fields) => self.fields_to_wire(fields, compound(tag)?, out)?,
             S::OrBare(field, fields) => match tag {
+                Tag::Compound(c) if c.get(field).is_none() => {
+                    // A bare map/list value (e.g. `levels` of enchantments, `predicates` of
+                    // can_place_on) is the field alone; an empty compound can still be the
+                    // full record.
+                    let bare_map = fields
+                        .iter()
+                        .find(|f| f.name == field)
+                        .is_some_and(|f| matches!(f.s, S::Map(..) | S::List(..)));
+                    if bare_map {
+                        let mut wrapped = Compound::new();
+                        wrapped.insert(field, tag.clone());
+                        self.fields_to_wire(fields, &wrapped, out)?;
+                    } else {
+                        self.fields_to_wire(fields, c, out)?;
+                    }
+                }
                 Tag::Compound(c) => self.fields_to_wire(fields, c, out)?,
                 bare => {
                     let mut c = Compound::new();
@@ -315,7 +331,7 @@ impl Conv<'_> {
         Ok(())
     }
 
-    /// [`S::Container`]: optional templates by slot.
+    /// [`S::Container`]: optional 1.21.1 item stacks by slot.
     #[inline]
     fn container_to_wire(&mut self, tag: &Tag, out: &mut Vec<u8>) -> Result<()> {
         let mut slots: Vec<Option<&Tag>> = Vec::new();
@@ -337,11 +353,8 @@ impl Conv<'_> {
         write_len(out, slots.len());
         for slot in slots {
             match slot {
-                Some(item) => {
-                    write_bool(out, true);
-                    self.wire(S::Template, item, out)?;
-                }
-                None => write_bool(out, false),
+                Some(item) => self.stack_to_wire(item, out)?,
+                None => write_varint(out, 0),
             }
         }
         Ok(())
@@ -453,34 +466,22 @@ impl Conv<'_> {
             }
             _ => compound(tag)?,
         };
-        let name = c.get("name").map(string).transpose()?;
-        let id = c.get("id").map(uuid_from_tag).transpose()?;
-        match (id, name) {
-            (Some(id), Some(name)) => {
+        match c.get("name") {
+            Some(name) => {
                 write_bool(out, true);
-                out.extend_from_slice(&id.to_be_bytes());
-                write_str(out, name);
+                write_str(out, string(name)?);
             }
-            (id, name) => {
-                write_bool(out, false);
-                match name {
-                    Some(name) => {
-                        write_bool(out, true);
-                        write_str(out, name);
-                    }
-                    None => write_bool(out, false),
-                }
-                match id {
-                    Some(id) => {
-                        write_bool(out, true);
-                        out.extend_from_slice(&id.to_be_bytes());
-                    }
-                    None => write_bool(out, false),
-                }
+            None => write_bool(out, false),
+        }
+        match c.get("id") {
+            Some(id) => {
+                write_bool(out, true);
+                out.extend_from_slice(&uuid_from_tag(id)?.to_be_bytes());
             }
+            None => write_bool(out, false),
         }
         match c.get("properties") {
-            // The map form: name → values without signatures.
+            // The map form: name -> values without signatures.
             Some(Tag::Compound(map)) => {
                 let mut list = Vec::new();
                 for (name, values) in map.iter() {
@@ -496,7 +497,7 @@ impl Conv<'_> {
             Some(list) => self.wire(S::List(&PROPERTY), list, out)?,
             None => write_len(out, 0),
         }
-        self.fields_to_wire(SKIN_PATCH, c, out)
+        Ok(())
     }
 
     fn effect_to_wire(&mut self, tag: &Tag, out: &mut Vec<u8>) -> Result<()> {

@@ -104,12 +104,13 @@ impl Advancement {
             display: self.display.as_ref().map(|d| AdvancementDisplay {
                 title: d.title.clone(),
                 description: d.description.clone(),
-                icon_item: i32::from(d.icon.0),
-                icon_count: d.icon.1,
+                icon: soulshale_protocol::item::ItemStack::new(d.icon.0, d.icon.1),
                 frame: d.frame.id(),
                 background: d.background.as_deref().map(id),
                 show_toast: d.show_toast,
                 hidden: d.hidden,
+                x: self.x,
+                y: self.y,
             }),
             requirements: self
                 .requirements
@@ -122,8 +123,6 @@ impl Advancement {
                 })
                 .collect(),
             sends_telemetry_event: self.sends_telemetry_event,
-            x: self.x,
-            y: self.y,
         }
     }
 }
@@ -871,8 +870,8 @@ mod tests {
         let root = set.index("minecraft:story/root").unwrap();
         let mine = set.index("minecraft:story/mine_stone").unwrap();
         assert_eq!(set.get(mine).unwrap().parent, Some(root));
-        assert_eq!(set.get(root).unwrap().entry().x, 0.0);
-        assert_eq!(set.get(mine).unwrap().entry().x, 1.0);
+        assert_eq!(set.get(root).unwrap().entry().display.unwrap().x, 0.0);
+        assert_eq!(set.get(mine).unwrap().entry().display.unwrap().x, 1.0);
 
         let mut progress = super::PlayerAdvancements::load(std::sync::Arc::clone(&set), None);
         assert!(progress.listens(TriggerKind::INVENTORY_CHANGED));
@@ -931,7 +930,7 @@ mod tests {
         assert_eq!(set.root(c), r);
         assert_eq!(set.parents(c), vec![a, r]);
         let pos = |i: u32| {
-            let e = set.get(i).unwrap().entry();
+            let e = set.get(i).unwrap().entry().display.unwrap();
             (e.x, e.y)
         };
         assert_eq!(pos(r), (0.0, 0.5));

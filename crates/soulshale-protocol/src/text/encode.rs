@@ -30,7 +30,7 @@ pub(super) fn content_to_nbt(content: &Content, c: &mut Compound) {
                 c.insert("fallback", f.as_str());
             }
             if !args.is_empty() {
-                c.insert("with", List(args.iter().map(arg_to_nbt).collect()));
+                c.insert("with", args_to_nbt(args));
             }
         }
         Content::Score { name, objective } => {
@@ -48,16 +48,13 @@ pub(super) fn content_to_nbt(content: &Content, c: &mut Compound) {
         Content::Nbt {
             path,
             interpret,
-            plain,
             separator,
             source,
+            ..
         } => {
             c.insert("nbt", path.as_str());
             if *interpret {
                 c.insert("interpret", bool_tag(true));
-            }
-            if *plain {
-                c.insert("plain", bool_tag(true));
             }
             opt_component_nbt(c, "separator", separator.as_deref());
             match source {
@@ -86,6 +83,52 @@ pub(super) fn content_to_nbt(content: &Content, c: &mut Compound) {
     }
 }
 
+/// `NbtOps.createList` for the `with` list: homogeneous byte/int/long lists become arrays;
+/// other lists keep their tags and the NBT writer wraps mixed-type elements in `{"": value}`.
+fn args_to_nbt(args: &[Arg]) -> Tag {
+    let tags: Vec<Tag> = args.iter().map(arg_to_nbt).collect();
+    let same_type = tags.windows(2).all(|w| match (w.first(), w.get(1)) {
+        (Some(a), Some(b)) => std::mem::discriminant(a) == std::mem::discriminant(b),
+        _ => true,
+    });
+    if same_type {
+        match tags.first() {
+            Some(Tag::Byte(_)) => {
+                let v = tags
+                    .iter()
+                    .map(|t| match t {
+                        Tag::Byte(b) => *b,
+                        _ => 0,
+                    })
+                    .collect();
+                return Tag::ByteArray(v);
+            }
+            Some(Tag::Int(_)) => {
+                let v = tags
+                    .iter()
+                    .map(|t| match t {
+                        Tag::Int(i) => *i,
+                        _ => 0,
+                    })
+                    .collect();
+                return Tag::IntArray(v);
+            }
+            Some(Tag::Long(_)) => {
+                let v = tags
+                    .iter()
+                    .map(|t| match t {
+                        Tag::Long(l) => *l,
+                        _ => 0,
+                    })
+                    .collect();
+                return Tag::LongArray(v);
+            }
+            _ => {}
+        }
+    }
+    Tag::List(List(tags))
+}
+
 fn arg_to_nbt(arg: &Arg) -> Tag {
     match arg {
         Arg::Component(c) => c.to_nbt(),
@@ -104,9 +147,6 @@ pub(super) fn style_to_nbt(s: &Style, c: &mut Compound) {
     if let Some(color) = s.color {
         c.insert("color", color.serialize());
     }
-    if let Some(v) = s.shadow_color {
-        c.insert("shadow_color", Tag::Int(v));
-    }
     for (name, v) in [
         ("bold", s.bold),
         ("italic", s.italic),
@@ -119,10 +159,10 @@ pub(super) fn style_to_nbt(s: &Style, c: &mut Compound) {
         }
     }
     if let Some(e) = &s.click_event {
-        c.insert("click_event", click_to_nbt(e));
+        c.insert("clickEvent", click_to_nbt(e));
     }
     if let Some(e) = &s.hover_event {
-        c.insert("hover_event", hover_to_nbt(e));
+        c.insert("hoverEvent", hover_to_nbt(e));
     }
     if let Some(i) = &s.insertion {
         c.insert("insertion", i.as_str());
@@ -132,52 +172,47 @@ pub(super) fn style_to_nbt(s: &Style, c: &mut Compound) {
     }
 }
 
-/// `KeyDispatchCodec` writes the value's fields first, then the action.
+/// 1.21.1 `ClickEvent.CODEC`: `{action, value}` (value is always a string).
 fn click_to_nbt(e: &ClickEvent) -> Tag {
     let mut c = Compound::new();
-    match e {
-        ClickEvent::OpenUrl(v) => c.insert("url", v.as_str()),
-        ClickEvent::OpenFile(v) => c.insert("path", v.as_str()),
-        ClickEvent::RunCommand(v) | ClickEvent::SuggestCommand(v) => {
-            c.insert("command", v.as_str());
-        }
-        ClickEvent::ShowDialog(d) => c.insert("dialog", d.0.clone()),
-        ClickEvent::ChangePage(p) => c.insert("page", Tag::Int(*p)),
-        ClickEvent::CopyToClipboard(v) => c.insert("value", v.as_str()),
-        ClickEvent::Custom { id, payload } => {
-            c.insert("id", id.as_str());
-            if let Some(p) = payload {
-                c.insert("payload", p.0.clone());
-            }
-        }
-    }
+    let value = match e {
+        ClickEvent::OpenUrl(v)
+        | ClickEvent::RunCommand(v)
+        | ClickEvent::SuggestCommand(v)
+        | ClickEvent::CopyToClipboard(v) => v.clone(),
+        ClickEvent::ChangePage(p) => p.to_string(),
+    };
+    c.insert("value", value);
     c.insert("action", e.action());
     Tag::Compound(c.in_java_hash_order())
 }
 
+/// 1.21.1 `HoverEvent.CODEC`: `{action, contents}`.
 fn hover_to_nbt(e: &HoverEvent) -> Tag {
     let mut c = Compound::new();
     match e {
-        HoverEvent::ShowText(t) => c.insert("value", t.to_nbt()),
+        HoverEvent::ShowText(t) => c.insert("contents", t.to_nbt()),
         HoverEvent::ShowItem {
             id,
             count,
             components,
         } => {
-            c.insert("id", id.as_str());
-            if *count != 1 {
-                c.insert("count", Tag::Int(*count));
-            }
+            let mut item = Compound::new();
+            item.insert("id", id.as_str());
+            item.insert("count", Tag::Int(*count));
             if let Some(p) = components {
-                c.insert("components", p.0.clone());
+                item.insert("components", p.0.clone());
             }
+            c.insert("contents", Tag::Compound(item.in_java_hash_order()));
         }
         HoverEvent::ShowEntity { id, uuid, name } => {
-            c.insert("id", id.as_str());
-            c.insert("uuid", Tag::uuid(*uuid));
+            let mut entity = Compound::new();
+            entity.insert("type", id.as_str());
+            entity.insert("id", Tag::uuid(*uuid));
             if let Some(n) = name {
-                c.insert("name", n.to_nbt());
+                entity.insert("name", n.to_nbt());
             }
+            c.insert("contents", Tag::Compound(entity.in_java_hash_order()));
         }
     }
     c.insert("action", e.action());
@@ -351,16 +386,13 @@ fn content_to_json(content: &Content, f: &mut Vec<(&'static str, Json)>) {
         Content::Nbt {
             path,
             interpret,
-            plain,
             separator,
             source,
+            ..
         } => {
             f.push(("nbt", Json::str(path)));
             if *interpret {
                 f.push(("interpret", Json::Scalar(Value::Bool(true))));
-            }
-            if *plain {
-                f.push(("plain", Json::Scalar(Value::Bool(true))));
             }
             opt(f, "separator", separator);
             match source {
@@ -408,9 +440,6 @@ fn style_to_json(s: &Style, f: &mut Vec<(&'static str, Json)>) {
     if let Some(color) = s.color {
         f.push(("color", Json::str(&color.serialize())));
     }
-    if let Some(v) = s.shadow_color {
-        f.push(("shadow_color", Json::Scalar(Value::Number(Number::from(v)))));
-    }
     for (name, v) in [
         ("bold", s.bold),
         ("italic", s.italic),
@@ -423,63 +452,64 @@ fn style_to_json(s: &Style, f: &mut Vec<(&'static str, Json)>) {
         }
     }
     if let Some(e) = &s.click_event {
-        let mut c: Vec<(&'static str, Json)> = Vec::new();
-        match e {
-            ClickEvent::OpenUrl(v) => c.push(("url", Json::str(v))),
-            ClickEvent::OpenFile(v) => c.push(("path", Json::str(v))),
-            ClickEvent::RunCommand(v) | ClickEvent::SuggestCommand(v) => {
-                c.push(("command", Json::str(v)));
-            }
-            ClickEvent::ShowDialog(d) => c.push(("dialog", tag_to_json(&d.0))),
-            ClickEvent::ChangePage(p) => {
-                c.push(("page", Json::Scalar(Value::Number(Number::from(*p)))));
-            }
-            ClickEvent::CopyToClipboard(v) => c.push(("value", Json::str(v))),
-            ClickEvent::Custom { id, payload } => {
-                c.push(("id", Json::str(id)));
-                if let Some(p) = payload {
-                    c.push(("payload", tag_to_json(&p.0)));
-                }
-            }
-        }
-        c.push(("action", Json::str(e.action())));
-        f.push(("click_event", Json::Object(c)));
+        let value = match e {
+            ClickEvent::OpenUrl(v)
+            | ClickEvent::RunCommand(v)
+            | ClickEvent::SuggestCommand(v)
+            | ClickEvent::CopyToClipboard(v) => v.clone(),
+            ClickEvent::ChangePage(p) => p.to_string(),
+        };
+        f.push((
+            "clickEvent",
+            Json::Object(vec![
+                ("action", Json::str(e.action())),
+                ("value", Json::str(&value)),
+            ]),
+        ));
     }
     if let Some(e) = &s.hover_event {
-        let mut c: Vec<(&'static str, Json)> = Vec::new();
-        match e.as_ref() {
-            HoverEvent::ShowText(t) => c.push(("value", t.to_json_tree())),
+        let (contents, action) = match e.as_ref() {
+            HoverEvent::ShowText(t) => (t.to_json_tree(), e.action()),
             HoverEvent::ShowItem {
                 id,
                 count,
                 components,
             } => {
-                c.push(("id", Json::str(id)));
-                if *count != 1 {
-                    c.push(("count", Json::Scalar(Value::Number(Number::from(*count)))));
-                }
+                let mut c: Vec<(&'static str, Json)> = vec![
+                    ("id", Json::str(id)),
+                    ("count", Json::Scalar(Value::Number(Number::from(*count)))),
+                ];
                 if let Some(p) = components {
                     c.push(("components", tag_to_json(&p.0)));
                 }
+                (Json::Object(c), e.action())
             }
             HoverEvent::ShowEntity { id, uuid, name } => {
-                c.push(("id", Json::str(id)));
                 let ints = soulshale_nbt::snbt::uuid_to_ints(*uuid);
-                c.push((
-                    "uuid",
-                    Json::Array(
-                        ints.iter()
-                            .map(|v| Json::Scalar(Value::Number(Number::from(*v))))
-                            .collect(),
+                let mut c: Vec<(&'static str, Json)> = vec![
+                    ("type", Json::str(id)),
+                    (
+                        "id",
+                        Json::Array(
+                            ints.iter()
+                                .map(|v| Json::Scalar(Value::Number(Number::from(*v))))
+                                .collect(),
+                        ),
                     ),
-                ));
+                ];
                 if let Some(n) = name {
                     c.push(("name", n.to_json_tree()));
                 }
+                (Json::Object(c), e.action())
             }
-        }
-        c.push(("action", Json::str(e.action())));
-        f.push(("hover_event", Json::Object(c)));
+        };
+        f.push((
+            "hoverEvent",
+            Json::Object(vec![
+                ("contents", contents),
+                ("action", Json::str(action)),
+            ]),
+        ));
     }
     if let Some(i) = &s.insertion {
         f.push(("insertion", Json::str(i)));

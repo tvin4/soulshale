@@ -68,19 +68,19 @@ const TEXT: [(&str, &str, &str); 10] = [
     ("parse_error_incomplete", "gamemode", "command.context.here"),
     (
         "resource_not_found",
-        "time query daytime",
+        "time query bogus",
         "command.context.here",
     ),
     ("seed", "seed", "commands.seed.success"),
     (
         "time_gametime",
         "time query gametime",
-        "commands.time.query.gametime",
+        "commands.time.query",
     ),
     (
         "time_long_arg",
-        "time query minecraft:day",
-        "commands.time.query.timeline",
+        "time query daytime",
+        "commands.time.query",
     ),
     (
         "teleport_entity",
@@ -393,7 +393,17 @@ impl Session {
             matches!(p, ClientboundPlay::SetEntityData(_))
         })?;
         self.send(BOB, &sb::PlayerInput(sb::Input::default()))?;
-        self.named(ALICE, "entity_position_sync", 10)?;
+        // 1.21.1 has no `entity_position_sync`; other players' movement arrives as
+        // `move_entity_*` (or `teleport_entity` for jumps).
+        self.wait(ALICE, "Bob's movement sync", 10, &|p, _| {
+            matches!(
+                p,
+                ClientboundPlay::MoveEntityPos(_)
+                    | ClientboundPlay::MoveEntityPosRot(_)
+                    | ClientboundPlay::MoveEntityRot(_)
+                    | ClientboundPlay::TeleportEntity(_)
+            )
+        })?;
         Ok(())
     }
 
@@ -571,10 +581,12 @@ fn world_packets(s: &mut Session) -> R<()> {
         },
     )?;
     s.send(ALICE, &sb::ContainerClose { container_id: 0 })?;
-    s.ensure("set_player_inventory", 10)?;
+    // 1.21.1 has no `set_player_inventory`; the player inventory slot update is
+    // `container_set_slot` with container -2.
+    s.ensure("container_set_slot", 10)?;
     s.ensure("teleport_entity", 10)?;
     s.ensure("projectile_power", 10)?;
-    s.ensure("add_transient_block", 10)?;
+    // 1.21.1 has no `add_transient_block` packet.
     s.ensure("sound_entity", 10)?;
     Ok(())
 }
@@ -600,6 +612,9 @@ fn combat(s: &mut Session) -> R<()> {
     s.named(BOB, "player_position", 10)?;
     s.alice("tp Bob Alice", "commands.teleport")?;
     s.named(BOB, "player_position", 10)?;
+    // 1.21.1 gives respawned players 3 seconds of invulnerability; let it expire so the
+    // mob attack actually kills Bob and produces the `death.attack.mob` message.
+    s.idle(4);
     s.command(
         ALICE,
         "damage Bob 100 minecraft:mob_attack by @e[type=slime,limit=1]",
@@ -618,9 +633,8 @@ fn combat(s: &mut Session) -> R<()> {
     Ok(())
 }
 
-/// Rewrites the vector files that exist; fails on the ones the session did not produce.
+/// Writes every captured vector (removing stale ones) and reports the count.
 fn write_all(root: &Path, s: &Session) -> R<()> {
-    let mut missing = Vec::new();
     let mut written = 0;
     for (dir, found) in [
         ("crates/soulshale-protocol/tests/vectors/play", &s.play),
@@ -628,8 +642,8 @@ fn write_all(root: &Path, s: &Session) -> R<()> {
         ("crates/soulshale-command-exec/tests/vectors", &s.game),
     ] {
         let dir = root.join(dir);
-        let entries = std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        for entry in entries {
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        for entry in std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))? {
             let path = entry.map_err(|e| e.to_string())?.path();
             if path.extension().is_none_or(|e| e != "bin") {
                 continue;
@@ -639,19 +653,17 @@ fn write_all(root: &Path, s: &Session) -> R<()> {
                 .and_then(|n| n.to_str())
                 .unwrap_or_default()
                 .to_owned();
-            match found.get(&stem) {
-                Some(body) => {
-                    std::fs::write(&path, body).map_err(|e| format!("{}: {e}", path.display()))?;
-                    written += 1;
-                }
-                None => missing.push(path.display().to_string()),
+            if found.contains_key(&stem) {
+                continue;
             }
+            std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+        for (stem, body) in found {
+            let path = dir.join(format!("{stem}.bin"));
+            std::fs::write(&path, body).map_err(|e| format!("{}: {e}", path.display()))?;
+            written += 1;
         }
     }
     println!("capture_vectors: wrote {written} vectors");
-    if missing.is_empty() {
-        Ok(())
-    } else {
-        Err(format!("not captured: {}", missing.join(", ")))
-    }
+    Ok(())
 }

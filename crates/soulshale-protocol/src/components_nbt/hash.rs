@@ -442,8 +442,7 @@ fn text_compound(c: &Compound, appended: &[Tag]) -> u32 {
             "bold" | "italic" | "underlined" | "strikethrough" | "obfuscated" | "interpret"
             | "hat" => bool_or_generic(v),
             "color" => color(v),
-            "shadow_color" => argb(v),
-            "hover_event" => hover(v),
+            "hoverEvent" => hover(v),
             "separator" => text(v),
             "with" => match items(v) {
                 Some(args) if args.is_empty() => continue,
@@ -505,9 +504,9 @@ fn hover(tag: &Tag) -> u32 {
     let action = c.get("action").and_then(Tag::as_str).unwrap_or_default();
     compound(c, |k, v| {
         Some(match (action, k) {
-            ("show_text", "value") | ("show_entity", "name") => text(v),
+            ("show_text", "contents") | ("show_entity", "name") => text(v),
             ("show_item", "components") => patch(v),
-            ("show_entity", "uuid") => match super::uuid::uuid_from_tag(v) {
+            ("show_entity", "id") => match super::uuid::uuid_from_tag(v) {
                 Ok(id) => int_list(&soulshale_nbt::snbt::uuid_to_ints(id)),
                 Err(_) => generic(v),
             },

@@ -70,6 +70,7 @@ pub(crate) fn level_info(
     (dimension, kind): (&str, &str),
     (is_flat, sea_level): (bool, i32),
     spawn: (Vec3, f32),
+    hashed_seed: i64,
 ) -> LevelInfo {
     let properties = &config.properties;
     let rules = config.world_rules(dimension);
@@ -87,6 +88,7 @@ pub(crate) fn level_info(
         dimension_type: i32::try_from(registry_index(packs, crate::compat::registry::DIMENSION_TYPE, kind))
             .unwrap_or(0),
         is_flat,
+        hashed_seed,
         sea_level,
         spawn,
         max_players: properties.max_players,
@@ -312,6 +314,7 @@ pub(crate) fn prepare(
                 (dimension, kind),
                 (is_flat, world_gen.sea_level_of(packs.as_ref(), dimension)),
                 spawn,
+                world_gen.seed,
             );
             WorldPlayers::new(level, player_store.clone())
         })

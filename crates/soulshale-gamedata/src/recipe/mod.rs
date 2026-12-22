@@ -1185,6 +1185,7 @@ impl Recipes {
         add("brewing_input", inputs);
         add("brewing_reagent", reagents);
         UpdateRecipes {
+            raw: Vec::new(),
             item_sets: sets,
             stonecutter: self
                 .stonecutting

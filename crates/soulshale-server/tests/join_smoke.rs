@@ -514,7 +514,6 @@ fn place_and_break(a: &mut Player, b: &mut Player, target: (f64, f64, f64)) {
         cursor_y: 1.0,
         cursor_z: 0.5,
         inside: false,
-        world_border_hit: false,
         sequence: 1,
     });
     a.until("place acknowledged", |p| match p {

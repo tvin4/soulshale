@@ -6,6 +6,7 @@ use crate::codec::{
     Decode, DecodeLimited, Encode, Error, Reader, Result, decode_list_limited, write_len,
     write_varint,
 };
+use crate::item::ItemStack;
 use crate::text::Component;
 use crate::types::Identifier;
 
@@ -52,28 +53,27 @@ pub struct AwardStats {
 }
 
 /// `DisplayInfo` on the wire.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct AdvancementDisplay {
     pub title: Component,
     pub description: Component,
-    /// The icon (`ItemStackTemplate`): item id and count, without component changes.
-    pub icon_item: i32,
-    pub icon_count: i32,
+    /// The icon (`ItemStack`), including its component patch.
+    pub icon: ItemStack,
     /// `AdvancementType` id.
     pub frame: i32,
     pub background: Option<Identifier>,
     pub show_toast: bool,
     pub hidden: bool,
+    /// Position in the advancement tab.
+    pub x: f32,
+    pub y: f32,
 }
 
 impl Encode for AdvancementDisplay {
     fn encode(&self, out: &mut Vec<u8>) {
         self.title.encode(out);
         self.description.encode(out);
-        write_varint(out, self.icon_item);
-        write_varint(out, self.icon_count);
-        // An empty `DataComponentPatch`.
-        out.extend_from_slice(&[0, 0]);
+        self.icon.encode(out);
         write_varint(out, self.frame);
         let flags = i32::from(self.background.is_some())
             | (i32::from(self.show_toast) << 1)
@@ -82,6 +82,8 @@ impl Encode for AdvancementDisplay {
         if let Some(background) = &self.background {
             background.encode(out);
         }
+        self.x.encode(out);
+        self.y.encode(out);
     }
 }
 
@@ -89,11 +91,7 @@ impl Decode for AdvancementDisplay {
     fn decode(r: &mut Reader<'_>) -> Result<Self> {
         let title = Component::decode_limited(r, COMPONENT_MAX)?;
         let description = Component::decode_limited(r, COMPONENT_MAX)?;
-        let icon_item = r.varint()?;
-        let icon_count = r.varint()?;
-        if r.varint()? != 0 || r.varint()? != 0 {
-            return Err(Error::Invalid("advancement icon components"));
-        }
+        let icon = ItemStack::decode_plain(r)?;
         let frame = r.varint()?;
         let flags = r.i32()?;
         let background = if flags & 1 != 0 {
@@ -104,18 +102,18 @@ impl Decode for AdvancementDisplay {
         Ok(Self {
             title,
             description,
-            icon_item,
-            icon_count,
+            icon,
             frame,
             background,
             show_toast: flags & 2 != 0,
             hidden: flags & 4 != 0,
+            x: r.f32()?,
+            y: r.f32()?,
         })
     }
 }
 
-/// `ClientboundUpdateAdvancementsPacket.PositionedAdvancement`: an `AdvancementHolder` with its
-/// position in the tab.
+/// `AdvancementHolder`: an `Advancement` with its id.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AdvancementEntry {
     pub id: Identifier,
@@ -124,8 +122,6 @@ pub struct AdvancementEntry {
     /// `AdvancementRequirements`: all of the lists, any of each list.
     pub requirements: Vec<Vec<String>>,
     pub sends_telemetry_event: bool,
-    pub x: f32,
-    pub y: f32,
 }
 
 impl Encode for AdvancementEntry {
@@ -138,8 +134,6 @@ impl Encode for AdvancementEntry {
             list.encode(out);
         }
         self.sends_telemetry_event.encode(out);
-        self.x.encode(out);
-        self.y.encode(out);
     }
 }
 
@@ -159,8 +153,6 @@ impl Decode for AdvancementEntry {
             display,
             requirements,
             sends_telemetry_event: bool::decode(r)?,
-            x: r.f32()?,
-            y: r.f32()?,
         })
     }
 }
@@ -210,7 +202,6 @@ pub struct UpdateAdvancements {
     pub removed: Vec<Identifier>,
     #[field(max_len = MAX_ENTRIES)]
     pub progress: Vec<AdvancementProgress>,
-    pub show_advancements: bool,
 }
 
 /// `select_advancements_tab`: the tab to open, or none.
@@ -286,24 +277,22 @@ mod tests {
                 display: Some(AdvancementDisplay {
                     title: Component::translatable("advancements.story.root.title", vec![]),
                     description: Component::text("d"),
-                    icon_item: 27,
-                    icon_count: 1,
+                    icon: ItemStack::new(27, 1),
                     frame: 0,
                     background: Some(Identifier::vanilla("gui/advancements/backgrounds/stone")),
                     show_toast: false,
                     hidden: false,
+                    x: 0.0,
+                    y: 1.5,
                 }),
                 requirements: vec![vec!["crafting_table".to_owned()]],
                 sends_telemetry_event: true,
-                x: 0.0,
-                y: 1.5,
             }],
             removed: vec![Identifier::vanilla("a")],
             progress: vec![AdvancementProgress {
                 id: Identifier::vanilla("story/root"),
                 criteria: vec![("crafting_table".to_owned(), Some(1_700_000_000_000))],
             }],
-            show_advancements: false,
         });
     }
 

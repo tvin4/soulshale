@@ -197,7 +197,11 @@ pub(super) fn apply_book_action(pages: &mut Vec<String>, action: &BookAction) ->
 impl Session {
     /// `cooldown`: Bedrock knows the categories by the item name.
     pub(super) fn java_cooldown(&mut self, c: &pcb::Cooldown) {
-        let category = c.group.strip_prefix("minecraft:").unwrap_or(&c.group);
+        let name = u16::try_from(c.item)
+            .ok()
+            .and_then(|id| soulshale_data::registry::ITEM.name(id))
+            .unwrap_or("minecraft:ender_pearl");
+        let category = name.strip_prefix("minecraft:").unwrap_or(name);
         self.send(
             id::PLAYER_START_ITEM_COOLDOWN,
             &bp::start_item_cooldown(category, c.duration.max(0)),

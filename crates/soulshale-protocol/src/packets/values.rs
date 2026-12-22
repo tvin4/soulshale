@@ -170,6 +170,7 @@ by_id! {
     }
     Play Clientbound {
         play::clientbound::AddEntity,
+        play::clientbound::AddExperienceOrb,
         play::clientbound::Animate,
         play::clientbound::AwardStats,
         play::clientbound::BlockChangedAck,
@@ -235,6 +236,7 @@ by_id! {
         play::clientbound::PlayerPosition,
         play::clientbound::PongResponse,
         play::clientbound::ProjectilePower,
+        play::clientbound::RecipeUpdate,
         play::clientbound::RemoveEntities,
         play::clientbound::RemoveMobEffect,
         play::clientbound::ResetScore,
@@ -547,12 +549,12 @@ mod tests {
         round_trip(
             &cb::MoveEntityPos {
                 entity_id: 3,
-                delta: cb::VecDelta::Stepped(vec![(1, [1, -2, 3]), (2, [4, 5, 6])], true),
+                delta: cb::VecDelta::Linear([1, -2, 3]),
                 on_ground: true,
             },
             |v| {
                 let delta = v.get("delta").and_then(Tag::as_compound).expect("delta");
-                assert_eq!(nth(delta, "steps", 1).get("ticks"), Some(&Tag::Int(2)));
+                assert_eq!(str_of(delta, "type"), Some("linear"));
             },
         );
         let state = soulshale_data::block::BlockId::by_name("stone")
@@ -630,7 +632,8 @@ mod tests {
     fn entity_data_items_have_names() {
         let mut items = vec![0u8, 0, 0x40, 2, 6, 1];
         Component::text("Bob").encode(&mut items);
-        items.extend_from_slice(&[6, 20, 5, 0xff]);
+        // Pose is serializer 21 in 1.21.1 (20 is optional unsigned int).
+        items.extend_from_slice(&[6, 21, 5, 0xff]);
         round_trip(
             &cb::SetEntityData {
                 entity_id: 3,

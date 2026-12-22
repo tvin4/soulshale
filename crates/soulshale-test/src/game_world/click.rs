@@ -114,7 +114,6 @@ impl GameWorld {
                     cursor_y: hy as f32,
                     cursor_z: hz as f32,
                     inside: false,
-                    world_border_hit: false,
                     sequence: 0,
                 };
                 player

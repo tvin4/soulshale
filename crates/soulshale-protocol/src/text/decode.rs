@@ -1,8 +1,8 @@
 //! Decoding of components from NBT and JSON.
 
 use super::{
-    Arg, ClickEvent, Color, Component, Content, DEFAULT_ATLAS, HoverEvent, MAX_DEPTH, NbtSource,
-    ObjectInfo, OpaqueNbt, Result, Style, TextError, bool_tag,
+    Arg, ClickEvent, Color, Component, Content, HoverEvent, MAX_DEPTH, NbtSource, OpaqueNbt,
+    Result, Style, TextError, bool_tag,
 };
 use serde_json::Value;
 use soulshale_data::names;
@@ -26,10 +26,23 @@ pub(super) trait Input: Sized {
     fn to_tag(&self) -> Option<Tag>;
     /// A translation argument primitive, if this is one.
     fn as_primitive(&self) -> Option<Arg>;
+    /// A homogeneous primitive list stored as an NBT array (`NbtOps`), if this is one.
+    fn as_primitive_list(&self) -> Option<Vec<Arg>>;
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct NbtIn<'a>(pub(super) &'a Tag);
+
+/// `NbtOps.tryUnwrap`: a compound with only the empty key is a heterogeneous list wrapper.
+fn unwrap_hetero(tag: &Tag) -> &Tag {
+    if let Tag::Compound(c) = tag
+        && c.len() == 1
+        && let Some(inner) = c.get("")
+    {
+        return inner;
+    }
+    tag
+}
 
 impl Input for NbtIn<'_> {
     fn as_str(&self) -> Option<&str> {
@@ -54,7 +67,9 @@ impl Input for NbtIn<'_> {
 
     fn as_list(&self) -> Option<Vec<Self>> {
         match self.0 {
-            Tag::List(l) => Some(l.0.iter().map(NbtIn).collect()),
+            // `NbtOps.tryUnwrap`: heterogeneous lists store non-compound elements as
+            // `{"": value}` wrapper compounds.
+            Tag::List(l) => Some(l.0.iter().map(|t| NbtIn(unwrap_hetero(t))).collect()),
             _ => None,
         }
     }
@@ -101,6 +116,15 @@ impl Input for NbtIn<'_> {
             Tag::Long(v) => Arg::Long(*v),
             Tag::Float(v) => Arg::Float(*v),
             Tag::Double(v) => Arg::Double(*v),
+            _ => return None,
+        })
+    }
+
+    fn as_primitive_list(&self) -> Option<Vec<Arg>> {
+        Some(match self.0 {
+            Tag::ByteArray(values) => values.iter().copied().map(Arg::Byte).collect(),
+            Tag::IntArray(values) => values.iter().copied().map(Arg::Int).collect(),
+            Tag::LongArray(values) => values.iter().copied().map(Arg::Long).collect(),
             _ => return None,
         })
     }
@@ -166,6 +190,10 @@ impl Input for JsonIn<'_> {
             },
             _ => return None,
         })
+    }
+
+    fn as_primitive_list(&self) -> Option<Vec<Arg>> {
+        None
     }
 }
 
@@ -355,21 +383,20 @@ fn decode_content_boxed<I: Input>(v: &I, depth: usize) -> Result<Box<Content>> {
 #[inline(never)]
 fn decode_full_style<I: Input>(v: &I, depth: usize) -> Result<Box<Style>> {
     let mut style = Box::new(decode_style(v)?);
-    if let Some(e) = v.field("hover_event") {
+    if let Some(e) = v.field("hoverEvent") {
         style.hover_event = Some(decode_hover(&e, depth)?);
     }
     Ok(style)
 }
 
 /// Content types in `ComponentSerialization.bootstrap` order (the order of the fuzzy match).
-const CONTENT_TYPES: [&str; 7] = [
+const CONTENT_TYPES: [&str; 6] = [
     "text",
     "translatable",
     "keybind",
     "score",
     "selector",
     "nbt",
-    "object",
 ];
 
 #[inline(never)]
@@ -443,16 +470,14 @@ fn decode_other_content<I: Input>(
             })?,
         },
         "nbt" => {
-            let lenient_bool = |name| v.field(name).and_then(|f| f.as_bool()).unwrap_or(false);
-            let interpret = lenient_bool("interpret");
-            let plain = lenient_bool("plain");
-            if interpret && plain {
-                return Err(TextError::new("interpret and plain are both on"));
-            }
+            let interpret = v
+                .field("interpret")
+                .and_then(|f| f.as_bool())
+                .unwrap_or(false);
             Content::Nbt {
                 path: req_str(v, "nbt")?,
                 interpret,
-                plain,
+                plain: false,
                 // `lenientOptionalFieldOf`: invalid counts as absent.
                 separator: if *separator_failed {
                     None
@@ -462,10 +487,6 @@ fn decode_other_content<I: Input>(
                 source: decode_nbt_source(v)?,
             }
         }
-        "object" => Content::Object {
-            info: decode_object(v)?,
-            fallback: opt_component(v, "fallback", depth)?,
-        },
         _ => return Err(TextError::new("unknown content type")),
     })
 }
@@ -490,37 +511,6 @@ fn decode_nbt_source<I: Input>(v: &I) -> Result<NbtSource> {
     }
 }
 
-#[inline(never)]
-fn decode_object<I: Input>(v: &I) -> Result<ObjectInfo> {
-    let of = |kind: &str| -> Result<ObjectInfo> {
-        Ok(match kind {
-            "atlas" => ObjectInfo::Atlas {
-                atlas: match opt(v, "atlas", |a| a.as_str().map(str::to_owned))? {
-                    Some(a) => identifier(&a)?,
-                    None => DEFAULT_ATLAS.to_owned(),
-                },
-                sprite: identifier(&req_str(v, "sprite")?)?,
-            },
-            "player" => ObjectInfo::Player {
-                player: OpaqueNbt(
-                    v.field("player")
-                        .and_then(|p| p.to_tag())
-                        .ok_or(TextError::new("missing player"))?,
-                ),
-                hat: opt(v, "hat", Input::as_bool)?.unwrap_or(true),
-            },
-            _ => return Err(TextError::new("unknown object type")),
-        })
-    };
-    match v.field("object") {
-        Some(t) => of(t.as_str().ok_or(TextError::new("object is not a string"))?),
-        None => ["atlas", "player"]
-            .iter()
-            .find_map(|k| of(k).ok())
-            .ok_or(TextError::new("no object")),
-    }
-}
-
 /// The `with` list. Each argument is `TranslatableContents.ARG_CODEC`: a primitive, or a
 /// component that collapses to a string when it is plain text.
 #[inline(never)]
@@ -528,6 +518,10 @@ fn decode_args<I: Input>(v: &I, depth: usize) -> Result<Vec<Arg>> {
     let Some(w) = v.field("with") else {
         return Ok(Vec::new());
     };
+    // `NbtOps` stores homogeneous primitive lists as arrays (`with:[I;27]`).
+    if let Some(args) = w.as_primitive_list() {
+        return Ok(args);
+    }
     let items = w.as_list().ok_or(TextError::new("with is not a list"))?;
     let mut args = Vec::with_capacity(items.len());
     let mut parts = Vec::with_capacity(1);
@@ -616,18 +610,16 @@ pub(super) fn decode_style<I: Input>(v: &I) -> Result<Style> {
         Some(c) => Some(Color::parse(&c).ok_or_else(|| invalid_color(&c))?),
         None => None,
     };
-    let int = |x: &I| x.as_i64().and_then(|v| i32::try_from(v).ok());
     Ok(Style {
         color,
-        shadow_color: opt(v, "shadow_color", |x| {
-            int(x).or_else(|| argb_from_floats(&x.to_tag()?))
-        })?,
+        // 1.21.1 has no shadow colour; the field is only kept for internal styling.
+        shadow_color: None,
         bold: opt(v, "bold", Input::as_bool)?,
         italic: opt(v, "italic", Input::as_bool)?,
         underlined: opt(v, "underlined", Input::as_bool)?,
         strikethrough: opt(v, "strikethrough", Input::as_bool)?,
         obfuscated: opt(v, "obfuscated", Input::as_bool)?,
-        click_event: match v.field("click_event") {
+        click_event: match v.field("clickEvent") {
             Some(e) => Some(decode_click(&e)?),
             None => None,
         },
@@ -643,39 +635,22 @@ pub(super) fn decode_style<I: Input>(v: &I) -> Result<Style> {
 
 #[inline(never)]
 fn decode_click<I: Input>(v: &I) -> Result<ClickEvent> {
+    // 1.21.1 `ClickEvent.CODEC`: `{action, value}` where value is always a string.
     let action = req_str(v, "action")?;
+    let value = req_str(v, "value")?;
     Ok(match action.as_str() {
-        "open_url" => {
-            let url = req_str(v, "url")?;
-            let lower = url.to_ascii_lowercase();
-            if !lower.starts_with("http://") && !lower.starts_with("https://") {
-                return Err(TextError::new("unsupported URL scheme"));
-            }
-            if !is_uri(&url) {
-                return Err(TextError::new("invalid URL"));
-            }
-            ClickEvent::OpenUrl(url)
-        }
         // `open_file` is not allowed from servers (`filterForSerialization`).
-        "run_command" => ClickEvent::RunCommand(chat_string(&req_str(v, "command")?)?),
-        "suggest_command" => ClickEvent::SuggestCommand(chat_string(&req_str(v, "command")?)?),
-        "show_dialog" => ClickEvent::ShowDialog(OpaqueNbt(
-            v.field("dialog")
-                .and_then(|d| d.to_tag())
-                .ok_or(TextError::new("missing dialog"))?,
-        )),
+        "open_url" => ClickEvent::OpenUrl(value),
+        "run_command" => ClickEvent::RunCommand(value),
+        "suggest_command" => ClickEvent::SuggestCommand(value),
         "change_page" => ClickEvent::ChangePage(
-            v.field("page")
-                .and_then(|p| p.as_i64())
-                .and_then(|p| i32::try_from(p).ok())
+            value
+                .parse::<i32>()
+                .ok()
                 .filter(|p| *p >= 1)
-                .ok_or(TextError::new("invalid page"))?,
+                .ok_or_else(|| TextError::new("invalid page"))?,
         ),
-        "copy_to_clipboard" => ClickEvent::CopyToClipboard(req_str(v, "value")?),
-        "custom" => ClickEvent::Custom {
-            id: identifier(&req_str(v, "id")?)?,
-            payload: opt(v, "payload", Input::to_tag)?.map(OpaqueNbt),
-        },
+        "copy_to_clipboard" => ClickEvent::CopyToClipboard(value),
         _ => return Err(TextError::new("unknown click action")),
     })
 }
@@ -743,18 +718,30 @@ pub(super) fn decode_hover<I: Input>(v: &I, depth: usize) -> Result<Box<HoverEve
     let mut parts = Vec::with_capacity(1);
     match action.as_str() {
         "show_text" => {
-            let value = v.field("value").ok_or(TextError::new("missing value"))?;
+            // 1.21.1 uses `contents`; the legacy `value` field is still accepted.
+            let value = v
+                .field("contents")
+                .or_else(|| v.field("value"))
+                .ok_or(TextError::new("missing contents"))?;
             decode_into(&value, depth, &mut parts)?;
             show_text(parts)
         }
         "show_entity" => {
-            let tooltip = decode_entity_tooltip(v)?;
-            if let Some(name) = v.field("name") {
+            let contents = v
+                .field("contents")
+                .ok_or(TextError::new("missing contents"))?;
+            let tooltip = decode_entity_tooltip(&contents)?;
+            if let Some(name) = contents.field("name") {
                 decode_into(&name, depth, &mut parts)?;
             }
             Ok(show_entity(tooltip, parts))
         }
-        "show_item" => decode_item_tooltip(v),
+        "show_item" => {
+            let contents = v
+                .field("contents")
+                .ok_or(TextError::new("missing contents"))?;
+            decode_item_tooltip(&contents)
+        }
         _ => Err(TextError::new("unknown hover action")),
     }
 }
@@ -774,20 +761,22 @@ fn show_entity((id, uuid): (String, u128), mut parts: Vec<Component>) -> Box<Hov
     })
 }
 
+/// `HoverEvent.EntityTooltipInfo.CODEC`: `{type, id, name?}`.
 #[inline(never)]
 fn decode_entity_tooltip<I: Input>(v: &I) -> Result<(String, u128)> {
-    let id = identifier(&req_str(v, "id")?)?;
+    let id = identifier(&req_str(v, "type")?)?;
     if soulshale_data::entity::EntityTypeId::by_name(&id).is_none() {
         return Err(TextError::new("unknown entity type"));
     }
     Ok((
         id,
-        v.field("uuid")
+        v.field("id")
             .and_then(|u| u.as_uuid())
             .ok_or(TextError::new("invalid uuid"))?,
     ))
 }
 
+/// `HoverEvent.ItemStackInfo.CODEC`: `{id, count?, components?}`.
 #[inline(never)]
 fn decode_item_tooltip<I: Input>(v: &I) -> Result<Box<HoverEvent>> {
     let id = identifier(&req_str(v, "id")?)?;
@@ -798,10 +787,7 @@ fn decode_item_tooltip<I: Input>(v: &I) -> Result<Box<HoverEvent>> {
     Ok(Box::new(HoverEvent::ShowItem {
         id,
         count: match opt(v, "count", Input::as_i64)? {
-            Some(c) => i32::try_from(c)
-                .ok()
-                .filter(|c| (1..=99).contains(c))
-                .ok_or(TextError::new("invalid count"))?,
+            Some(c) => i32::try_from(c).map_err(|_| TextError::new("invalid count"))?,
             None => 1,
         },
         components: match opt(v, "components", Input::to_tag)? {

@@ -641,7 +641,7 @@ impl PlayerAdvancements {
 
     /// `flushDirty`: the visibility and progress changes since the last call; the first call
     /// resets the client's advancements.
-    pub fn flush(&mut self, show_advancements: bool) -> Option<UpdateAdvancements> {
+    pub fn flush(&mut self, _show_advancements: bool) -> Option<UpdateAdvancements> {
         let mut packet = None;
         if self.first_packet || !self.roots_to_update.is_empty() || !self.changed.is_empty() {
             let mut added = Vec::new();
@@ -690,7 +690,6 @@ impl PlayerAdvancements {
                     added,
                     removed,
                     progress,
-                    show_advancements,
                 });
             }
         }

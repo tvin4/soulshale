@@ -544,13 +544,15 @@ impl Movement {
         if packet.id != self.awaiting_teleport {
             return Ok(());
         }
-        let reached = Vec3::new(packet.x, packet.y, packet.z);
         let Some(target) = self.awaiting_position else {
             return Err(Kick::invalid_movement());
         };
-        if contains_invalid_values(reached, packet.y_rot, packet.x_rot) {
-            return Err(Kick::invalid_movement());
-        }
+        // 1.21.1 `handleAcceptTeleportPacket`: the server moves the player to the awaited
+        // target with its current rotation; the client's reached position arrives in the
+        // following `move_player_*` packet.
+        let y_rot = body.y_rot;
+        let x_rot = body.x_rot;
+        let reached = target;
         body.pos = Vec3::new(
             clamp_horizontal(target.x),
             target.y,
@@ -563,8 +565,8 @@ impl Movement {
         self.awaiting_position = None;
         self.position_change(
             reached,
-            packet.y_rot,
-            packet.x_rot,
+            y_rot,
+            x_rot,
             false,
             false,
             body,

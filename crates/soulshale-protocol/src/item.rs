@@ -82,15 +82,13 @@ impl ComponentPatch {
         }
     }
 
-    /// Encodes the patch with `delimited` values (untrusted codec) or without.
-    fn encode_with(&self, out: &mut Vec<u8>, delimited: bool) {
+    /// Encodes the patch: added and removed counts, then each added type with its stream
+    /// value (undelimited in 1.21.1), then the removed type ids.
+    fn encode_with(&self, out: &mut Vec<u8>, _delimited: bool) {
         write_len(out, self.added.len());
         write_len(out, self.removed.len());
         for (t, v) in &self.added {
             write_varint(out, i32::from(*t));
-            if delimited {
-                write_len(out, v.len());
-            }
             out.extend_from_slice(v);
         }
         for t in &self.removed {
@@ -286,7 +284,7 @@ impl ItemStack {
         let mut total = 0usize;
         for _ in 0..added {
             let t = component_type(r)?;
-            let len = r.len_prefix("component value", MAX_COMPONENT_BYTES, 1)?;
+            let len = crate::components::value_len(t, r.rest())?;
             total = total.saturating_add(len);
             if total > MAX_PATCH_BYTES {
                 return Err(Error::TooLong {
@@ -373,56 +371,25 @@ impl ItemStack {
     /// .STREAM_CODEC)`): presence, item, count, trusted patch. Used by component values that
     /// hold stacks (`container`, `pot_decorations`, `bundle_contents`, …).
     pub fn encode_template_optional(&self, out: &mut Vec<u8>) {
-        if self.is_empty() {
-            out.push(0);
-            return;
-        }
-        out.push(1);
-        self.encode_template(out);
+        // 1.21.1 `ItemStack.OPTIONAL_STREAM_CODEC`: count 0 is the empty stack.
+        self.encode(out);
     }
 
     /// Encodes `ItemStackTemplate.STREAM_CODEC` of a non-empty stack: item, count, trusted
     /// patch (`charged_projectiles`).
     pub fn encode_template(&self, out: &mut Vec<u8>) {
-        write_varint(out, i32::from(self.item));
-        write_varint(out, self.count);
-        match self.patch.as_deref() {
-            Some(p) => p.encode_with(out, false),
-            None => out.extend_from_slice(&[0, 0]),
-        }
+        self.encode(out);
     }
 
     /// Decodes what [`Self::encode_template_optional`] writes (values from the server's own
     /// stores or already validated client values).
     pub fn decode_template_optional(r: &mut Reader<'_>) -> Result<ItemStack> {
-        if r.u8()? == 0 {
-            return Ok(ItemStack::EMPTY);
-        }
-        ItemStack::decode_template(r)
+        ItemStack::decode_plain(r)
     }
 
     /// Decodes what [`Self::encode_template`] writes.
     pub fn decode_template(r: &mut Reader<'_>) -> Result<ItemStack> {
-        let item = u16::try_from(r.varint()?).map_err(|_| Error::Invalid("item id"))?;
-        let count = r.varint()?;
-        if !(1..=99).contains(&count) {
-            return Err(Error::Invalid("item stack template count"));
-        }
-        let mut header = Vec::with_capacity(8);
-        write_varint(&mut header, count);
-        write_varint(&mut header, i32::from(item));
-        let rest = r.rest();
-        let mut joined = Vec::with_capacity(header.len().saturating_add(rest.len()));
-        joined.extend_from_slice(&header);
-        joined.extend_from_slice(rest);
-        let mut inner = Reader::new(&joined);
-        let stack = ItemStack::decode_plain(&mut inner)?;
-        let used = joined
-            .len()
-            .saturating_sub(inner.remaining())
-            .saturating_sub(header.len());
-        r.take(used)?;
-        Ok(stack)
+        ItemStack::decode_plain(r)
     }
 }
 

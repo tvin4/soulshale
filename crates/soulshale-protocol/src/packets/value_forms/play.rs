@@ -18,16 +18,6 @@ use crate::value::{
     Names, PacketValue, get, put, put_registry, registry_from_tag, registry_to_tag,
 };
 
-crate::value_struct!(SpawnInfo {
-    dimension_type = names::registry::DIMENSION_TYPE,
-    dimension,
-    game_mode,
-    previous_game_mode,
-    is_flat,
-    last_death_location,
-    portal_cooldown,
-    sea_level
-});
 crate::value_struct!(Input {
     forward,
     backward,
@@ -44,19 +34,18 @@ crate::value_struct!(AdvancementEntry {
     parent,
     display,
     requirements,
-    sends_telemetry_event,
-    x,
-    y
+    sends_telemetry_event
 });
 crate::value_struct!(AdvancementDisplay {
     title,
     description,
-    icon_item = names::registry::ITEM,
-    icon_count,
+    icon,
     frame = "enum:task,challenge,goal",
     background,
     show_toast,
-    hidden
+    hidden,
+    x,
+    y
 });
 crate::value_packet!(Respawn {
     spawn,

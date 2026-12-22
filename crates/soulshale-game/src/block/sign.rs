@@ -295,7 +295,6 @@ fn execute_click_commands(level: &mut Level, pos: BlockPos, player: EntityId, fr
                 any = true;
                 commands.push(command.clone());
             }
-            Some(ClickEvent::ShowDialog(_) | ClickEvent::Custom { .. }) => any = true,
             _ => {}
         }
     }

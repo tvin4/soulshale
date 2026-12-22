@@ -6,10 +6,11 @@ use soulshale_nbt::{Compound, List, Tag};
 use super::{compound, get_or, kind, typed};
 use crate::codec::{Error, Result};
 use crate::packets::play::clientbound::{
-    PlaceGhostRecipe, RecipeBookAdd, RecipeBookRemove, RecipeBookSettings, StonecutterEntry,
-    UpdateRecipes,
+    PlaceGhostRecipe, RecipeBookAdd, RecipeBookRemove, RecipeBookSettings, RecipeUpdate,
+    RecipeUpdateState, StonecutterEntry, UpdateRecipes,
 };
 use crate::recipe_display::{ItemSet, RecipeDisplay, RecipeDisplayEntry, SlotDisplay};
+use crate::types::Identifier;
 use crate::value::{
     Names, PacketFields, PacketValue, RegistryField, get, put, registry_id, registry_tag,
 };
@@ -265,6 +266,61 @@ crate::value_packet!(PlaceGhostRecipe {
 const NOTIFICATION: u8 = 1;
 const HIGHLIGHT: u8 = 2;
 
+/// `recipe` (1.21.1): `{state, settings: {crafting, furnace, blast_furnace, smoker}, recipes,
+/// to_highlight}`.
+impl PacketFields for RecipeUpdate {
+    fn to_value(&self, names: Names<'_>) -> Compound {
+        let state = match self.state {
+            RecipeUpdateState::Init => "init",
+            RecipeUpdateState::Add => "add",
+            RecipeUpdateState::Remove => "remove",
+        };
+        let settings = RecipeBookSettings {
+            types: self.settings,
+        };
+        Compound::new()
+            .with("state", state)
+            .with("settings", Tag::Compound(settings.to_value(names)))
+            .with("recipes", self.recipes.to_tag(names))
+            .with("to_highlight", self.to_highlight.to_tag(names))
+    }
+
+    fn from_value(c: &Compound, names: Names<'_>) -> Result<Self> {
+        let state = match c.get("state").and_then(Tag::as_str) {
+            Some("init") => RecipeUpdateState::Init,
+            Some("add") => RecipeUpdateState::Add,
+            Some("remove") => RecipeUpdateState::Remove,
+            _ => return Err(Error::Invalid("recipe state")),
+        };
+        let settings = c
+            .get("settings")
+            .and_then(Tag::as_compound)
+            .map(|t| RecipeBookSettings::from_value(t, names))
+            .transpose()?
+            .map_or([(false, false); 4], |s| s.types);
+        let recipes = c
+            .get("recipes")
+            .map(|t| Vec::<Identifier>::from_tag(t, names))
+            .transpose()?
+            .unwrap_or_default();
+        let to_highlight = c
+            .get("to_highlight")
+            .map(|t| Vec::<Identifier>::from_tag(t, names))
+            .transpose()?
+            .unwrap_or_default();
+        Ok(Self {
+            state,
+            recipes,
+            to_highlight,
+            settings,
+        })
+    }
+
+    fn wire_fields() -> Vec<&'static str> {
+        Vec::new()
+    }
+}
+
 /// `recipe_book_add`: `{entries: [{..display entry, notification, highlight}], replace}`.
 impl PacketFields for RecipeBookAdd {
     fn to_value(&self, names: Names<'_>) -> Compound {
@@ -386,6 +442,7 @@ impl PacketFields for UpdateRecipes {
         Ok(Self {
             item_sets,
             stonecutter: get(c, "stonecutter", "missing field stonecutter", names)?,
+            raw: Vec::new(),
         })
     }
 

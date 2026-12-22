@@ -134,11 +134,10 @@ impl Encode for Parser {
                 players_only,
             } => out.push(u8::from(*single) | (u8::from(*players_only) << 1)),
             ParserProps::ScoreHolder { multiple } => out.push(u8::from(*multiple)),
-            ParserProps::Time { min } => {
-                out.push(bounds_flags(true, false));
-                min.encode(out);
-            }
-            ParserProps::Vec { center } => out.push(u8::from(*center)),
+            // 1.21.1 TimeArgument.Info: just the minimum as a big-endian int.
+            ParserProps::Time { min } => min.encode(out),
+            // 1.21.1 vec2/vec3 use a singleton serializer with no properties.
+            ParserProps::Vec { .. } => {}
             ParserProps::Registry(registry) => registry.encode(out),
         }
     }
@@ -195,18 +194,9 @@ impl Decode for Parser {
             names::command_argument_type::SCORE_HOLDER => ParserProps::ScoreHolder {
                 multiple: r.u8()? & 1 != 0,
             },
-            names::command_argument_type::TIME => {
-                let f = r.u8()?;
-                let min = if f & 1 != 0 { r.i32()? } else { i32::MIN };
-                if f & 2 != 0 {
-                    r.i32()?;
-                }
-                ParserProps::Time { min }
-            }
+            names::command_argument_type::TIME => ParserProps::Time { min: r.i32()? },
             names::command_argument_type::VEC2 | names::command_argument_type::VEC3 => {
-                ParserProps::Vec {
-                    center: r.u8()? != 0,
-                }
+                ParserProps::Vec { center: false }
             }
             names::command_argument_type::RESOURCE_OR_TAG
             | names::command_argument_type::RESOURCE

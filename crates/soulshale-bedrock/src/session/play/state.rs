@@ -263,7 +263,7 @@ impl Session {
         let Some(w) = &self.world else {
             return;
         };
-        let p = s.pos.pos;
+        let p = s.pos;
         let dim = w.layout.dimension;
         self.send(
             id::SET_SPAWN_POSITION,

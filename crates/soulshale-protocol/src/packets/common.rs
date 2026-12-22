@@ -130,7 +130,7 @@ impl Encode for ClientInfo {
         self.main_hand.encode(out);
         self.text_filtering.encode(out);
         self.allows_listing.encode(out);
-        self.particle_status.encode(out);
+        // 1.21.1 has no particle status field on this packet.
     }
 }
 
@@ -145,7 +145,7 @@ impl Decode for ClientInfo {
             main_hand: MainHand::decode(r)?,
             text_filtering: bool::decode(r)?,
             allows_listing: bool::decode(r)?,
-            particle_status: ParticleStatus::decode(r)?,
+            particle_status: ParticleStatus::All,
         })
     }
 }
@@ -388,9 +388,8 @@ macro_rules! common_clientbound {
 mod tests {
     use super::*;
 
-    /// `client_information` in 26.4's field order (`ClientInformation.write`): language, view
-    /// distance byte, chat visibility, chat colours, skin parts byte, main hand, text
-    /// filtering, listing, particle status. Encoded and read back without bytes left.
+    /// `client_information` in 1.21.1's field order: language, view distance byte, chat
+    /// visibility, chat colours, skin parts byte, main hand, text filtering, listing.
     #[test]
     fn client_information_matches_the_vanilla_layout() {
         let info = ClientInfo {
@@ -401,7 +400,7 @@ mod tests {
         info.encode(&mut bytes);
         assert_eq!(
             bytes,
-            [5, b'e', b'n', b'_', b'u', b's', 4, 0, 1, 0, 1, 0, 0, 0]
+            [5, b'e', b'n', b'_', b'u', b's', 4, 0, 1, 0, 1, 0, 0]
         );
         let mut r = Reader::new(&bytes);
         assert_eq!(ClientInfo::decode(&mut r).unwrap(), info);

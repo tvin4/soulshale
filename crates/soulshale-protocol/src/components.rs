@@ -314,7 +314,7 @@ fn registry_refs_with(
 const RARITY: u32 = 4;
 const ITEM_USE_ANIMATION: u32 = 12;
 const EQUIPMENT_SLOT: u32 = 8;
-const EQUIPMENT_SLOT_GROUP: u32 = 11;
+const EQUIPMENT_SLOT_GROUP: u32 = 10;
 const ATTRIBUTE_OPERATION: u32 = 3;
 const SWING_ANIMATION_TYPE: u32 = 3;
 const DYE_COLOR: u32 = 16;
@@ -825,23 +825,11 @@ impl<'a> Validator<'a, '_> {
         })
     }
 
-    /// `ResolvableProfile.STREAM_CODEC`.
+    /// `ResolvableProfile.STREAM_CODEC` (1.21.1): optional name, optional id and properties.
     fn resolvable_profile(&mut self) -> Result<()> {
-        if self.bool()? {
-            // Complete GameProfile: id, name, properties.
-            self.uuid()?;
-            self.string(16)?;
-        } else {
-            // Partial: optional name and id.
-            self.optional(|v| v.string(16).map(drop))?;
-            self.optional(Self::uuid)?;
-        }
-        self.profile_properties()?;
-        // PlayerSkin.Patch: body, cape and elytra textures, model type.
-        for _ in 0..3 {
-            self.optional(|v| v.identifier().map(drop))?;
-        }
-        self.optional(|v| v.bool().map(drop))
+        self.optional(|v| v.string(16).map(drop))?;
+        self.optional(Self::uuid)?;
+        self.profile_properties()
     }
 
     /// `TypedEntityData.streamCodec`: a type id, then the data as a compound.
@@ -929,26 +917,22 @@ impl<'a> Validator<'a, '_> {
 
             "custom_name" | "item_name" => self.text(),
             "note_block_sound" => self.identifier().map(drop),
-            "lore" => {
-                self.list("lore lines", 256, 1, Self::text)?;
-                self.list("lore styled lines", 256, 1, Self::text)
-            }
+            "lore" => self.list("lore lines", 256, 1, Self::text),
             "rarity" => self.enum_id(RARITY, "rarity").map(drop),
             "enchantments" | "stored_enchantments" => {
                 self.enchantments()?;
                 self.bool().map(drop)
             }
-            "can_place_on" | "can_break" => self.adventure_predicate(),
+            "can_place_on" | "can_break" => {
+                self.adventure_predicate()?;
+                self.bool().map(drop)
+            }
             "attribute_modifiers" => {
                 self.list("attribute modifiers", MAX_LIST, 4, Self::attribute_modifier)?;
                 self.bool().map(drop)
             }
-            "custom_model_data" => {
-                self.list("floats", MAX_LIST, 4, Self::float)?;
-                self.list("flags", MAX_LIST, 1, |v| v.bool().map(drop))?;
-                self.list("strings", MAX_LIST, 1, |v| v.string(MAX_STRING).map(drop))?;
-                self.list("colors", MAX_LIST, 4, Self::int)
-            }
+            // 1.21.1 `CustomModelData` is a single colour int.
+            "custom_model_data" => self.varint().map(drop),
             "food" => {
                 self.varint()?; // nutrition
                 self.float()?; // saturation
@@ -956,6 +940,8 @@ impl<'a> Validator<'a, '_> {
                 self.float()?; // eat seconds
                 self.optional(|v| v.item_stack())?; // using converts to
                 self.list("effects", MAX_LIST, 5, |v| {
+                    // `FoodProperties.PossibleEffect`: a full `MobEffectInstance` and the
+                    // probability.
                     v.mob_effect_instance()?;
                     v.float()
                 })
@@ -1017,12 +1003,16 @@ impl<'a> Validator<'a, '_> {
                 v.float() // range
             }),
             "jukebox_playable" => {
-                self.holder(names::registry::JUKEBOX_SONG, |v| {
-                    v.sound()?;
-                    v.text()?;
-                    v.float()?; // length in seconds
-                    v.varint().map(drop) // comparator output
-                })?;
+                if self.bool()? {
+                    self.holder(names::registry::JUKEBOX_SONG, |v| {
+                        v.sound()?;
+                        v.text()?;
+                        v.float()?; // length in seconds
+                        v.varint().map(drop) // comparator output
+                    })?;
+                } else {
+                    self.identifier().map(drop)?;
+                }
                 self.bool().map(drop)
             }
             "lodestone_tracker" => {
@@ -1069,14 +1059,15 @@ impl<'a> Validator<'a, '_> {
             }),
 
             // Types without a stream codec: one NBT tag in the persistent codec's form.
-            // LockCode: an `ItemPredicate` record.
-            "lock" if self.nbt_codecs => {
+            // LockCode: the key string.
+            "lock" => {
                 let tag = self.tag()?;
-                crate::components_nbt::check_item_predicate(&tag, self.registries)
+                tag.as_str()
+                    .map(drop)
+                    .ok_or(Error::Invalid("lock key"))
             }
-            "custom_data" | "intangible_projectile" | "lock" => {
-                // CustomData: a compound; Unit: a unit map codec, which needs a compound;
-                // LockCode in the trusted codec: a compound.
+            "custom_data" | "intangible_projectile" => {
+                // CustomData: a compound; Unit: a unit map codec, which needs a compound.
                 self.compound()
             }
             "map_decorations" => {

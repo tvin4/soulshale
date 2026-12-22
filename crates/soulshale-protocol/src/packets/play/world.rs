@@ -83,7 +83,6 @@ pub mod serverbound {
         pub cursor_y: f32,
         pub cursor_z: f32,
         pub inside: bool,
-        pub world_border_hit: bool,
         #[field(varint)]
         pub sequence: i32,
     }
@@ -168,22 +167,21 @@ pub mod serverbound {
     impl Encode for SignUpdate {
         fn encode(&self, out: &mut Vec<u8>) {
             self.pos.encode(out);
+            self.front.encode(out);
             for line in &self.lines {
                 line.encode(out);
             }
-            write_varint(out, i32::from(self.front));
         }
     }
 
     impl Decode for SignUpdate {
         fn decode(r: &mut Reader<'_>) -> Result<Self> {
             let pos = BlockPos::decode(r)?;
+            let front = bool::decode(r)?;
             let mut lines: [String; 4] = Default::default();
             for line in &mut lines {
                 r.string(384)?.clone_into(line);
             }
-            // `ByteBufCodecs.idMapper`: unknown ids are the first value (back).
-            let front = r.varint()? == 1;
             Ok(SignUpdate { pos, lines, front })
         }
     }
@@ -442,6 +440,49 @@ pub mod serverbound {
     /// Most changed slots of one click (`ServerboundContainerClickPacket.MAX_SLOT_COUNT`).
     const MAX_CHANGED_SLOTS: usize = 128;
 
+    /// 1.21.1 sends full item stacks; the menu keeps comparing component hashes, so they are
+    /// computed here from the received stacks.
+    fn hashed_from_stack(stack: &ItemStack) -> HashedStack {
+        if stack.is_empty() {
+            return HashedStack::default();
+        }
+        let mut added = Vec::new();
+        let mut removed = Vec::new();
+        if let Some(patch) = stack.patch() {
+            for (t, value) in &patch.added {
+                let h = crate::components_nbt::hash(
+                    *t,
+                    value,
+                    &crate::item::InstalledRegistries,
+                )
+                .unwrap_or(0);
+                added.push((i32::from(*t), h));
+            }
+            for t in &patch.removed {
+                removed.push(i32::from(*t));
+            }
+        }
+        HashedStack {
+            item: Some(HashedItem {
+                item: i32::from(stack.item),
+                count: stack.count,
+                added,
+                removed,
+            }),
+        }
+    }
+
+    fn stack_from_hashed(h: &HashedStack) -> ItemStack {
+        match &h.item {
+            None => ItemStack::EMPTY,
+            Some(item) => ItemStack {
+                item: u16::try_from(item.item).unwrap_or(0),
+                count: item.count,
+                patch: None,
+            },
+        }
+    }
+
     impl Encode for ContainerClick {
         fn encode(&self, out: &mut Vec<u8>) {
             write_varint(out, self.container_id);
@@ -452,9 +493,9 @@ pub mod serverbound {
             write_len(out, self.changed.len());
             for (slot, stack) in &self.changed {
                 slot.encode(out);
-                stack.encode(out);
+                stack_from_hashed(stack).encode_untrusted(out);
             }
-            self.carried.encode(out);
+            stack_from_hashed(&self.carried).encode_untrusted(out);
         }
     }
 
@@ -472,12 +513,14 @@ pub mod serverbound {
             let mut changed: Vec<(i16, HashedStack)> = Vec::with_capacity(n);
             for _ in 0..n {
                 let slot = r.i16()?;
-                let stack = HashedStack::decode(r)?;
-                // A map: a later entry replaces an earlier one.
+                let stack = ItemStack::decode_untrusted(r, &crate::item::InstalledRegistries)?;
+                let stack = hashed_from_stack(&stack);
                 changed.retain(|(s, _)| *s != slot);
                 changed.push((slot, stack));
             }
-            let carried = HashedStack::decode(r)?;
+            let carried =
+                ItemStack::decode_untrusted(r, &crate::item::InstalledRegistries)?;
+            let carried = hashed_from_stack(&carried);
             Ok(ContainerClick {
                 container_id,
                 state_id,

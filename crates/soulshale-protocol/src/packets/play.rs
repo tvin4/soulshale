@@ -27,23 +27,48 @@ pub mod serverbound {
     #[packet(state = Play, dir = Serverbound, name = "configuration_acknowledged")]
     pub struct ConfigurationAcknowledged;
 
-    /// `accept_teleportation`: confirms a `player_position` with the position the client reached.
-    #[derive(Debug, Clone, PartialEq, Packet)]
-    #[packet(state = Play, dir = Serverbound, name = "accept_teleportation", bucket = "movement")]
+    /// `accept_teleportation`: confirms the `player_position` with `id`. 1.21.1 sends only the
+    /// id; the position and rotation fields are kept for the rest of the code base and decode
+    /// as zero.
+    #[derive(Debug, Clone, PartialEq)]
     pub struct AcceptTeleportation {
-        #[field(varint)]
         pub id: i32,
-        #[field(finite)]
         pub x: f64,
-        #[field(finite)]
         pub y: f64,
-        #[field(finite)]
         pub z: f64,
-        #[field(finite)]
         pub y_rot: f32,
-        #[field(finite)]
         pub x_rot: f32,
     }
+
+    impl Encode for AcceptTeleportation {
+        fn encode(&self, out: &mut Vec<u8>) {
+            crate::codec::write_varint(out, self.id);
+        }
+    }
+
+    impl Decode for AcceptTeleportation {
+        fn decode(r: &mut Reader<'_>) -> Result<Self> {
+            Ok(Self {
+                id: r.varint()?,
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                y_rot: 0.0,
+                x_rot: 0.0,
+            })
+        }
+    }
+
+    impl Packet for AcceptTeleportation {
+        const ID: i32 = crate::ids::play::serverbound::ACCEPT_TELEPORTATION;
+        const NAME: &'static str = "accept_teleportation";
+        const STATE: crate::State = crate::State::Play;
+        const DIRECTION: crate::Direction = crate::Direction::Serverbound;
+        const COST: u16 = 1;
+        const BUCKET: crate::Bucket = crate::Bucket::Movement;
+    }
+
+    crate::value_packet!(AcceptTeleportation { id, x, y, z, y_rot, x_rot });
 
     /// Movement flags of the `move_player_*` packets.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -170,14 +195,87 @@ pub mod serverbound {
         }
     }
 
-    /// `player_input`.
-    #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-    #[packet(state = Play, dir = Serverbound, name = "player_input", bucket = "movement")]
+    /// `player_input` (1.21.1): sideways/forward impulse and the jump and shift keys. Sprint is
+    /// a `player_command`, not part of this packet.
+    #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct PlayerInput(pub Input);
+
+    impl Encode for PlayerInput {
+        fn encode(&self, out: &mut Vec<u8>) {
+            let i = &self.0;
+            let xxa = f32::from(i8::from(i.left) - i8::from(i.right));
+            let zza = f32::from(i8::from(i.forward) - i8::from(i.backward));
+            xxa.encode(out);
+            zza.encode(out);
+            let mut flags = 0u8;
+            if i.jump {
+                flags |= 1;
+            }
+            if i.shift {
+                flags |= 2;
+            }
+            // Our own clients use this extra bit for sprint; the 1.21.1 client ignores it.
+            if i.sprint {
+                flags |= 4;
+            }
+            out.push(flags);
+        }
+    }
+
+    impl Decode for PlayerInput {
+        fn decode(r: &mut Reader<'_>) -> Result<Self> {
+            let xxa = r.f32()?;
+            let zza = r.f32()?;
+            let flags = r.u8()?;
+            Ok(Self(Input {
+                forward: zza > 0.0,
+                backward: zza < 0.0,
+                left: xxa > 0.0,
+                right: xxa < 0.0,
+                jump: flags & 1 != 0,
+                shift: flags & 2 != 0,
+                sprint: flags & 4 != 0,
+            }))
+        }
+    }
+
+    impl Packet for PlayerInput {
+        const ID: i32 = crate::ids::play::serverbound::PLAYER_INPUT;
+        const NAME: &'static str = "player_input";
+        const STATE: crate::State = crate::State::Play;
+        const DIRECTION: crate::Direction = crate::Direction::Serverbound;
+        const COST: u16 = 1;
+        const BUCKET: crate::Bucket = crate::Bucket::Movement;
+    }
+
+    impl crate::value::PacketFields for PlayerInput {
+        fn to_value(&self, names: crate::value::Names<'_>) -> crate::value::Compound {
+            match crate::value::PacketValue::to_tag(&self.0, names) {
+                soulshale_nbt::Tag::Compound(c) => c,
+                _ => crate::value::Compound::new(),
+            }
+        }
+
+        fn from_value(
+            c: &crate::value::Compound,
+            names: crate::value::Names<'_>,
+        ) -> Result<Self> {
+            Ok(Self(crate::value::PacketValue::from_tag(
+                &soulshale_nbt::Tag::Compound(c.clone()),
+                names,
+            )?))
+        }
+
+        fn wire_fields() -> Vec<&'static str> {
+            Vec::new()
+        }
+    }
 
     varint_enum! {
         /// Action of `player_command`.
         pub enum PlayerAction {
+            PressShiftKey,
+            ReleaseShiftKey,
             StopSleeping,
             StartSprinting,
             StopSprinting,
@@ -296,6 +394,18 @@ pub mod clientbound {
     #[packet(state = Play, dir = Clientbound, name = "start_configuration")]
     pub struct StartConfiguration;
 
+    /// `add_experience_orb`: spawns an experience orb entity.
+    #[derive(Debug, Clone, PartialEq, Packet)]
+    #[packet(state = Play, dir = Clientbound, name = "add_experience_orb")]
+    pub struct AddExperienceOrb {
+        #[field(varint)]
+        pub entity_id: i32,
+        pub x: f64,
+        pub y: f64,
+        pub z: f64,
+        pub count: i16,
+    }
+
     /// `pong_response`: echoes the payload of a `ping_request`.
     #[derive(Debug, Clone, PartialEq, Eq, Packet)]
     #[packet(state = Play, dir = Clientbound, name = "pong_response")]
@@ -332,30 +442,99 @@ pub mod clientbound {
     #[packet(state = Play, dir = Clientbound, name = "chunk_batch_start")]
     pub struct ChunkBatchStart;
 
-    /// `player_chat`: a player's (possibly signed) chat message.
-    #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-    #[packet(state = Play, dir = Clientbound, name = "player_chat")]
+    /// `player_chat`: a player's (possibly signed) chat message. `global_index` is not on the
+    /// 1.21.1 wire and stays 0.
+    #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct PlayerChat {
-        /// Messages this receiver got before.
-        #[field(varint)]
         pub global_index: i32,
         pub sender: crate::types::Uuid,
-        /// Index in the sender's message chain.
-        #[field(varint)]
         pub index: i32,
         pub signature: Option<crate::chat::MessageSignature>,
-        #[field(max_len = 256)]
         pub content: String,
-        /// Epoch milliseconds.
         pub timestamp: i64,
         pub salt: i64,
-        #[field(max_len = 20)]
         pub last_seen: Vec<crate::chat::PackedSignature>,
-        #[field(max_len = 2_097_152)]
         pub unsigned_content: Option<Component>,
         pub filter_mask: crate::chat::FilterMask,
         pub chat_type: crate::chat::ChatTypeBound,
     }
+
+    impl crate::codec::Encode for PlayerChat {
+        fn encode(&self, out: &mut Vec<u8>) {
+            use crate::codec::Encode as _;
+            self.sender.encode(out);
+            crate::codec::write_varint(out, self.index);
+            self.signature.encode(out);
+            self.content.encode(out);
+            self.timestamp.encode(out);
+            self.salt.encode(out);
+            crate::codec::write_len(out, self.last_seen.len());
+            for s in &self.last_seen {
+                s.encode(out);
+            }
+            self.unsigned_content.encode(out);
+            self.filter_mask.encode(out);
+            self.chat_type.encode(out);
+        }
+    }
+
+    impl crate::codec::Decode for PlayerChat {
+        fn decode(r: &mut crate::codec::Reader<'_>) -> crate::codec::Result<Self> {
+            use crate::codec::Decode as _;
+            use crate::codec::DecodeLimited as _;
+            use crate::codec::Encode as _;
+            let sender = crate::types::Uuid::decode(r)?;
+            let index = r.varint()?;
+            let signature = Option::<crate::chat::MessageSignature>::decode(r)?;
+            let content = String::decode_limited(r, 256)?;
+            let timestamp = r.i64()?;
+            let salt = r.i64()?;
+            let n = r.len_prefix("previous messages", 20, 1)?;
+            let mut last_seen = Vec::with_capacity(n);
+            for _ in 0..n {
+                last_seen.push(crate::chat::PackedSignature::decode(r)?);
+            }
+            let unsigned_content = Option::<Component>::decode_limited(r, 2_097_152)?;
+            let filter_mask = crate::chat::FilterMask::decode(r)?;
+            let chat_type = crate::chat::ChatTypeBound::decode(r)?;
+            Ok(PlayerChat {
+                global_index: 0,
+                sender,
+                index,
+                signature,
+                content,
+                timestamp,
+                salt,
+                last_seen,
+                unsigned_content,
+                filter_mask,
+                chat_type,
+            })
+        }
+    }
+
+    impl Packet for PlayerChat {
+        const ID: i32 = crate::ids::play::clientbound::PLAYER_CHAT;
+        const NAME: &'static str = "player_chat";
+        const STATE: crate::State = crate::State::Play;
+        const DIRECTION: crate::Direction = crate::Direction::Clientbound;
+        const COST: u16 = 1;
+        const BUCKET: crate::Bucket = crate::Bucket::Default;
+    }
+
+    crate::value_packet!(PlayerChat {
+        global_index,
+        sender,
+        index,
+        signature,
+        content,
+        timestamp,
+        salt,
+        last_seen,
+        unsigned_content,
+        filter_mask,
+        chat_type
+    });
 
     /// `disguised_chat`: an unsigned message shown with a chat type.
     #[derive(Debug, Clone, PartialEq, Eq, Packet)]
@@ -618,48 +797,74 @@ mod entities {
         /// Network id of the dimension type in its registry.
         pub dimension_type: i32,
         pub dimension: Identifier,
+        /// Hashed world seed sent to the client (`seed` in Vanilla).
+        pub hashed_seed: i64,
         pub game_mode: GameMode,
         pub previous_game_mode: Option<GameMode>,
+        pub is_debug: bool,
         pub is_flat: bool,
         pub last_death_location: Option<GlobalPos>,
         pub portal_cooldown: i32,
-        pub sea_level: i32,
     }
 
     impl Encode for SpawnInfo {
         fn encode(&self, out: &mut Vec<u8>) {
             write_varint(out, self.dimension_type);
             self.dimension.encode(out);
-            self.game_mode.encode(out);
-            write_varint(
-                out,
-                self.previous_game_mode
-                    .map_or(0, |g| g.id().saturating_add(1)),
-            );
+            self.hashed_seed.encode(out);
+            out.push(u8::try_from(self.game_mode.id()).unwrap_or(0));
+            out.push(match self.previous_game_mode {
+                Some(g) => u8::try_from(g.id()).unwrap_or(255),
+                None => 255,
+            });
+            self.is_debug.encode(out);
             self.is_flat.encode(out);
             self.last_death_location.encode(out);
             write_varint(out, self.portal_cooldown);
-            write_varint(out, self.sea_level);
         }
     }
 
     impl Decode for SpawnInfo {
         fn decode(r: &mut Reader<'_>) -> Result<Self> {
+            let dimension_type = r.varint()?;
+            let dimension = Identifier::decode(r)?;
+            let hashed_seed = r.i64()?;
+            let game_mode = GameMode::from_id(i32::from(r.u8()?))?;
+            let previous = r.u8()?;
+            let previous_game_mode = if previous == 255 {
+                None
+            } else {
+                Some(GameMode::from_id(i32::from(previous))?)
+            };
+            let is_debug = bool::decode(r)?;
+            let is_flat = bool::decode(r)?;
+            let last_death_location = Option::<GlobalPos>::decode(r)?;
+            let portal_cooldown = r.varint()?;
             Ok(Self {
-                dimension_type: r.varint()?,
-                dimension: Identifier::decode(r)?,
-                game_mode: GameMode::decode(r)?,
-                previous_game_mode: match r.varint()? {
-                    0 => None,
-                    id => Some(GameMode::from_id(id.saturating_sub(1))?),
-                },
-                is_flat: bool::decode(r)?,
-                last_death_location: Option::decode(r)?,
-                portal_cooldown: r.varint()?,
-                sea_level: r.varint()?,
+                dimension_type,
+                dimension,
+                hashed_seed,
+                game_mode,
+                previous_game_mode,
+                is_debug,
+                is_flat,
+                last_death_location,
+                portal_cooldown,
             })
         }
     }
+
+    crate::value_packet!(SpawnInfo {
+        dimension_type = soulshale_data::names::registry::DIMENSION_TYPE,
+        dimension,
+        hashed_seed,
+        game_mode,
+        previous_game_mode,
+        is_debug,
+        is_flat,
+        last_death_location,
+        portal_cooldown
+    });
 
     /// `login` (play): the join packet.
     #[derive(Debug, Clone, PartialEq, Packet)]
@@ -679,7 +884,6 @@ mod entities {
         pub show_death_screen: bool,
         pub do_limited_crafting: bool,
         pub spawn: SpawnInfo,
-        pub online_mode: bool,
         pub enforces_secure_chat: bool,
     }
 
@@ -726,45 +930,212 @@ mod entities {
     }
 
     /// `player_position`: teleports the client's player; answered by `accept_teleportation`.
-    #[derive(Debug, Clone, PartialEq, Packet)]
-    #[packet(state = Play, dir = Clientbound, name = "player_position")]
+    /// The 1.21.1 wire has no delta; `change.delta` stays zero.
+    #[derive(Debug, Clone, PartialEq)]
     pub struct PlayerPosition {
-        #[field(varint)]
         pub teleport_id: i32,
         pub change: PositionMoveRotation,
         /// [`relative`] bits.
         pub relatives: i32,
     }
 
-    /// `teleport_entity`.
-    #[derive(Debug, Clone, PartialEq, Packet)]
-    #[packet(state = Play, dir = Clientbound, name = "teleport_entity")]
+    impl Encode for PlayerPosition {
+        fn encode(&self, out: &mut Vec<u8>) {
+            self.change.position.encode(out);
+            self.change.y_rot.encode(out);
+            self.change.x_rot.encode(out);
+            out.push(u8::try_from(self.relatives & 0x1f).unwrap_or(0));
+            write_varint(out, self.teleport_id);
+        }
+    }
+
+    impl Decode for PlayerPosition {
+        fn decode(r: &mut Reader<'_>) -> Result<Self> {
+            let position = Vec3::decode(r)?;
+            let y_rot = r.f32()?;
+            let x_rot = r.f32()?;
+            let flags = r.u8()?;
+            let teleport_id = r.varint()?;
+            Ok(Self {
+                teleport_id,
+                change: PositionMoveRotation {
+                    position,
+                    delta: Vec3::default(),
+                    y_rot,
+                    x_rot,
+                },
+                relatives: i32::from(flags),
+            })
+        }
+    }
+
+    impl Packet for PlayerPosition {
+        const ID: i32 = crate::ids::play::clientbound::PLAYER_POSITION;
+        const NAME: &'static str = "player_position";
+        const STATE: crate::State = crate::State::Play;
+        const DIRECTION: crate::Direction = crate::Direction::Clientbound;
+        const COST: u16 = 1;
+        const BUCKET: crate::Bucket = crate::Bucket::Default;
+    }
+
+    crate::value_packet!(PlayerPosition { teleport_id, change, relatives });
+
+    /// `teleport_entity` (1.21.1 `entity_teleport`): an absolute position, yaw and pitch in
+    /// 1/256-turn bytes. `change.delta` and `relatives` are not on the wire.
+    #[derive(Debug, Clone, PartialEq)]
     pub struct TeleportEntity {
-        #[field(varint)]
         pub entity_id: i32,
         pub change: PositionMoveRotation,
         pub relatives: i32,
         pub on_ground: bool,
     }
 
-    /// `add_entity`.
-    #[derive(Debug, Clone, PartialEq, Packet)]
-    #[packet(state = Play, dir = Clientbound, name = "add_entity")]
+    fn angle_to_byte(degrees: f32) -> i8 {
+        let v = (degrees * 256.0 / 360.0).floor();
+        if v.is_nan() {
+            0
+        } else {
+            i8::try_from(v as i64).unwrap_or(0)
+        }
+    }
+
+    fn byte_to_angle(byte: i8) -> f32 {
+        f32::from(byte) * (360.0 / 256.0)
+    }
+
+    impl Encode for TeleportEntity {
+        fn encode(&self, out: &mut Vec<u8>) {
+            write_varint(out, self.entity_id);
+            self.change.position.encode(out);
+            out.push(angle_to_byte(self.change.y_rot) as u8);
+            out.push(angle_to_byte(self.change.x_rot) as u8);
+            self.on_ground.encode(out);
+        }
+    }
+
+    impl Decode for TeleportEntity {
+        fn decode(r: &mut Reader<'_>) -> Result<Self> {
+            let entity_id = r.varint()?;
+            let position = Vec3::decode(r)?;
+            let y_rot = byte_to_angle(r.i8()?);
+            let x_rot = byte_to_angle(r.i8()?);
+            let on_ground = bool::decode(r)?;
+            Ok(Self {
+                entity_id,
+                change: PositionMoveRotation {
+                    position,
+                    delta: Vec3::default(),
+                    y_rot,
+                    x_rot,
+                },
+                relatives: 0,
+                on_ground,
+            })
+        }
+    }
+
+    impl Packet for TeleportEntity {
+        const ID: i32 = crate::ids::play::clientbound::TELEPORT_ENTITY;
+        const NAME: &'static str = "teleport_entity";
+        const STATE: crate::State = crate::State::Play;
+        const DIRECTION: crate::Direction = crate::Direction::Clientbound;
+        const COST: u16 = 1;
+        const BUCKET: crate::Bucket = crate::Bucket::Default;
+    }
+
+    crate::value_packet!(TeleportEntity { entity_id, change, relatives, on_ground });
+
+    /// `add_entity`: spawns an entity. The velocity is three shorts in 1/8000 blocks per tick
+    /// (1.21.1 `vec3i16`); `movement` carries the same value as a double vector.
+    #[derive(Debug, Clone, PartialEq)]
     pub struct AddEntity {
-        #[field(varint)]
         pub entity_id: i32,
         pub uuid: Uuid,
         /// Network id in the `entity_type` registry.
-        #[field(varint, registry = soulshale_data::names::registry::ENTITY_TYPE)]
         pub entity_type: i32,
         pub position: Vec3,
         pub movement: LpVec3,
         pub x_rot: i8,
         pub y_rot: i8,
         pub y_head_rot: i8,
-        #[field(varint)]
         pub data: i32,
     }
+
+    fn write_velocity(out: &mut Vec<u8>, v: Vec3) {
+        for c in [v.x, v.y, v.z] {
+            let c = if c.is_nan() { 0.0 } else { c.clamp(-3.9, 3.9) };
+            let q = (c * 8000.0) as i32;
+            let s = i16::try_from(q.clamp(-32768, 32767)).unwrap_or(0);
+            out.extend_from_slice(&s.to_be_bytes());
+        }
+    }
+
+    fn read_velocity(r: &mut Reader<'_>) -> Result<LpVec3> {
+        let x = f64::from(r.i16()?) / 8000.0;
+        let y = f64::from(r.i16()?) / 8000.0;
+        let z = f64::from(r.i16()?) / 8000.0;
+        Ok(LpVec3(Vec3::new(x, y, z)))
+    }
+
+    impl Encode for AddEntity {
+        fn encode(&self, out: &mut Vec<u8>) {
+            write_varint(out, self.entity_id);
+            self.uuid.encode(out);
+            write_varint(out, self.entity_type);
+            self.position.encode(out);
+            out.push(self.x_rot as u8);
+            out.push(self.y_rot as u8);
+            out.push(self.y_head_rot as u8);
+            write_varint(out, self.data);
+            write_velocity(out, self.movement.0);
+        }
+    }
+
+    impl Decode for AddEntity {
+        fn decode(r: &mut Reader<'_>) -> Result<Self> {
+            let entity_id = r.varint()?;
+            let uuid = Uuid::decode(r)?;
+            let entity_type = r.varint()?;
+            let position = Vec3::decode(r)?;
+            let x_rot = r.i8()?;
+            let y_rot = r.i8()?;
+            let y_head_rot = r.i8()?;
+            let data = r.varint()?;
+            let movement = read_velocity(r)?;
+            Ok(Self {
+                entity_id,
+                uuid,
+                entity_type,
+                position,
+                movement,
+                x_rot,
+                y_rot,
+                y_head_rot,
+                data,
+            })
+        }
+    }
+
+    impl Packet for AddEntity {
+        const ID: i32 = crate::ids::play::clientbound::ADD_ENTITY;
+        const NAME: &'static str = "add_entity";
+        const STATE: crate::State = crate::State::Play;
+        const DIRECTION: crate::Direction = crate::Direction::Clientbound;
+        const COST: u16 = 1;
+        const BUCKET: crate::Bucket = crate::Bucket::Default;
+    }
+
+    crate::value_packet!(AddEntity {
+        entity_id,
+        uuid,
+        entity_type = soulshale_data::names::registry::ENTITY_TYPE,
+        position,
+        movement,
+        x_rot,
+        y_rot,
+        y_head_rot,
+        data
+    });
 
     /// Position change of `move_entity_pos(_rot)` (`VecDelta`): one delta in 1/4096 blocks, or
     /// several steps with their tick offsets.
@@ -857,6 +1228,14 @@ mod entities {
         };
     }
 
+    fn linear_delta(delta: &VecDelta) -> [i16; 3] {
+        match delta {
+            VecDelta::Linear(d) => *d,
+            VecDelta::Stepped(steps, _) => steps.first().map_or([0; 3], |(_, d)| *d),
+            VecDelta::OneStep(_, d, _) => *d,
+        }
+    }
+
     /// `move_entity_pos`.
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct MoveEntityPos {
@@ -868,18 +1247,21 @@ mod entities {
     impl Encode for MoveEntityPos {
         fn encode(&self, out: &mut Vec<u8>) {
             write_varint(out, self.entity_id);
-            write_varint(out, self.delta.properties(self.on_ground));
-            self.delta.encode(out);
+            for v in linear_delta(&self.delta) {
+                v.encode(out);
+            }
+            self.on_ground.encode(out);
         }
     }
 
     impl Decode for MoveEntityPos {
         fn decode(r: &mut Reader<'_>) -> Result<Self> {
             let entity_id = r.varint()?;
-            let (on_ground, steps) = split_properties(r.varint()?);
+            let delta = [r.i16()?, r.i16()?, r.i16()?];
+            let on_ground = bool::decode(r)?;
             Ok(Self {
                 entity_id,
-                delta: VecDelta::decode(r, steps)?,
+                delta: VecDelta::Linear(delta),
                 on_ground,
             })
         }
@@ -898,38 +1280,75 @@ mod entities {
     impl Encode for MoveEntityPosRot {
         fn encode(&self, out: &mut Vec<u8>) {
             write_varint(out, self.entity_id);
-            write_varint(out, self.delta.properties(self.on_ground));
-            self.delta.encode(out);
+            for v in linear_delta(&self.delta) {
+                v.encode(out);
+            }
             self.y_rot.encode(out);
             self.x_rot.encode(out);
+            self.on_ground.encode(out);
         }
     }
 
     impl Decode for MoveEntityPosRot {
         fn decode(r: &mut Reader<'_>) -> Result<Self> {
             let entity_id = r.varint()?;
-            let (on_ground, steps) = split_properties(r.varint()?);
-            let delta = VecDelta::decode(r, steps)?;
+            let delta = [r.i16()?, r.i16()?, r.i16()?];
+            let y_rot = r.i8()?;
+            let x_rot = r.i8()?;
+            let on_ground = bool::decode(r)?;
             Ok(Self {
                 entity_id,
-                delta,
-                y_rot: r.i8()?,
-                x_rot: r.i8()?,
+                delta: VecDelta::Linear(delta),
+                y_rot,
+                x_rot,
                 on_ground,
             })
         }
     }
 
     /// `move_entity_rot`.
-    #[derive(Debug, Clone, PartialEq, Eq, Packet)]
-    #[packet(state = Play, dir = Clientbound, name = "move_entity_rot")]
+    #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct MoveEntityRot {
-        #[field(varint)]
         pub entity_id: i32,
         pub on_ground: bool,
         pub y_rot: i8,
         pub x_rot: i8,
     }
+
+    impl Encode for MoveEntityRot {
+        fn encode(&self, out: &mut Vec<u8>) {
+            write_varint(out, self.entity_id);
+            self.y_rot.encode(out);
+            self.x_rot.encode(out);
+            self.on_ground.encode(out);
+        }
+    }
+
+    impl Decode for MoveEntityRot {
+        fn decode(r: &mut Reader<'_>) -> Result<Self> {
+            let entity_id = r.varint()?;
+            let y_rot = r.i8()?;
+            let x_rot = r.i8()?;
+            let on_ground = bool::decode(r)?;
+            Ok(Self {
+                entity_id,
+                on_ground,
+                y_rot,
+                x_rot,
+            })
+        }
+    }
+
+    impl Packet for MoveEntityRot {
+        const ID: i32 = crate::ids::play::clientbound::MOVE_ENTITY_ROT;
+        const NAME: &'static str = "move_entity_rot";
+        const STATE: crate::State = crate::State::Play;
+        const DIRECTION: crate::Direction = crate::Direction::Clientbound;
+        const COST: u16 = 1;
+        const BUCKET: crate::Bucket = crate::Bucket::Default;
+    }
+
+    crate::value_packet!(MoveEntityRot { entity_id, on_ground, y_rot, x_rot });
 
     /// Path of `entity_position_sync` (`PositionPath`).
     #[derive(Debug, Clone, PartialEq)]
@@ -986,14 +1405,39 @@ mod entities {
         }
     }
 
-    /// `set_entity_motion`.
-    #[derive(Debug, Clone, PartialEq, Packet)]
-    #[packet(state = Play, dir = Clientbound, name = "set_entity_motion")]
+    /// `set_entity_motion`: the entity's velocity (`vec3i16` in 1/8000 blocks per tick on the
+    /// 1.21.1 wire).
+    #[derive(Debug, Clone, PartialEq)]
     pub struct SetEntityMotion {
-        #[field(varint)]
         pub entity_id: i32,
         pub movement: LpVec3,
     }
+
+    impl Encode for SetEntityMotion {
+        fn encode(&self, out: &mut Vec<u8>) {
+            write_varint(out, self.entity_id);
+            write_velocity(out, self.movement.0);
+        }
+    }
+
+    impl Decode for SetEntityMotion {
+        fn decode(r: &mut Reader<'_>) -> Result<Self> {
+            let entity_id = r.varint()?;
+            let movement = read_velocity(r)?;
+            Ok(Self { entity_id, movement })
+        }
+    }
+
+    impl Packet for SetEntityMotion {
+        const ID: i32 = crate::ids::play::clientbound::SET_ENTITY_MOTION;
+        const NAME: &'static str = "set_entity_motion";
+        const STATE: crate::State = crate::State::Play;
+        const DIRECTION: crate::Direction = crate::Direction::Clientbound;
+        const COST: u16 = 1;
+        const BUCKET: crate::Bucket = crate::Bucket::Default;
+    }
+
+    crate::value_packet!(SetEntityMotion { entity_id, movement });
 
     /// `set_entity_data`: metadata items encoded by the entity code, ending with `0xFF`.
     #[derive(Debug, Clone, PartialEq, Eq, Packet)]
@@ -1009,9 +1453,8 @@ mod entities {
     #[derive(Debug, Clone, PartialEq, Packet)]
     #[packet(state = Play, dir = Clientbound, name = "set_default_spawn_position")]
     pub struct SetDefaultSpawnPosition {
-        pub pos: GlobalPos,
-        pub yaw: f32,
-        pub pitch: f32,
+        pub pos: crate::types::BlockPos,
+        pub angle: f32,
     }
 
     /// `player_abilities`. Flags: 1 invulnerable, 2 flying, 4 may fly, 8 instabuild.

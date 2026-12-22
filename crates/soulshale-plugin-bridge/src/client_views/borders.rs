@@ -44,7 +44,7 @@ impl OwnBorder {
             center_z: self.center_z,
             old_size: size,
             new_size: self.target,
-            lerp_time: left,
+            lerp_time: i32::try_from(left).unwrap_or(i32::MAX),
             absolute_max_size: self.max_size,
             warning_blocks: self.warning_blocks,
             warning_time: self.warning_time.saturating_mul(20),

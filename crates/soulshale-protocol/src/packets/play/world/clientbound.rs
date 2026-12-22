@@ -224,7 +224,7 @@ pub struct OpenSignEditor {
 impl Encode for OpenSignEditor {
     fn encode(&self, out: &mut Vec<u8>) {
         self.pos.encode(out);
-        write_varint(out, i32::from(self.front));
+        self.front.encode(out);
     }
 }
 
@@ -232,7 +232,7 @@ impl Decode for OpenSignEditor {
     fn decode(r: &mut Reader<'_>) -> Result<Self> {
         Ok(OpenSignEditor {
             pos: BlockPos::decode(r)?,
-            front: r.varint()? == 1,
+            front: bool::decode(r)?,
         })
     }
 }
@@ -321,6 +321,9 @@ pub struct UpdateRecipes {
     pub item_sets: Vec<(String, Vec<i32>)>,
     /// Stonecutter recipes in recipe id order.
     pub stonecutter: Vec<StonecutterEntry>,
+    /// Raw 1.21.1 recipe list bytes as received. Empty when built locally, where the server
+    /// currently sends an empty list until the 1.21.1 recipe serializers are ported.
+    pub raw: Vec<u8>,
 }
 
 /// `minecraft:slot_display` id of `item_stack`.
@@ -328,36 +331,26 @@ const SLOT_DISPLAY_ITEM_STACK: i32 = 5;
 
 impl Encode for UpdateRecipes {
     fn encode(&self, out: &mut Vec<u8>) {
-        write_len(out, self.item_sets.len());
-        for (key, items) in &self.item_sets {
-            key.encode(out);
-            write_len(out, items.len());
-            for item in items {
-                write_varint(out, *item);
-            }
+        if !self.raw.is_empty() {
+            out.extend_from_slice(&self.raw);
+            return;
         }
-        write_len(out, self.stonecutter.len());
-        for entry in &self.stonecutter {
-            crate::recipe_display::encode_holder_set(out, &entry.input);
-            write_varint(out, SLOT_DISPLAY_ITEM_STACK);
-            // `ItemStackTemplate`: item, count, component patch.
-            let mut stack = Vec::new();
-            entry.result.encode(&mut stack);
-            let mut r = Reader::new(&stack);
-            let count = r.varint().unwrap_or(1);
-            let item = r.varint().unwrap_or(0);
-            write_varint(out, item);
-            write_varint(out, count);
-            out.extend_from_slice(r.take_rest());
-        }
+        // 1.21.1 sends the full recipe list (`ClientboundUpdateRecipesPacket`). The recipe
+        // serializers are not ported yet, so the list is empty: clients join without a recipe
+        // book and can still craft.
+        write_len(out, 0);
+        let _ = (&self.item_sets, &self.stonecutter);
     }
 }
 
 impl Decode for UpdateRecipes {
     fn decode(r: &mut Reader<'_>) -> Result<Self> {
-        // Only the test client reads it; the contents are skipped.
-        r.take_rest();
-        Ok(UpdateRecipes::default())
+        // The 1.21.1 recipe serializers are not ported yet: keep the captured bytes so
+        // packets round-trip and the recorded Vanilla vectors stay byte-exact.
+        Ok(UpdateRecipes {
+            raw: r.take_rest().to_vec(),
+            ..UpdateRecipes::default()
+        })
     }
 }
 
@@ -485,17 +478,21 @@ impl Encode for RecipeUpdate {
                 RecipeUpdateState::Remove => 2,
             },
         );
+        // 1.21.1 `RecipeBookSettings`: crafting, furnace, blast furnace, smoker; open then
+        // filtering for each.
+        for (open, filtering) in self.settings {
+            out.push(u8::from(open));
+            out.push(u8::from(filtering));
+        }
         write_len(out, self.recipes.len());
         for id in &self.recipes {
             id.encode(out);
         }
-        write_len(out, self.to_highlight.len());
-        for id in &self.to_highlight {
-            id.encode(out);
-        }
-        for (open, filtering) in self.settings {
-            out.push(u8::from(open));
-            out.push(u8::from(filtering));
+        if self.state == RecipeUpdateState::Init {
+            write_len(out, self.to_highlight.len());
+            for id in &self.to_highlight {
+                id.encode(out);
+            }
         }
     }
 }
@@ -508,19 +505,22 @@ impl Decode for RecipeUpdate {
             2 => RecipeUpdateState::Remove,
             _ => return Err(crate::codec::Error::Invalid("recipe state")),
         };
+        let mut settings = [(false, false); 4];
+        for s in &mut settings {
+            *s = (bool::decode(r)?, bool::decode(r)?);
+        }
         let n = r.len_prefix("recipes", 1 << 16, 2)?;
         let mut recipes = Vec::with_capacity(n);
         for _ in 0..n {
             recipes.push(Identifier::decode(r)?);
         }
-        let n = r.len_prefix("highlighted recipes", 1 << 16, 2)?;
-        let mut to_highlight = Vec::with_capacity(n);
-        for _ in 0..n {
-            to_highlight.push(Identifier::decode(r)?);
-        }
-        let mut settings = [(false, false); 4];
-        for s in &mut settings {
-            *s = (bool::decode(r)?, bool::decode(r)?);
+        let mut to_highlight = Vec::new();
+        if state == RecipeUpdateState::Init {
+            let n = r.len_prefix("highlighted recipes", 1 << 16, 2)?;
+            to_highlight.reserve(n);
+            for _ in 0..n {
+                to_highlight.push(Identifier::decode(r)?);
+            }
         }
         Ok(RecipeUpdate {
             state,
@@ -693,7 +693,8 @@ pub struct ContainerSetSlot {
 
 impl Encode for ContainerSetSlot {
     fn encode(&self, out: &mut Vec<u8>) {
-        write_varint(out, self.container_id);
+        // 1.21.1 writes the container id as one byte (e.g. -2 is the player inventory).
+        out.push(self.container_id as u8);
         write_varint(out, self.state_id);
         self.slot.encode(out);
         self.item.encode(out);
@@ -703,7 +704,7 @@ impl Encode for ContainerSetSlot {
 impl Decode for ContainerSetSlot {
     fn decode(r: &mut Reader<'_>) -> Result<Self> {
         Ok(ContainerSetSlot {
-            container_id: r.varint()?,
+            container_id: i32::from(r.i8()?),
             state_id: r.varint()?,
             slot: r.i16()?,
             item: ItemStack::decode_plain(r)?,

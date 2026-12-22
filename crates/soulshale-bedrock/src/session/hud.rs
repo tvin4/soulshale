@@ -249,7 +249,7 @@ impl Session {
             ids::INITIALIZE_BORDER => {
                 if let Ok(p) = pcb::InitializeBorder::decode(r) {
                     b.center = [p.center_x, p.center_z];
-                    b.set_lerp(p.old_size, p.new_size, p.lerp_time);
+                    b.set_lerp(p.old_size, p.new_size, i64::from(p.lerp_time));
                     b.absolute_max = f64::from(p.absolute_max_size.max(1));
                     b.warning_blocks = f64::from(p.warning_blocks.max(0));
                     b.warning_time = f64::from(p.warning_time.max(0));
@@ -262,7 +262,7 @@ impl Session {
             }
             ids::SET_BORDER_LERP_SIZE => {
                 if let Ok(p) = pcb::SetBorderLerpSize::decode(r) {
-                    b.set_lerp(p.old_size, p.new_size, p.lerp_time);
+                    b.set_lerp(p.old_size, p.new_size, i64::from(p.lerp_time));
                 }
             }
             ids::SET_BORDER_SIZE => {

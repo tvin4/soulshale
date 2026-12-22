@@ -331,7 +331,6 @@ fn place(
             cursor_y: jcast::d2f(hit[1]),
             cursor_z: jcast::d2f(hit[2]),
             inside: false,
-            world_border_hit: false,
             sequence: seq,
         },
         None,

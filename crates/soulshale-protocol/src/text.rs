@@ -202,23 +202,14 @@ fn tag_eq(a: &Tag, b: &Tag) -> bool {
 pub enum ClickEvent {
     /// Opens an `http`/`https` URL.
     OpenUrl(String),
-    /// Opens a local file (client-side only; never sent by servers).
-    OpenFile(String),
     /// Runs a command or sends a chat message.
     RunCommand(String),
     /// Puts text into the chat input.
     SuggestCommand(String),
-    /// Shows a dialog: its registry id (string) or an inline dialog.
-    ShowDialog(OpaqueNbt),
     /// Turns a book page.
     ChangePage(i32),
     /// Copies text to the clipboard.
     CopyToClipboard(String),
-    /// Sends a custom action back to the server.
-    Custom {
-        id: String,
-        payload: Option<OpaqueNbt>,
-    },
 }
 
 impl ClickEvent {
@@ -226,13 +217,10 @@ impl ClickEvent {
     pub const fn action(&self) -> &'static str {
         match self {
             Self::OpenUrl(_) => "open_url",
-            Self::OpenFile(_) => "open_file",
             Self::RunCommand(_) => "run_command",
             Self::SuggestCommand(_) => "suggest_command",
-            Self::ShowDialog(_) => "show_dialog",
             Self::ChangePage(_) => "change_page",
             Self::CopyToClipboard(_) => "copy_to_clipboard",
-            Self::Custom { .. } => "custom",
         }
     }
 }
@@ -311,7 +299,7 @@ impl Style {
             return Err(TextError::new("not a map"));
         }
         let mut style = decode_style(&v)?;
-        if let Some(e) = v.field("hover_event") {
+        if let Some(e) = v.field("hoverEvent") {
             style.hover_event = Some(decode_hover(&e, 1)?);
         }
         Ok(style)

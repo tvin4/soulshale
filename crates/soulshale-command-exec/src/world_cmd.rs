@@ -21,7 +21,7 @@ use soulshale_game::player::display_name;
 use soulshale_game::survival::{Difficulty, RespawnConfig};
 use soulshale_protocol::packets::play::clientbound::SetDefaultSpawnPosition;
 use soulshale_protocol::text::{Arg, Component};
-use soulshale_protocol::types::{GlobalPos, Identifier};
+use soulshale_protocol::types::Identifier;
 use soulshale_storage::level_dat::Spawn;
 
 use super::blocks_cmd::{missing, this_world};
@@ -310,9 +310,12 @@ pub fn set_respawn(
         if let Ok(dimension) = Identifier::new(dimension) {
             global.roster.players.broadcast(
                 &SetDefaultSpawnPosition {
-                    pos: GlobalPos { dimension, pos },
-                    yaw,
-                    pitch,
+                    pos: BlockPos {
+                        x: pos.x,
+                        y: pos.y,
+                        z: pos.z,
+                    },
+                    angle: yaw,
                 },
                 None,
             );

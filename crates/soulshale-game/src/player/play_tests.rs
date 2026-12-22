@@ -479,7 +479,6 @@ fn use_on(pos: BlockPos, cursor_y: f32) -> UseItemOn {
         cursor_y,
         cursor_z: 0.5,
         inside: false,
-        world_border_hit: false,
         sequence: 3,
     }
 }

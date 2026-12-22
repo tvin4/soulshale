@@ -32,6 +32,8 @@ pub struct LevelInfo {
     pub dimension_type: i32,
     /// Superflat world.
     pub is_flat: bool,
+    /// Hashed world seed sent to the client (`seed` of `CommonPlayerSpawnInfo`).
+    pub hashed_seed: i64,
     /// Sea level.
     pub sea_level: i32,
     /// The world's spawn point and yaw.
@@ -181,7 +183,6 @@ pub fn send_login(
         show_death_screen: !rules.bool(Rule::IMMEDIATE_RESPAWN),
         do_limited_crafting: rules.bool(Rule::LIMITED_CRAFTING),
         spawn: spawn_info(level, player),
-        online_mode: level.online_mode,
         enforces_secure_chat,
     }));
 }
@@ -191,8 +192,10 @@ pub fn spawn_info(level: &LevelInfo, player: &PlayerData) -> SpawnInfo {
     SpawnInfo {
         dimension_type: level.dimension_type,
         dimension: level.dimension.clone(),
+        hashed_seed: level.hashed_seed,
         game_mode: game_mode(player.game_mode),
         previous_game_mode: player.previous_game_mode.map(game_mode),
+        is_debug: false,
         is_flat: level.is_flat,
         last_death_location: player.survival.last_death.as_ref().and_then(|(dim, pos)| {
             Some(GlobalPos {
@@ -201,7 +204,6 @@ pub fn spawn_info(level: &LevelInfo, player: &PlayerData) -> SpawnInfo {
             })
         }),
         portal_cooldown: player.survival.portal.cooldown,
-        sea_level: level.sea_level,
     }
 }
 
@@ -249,16 +251,12 @@ pub fn send_level_info(
 pub fn send_spawn_position(sink: &dyn PacketSink, level: &LevelInfo) {
     let (spawn, yaw) = level.spawn;
     sink.send(&SetDefaultSpawnPosition {
-        pos: GlobalPos {
-            dimension: level.levels.first().unwrap_or(&level.dimension).clone(),
-            pos: BlockPos {
-                x: soulshale_base::math::floor(spawn.x),
-                y: soulshale_base::math::floor(spawn.y),
-                z: soulshale_base::math::floor(spawn.z),
-            },
+        pos: BlockPos {
+            x: soulshale_base::math::floor(spawn.x),
+            y: soulshale_base::math::floor(spawn.y),
+            z: soulshale_base::math::floor(spawn.z),
         },
-        yaw,
-        pitch: 0.0,
+        angle: yaw,
     });
 }
 

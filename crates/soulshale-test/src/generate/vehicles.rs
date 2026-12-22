@@ -298,7 +298,7 @@ fn look(s: &mut Script, yaw: f32) {
 }
 
 /// `move_vehicle`: the client moved the vehicle it controls to `pos`.
-fn move_vehicle(s: &mut Script, pos: [f64; 3], yaw: f32, on_ground: bool) {
+fn move_vehicle(s: &mut Script, pos: [f64; 3], yaw: f32, _on_ground: bool) {
     let [x, y, z] = pos;
     s.packet(
         &MoveVehicle {
@@ -307,7 +307,6 @@ fn move_vehicle(s: &mut Script, pos: [f64; 3], yaw: f32, on_ground: bool) {
             z,
             y_rot: yaw,
             x_rot: 0.0,
-            on_ground,
         },
         None,
     );

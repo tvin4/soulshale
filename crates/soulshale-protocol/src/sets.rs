@@ -281,6 +281,7 @@ packet_set! {
         SetTime(play::clientbound::SetTime),
         Sound(play::clientbound::Sound),
         UpdateAdvancements(play::clientbound::UpdateAdvancements),
+        UpdateRecipes(play::clientbound::UpdateRecipes),
         UpdateMobEffect(play::clientbound::UpdateMobEffect),
         RemoveMobEffect(play::clientbound::RemoveMobEffect),
         SystemChat(play::clientbound::SystemChat),
