@@ -9,7 +9,18 @@
 )]
 
 use crate::chunk::Chunk;
+use crate::heightmap::HeightmapKind;
 use crate::light::{ChunkLight, LightNibbles, NIBBLE_BYTES};
+
+/// The NBT key of a heightmap (`Heightmap.Types.getSerializationKey`).
+fn heightmap_key(kind: HeightmapKind) -> &'static str {
+    match kind {
+        HeightmapKind::WorldSurfaceWg | HeightmapKind::WorldSurface => "WORLD_SURFACE",
+        HeightmapKind::OceanFloorWg | HeightmapKind::OceanFloor => "OCEAN_FLOOR",
+        HeightmapKind::MotionBlocking => "MOTION_BLOCKING",
+        HeightmapKind::MotionBlockingNoLeaves => "MOTION_BLOCKING_NO_LEAVES",
+    }
+}
 use crate::section::Section;
 use crate::wire::{self, write_varint};
 
@@ -85,15 +96,28 @@ pub fn encode_chunk_with_sections(
     out.extend_from_slice(&x.to_be_bytes());
     out.extend_from_slice(&z.to_be_bytes());
 
-    // Heightmaps: a map keyed by type id, in id order (EnumMap).
+    // 1.21.1 heightmaps: a network NBT compound keyed by the heightmap serialization keys
+    // (long arrays; Java's HashMap order on the wire puts MOTION_BLOCKING before WORLD_SURFACE).
+    out.push(10); // CompoundTag
     let heightmaps = chunk.heightmaps();
-    let sent = || heightmaps.iter().filter(|(kind, _)| kind.sent_to_client());
-    write_varint(out, sent().count() as u32);
-    for (kind, map) in sent() {
-        write_varint(out, u32::from(kind.id()));
-        write_varint(out, map.raw().len() as u32);
-        out.extend_from_slice(map.raw().as_flattened());
+    for kind in [HeightmapKind::MotionBlocking, HeightmapKind::WorldSurface] {
+        let Some(map) = heightmaps.get(kind) else {
+            continue;
+        };
+        out.push(12); // LongArrayTag
+        let name = heightmap_key(kind);
+        out.extend_from_slice(&u16::try_from(name.len()).unwrap_or(u16::MAX).to_be_bytes());
+        out.extend_from_slice(name.as_bytes());
+        out.extend_from_slice(
+            &i32::try_from(map.raw().len())
+                .unwrap_or(i32::MAX)
+                .to_be_bytes(),
+        );
+        for word in map.raw() {
+            out.extend_from_slice(word);
+        }
     }
+    out.push(0); // end of compound
 
     write_varint(out, data_size as u32);
     let start = out.len();
@@ -267,15 +291,24 @@ mod tests {
         let mut input = out.as_slice();
         assert_eq!(i32::from_be_bytes(read_array(&mut input).unwrap()), -3);
         assert_eq!(i32::from_be_bytes(read_array(&mut input).unwrap()), 4);
-        assert_eq!(read_varint(&mut input).unwrap(), 3);
-        let mut ids = vec![];
-        for _ in 0..3 {
-            ids.push(read_varint(&mut input).unwrap());
-            // 9 bits for 384 + 1 values: 7 per long, 37 longs.
-            assert_eq!(read_varint(&mut input).unwrap(), 37);
-            input = &input[37 * 8..];
+        // Heightmaps as network NBT: MOTION_BLOCKING then WORLD_SURFACE, 37 longs each.
+        assert_eq!(read_u8(&mut input).unwrap(), 10);
+        let mut keys = Vec::new();
+        loop {
+            let ty = read_u8(&mut input).unwrap();
+            if ty == 0 {
+                break;
+            }
+            assert_eq!(ty, 12);
+            let nlen = usize::from(u16::from_be_bytes(read_array(&mut input).unwrap()));
+            let name = std::str::from_utf8(&input[..nlen]).unwrap().to_owned();
+            input = &input[nlen..];
+            let count = i32::from_be_bytes(read_array(&mut input).unwrap()) as usize;
+            assert_eq!(count, 37);
+            input = &input[count * 8..];
+            keys.push(name);
         }
-        assert_eq!(ids, [1, 4, 5]);
+        assert_eq!(keys, ["MOTION_BLOCKING", "WORLD_SURFACE"]);
         let size = read_varint(&mut input).unwrap() as usize;
         assert_eq!(size, chunk_data_size(&chunk));
         let mut data = &input[..size];
@@ -294,13 +327,13 @@ mod tests {
         let mut read_mask = || {
             let len = read_varint(&mut input).unwrap();
             (0..len)
-                .map(|_| read_u8(&mut input).unwrap())
+                .map(|_| u64::from_be_bytes(read_array(&mut input).unwrap()))
                 .collect::<Vec<_>>()
         };
-        assert_eq!(read_mask(), [0, 0, 0, 1 << 1]);
+        assert_eq!(read_mask(), [1 << 25]);
         assert_eq!(read_mask(), [1 << 5]);
         assert_eq!(read_mask(), [1]);
-        assert_eq!(read_mask(), Vec::<u8>::new());
+        assert_eq!(read_mask(), Vec::<u64>::new());
         assert_eq!(read_varint(&mut input).unwrap(), 1);
         assert_eq!(read_varint(&mut input).unwrap(), 2048);
         assert!(input[..2048].iter().all(|&b| b == 0xff));

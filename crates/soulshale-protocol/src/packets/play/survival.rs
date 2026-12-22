@@ -400,17 +400,25 @@ impl Particle {
             .ok_or(Error::Invalid("particle type"))?;
         let path = name.strip_prefix("minecraft:").unwrap_or(name);
         let start = r.rest();
+        // 1.21.1 particle option stream codecs (`ParticleTypes.STREAM_CODEC`):
+        // - block types: VarInt block state id;
+        // - dust: Vector3f color + float scale (16 bytes);
+        // - dust_color_transition: two Vector3f colors + float scale (28 bytes);
+        // - entity_effect: ARGB int;
+        // - sculk_charge: float roll;
+        // - shriek: VarInt delay;
+        // - vibration: position source + VarInt arrival ticks;
+        // - item: a full ItemStack;
+        // - effect, instant_effect, flash, dragon_breath and the other simple types: no options.
         match path {
-            "block" | "block_marker" | "falling_dust" | "dust_pillar" | "block_crumble"
-            | "shriek" => {
+            "block" | "block_marker" | "falling_dust" | "dust_pillar" => {
                 r.varint()?;
             }
-            "entity_effect" | "tinted_leaves" | "flash" | "dragon_breath" | "sculk_charge"
-            | "geyser" | "geyser_plume" => r.skip(4)?,
-            "dust" | "effect" | "instant_effect" | "geyser_base" | "geyser_poof" => r.skip(8)?,
-            "dust_color_transition" => r.skip(12)?,
-            "trail" => {
-                r.skip(28)?;
+            "entity_effect" => r.skip(4)?,
+            "dust" => r.skip(16)?,
+            "dust_color_transition" => r.skip(28)?,
+            "sculk_charge" => r.skip(4)?,
+            "shriek" => {
                 r.varint()?;
             }
             "vibration" => {
@@ -422,7 +430,9 @@ impl Particle {
                 }
                 r.varint()?;
             }
-            "item" => return Err(Error::Invalid("item particle")),
+            "item" => {
+                crate::item::ItemStack::decode_plain(r)?;
+            }
             _ => {}
         }
         let used = start.len().saturating_sub(r.rest().len());
@@ -443,64 +453,55 @@ impl Decode for Particle {
 pub struct LevelParticles {
     pub particle: Particle,
     pub override_limiter: bool,
-    pub always_show: bool,
     pub x: f64,
     pub y: f64,
     pub z: f64,
     pub x_dist: f32,
     pub y_dist: f32,
     pub z_dist: f32,
-    pub x_max_speed: f32,
-    pub y_max_speed: f32,
-    pub z_max_speed: f32,
+    pub max_speed: f32,
     pub count: i32,
-    /// `RandomizationType` id: 0 default, 1 alternative, 2 alternative with speed.
-    pub randomization: i32,
 }
 
 impl Encode for LevelParticles {
     fn encode(&self, out: &mut Vec<u8>) {
-        write_varint(out, self.particle.kind);
-        out.extend_from_slice(&self.particle.options);
         self.override_limiter.encode(out);
-        self.always_show.encode(out);
         for v in [self.x, self.y, self.z] {
             v.encode(out);
         }
-        for v in [
-            self.x_dist,
-            self.y_dist,
-            self.z_dist,
-            self.x_max_speed,
-            self.y_max_speed,
-            self.z_max_speed,
-        ] {
+        for v in [self.x_dist, self.y_dist, self.z_dist, self.max_speed] {
             v.encode(out);
         }
-        write_varint(out, self.count);
-        write_varint(out, self.randomization);
+        self.count.encode(out);
+        write_varint(out, self.particle.kind);
+        out.extend_from_slice(&self.particle.options);
     }
 }
 
 impl Decode for LevelParticles {
     fn decode(r: &mut Reader<'_>) -> Result<Self> {
+        let override_limiter = bool::decode(r)?;
+        let x = r.f64()?;
+        let y = r.f64()?;
+        let z = r.f64()?;
+        let x_dist = r.f32()?;
+        let y_dist = r.f32()?;
+        let z_dist = r.f32()?;
+        let max_speed = r.f32()?;
+        let count = r.i32()?;
         let kind = r.varint()?;
         let options = Particle::decode_options(kind, r)?;
         Ok(LevelParticles {
             particle: Particle { kind, options },
-            override_limiter: bool::decode(r)?,
-            always_show: bool::decode(r)?,
-            x: r.f64()?,
-            y: r.f64()?,
-            z: r.f64()?,
-            x_dist: r.f32()?,
-            y_dist: r.f32()?,
-            z_dist: r.f32()?,
-            x_max_speed: r.f32()?,
-            y_max_speed: r.f32()?,
-            z_max_speed: r.f32()?,
-            count: r.varint()?,
-            randomization: r.varint()?,
+            override_limiter,
+            x,
+            y,
+            z,
+            x_dist,
+            y_dist,
+            z_dist,
+            max_speed,
+            count,
         })
     }
 }
@@ -525,3 +526,82 @@ manual_packet!(DamageEvent, DAMAGE_EVENT, "damage_event");
 manual_packet!(SoundDirect, SOUND, "sound");
 manual_packet!(StopSound, STOP_SOUND, "stop_sound");
 manual_packet!(LevelParticles, LEVEL_PARTICLES, "level_particles");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn particle_id(name: &str) -> i32 {
+        i32::from(
+            soulshale_data::registry::PARTICLE_TYPE
+                .id(name)
+                .expect("particle type"),
+        )
+    }
+
+    #[test]
+    fn level_particles_uses_1_21_1_layout() {
+        let packet = LevelParticles {
+            particle: Particle {
+                kind: particle_id("minecraft:effect"),
+                options: Vec::new(),
+            },
+            override_limiter: true,
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+            x_dist: 0.5,
+            y_dist: 0.25,
+            z_dist: 0.125,
+            max_speed: 0.1,
+            count: 7,
+        };
+        let mut out = Vec::new();
+        packet.encode(&mut out);
+        // 1 override + 24 position + 16 spread/speed + 4 int count + VarInt particle
+        assert_eq!(out.len(), 46);
+        assert_eq!(out[0], 1);
+        assert_eq!(&out[1..9], &1.0f64.to_be_bytes());
+        assert_eq!(&out[9..17], &2.0f64.to_be_bytes());
+        assert_eq!(&out[17..25], &3.0f64.to_be_bytes());
+        assert_eq!(&out[25..29], &0.5f32.to_be_bytes());
+        assert_eq!(&out[37..41], &0.1f32.to_be_bytes());
+        assert_eq!(&out[41..45], &7i32.to_be_bytes());
+        let mut r = Reader::new(&out);
+        let decoded = LevelParticles::decode(&mut r).expect("decode");
+        assert_eq!(decoded, packet);
+        assert_eq!(r.remaining(), 0);
+    }
+
+    #[test]
+    fn particle_options_follow_1_21_1_stream_codecs() {
+        let decode = |name: &str, bytes: &[u8]| {
+            let mut r = Reader::new(bytes);
+            let options =
+                Particle::decode_options(particle_id(name), &mut r).expect("particle options");
+            assert_eq!(r.remaining(), 0, "{name}");
+            options
+        };
+        // Simple particles have no options (effect was given color and power in later versions).
+        assert!(decode("minecraft:effect", &[]).is_empty());
+        // Dust: Vector3f color (3 floats) and scale (float).
+        let mut dust = Vec::new();
+        for v in [1.0f32, 0.5, 0.25, 2.0] {
+            dust.extend_from_slice(&v.to_be_bytes());
+        }
+        assert_eq!(decode("minecraft:dust", &dust), dust);
+        // Entity effect: one ARGB int.
+        let color = 0x11223344i32.to_be_bytes().to_vec();
+        assert_eq!(decode("minecraft:entity_effect", &color), color);
+        // Item: a full 1.21.1 ItemStack (count, item, empty component patch).
+        let item = crate::item::ItemStack::new(
+            soulshale_data::item::ItemId::by_name("minecraft:stone")
+                .expect("stone")
+                .0,
+            1,
+        );
+        let mut stack = Vec::new();
+        item.encode(&mut stack);
+        assert_eq!(decode("minecraft:item", &stack), stack);
+    }
+}

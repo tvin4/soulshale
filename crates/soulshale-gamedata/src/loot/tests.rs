@@ -695,6 +695,63 @@ fn named_and_inline_predicates_modifiers_and_tables() {
     assert_eq!(summary(&out), vec![("minecraft:stone", 5)]);
 }
 
+#[test]
+fn one_twenty_one_format_conditions_and_functions() {
+    let data: Option<&crate::GameData> = None;
+    let json: Value = serde_json::from_str(
+        r#"{"pools": [
+            {"rolls": 1, "entries": [{"type": "minecraft:alternatives", "children": [
+                {"type": "minecraft:item", "name": "minecraft:oak_leaves",
+                 "conditions": [{"condition": "minecraft:any_of", "terms": [
+                    {"condition": "minecraft:match_tool", "predicate": {"items": "minecraft:shears"}}]}]},
+                {"type": "minecraft:item", "name": "minecraft:stick",
+                 "conditions": [{"condition": "minecraft:inverted", "term":
+                    {"condition": "minecraft:match_tool", "predicate": {"items": "minecraft:shears"}}}]}]}]},
+            {"rolls": 1, "conditions": [{"condition": "minecraft:inverted", "term":
+                {"condition": "minecraft:any_of", "terms": [
+                    {"condition": "minecraft:match_tool", "predicate": {"items": "minecraft:shears"}}]}}],
+             "entries": [{"type": "minecraft:item", "name": "minecraft:apple",
+                 "functions": [{"function": "minecraft:set_count", "count": 2}]}]}
+        ]}"#,
+    )
+    .expect("json");
+    let tables = LootTables::from_files(
+        vec![("minecraft:blocks/oak_leaves".to_owned(), Ok(json))],
+        Vec::new(),
+        Vec::new(),
+    );
+    let leaves = state("minecraft:oak_leaves", &[]);
+    let hand = drops(&tables, leaves, &ItemStack::EMPTY, &[], None, 1);
+    let mut hand = summary(&hand);
+    hand.sort_unstable();
+    assert_eq!(hand, [("minecraft:apple", 2), ("minecraft:stick", 1)]);
+    let shears = ItemStack::new(
+        ItemId::by_name("minecraft:shears").expect("shears").0,
+        1,
+    );
+    let cut = drops(&tables, leaves, &shears, &[], None, 1);
+    assert_eq!(summary(&cut), [("minecraft:oak_leaves", 1)]);
+    // `block_state_property` matches the broken block's state.
+    let props: Value = serde_json::from_str(
+        r#"{"pools": [{"rolls": 1, "conditions": [{"condition": "minecraft:block_state_property",
+            "block": "minecraft:oak_leaves", "properties": {"persistent": "true"}}],
+            "entries": [{"type": "minecraft:item", "name": "minecraft:apple"}]}]}"#,
+    )
+    .expect("json");
+    let tables = LootTables::from_files(
+        vec![("minecraft:blocks/oak_leaves".to_owned(), Ok(props))],
+        Vec::new(),
+        Vec::new(),
+    );
+    let persistent = state("minecraft:oak_leaves", &[("persistent", "true")]);
+    assert_eq!(
+        summary(&drops(&tables, persistent, &ItemStack::EMPTY, &[], None, 1)),
+        [("minecraft:apple", 1)]
+    );
+    assert!(drops(&tables, leaves, &ItemStack::EMPTY, &[], None, 1).is_empty());
+    let _ = data;
+}
+
 /// `set_contents` and `modify_contents` of a bundle fail as Vanilla's `ArithmeticException`
 /// once the weight's fraction overflows: the bundle keeps its contents, a table drops nothing.
 #[test]

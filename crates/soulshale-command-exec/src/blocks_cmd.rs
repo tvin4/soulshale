@@ -752,7 +752,7 @@ pub fn resend_biomes(level: &mut Level, changed: &[ChunkPos]) {
             let chunk = level.chunks.chunk(pos)?;
             let mut buffer = Vec::new();
             for section in chunk.chunk.sections() {
-                section.biomes().write(&mut buffer);
+                section.write_biomes(&mut buffer);
             }
             Some(ChunkBiomeData {
                 x: pos.x,

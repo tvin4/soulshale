@@ -94,12 +94,12 @@ pub fn read_array<const N: usize>(input: &mut &[u8]) -> Result<[u8; N], DecodeEr
     Ok(*head)
 }
 
-/// Appends a Java `BitSet` as written by `ByteBufCodecs.BIT_SET`: a VarInt-prefixed byte array
-/// in `BitSet.toByteArray()` order (little-endian, trailing zero bytes dropped).
+/// Appends a Java `BitSet` as 1.21.1 writes it (`FriendlyByteBuf.writeBitSet`): the
+/// `BitSet.toLongArray()` words as a VarInt-prefixed array of big-endian longs.
 pub fn write_bitset(out: &mut Vec<u8>, words: &[u64]) {
-    let len = words.iter().rposition(|&w| w != 0).map_or(0, |last| {
-        last * 8 + 8 - (words[last].leading_zeros() / 8) as usize
-    });
+    let len = words.iter().rposition(|&w| w != 0).map_or(0, |last| last + 1);
     write_varint(out, len as u32);
-    out.extend(words.iter().flat_map(|w| w.to_le_bytes()).take(len));
+    for word in words.iter().take(len) {
+        out.extend_from_slice(&word.to_be_bytes());
+    }
 }

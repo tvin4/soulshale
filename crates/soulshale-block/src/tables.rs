@@ -80,7 +80,7 @@ block_tags!(
     occludes_vibration_signals,
     overrides_mushroom_light_requirement,
     piglin_repellents,
-    prevents_nearby_leaf_decay,
+    logs,
     saplings,
     sculk_growth_inhibitors,
     sculk_replaceable,

@@ -46,12 +46,52 @@ pub(crate) fn install_facts(packs: Option<&LoadedPacks>) -> Result<(), StartErro
     let biomes = packs
         .registry(crate::compat::registry::WORLDGEN_BIOME)
         .map_or(0, |r| r.entries().len());
+    // 1.21.1 has no heightmap block tags: `Heightmap.Types` checks `BlockState.blocksMotion()`
+    // (plus a non-empty fluid) and excludes `LeavesBlock` itself. Newer data packs provide the
+    // two tags; when they are absent, build the same block lists from the block tables.
+    let motion = tag("minecraft:blocks_motion_in_heightmap")
+        .unwrap_or_else(|_| vanilla_motion_blocks(false));
+    let motion_no_leaves = tag("minecraft:blocks_motion_in_heightmap_no_leaves")
+        .unwrap_or_else(|_| vanilla_motion_blocks(true));
     soulshale_chunk::facts::install_vanilla(
-        &tag("minecraft:blocks_motion_in_heightmap")?,
-        &tag("minecraft:blocks_motion_in_heightmap_no_leaves")?,
+        &motion,
+        &motion_no_leaves,
         u32::try_from(biomes).unwrap_or(u32::MAX),
     );
     Ok(())
+}
+
+/// The blocks that pass Vanilla 1.21.1's motion-blocking heightmap predicate
+/// (`Heightmap.Types.MOTION_BLOCKING[_NO_LEAVES]`): `blocksMotion()`, and without leaves
+/// blocks when `no_leaves` is set. Fluid blocks are added per state by the facts table.
+fn vanilla_motion_blocks(no_leaves: bool) -> Vec<u32> {
+    use soulshale_block::StateExt;
+    use soulshale_data::block::{BLOCK_COUNT, BlockId, BlockKind};
+    let mut out = Vec::new();
+    for index in 0..BLOCK_COUNT {
+        let Ok(id) = u16::try_from(index) else {
+            continue;
+        };
+        let state = BlockId(id).default_state();
+        if !state.blocks_motion() {
+            continue;
+        }
+        if no_leaves
+            && matches!(
+                state.kind(),
+                BlockKind::LeavesBlock
+                    | BlockKind::MangroveLeavesBlock
+                    | BlockKind::TintedParticleLeavesBlock
+                    | BlockKind::UntintedParticleLeavesBlock
+            )
+        {
+            continue;
+        }
+        if let Ok(id) = u32::try_from(index) {
+            out.push(id);
+        }
+    }
+    out
 }
 
 /// `level-seed`: a number, or any other text hashed like Java's `String.hashCode`; `None` if

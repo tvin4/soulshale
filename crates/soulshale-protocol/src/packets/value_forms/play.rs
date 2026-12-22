@@ -77,18 +77,14 @@ crate::value_struct!(Particle {
 crate::value_packet!(LevelParticles {
     particle,
     override_limiter,
-    always_show,
     x,
     y,
     z,
     x_dist,
     y_dist,
     z_dist,
-    x_max_speed,
-    y_max_speed,
-    z_max_speed,
-    count,
-    randomization
+    max_speed,
+    count
 });
 crate::value_packet!(SetTime {
     game_time,

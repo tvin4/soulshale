@@ -9,18 +9,11 @@
 
 use soulshale_base::Vec3;
 use crate::compat::property::DRAG;
-use soulshale_data::names;
 use soulshale_protocol::codec::write_varint;
 pub use soulshale_protocol::packets::play::clientbound::{LevelParticles, Particle};
 
 use crate::state::Level;
 pub use soulshale_gamedata::particle_options::packet;
-
-/// `RandomizationType.ALTERNATIVE_WITH_SPEED`: the deltas spread the speed instead of the
-/// position.
-pub const ALTERNATIVE_WITH_SPEED: i32 = 2;
-/// `RandomizationType.ALTERNATIVE`.
-pub const ALTERNATIVE: i32 = 1;
 
 /// The registry id of a particle type, 0 for an unknown name.
 fn kind(name: &str) -> i32 {
@@ -42,9 +35,9 @@ pub fn simple(name: &str) -> Particle {
 /// `ItemParticleOption(ITEM, item)`: a stack of one without component changes.
 pub fn item(item: u16) -> Particle {
     let mut options = Vec::with_capacity(6);
-    write_varint(&mut options, i32::from(item));
+    // 1.21.1 `ItemStack.STREAM_CODEC`: count (1), item id, then an empty component patch.
     write_varint(&mut options, 1);
-    // An empty `DataComponentPatch`.
+    write_varint(&mut options, i32::from(item));
     write_varint(&mut options, 0);
     write_varint(&mut options, 0);
     Particle {
@@ -53,28 +46,21 @@ pub fn item(item: u16) -> Particle {
     }
 }
 
-/// `SpellParticleOption.create(type, color, power)`.
-pub fn spell(name: &str, color: i32, power: f32) -> Particle {
-    let mut options = Vec::with_capacity(8);
-    options.extend_from_slice(&color.to_be_bytes());
-    options.extend_from_slice(&power.to_be_bytes());
+/// `SpellParticleOption.create(type, color, power)`. In 1.21.1 `effect` and `instant_effect`
+/// are simple particles without options (the color is no longer on the wire).
+pub fn spell(name: &str, _color: i32, _power: f32) -> Particle {
     Particle {
         kind: kind(name),
-        options,
+        options: Vec::new(),
     }
 }
 
-/// `TrailParticleOption(target, color, duration)`.
-pub fn trail(target: Vec3, color: i32, duration: i32) -> Particle {
-    let mut options = Vec::with_capacity(32);
-    options.extend_from_slice(&target.x.to_be_bytes());
-    options.extend_from_slice(&target.y.to_be_bytes());
-    options.extend_from_slice(&target.z.to_be_bytes());
-    options.extend_from_slice(&color.to_be_bytes());
-    write_varint(&mut options, duration);
+/// `TrailParticleOption(target, color, duration)` of later versions; 1.21.1 has no trail
+/// particle, so the fallback type is simple and carries no options.
+pub fn trail(_target: Vec3, _color: i32, _duration: i32) -> Particle {
     Particle {
         kind: kind(crate::compat::particle_type::TRAIL),
-        options,
+        options: Vec::new(),
     }
 }
 
@@ -124,24 +110,20 @@ pub fn reaches_a_player(entities: &crate::state::Entities, pos: Vec3) -> bool {
     })
 }
 
-/// `PowderSnowBlock.entityInside`'s snowflake at `pos` with the speeds the level random gave
-/// (`RandomizationType.ALTERNATIVE`: one particle, these speeds).
+/// `PowderSnowBlock.entityInside`'s snowflake at `pos` with its velocity (`count` 0: one
+/// particle with the speed components, 1.21.1's `addParticle` form).
 pub fn snowflake(pos: Vec3, x_speed: f32, z_speed: f32) -> LevelParticles {
     LevelParticles {
         particle: simple(crate::compat::particle_type::SNOWFLAKE),
         override_limiter: false,
-        always_show: false,
         x: pos.x,
         y: pos.y,
         z: pos.z,
-        x_dist: 0.0,
-        y_dist: 0.0,
-        z_dist: 0.0,
-        x_max_speed: x_speed,
-        y_max_speed: 0.05,
-        z_max_speed: z_speed,
-        count: 1,
-        randomization: ALTERNATIVE,
+        x_dist: x_speed,
+        y_dist: 0.05,
+        z_dist: z_speed,
+        max_speed: 0.0,
+        count: 0,
     }
 }
 

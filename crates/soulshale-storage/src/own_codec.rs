@@ -200,19 +200,19 @@ impl OwnCodec {
         }
         for (section, repacked) in c.sections().iter().zip(&biome_sections) {
             match section.blocks().repacked() {
-                Some(blocks) => blocks.write(&mut out),
-                None => section.blocks().write(&mut out),
+                Some(blocks) => blocks.write_record(&mut out),
+                None => section.blocks().write_record(&mut out),
             }
             repacked
                 .as_ref()
                 .unwrap_or(section.biomes())
-                .write(&mut out);
+                .write_record(&mut out);
         }
         match (chunk.noise_biomes.as_deref(), &noise) {
             (Some(stored), Some(repacked)) => {
                 out.push(1);
                 for (container, repacked) in stored.iter().zip(repacked) {
-                    repacked.as_ref().unwrap_or(container).write(&mut out);
+                    repacked.as_ref().unwrap_or(container).write_record(&mut out);
                 }
             }
             _ => out.push(0),

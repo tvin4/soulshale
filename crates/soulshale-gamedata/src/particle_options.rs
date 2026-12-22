@@ -86,16 +86,6 @@ fn int(tag: &Tag) -> Result<i32, OptionsError> {
     }
 }
 
-/// `ExtraCodecs.POSITIVE_INT`.
-fn positive_int(tag: &Tag) -> Result<i32, OptionsError> {
-    let v = int(tag)?;
-    if v > 0 {
-        Ok(v)
-    } else {
-        Err(invalid(format!("Value must be positive: {v}")))
-    }
-}
-
 /// A list of exactly `n` numbers (`Util.fixedSize`).
 fn numbers(tag: &Tag, n: usize) -> Result<Vec<f64>, OptionsError> {
     let items: Vec<&Tag> = match tag {
@@ -127,17 +117,6 @@ fn color_from_floats(a: f64, r: f64, g: f64, b: f64) -> i32 {
     (channel(a) << 24) | (channel(r) << 16) | (channel(g) << 8) | channel(b)
 }
 
-/// `ExtraCodecs.RGB_COLOR_CODEC`: an int or `[r, g, b]`.
-fn rgb(tag: &Tag) -> Result<i32, OptionsError> {
-    if let Ok(v) = int(tag) {
-        return Ok(v);
-    }
-    match numbers(tag, 3)?.as_slice() {
-        [r, g, b] => Ok(color_from_floats(1.0, *r, *g, *b)),
-        _ => Err(invalid("Not a color".to_owned())),
-    }
-}
-
 /// `ExtraCodecs.ARGB_COLOR_CODEC`: an int or `[r, g, b, a]`.
 fn argb(tag: &Tag) -> Result<i32, OptionsError> {
     if let Ok(v) = int(tag) {
@@ -147,6 +126,28 @@ fn argb(tag: &Tag) -> Result<i32, OptionsError> {
         [r, g, b, a] => Ok(color_from_floats(*a, *r, *g, *b)),
         _ => Err(invalid("Not a color".to_owned())),
     }
+}
+
+/// `ExtraCodecs.VECTOR3F` (`[x, y, z]`); a packed RGB int is also accepted for the dust colors
+/// of older data packs.
+fn vector3f(tag: &Tag) -> Result<[f32; 3], OptionsError> {
+    if let Tag::List(List(items)) = tag
+        && items.len() == 3
+    {
+        return Ok([
+            float(&items[0])?,
+            float(&items[1])?,
+            float(&items[2])?,
+        ]);
+    }
+    if let Ok(v) = int(tag) {
+        let channel = |shift: u32| ((v >> shift) & 0xFF) as f32 / 255.0;
+        return Ok([channel(16), channel(8), channel(0)]);
+    }
+    Err(invalid(format!(
+        "Input is not a list of 3 elements: {}",
+        soulshale_nbt::snbt::to_string(tag)
+    )))
 }
 
 /// `ScalableParticleOptionsBase.SCALE`.
@@ -221,9 +222,10 @@ fn item(tag: &Tag, out: &mut Vec<u8>) -> Result<(), OptionsError> {
             "Unknown registry key in ResourceKey[minecraft:root / minecraft:item]: {id}"
         ))
     })?;
-    write_varint(out, i32::from(item));
+    // 1.21.1 `ItemStack.STREAM_CODEC`: count first (0 is the empty stack), then the item id,
+    // then the (empty) component patch.
     write_varint(out, count);
-    // An empty `DataComponentPatch`: no added, no removed components.
+    write_varint(out, i32::from(item));
     write_varint(out, 0);
     write_varint(out, 0);
     Ok(())
@@ -295,41 +297,30 @@ pub fn from_options(id: &str, given: Option<&Compound>) -> Result<Particle, Opti
     };
     let mut out = Vec::new();
     let path = id.strip_prefix("minecraft:").unwrap_or(id);
+    // 1.21.1 particle stream codecs (`ParticleTypes.STREAM_CODEC`). `effect`, `instant_effect`,
+    // `flash`, `dragon_breath` and the other simple types carry no options.
     match path {
-        "block" | "block_marker" | "falling_dust" | "dust_pillar" | "block_crumble" => {
+        "block" | "block_marker" | "falling_dust" | "dust_pillar" => {
             write_varint(&mut out, i32::from(block_state(o.get("block_state")?)?));
         }
-        "entity_effect" | "tinted_leaves" | "flash" => argb(o.get("color")?)?.encode(&mut out),
+        "entity_effect" => argb(o.get("color")?)?.encode(&mut out),
         "dust" => {
-            rgb(o.get("color")?)?.encode(&mut out);
+            for c in vector3f(o.get("color")?)? {
+                c.encode(&mut out);
+            }
             scale(o.get("scale")?)?.encode(&mut out);
         }
         "dust_color_transition" => {
-            rgb(o.get("from_color")?)?.encode(&mut out);
-            rgb(o.get("to_color")?)?.encode(&mut out);
+            for c in vector3f(o.get("from_color")?)? {
+                c.encode(&mut out);
+            }
+            for c in vector3f(o.get("to_color")?)? {
+                c.encode(&mut out);
+            }
             scale(o.get("scale")?)?.encode(&mut out);
-        }
-        "effect" | "instant_effect" => {
-            let color = o.map.get("color").map_or(Ok(-1), rgb)?;
-            let power = o.map.get("power").map_or(Ok(1.0), float)?;
-            color.encode(&mut out);
-            power.encode(&mut out);
-        }
-        "dragon_breath" => o.map.get("power").map_or(Ok(1.0), float)?.encode(&mut out),
-        "geyser" | "geyser_plume" => positive_int(o.get("water_blocks")?)?.encode(&mut out),
-        "geyser_base" | "geyser_poof" => {
-            positive_int(o.get("water_blocks")?)?.encode(&mut out);
-            float(o.get("burst_impulse_base")?)?.encode(&mut out);
         }
         "sculk_charge" => float(o.get("roll")?)?.encode(&mut out),
         "shriek" => write_varint(&mut out, int(o.get("delay")?)?),
-        "trail" => {
-            for v in numbers(o.get("target")?, 3)? {
-                v.encode(&mut out);
-            }
-            rgb(o.get("color")?)?.encode(&mut out);
-            write_varint(&mut out, positive_int(o.get("duration")?)?);
-        }
         "vibration" => vibration(&o, &mut out)?,
         "item" => item(o.get("item")?, &mut out)?,
         _ => {}
@@ -347,17 +338,13 @@ pub fn packet(particle: Particle, pos: Vec3, count: i32, dist: Vec3, speed: f64)
     LevelParticles {
         particle,
         override_limiter: false,
-        always_show: false,
         x: pos.x,
         y: pos.y,
         z: pos.z,
         x_dist: dist.x as f32,
         y_dist: dist.y as f32,
         z_dist: dist.z as f32,
-        x_max_speed: speed,
-        y_max_speed: speed,
-        z_max_speed: speed,
+        max_speed: speed,
         count,
-        randomization: 0,
     }
 }

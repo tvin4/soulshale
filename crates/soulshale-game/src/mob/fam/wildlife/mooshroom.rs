@@ -151,8 +151,7 @@ pub(super) fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
                 Vec3::new(0.5, 0.0, 0.5),
                 0.0,
             );
-            packet.y_max_speed = 0.2;
-            packet.randomization = crate::level::particles::ALTERNATIVE_WITH_SPEED;
+            packet.max_speed = 0.2;
             ix.cx
                 .actions
                 .push(crate::mob::WorldAction::Particles(Box::new(packet)));

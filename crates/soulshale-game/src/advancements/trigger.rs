@@ -140,10 +140,15 @@ impl TriggerKind {
     pub const CRAFTER_RECIPE_CRAFTED: TriggerKind = TriggerKind(56);
     pub const FALL_AFTER_EXPLOSION: TriggerKind = TriggerKind(57);
 
-    /// By id (`minecraft:tick` or `tick`).
+    /// By id (`minecraft:tick` or `tick`). 1.21.1 calls the crossbow trigger
+    /// `killed_by_crossbow`; newer versions renamed it to `killed_by_arrow`.
     pub fn by_name(name: &str) -> Option<TriggerKind> {
         let (MINECRAFT, path) = split_identifier(name) else {
             return None;
+        };
+        let path = match path {
+            "killed_by_crossbow" => "killed_by_arrow",
+            other => other,
         };
         TRIGGERS
             .iter()
@@ -158,9 +163,22 @@ impl TriggerKind {
     }
 }
 
-/// Boxed: conditions are large and most criteria have none.
+/// A condition of a field. 1.21.1 stores a `ContextAwarePredicate` as a list of loot
+/// conditions (all must match); a single object/string is accepted as well.
 fn condition(o: &Map<String, Value>, key: &str) -> Res<Option<Box<Condition>>> {
-    Ok(o.get(key).map(Condition::parse).transpose()?.map(Box::new))
+    let Some(v) = o.get(key) else {
+        return Ok(None);
+    };
+    let c = match v {
+        Value::Array(items) => Condition::AllOf(
+            items
+                .iter()
+                .map(Condition::parse)
+                .collect::<Res<Vec<_>>>()?,
+        ),
+        other => Condition::parse(other)?,
+    };
+    Ok(Some(Box::new(c)))
 }
 
 /// Boxed: item predicates are large and most criteria have none.
@@ -186,10 +204,22 @@ fn item_list(o: &Map<String, Value>, key: &str) -> Res<Vec<ItemPredicate>> {
     }
 }
 
+/// One `ContextAwarePredicate` per list element (1.21.1 nests the condition lists of
+/// `victims`); a flat list of conditions is accepted too.
 fn condition_list(o: &Map<String, Value>, key: &str) -> Res<Vec<Condition>> {
     match o.get(key) {
         None => Ok(Vec::new()),
-        Some(Value::Array(items)) => items.iter().map(Condition::parse).collect(),
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|item| match item {
+                Value::Array(list) => Ok(Condition::AllOf(
+                    list.iter()
+                        .map(Condition::parse)
+                        .collect::<Res<Vec<_>>>()?,
+                )),
+                other => Condition::parse(other),
+            })
+            .collect(),
         Some(other) => Err(format!("{key} is not a list: {other}")),
     }
 }
@@ -235,11 +265,21 @@ impl Conditions {
             | K::ANY_BLOCK_USE
             | K::ALLAY_DROP_ITEM_ON_BLOCK => Data::Location(condition(o, "location")?),
             K::ENTER_BLOCK | K::SLIDE_DOWN_BLOCK => Data::EnterBlock {
-                blocks: o.get("blocks").map(IdSet::parse).transpose()?,
+                // 1.21.1 names the field `block`; newer data packs use `blocks`.
+                blocks: o
+                    .get("block")
+                    .or_else(|| o.get("blocks"))
+                    .map(IdSet::parse)
+                    .transpose()?,
                 state: o.get("state").map(StateMatcher::parse).transpose()?,
             },
             K::RECIPE_UNLOCKED | K::RECIPE_CRAFTED | K::CRAFTER_RECIPE_CRAFTED => Data::Recipes {
-                recipes: IdSet::parse(o.get("recipes").ok_or("missing recipes")?)?,
+                recipes: IdSet::parse(
+                    o.get("recipe")
+                        .or_else(|| o.get("recipe_id"))
+                        .or_else(|| o.get("recipes"))
+                        .ok_or("missing recipes")?,
+                )?,
                 ingredients: item_list(o, "ingredients")?,
             },
             K::CHANGED_DIMENSION => Data::Dimension {
@@ -378,8 +418,16 @@ fn parse_more_data(kind: TriggerKind, o: &Map<String, Value>) -> Res<Data> {
         },
         K::SPEAR_MOBS => Data::Count(o.get("count").and_then(Value::as_i64)),
         K::BEE_NEST_DESTROYED => Data::BeeNest {
-            blocks: o.get("blocks").map(IdSet::parse).transpose()?,
-            state: o.get("state").map(StateMatcher::parse).transpose()?,
+            blocks: o
+                .get("block")
+                .or_else(|| o.get("blocks"))
+                .map(IdSet::parse)
+                .transpose()?,
+            state: o
+                .get("state")
+                .or_else(|| o.get("properties"))
+                .map(StateMatcher::parse)
+                .transpose()?,
             item: item(o, "item")?,
             bees: bounds(o, "num_bees_inside")?,
         },
@@ -388,7 +436,9 @@ fn parse_more_data(kind: TriggerKind, o: &Map<String, Value>) -> Res<Data> {
             projectile: condition(o, "projectile")?,
         },
         K::PLAYER_GENERATES_CONTAINER_LOOT => Data::Loot(IdSet::parse(
-            o.get("loot_tables").ok_or("missing loot_tables")?,
+            o.get("loot_table")
+                .or_else(|| o.get("loot_tables"))
+                .ok_or("missing loot_tables")?,
         )?),
         K::LIGHTNING_STRIKE => Data::Lightning {
             lightning: condition(o, "lightning")?,

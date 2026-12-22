@@ -26,7 +26,7 @@ pub fn item(out: &mut Vec<u8>, id: u8, serializer: i32, value: impl FnOnce(&mut 
     value(out);
 }
 
-/// Entity data serializer ids (`EntityDataSerializers` registration order of 26.3).
+/// Entity data serializer ids (`EntityDataSerializers` registration order of 1.21.1).
 #[allow(
     dead_code,
     reason = "the full serializer table of the protocol; not every id is written yet"
@@ -48,34 +48,37 @@ pub(crate) mod serializer {
     pub const OPTIONAL_LIVING_ENTITY_REFERENCE: i32 = 13;
     pub const BLOCK_STATE: i32 = 14;
     pub const OPTIONAL_BLOCK_STATE: i32 = 15;
-    pub const PARTICLE: i32 = 16;
-    pub const PARTICLES: i32 = 17;
-    pub const VILLAGER_DATA: i32 = 18;
-    pub const OPTIONAL_UNSIGNED_INT: i32 = 19;
-    pub const POSE: i32 = 20;
-    pub const CAT_VARIANT: i32 = 21;
-    pub const CAT_SOUND_VARIANT: i32 = 22;
-    pub const COW_VARIANT: i32 = 23;
-    pub const COW_SOUND_VARIANT: i32 = 24;
-    pub const WOLF_VARIANT: i32 = 25;
-    pub const WOLF_SOUND_VARIANT: i32 = 26;
-    pub const FROG_VARIANT: i32 = 27;
-    pub const PIG_VARIANT: i32 = 28;
-    pub const PIG_SOUND_VARIANT: i32 = 29;
-    pub const CHICKEN_VARIANT: i32 = 30;
-    pub const CHICKEN_SOUND_VARIANT: i32 = 31;
-    pub const ZOMBIE_NAUTILUS_VARIANT: i32 = 32;
-    pub const OPTIONAL_GLOBAL_POS: i32 = 33;
-    pub const PAINTING_VARIANT: i32 = 34;
-    pub const SNIFFER_STATE: i32 = 35;
-    pub const ARMADILLO_STATE: i32 = 36;
-    pub const COPPER_GOLEM_STATE: i32 = 37;
-    pub const WEATHERING_COPPER_STATE: i32 = 38;
-    pub const VECTOR3: i32 = 39;
-    pub const QUATERNION: i32 = 40;
-    pub const RESOLVABLE_PROFILE: i32 = 41;
-    pub const HUMANOID_ARM: i32 = 42;
-    pub const DYE_COLOR: i32 = 43;
+    pub const COMPOUND_TAG: i32 = 16;
+    pub const PARTICLE: i32 = 17;
+    pub const PARTICLES: i32 = 18;
+    pub const VILLAGER_DATA: i32 = 19;
+    pub const OPTIONAL_UNSIGNED_INT: i32 = 20;
+    pub const POSE: i32 = 21;
+    pub const CAT_VARIANT: i32 = 22;
+    pub const WOLF_VARIANT: i32 = 23;
+    pub const FROG_VARIANT: i32 = 24;
+    pub const OPTIONAL_GLOBAL_POS: i32 = 25;
+    pub const PAINTING_VARIANT: i32 = 26;
+    pub const SNIFFER_STATE: i32 = 27;
+    pub const ARMADILLO_STATE: i32 = 28;
+    pub const VECTOR3: i32 = 29;
+    pub const QUATERNION: i32 = 30;
+    // Serializer ids of newer releases: 1.21.1 has no such serializers. The constants keep
+    // the kind encoders of newer content compileable; none of them exists in 1.21.1 worlds.
+    pub const CAT_SOUND_VARIANT: i32 = BYTE;
+    pub const COW_VARIANT: i32 = BYTE;
+    pub const COW_SOUND_VARIANT: i32 = BYTE;
+    pub const WOLF_SOUND_VARIANT: i32 = BYTE;
+    pub const PIG_VARIANT: i32 = BYTE;
+    pub const PIG_SOUND_VARIANT: i32 = BYTE;
+    pub const CHICKEN_VARIANT: i32 = BYTE;
+    pub const CHICKEN_SOUND_VARIANT: i32 = BYTE;
+    pub const ZOMBIE_NAUTILUS_VARIANT: i32 = BYTE;
+    pub const COPPER_GOLEM_STATE: i32 = BYTE;
+    pub const WEATHERING_COPPER_STATE: i32 = BYTE;
+    pub const RESOLVABLE_PROFILE: i32 = COMPOUND_TAG;
+    pub const HUMANOID_ARM: i32 = BYTE;
+    pub const DYE_COLOR: i32 = BYTE;
 }
 
 /// Writes synched data items of a mob kind: every value (`all`, updates) or only those that

@@ -46,9 +46,16 @@ pub(super) fn field<'v>(o: &'v Map<String, Value>, key: &str) -> Res<&'v Value> 
     o.get(key).ok_or_else(|| format!("missing field `{key}`"))
 }
 
-/// The `type` of a dispatched object, qualified.
+/// The `type` of a dispatched object, qualified. 1.21.1 data packs spell the dispatch key
+/// `condition` on loot conditions and `function` on loot functions; newer packs and this code
+/// base use `type` everywhere.
 pub(super) fn type_of(o: &Map<String, Value>) -> Res<String> {
-    Ok(qualify(string(field(o, "type")?)?).into_owned())
+    let value = o
+        .get("type")
+        .or_else(|| o.get("condition"))
+        .or_else(|| o.get("function"))
+        .ok_or_else(|| "missing field `type`".to_owned())?;
+    Ok(qualify(string(value)?).into_owned())
 }
 
 /// A compact list (`ExtraCodecs.compactListCodec`): one element or a list.
@@ -243,11 +250,10 @@ impl Parser<'_> {
                 .collect::<Res<Vec<_>>>()?,
             None => Vec::new(),
         };
-        let modifier = o
-            .get("modifier")
-            .map(|m| self.func(m).map(Box::new))
-            .transpose()
-            .map_err(|e| format!("modifier: {e}"))?;
+        let modifier = self
+            .opt_func(o)
+            .map_err(|e| format!("functions: {e}"))?
+            .map(Box::new);
         let sequence = o
             .get("random_sequence")
             .map(|s| string(s).map(Box::from))
@@ -281,14 +287,35 @@ impl Parser<'_> {
         })
     }
 
+    /// The conditions of a table, pool, entry or function: 1.21.1 data packs use a
+    /// `conditions` list; newer packs (and the unit tests) spell one condition `condition`.
     pub(super) fn opt_cond(&mut self, o: &Map<String, Value>) -> Res<Option<Cond>> {
+        if let Some(list) = o.get("conditions") {
+            let terms = list
+                .as_array()
+                .ok_or("`conditions` is not a list")?
+                .iter()
+                .enumerate()
+                .map(|(i, c)| self.cond(c).map_err(|e| format!("conditions[{i}]: {e}")))
+                .collect::<Res<Vec<_>>>()?;
+            return Ok(match terms.len() {
+                0 => None,
+                1 => terms.into_iter().next(),
+                _ => Some(Cond::AllOf(terms.into_boxed_slice())),
+            });
+        }
         o.get("condition")
             .map(|c| self.cond(c))
             .transpose()
             .map_err(|e| format!("condition: {e}"))
     }
 
+    /// The modifiers of a table, pool, entry or function: 1.21.1 data packs use a `functions`
+    /// list; newer packs and the tests use `modifier`.
     fn opt_func(&mut self, o: &Map<String, Value>) -> Res<Option<Func>> {
+        if let Some(functions) = o.get("functions") {
+            return self.func(functions).map(Some);
+        }
         o.get("modifier")
             .map(|m| self.func(m))
             .transpose()
@@ -313,10 +340,19 @@ impl Parser<'_> {
         let expand = o.get("expand").and_then(Value::as_bool).unwrap_or(false);
         let kind = match ty.as_str() {
             names::entity_type::ITEM => EntryKind::Item(item_id(string(field(o, "name")?)?)?),
-            names::loot_pool_entry_type::TAG => EntryKind::Items {
-                items: item_set(field(o, "items")?)?,
-                expand,
-            },
+            names::loot_pool_entry_type::TAG => {
+                // 1.21.1 `TagEntry`: `{"type":"minecraft:tag","name":"<tag>"}`;
+                // newer data packs spell the field `items`.
+                let items = match o.get("items") {
+                    Some(items) => item_set(items)?,
+                    None => ItemSet::Tag(
+                        soulshale_data::registry::qualify(string(field(o, "name")?)?)
+                            .into_owned()
+                            .into_boxed_str(),
+                    ),
+                };
+                EntryKind::Items { items, expand }
+            }
             names::loot_pool_entry_type::EMPTY => EntryKind::Empty,
             names::loot_pool_entry_type::DYNAMIC => {
                 EntryKind::Dynamic(qualify(string(field(o, "name")?)?).into())
@@ -412,6 +448,22 @@ impl Parser<'_> {
             }
             crate::compat::loot_condition_type::ANY_OF => Cond::AnyOf(self.cond_set(field(o, "terms")?)?),
             crate::compat::loot_condition_type::ALL_OF => Cond::AllOf(self.cond_set(field(o, "terms")?)?),
+            crate::compat::loot_condition_type::BLOCK_STATE_PROPERTY => {
+                let block = block_id(string(field(o, "block")?)?)?;
+                let mut state = Vec::new();
+                if let Some(properties) = o.get("properties") {
+                    for (name, value) in object(properties)? {
+                        state.push((
+                            Box::from(name.as_str()),
+                            ValueMatcher::Exact(state_value(value)?),
+                        ));
+                    }
+                }
+                Cond::MatchBlock(Box::new(BlockPredicate {
+                    blocks: Some(BlockSet::Ids(Box::new([block]))),
+                    state: state.into(),
+                }))
+            }
             crate::compat::loot_condition_type::SURVIVES_EXPLOSION => Cond::SurvivesExplosion,
             crate::compat::loot_condition_type::RANDOM_CHANCE => {
                 Cond::RandomChance(self.float_provider(field(o, "chance")?)?)

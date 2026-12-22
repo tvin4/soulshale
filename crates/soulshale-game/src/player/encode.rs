@@ -42,12 +42,13 @@ mod data_id {
     pub const HEALTH: u8 = 9;
     pub const EFFECT_PARTICLES: u8 = 10;
     pub const EFFECT_AMBIENCE: u8 = 11;
-    pub const PLAYER_MAIN_HAND: u8 = 15;
     pub const TNT_FUSE: u8 = 8;
     pub const TNT_BLOCK_STATE: u8 = 9;
-    pub const PLAYER_MODE_CUSTOMISATION: u8 = 16;
-    pub const PLAYER_ABSORPTION: u8 = 17;
-    pub const PLAYER_SCORE: u8 = 18;
+    pub const SLEEPING_POS: u8 = 14;
+    pub const PLAYER_ABSORPTION: u8 = 15;
+    pub const PLAYER_SCORE: u8 = 16;
+    pub const PLAYER_MODE_CUSTOMISATION: u8 = 17;
+    pub const PLAYER_MAIN_HAND: u8 = 18;
     pub const PLAYER_SHOULDER_LEFT: u8 = 19;
     pub const PLAYER_SHOULDER_RIGHT: u8 = 20;
     pub const LIVING_FLAGS: u8 = 8;
@@ -370,14 +371,10 @@ fn player_entity_data(
     DataWriter::new(out, all).optional_block_pos(14, player.survival.sleeping_pos);
     let hand = player.client.main_hand;
     if all || hand != MainHand::Right {
-        item(
-            out,
-            data_id::PLAYER_MAIN_HAND,
-            serializer::HUMANOID_ARM,
-            |o| {
-                write_varint(o, i32::from(hand == MainHand::Right));
-            },
-        );
+        // 1.21.1 `DATA_PLAYER_MAIN_HAND` is a byte (0 left, 1 right).
+        item(out, data_id::PLAYER_MAIN_HAND, serializer::BYTE, |o| {
+            o.push(u8::from(hand == MainHand::Right));
+        });
     }
     let parts = player.client.model_customisation;
     if all || parts != 0 {
@@ -406,8 +403,20 @@ fn player_entity_data(
         (data_id::PLAYER_SHOULDER_RIGHT, shoulders.parrot_right()),
     ] {
         if all || variant.is_some() {
-            item(out, id, serializer::OPTIONAL_UNSIGNED_INT, |o| {
-                write_varint(o, variant.map_or(0, |v| v.saturating_add(1)));
+            // 1.21.1 stores the shoulder entity as a compound tag (an empty compound for none).
+            item(out, id, serializer::COMPOUND_TAG, |o| {
+                match variant {
+                    Some(variant) => {
+                        let mut c = soulshale_nbt::Compound::new();
+                        c.insert("id", "minecraft:parrot");
+                        c.insert("Variant", soulshale_nbt::Tag::Int(i32::from(variant)));
+                        let _ = soulshale_nbt::write::write_network_compound(&c, o);
+                    }
+                    None => {
+                        o.push(10);
+                        o.push(0);
+                    }
+                }
             });
         }
     }

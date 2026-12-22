@@ -116,18 +116,14 @@ pub(super) fn particle_packet(particles: &ParticleSpec) -> Result<LevelParticles
     Ok(LevelParticles {
         particle,
         override_limiter: particles.force != 0,
-        always_show: false,
         x: particles.pos.x,
         y: particles.pos.y,
         z: particles.pos.z,
         x_dist: spread(d.x),
         y_dist: spread(d.y),
         z_dist: spread(d.z),
-        x_max_speed: particles.speed,
-        y_max_speed: particles.speed,
-        z_max_speed: particles.speed,
+        max_speed: particles.speed,
         count: particles.count,
-        randomization: 0,
     })
 }
 

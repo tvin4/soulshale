@@ -102,7 +102,7 @@ pub(super) fn nylium_random_tick(level: &mut Level, state: BlockState, pos: Bloc
 
 /// `LeavesBlock.getOptionalDistanceAt`.
 fn leaves_distance_at(state: BlockState) -> i32 {
-    if block_tags().prevents_nearby_leaf_decay.contains(state) {
+    if block_tags().logs.contains(state) {
         0
     } else if matches!(
         super::place::util::StateExt::kind(state),

@@ -84,15 +84,14 @@ pub(crate) fn empty_bucket_contents_by(
             0.5,
             pitch,
         );
-        // `sendParticles(LARGE_SMOKE, x, y, z, 8, 1, 1, 1, 0, ALTERNATIVE)`.
-        let mut smoke = crate::particles::packet(
+        // `sendParticles(LARGE_SMOKE, x, y, z, 8, 1, 1, 1, 0)`.
+        let smoke = crate::particles::packet(
             crate::particles::simple(crate::compat::particle_type::LARGE_SMOKE),
             Vec3::new(f64::from(pos.x), f64::from(pos.y), f64::from(pos.z)),
             8,
             Vec3::new(1.0, 1.0, 1.0),
             0.0,
         );
-        smoke.randomization = crate::particles::ALTERNATIVE;
         level.send_particles_packet(smoke);
         return true;
     }

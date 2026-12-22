@@ -757,21 +757,97 @@ impl<S: Strategy> PalettedContainer<S> {
     /// Bytes [`write`](Self::write) appends.
     pub fn serialized_size(&self) -> usize {
         match &self.data {
-            ContainerData::Single(value) => 1 + wire::varint_len(u32::from(*value)),
+            ContainerData::Single(value) => 1 + wire::varint_len(u32::from(*value)) + 1,
             ContainerData::Indirect { palette, data, .. } => {
                 1 + wire::varint_len(palette.len() as u32)
                     + palette
                         .iter()
                         .map(|&v| wire::varint_len(u32::from(v)))
                         .sum::<usize>()
+                    + wire::varint_len(data.len() as u32)
                     + data.len() * 8
             }
-            ContainerData::Direct { data, .. } => 1 + data.len() * 8,
+            ContainerData::Direct { data, .. } => {
+                1 + wire::varint_len(data.len() as u32) + data.len() * 8
+            }
         }
     }
 
-    /// Appends the wire form (`PalettedContainer.write`): bits, palette, packed longs without length.
+    /// Appends the wire form (`PalettedContainer.write`): bits, palette, packed long array
+    /// (1.21.1 prefixes the longs with their count, also for the single-value form).
     pub fn write(&self, out: &mut Vec<u8>) {
+        match &self.data {
+            ContainerData::Single(value) => {
+                out.push(0);
+                wire::write_varint(out, u32::from(*value));
+                wire::write_varint(out, 0);
+            }
+            ContainerData::Indirect {
+                bits,
+                palette,
+                data,
+            } => {
+                out.push(*bits);
+                wire::write_varint(out, palette.len() as u32);
+                for &value in palette {
+                    wire::write_varint(out, u32::from(value));
+                }
+                wire::write_varint(out, data.len() as u32);
+                out.extend_from_slice(data.as_flattened());
+            }
+            ContainerData::Direct { bits, data } => {
+                out.push(*bits);
+                wire::write_varint(out, data.len() as u32);
+                out.extend_from_slice(data.as_flattened());
+            }
+        }
+    }
+
+    /// Reads the wire form like the client does (`PalettedContainer.read`), validated.
+    pub fn read(input: &mut &[u8]) -> Result<Self, DecodeError> {
+        let wire_bits = wire::read_u8(input)?;
+        let (bits, palette) = if wire_bits == 0 {
+            (0, vec![read_u16_varint(input)?])
+        } else {
+            match S::indirect_bits(wire_bits) {
+                Some(bits) => {
+                    let len = wire::read_varint(input)?;
+                    if len == 0 || len > 1 << bits {
+                        return Err(DecodeError::InvalidPaletteLength(len));
+                    }
+                    let palette = (0..len)
+                        .map(|_| read_u16_varint(input))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    (bits, palette)
+                }
+                None => (S::global_bits(), Vec::new()),
+            }
+        };
+        let words = if bits == 0 {
+            0
+        } else {
+            bits::words_for(S::ENTRIES, bits)
+        };
+        let sent = wire::read_varint(input)?;
+        if usize::try_from(sent).ok() != Some(words) {
+            return Err(DecodeError::InvalidDataLength(
+                usize::try_from(sent).unwrap_or(usize::MAX),
+            ));
+        }
+        let bytes = words * 8;
+        if input.len() < bytes {
+            return Err(DecodeError::UnexpectedEnd);
+        }
+        let (head, rest) = input.split_at(bytes);
+        *input = rest;
+        let (data, _) = head.as_chunks::<8>();
+        Self::from_parts(bits, &palette, data)
+    }
+
+    /// Appends the container in the own world record layout (record version 3: no long-array
+    /// length prefix, as the server wrote records before the 1.21.1 wire change). [`Self::write`]
+    /// is the network wire form; storage keeps its established layout so existing worlds load.
+    pub fn write_record(&self, out: &mut Vec<u8>) {
         match &self.data {
             ContainerData::Single(value) => {
                 out.push(0);
@@ -796,8 +872,8 @@ impl<S: Strategy> PalettedContainer<S> {
         }
     }
 
-    /// Reads the wire form like the client does (`PalettedContainer.read`), validated.
-    pub fn read(input: &mut &[u8]) -> Result<Self, DecodeError> {
+    /// Reads the own world record layout written by [`Self::write_record`].
+    pub fn read_record(input: &mut &[u8]) -> Result<Self, DecodeError> {
         let wire_bits = wire::read_u8(input)?;
         let (bits, palette) = if wire_bits == 0 {
             (0, vec![read_u16_varint(input)?])
@@ -1132,7 +1208,7 @@ mod tests {
         let mut c = Blocks::new(7);
         let mut out = vec![];
         c.write(&mut out);
-        assert_eq!(out, [0, 7]);
+        assert_eq!(out, [0, 7, 0]);
         for i in 0..4096 {
             c.set(i, (i % 40) as u16);
         }
@@ -1147,7 +1223,7 @@ mod tests {
         out.clear();
         biomes.write(&mut out);
         assert_eq!(&out[..4], [1, 2, 3, 4]);
-        assert_eq!(out.len(), 4 + 8);
+        assert_eq!(out.len(), 4 + 1 + 8);
         assert_eq!(
             PalettedContainer::<Biomes>::read(&mut out.as_slice()).unwrap(),
             biomes

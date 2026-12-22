@@ -1531,10 +1531,11 @@ mod entities {
     impl Encode for PlayerInfoUpdate {
         fn encode(&self, out: &mut Vec<u8>) {
             use info_action::{
-                ADD_PLAYER, INITIALIZE_CHAT, UPDATE_DISPLAY_NAME, UPDATE_GAME_MODE, UPDATE_HAT,
-                UPDATE_LATENCY, UPDATE_LIST_ORDER, UPDATE_LISTED,
+                ADD_PLAYER, INITIALIZE_CHAT, UPDATE_DISPLAY_NAME, UPDATE_GAME_MODE,
+                UPDATE_LATENCY, UPDATE_LISTED,
             };
-            let a = self.actions;
+            // 1.21.1 has six actions; list order and the hat flag were added in 1.21.2.
+            let a = self.actions & 0x3f;
             out.push(a);
             crate::codec::write_len(out, self.entries.len());
             for e in &self.entries {
@@ -1568,12 +1569,6 @@ mod entities {
                 if a & UPDATE_DISPLAY_NAME != 0 {
                     e.display_name.encode(out);
                 }
-                if a & UPDATE_LIST_ORDER != 0 {
-                    write_varint(out, e.list_order);
-                }
-                if a & UPDATE_HAT != 0 {
-                    e.show_hat.encode(out);
-                }
             }
         }
     }
@@ -1581,10 +1576,11 @@ mod entities {
     impl Decode for PlayerInfoUpdate {
         fn decode(r: &mut Reader<'_>) -> Result<Self> {
             use info_action::{
-                ADD_PLAYER, INITIALIZE_CHAT, UPDATE_DISPLAY_NAME, UPDATE_GAME_MODE, UPDATE_HAT,
-                UPDATE_LATENCY, UPDATE_LIST_ORDER, UPDATE_LISTED,
+                ADD_PLAYER, INITIALIZE_CHAT, UPDATE_DISPLAY_NAME, UPDATE_GAME_MODE,
+                UPDATE_LATENCY, UPDATE_LISTED,
             };
-            let a = r.u8()?;
+            // 1.21.1 sends a fixed bitset of six actions.
+            let a = r.u8()? & 0x3f;
             let n = r.len_prefix("player info entries", 1 << 16, 16)?;
             let mut entries = Vec::with_capacity(n);
             for _ in 0..n {
@@ -1620,12 +1616,6 @@ mod entities {
                 }
                 if a & UPDATE_DISPLAY_NAME != 0 {
                     e.display_name = Option::<Component>::decode_limited(r, 2_097_152)?;
-                }
-                if a & UPDATE_LIST_ORDER != 0 {
-                    e.list_order = r.varint()?;
-                }
-                if a & UPDATE_HAT != 0 {
-                    e.show_hat = bool::decode(r)?;
                 }
                 entries.push(e);
             }

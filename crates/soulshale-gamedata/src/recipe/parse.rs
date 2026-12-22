@@ -56,8 +56,58 @@ fn exact_ingredient(list: &Value) -> Result<Ingredient, String> {
     })
 }
 
-/// An `Ingredient` (a holder set of items): `"id"`, `"#tag"` or a list of ids; for plugin
-/// recipes also exact stacks ([`EXACT_STACKS`]).
+/// One 1.21.1 ingredient entry: `{"item": "id"}` or `{"tag": "id"}` (also accepts the
+/// legacy bare `"id"` / `"#tag"` strings).
+enum Entry {
+    Item(u16),
+    Tag(Box<str>, Vec<u16>),
+}
+
+fn ingredient_entry(
+    v: &Value,
+    tag: &dyn Fn(&str) -> Option<Vec<u16>>,
+) -> Result<Entry, String> {
+    let look_tag = |t: &str| -> Result<Vec<u16>, String> {
+        tag(t).ok_or_else(|| format!("Missing tag: '{t}' in 'minecraft:item'"))
+    };
+    match v {
+        Value::String(s) => match HolderSetRef::parse(s) {
+            HolderSetRef::Tag(t) => {
+                let t: Box<str> = t.into();
+                let items = look_tag(&t)?;
+                Ok(Entry::Tag(t, items))
+            }
+            HolderSetRef::Id(_) => Ok(Entry::Item(item_id(s)?)),
+        },
+        Value::Object(o) => {
+            if let Some(item) = o.get("item") {
+                let name = item
+                    .as_str()
+                    .ok_or_else(|| format!("ingredient item is not a string: {item}"))?;
+                return Ok(Entry::Item(item_id(name)?));
+            }
+            if let Some(t) = o.get("tag") {
+                let name = t
+                    .as_str()
+                    .ok_or_else(|| format!("ingredient tag is not a string: {t}"))?;
+                let raw = format!("#{}", name.trim_start_matches('#'));
+                let parsed = HolderSetRef::parse(&raw);
+                let HolderSetRef::Tag(t) = parsed else {
+                    return Err(format!("invalid ingredient tag: {name}"));
+                };
+                let t: Box<str> = t.into();
+                let items = look_tag(&t)?;
+                return Ok(Entry::Tag(t, items));
+            }
+            Err(format!("ingredient is not an item or tag entry: {v}"))
+        }
+        _ => Err(format!("ingredient entry is not an object: {v}")),
+    }
+}
+
+/// An `Ingredient` (a holder set of items, `Ingredient.CODEC` of 1.21.1): a single
+/// `{"item"}`/`{"tag"}` entry, a list of them, or the legacy `"id"`/`"#tag"`/id-list forms;
+/// for plugin recipes also exact stacks ([`EXACT_STACKS`]).
 pub(super) fn ingredient(
     v: &Value,
     tag: &dyn Fn(&str) -> Option<Vec<u16>>,
@@ -65,39 +115,41 @@ pub(super) fn ingredient(
     if let Some(list) = v.get(EXACT_STACKS) {
         return exact_ingredient(list);
     }
-    let mut name = None;
-    let mut items: Vec<u16> = match v {
-        Value::String(s) => match HolderSetRef::parse(s) {
-            HolderSetRef::Tag(t) => {
-                let t: Box<str> = t.into();
-                // `ExtraCodecs.nonEmptyHolderSet` only rejects empty direct lists: an existing
-                // but empty tag is an ingredient that never matches.
-                let items =
-                    tag(&t).ok_or_else(|| format!("Missing tag: '{t}' in 'minecraft:item'"))?;
-                name = Some(t);
-                items
+    let entries: Vec<Entry> = match v {
+        Value::Array(list) => {
+            if list.is_empty() {
+                return Err("empty ingredient".to_owned());
             }
-            HolderSetRef::Id(_) => vec![item_id(s)?],
-        },
-        Value::Array(list) => list
-            .iter()
-            .map(|e| {
-                e.as_str()
-                    .ok_or_else(|| format!("ingredient is not an item id: {e}"))
-                    .and_then(item_id)
-            })
-            .collect::<Result<_, _>>()?,
-        _ => {
-            return Err(format!(
-                "ingredient is not an item id, a #tag or a list of item ids: {v}"
-            ));
+            list.iter()
+                .map(|e| ingredient_entry(e, tag))
+                .collect::<Result<_, _>>()?
         }
+        other => vec![ingredient_entry(other, tag)?],
     };
+    let single = entries.len() == 1;
+    let mut raw_order: Vec<u16> = Vec::new();
+    let mut items: Vec<u16> = Vec::new();
+    let mut tag_name: Option<Box<str>> = None;
+    for entry in entries {
+        match entry {
+            Entry::Item(id) => {
+                raw_order.push(id);
+                items.push(id);
+            }
+            Entry::Tag(t, list) => {
+                if single {
+                    tag_name = Some(t);
+                }
+                raw_order.extend_from_slice(&list);
+                items.extend_from_slice(&list);
+            }
+        }
+    }
     items.retain(|&i| i != 0);
-    let stored = name.is_none().then(|| items.clone());
+    let stored = tag_name.is_none().then(|| raw_order.clone());
     items.sort_unstable();
     items.dedup();
-    if items.is_empty() && name.is_none() {
+    if items.is_empty() && tag_name.is_none() {
         return Err("empty ingredient".to_owned());
     }
     Ok(Ingredient {
@@ -105,9 +157,59 @@ pub(super) fn ingredient(
             .filter(|stored| *stored != items)
             .map(Vec::into_boxed_slice),
         items: items.into_boxed_slice(),
-        tag: name,
+        tag: tag_name,
         exact: None,
     })
+}
+
+/// A fixed ingredient of qualified item ids (the hardcoded ingredients of 1.21.1
+/// `CustomRecipe`s).
+pub(super) fn fixed_ingredient(names: &[&str]) -> Result<Ingredient, String> {
+    let mut listed = Vec::with_capacity(names.len());
+    for name in names {
+        listed.push(item_id(name)?);
+    }
+    listed.retain(|&i| i != 0);
+    if listed.is_empty() {
+        return Err("empty ingredient".to_owned());
+    }
+    let mut items = listed.clone();
+    items.sort_unstable();
+    items.dedup();
+    Ok(Ingredient {
+        listed: (listed != items).then(|| listed.into_boxed_slice()),
+        items: items.into_boxed_slice(),
+        tag: None,
+        exact: None,
+    })
+}
+
+/// All 16 dye items in `DyeColor` order (`DyeItem` had no item tag in 1.21.1).
+pub(super) fn all_dyes() -> Result<Ingredient, String> {
+    const NAMES: [&str; 16] = [
+        "white",
+        "orange",
+        "magenta",
+        "light_blue",
+        "yellow",
+        "lime",
+        "pink",
+        "gray",
+        "light_gray",
+        "cyan",
+        "purple",
+        "blue",
+        "brown",
+        "green",
+        "red",
+        "black",
+    ];
+    let names: Vec<String> = NAMES
+        .iter()
+        .map(|n| format!("minecraft:{n}_dye"))
+        .collect();
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    fixed_ingredient(&refs)
 }
 
 /// An `ItemStackTemplate`: `{"id", "count", "components"}`.

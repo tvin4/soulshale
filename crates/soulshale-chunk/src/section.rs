@@ -257,25 +257,57 @@ impl Section {
         self.summary = summary;
     }
 
+    /// The wire biomes container of this section (1.21.1: 4×4×4 cells, 64 entries).
+    pub fn wire_biomes(&self) -> PalettedContainer<crate::container::Biomes> {
+        let mut values = [0u16; 64];
+        for index in 0..64 {
+            let x = (index & 3) as u32;
+            let y = ((index >> 4) & 3) as u32;
+            let z = ((index >> 2) & 3) as u32;
+            values[index] = self.biomes.get_at(x * 4 + 2, y * 4 + 2, z * 4 + 2);
+        }
+        PalettedContainer::from_values(&values)
+    }
+
+    /// Bytes [`write_biomes`](Self::write_biomes) appends.
+    #[inline]
+    pub fn biomes_serialized_size(&self) -> usize {
+        self.wire_biomes().serialized_size()
+    }
+
+    /// Appends the section's biomes in 1.21.1 wire form (`LevelChunkSection.getBiomes().write`).
+    pub fn write_biomes(&self, out: &mut Vec<u8>) {
+        self.wire_biomes().write(out);
+    }
+
     /// Bytes [`write`](Self::write) appends.
     #[inline]
     pub fn serialized_size(&self) -> usize {
-        4 + self.blocks.serialized_size() + self.biomes.serialized_size()
+        2 + self.blocks.serialized_size() + self.biomes_serialized_size()
     }
 
     /// Appends the wire form (`LevelChunkSection.write`).
     pub fn write(&self, out: &mut Vec<u8>) {
+        // 1.21.1 writes only the non-empty block count; the fluid count was added in later
+        // versions.
         out.extend_from_slice(&self.summary.non_air.to_be_bytes());
-        out.extend_from_slice(&self.summary.fluids.to_be_bytes());
         self.blocks.write(out);
-        self.biomes.write(out);
+        self.write_biomes(out);
     }
 
-    /// Reads the wire form; the summary is recomputed, the sent counts are ignored.
+    /// Reads the wire form; the summary is recomputed, the sent count is ignored.
     pub fn read(input: &mut &[u8]) -> Result<Self, DecodeError> {
-        wire::read_array::<4>(input)?;
+        wire::read_array::<2>(input)?;
         let blocks = PalettedContainer::read(input)?;
-        let biomes = PalettedContainer::read(input)?;
+        let wire_biomes = PalettedContainer::<crate::container::Biomes>::read(input)?;
+        let mut values = vec![0u16; 4096];
+        for index in 0..4096usize {
+            let x = (index & 15) as u32;
+            let z = ((index >> 4) & 15) as u32;
+            let y = ((index >> 8) & 15) as u32;
+            values[index] = wire_biomes.get_at(x >> 2, y >> 2, z >> 2);
+        }
+        let biomes = PalettedContainer::<BlockBiomes>::from_values(&values);
         Ok(Self::from_containers(blocks, biomes))
     }
 }
@@ -312,14 +344,15 @@ mod tests {
         test_support::install();
         let mut out = vec![];
         Section::new(AIR, 5).write(&mut out);
-        assert_eq!(out, [0, 0, 0, 0, 0, 0, 0, 5]);
+        // header (non-empty count), blocks single (0, 0, no longs), biomes single (0, 5, no longs)
+        assert_eq!(out, [0, 0, 0, 0, 0, 0, 5, 0]);
 
         let mut section = Section::new(STONE, 1);
         section.set_block(4, 5, 6, WATER);
         out.clear();
         section.write(&mut out);
         assert_eq!(out.len(), section.serialized_size());
-        assert_eq!(&out[..4], [0x10, 0x00, 0, 1]);
+        assert_eq!(&out[..3], [0x10, 0x00, 4]);
         let read = Section::read(&mut out.as_slice()).unwrap();
         assert_eq!(read, section);
     }

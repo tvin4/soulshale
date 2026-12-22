@@ -539,18 +539,14 @@ pub fn drop_item(ents: &Entities, env: &mut Env<'_>, id: EntityId, caused_by: Op
             packet: SharedPacket::of(&LevelParticles {
                 particle: Particle { kind, options },
                 override_limiter: false,
-                always_show: false,
                 x: pos.x,
                 y: pos.y + f64::from(dims.height) * 0.666_666_666_666_666_6,
                 z: pos.z,
                 x_dist: dims.width / 4.0,
                 y_dist: dims.height / 4.0,
                 z_dist: dims.width / 4.0,
-                x_max_speed: 0.05,
-                y_max_speed: 0.05,
-                z_max_speed: 0.05,
+                max_speed: 0.05,
                 count: 10,
-                randomization: 0,
             }),
         });
     }

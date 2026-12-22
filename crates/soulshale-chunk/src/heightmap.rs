@@ -50,13 +50,11 @@ impl HeightmapKind {
         self as u8
     }
 
-    /// Sent to the client (`Usage.CLIENT`).
+    /// Sent to the client (`Usage.CLIENT`; 1.21.1 sends only `WORLD_SURFACE` and
+    /// `MOTION_BLOCKING`).
     #[inline]
     pub const fn sent_to_client(self) -> bool {
-        matches!(
-            self,
-            Self::WorldSurface | Self::MotionBlocking | Self::MotionBlockingNoLeaves
-        )
+        matches!(self, Self::WorldSurface | Self::MotionBlocking)
     }
 
     /// Whether a block with these flags counts for this heightmap (`isOpaque` predicate).

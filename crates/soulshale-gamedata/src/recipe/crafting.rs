@@ -137,6 +137,9 @@ impl Crafting {
             Crafting::FireworkRocket {
                 shell, fuel, star, ..
             } => matches_firework_rocket(input, shell, fuel, star),
+            Crafting::ShulkerBoxColoring => matches_shulker_box_coloring(input),
+            Crafting::SuspiciousStew { flower } => matches_suspicious_stew(input, flower),
+            Crafting::MapCloning => matches_map_cloning(input),
         }
     }
 
@@ -241,9 +244,7 @@ impl Crafting {
                     } else if trail.test(stack) {
                         has_trail = true;
                     } else if dye.test(stack) {
-                        colors.push(firework_color(
-                            soulshale_item::components::dye_color(stack).unwrap_or(0),
-                        ));
+                        colors.push(firework_color(dye_item_color(stack).unwrap_or(0)));
                     }
                 }
                 let mut out = result.clone();
@@ -281,6 +282,9 @@ impl Crafting {
                 out.set_component(components::FIREWORKS, bytes.into_boxed_slice());
                 out
             }
+            Crafting::ShulkerBoxColoring => assemble_shulker_box_coloring(input),
+            Crafting::SuspiciousStew { .. } => assemble_suspicious_stew(input),
+            Crafting::MapCloning => assemble_map_cloning(input),
         }
     }
 }
@@ -371,7 +375,7 @@ fn matches_dye(input: &CraftingInput, target: &Ingredient, dye: &Ingredient) -> 
             }
             has_target = true;
         } else {
-            if !dye.test(stack) || soulshale_item::components::dye_color(stack).is_none() {
+            if !dye.test(stack) || dye_item_color(stack).is_none() {
                 return false;
             }
             has_dyes = true;
@@ -472,7 +476,7 @@ fn matches_firework_star(
                 return false;
             }
             has_fuel = true;
-        } else if dye.test(stack) && soulshale_item::components::dye_color(stack).is_some() {
+        } else if dye.test(stack) && dye_item_color(stack).is_some() {
             has_dye = true;
         } else {
             if !shapes.iter().any(|(_, i)| i.test(stack)) || has_shape {
@@ -496,7 +500,7 @@ fn matches_firework_star_fade(
     let mut has_dye = false;
     let mut has_target = false;
     for stack in input.non_empty() {
-        if dye.test(stack) && soulshale_item::components::dye_color(stack).is_some() {
+        if dye.test(stack) && dye_item_color(stack).is_some() {
             has_dye = true;
         } else {
             if !target.test(stack) || has_target {
@@ -627,18 +631,28 @@ fn assemble_dye(
             if !dye.test(stack) {
                 return ItemStack::EMPTY;
             }
-            dyes.push(soulshale_item::components::dye_color(stack).unwrap_or(0));
+            dyes.push(dye_item_color(stack).unwrap_or(0));
         }
     }
     let Some(found) = found.filter(|_| !dyes.is_empty()) else {
         return ItemStack::EMPTY;
     };
-    let current = found
-        .component(components::DYED_COLOR)
-        .and_then(|v| soulshale_protocol::codec::Reader::new(v).i32().ok());
+    let (current, show_in_tooltip) = match found.component(components::DYED_COLOR) {
+        Some(v) => {
+            let mut r = soulshale_protocol::codec::Reader::new(v);
+            match (r.i32(), r.u8()) {
+                (Ok(rgb), Ok(show)) => (Some(rgb), show != 0),
+                _ => (None, true),
+            }
+        }
+        None => (None, true),
+    };
     let rgb = apply_dyes(current, &dyes);
     let mut out = transmute(result, found, 0);
-    out.set_component(components::DYED_COLOR, Box::new(rgb.to_be_bytes()));
+    let mut bytes = Vec::with_capacity(5);
+    bytes.extend_from_slice(&rgb.to_be_bytes());
+    bytes.push(u8::from(show_in_tooltip));
+    out.set_component(components::DYED_COLOR, bytes.into_boxed_slice());
     out
 }
 
@@ -682,9 +696,7 @@ fn assemble_firework_star_fade(
     let mut found = None;
     for stack in &input.items {
         if dye.test(stack) {
-            colors.push(firework_color(
-                soulshale_item::components::dye_color(stack).unwrap_or(0),
-            ));
+            colors.push(firework_color(dye_item_color(stack).unwrap_or(0)));
         } else if target.test(stack) {
             found = Some(stack);
         }
@@ -706,6 +718,183 @@ fn assemble_firework_star_fade(
         None => write_explosion(&mut bytes, 0, &[], &colors, false, false),
     }
     out.set_component(components::FIREWORK_EXPLOSION, bytes.into_boxed_slice());
+    out
+}
+
+/// 1.21.1 `DyeItem.getDyeColor`: the colour id of a `*_dye` item, `None` for other items.
+fn dye_item_color(stack: &ItemStack) -> Option<i32> {
+    let id = item::item_id(stack).0;
+    let name = soulshale_data::registry::ITEM.name(id)?;
+    let color = name.strip_prefix("minecraft:")?.strip_suffix("_dye")?;
+    crate::predicate::dye_id(color).map(i32::from)
+}
+
+/// `DyeColor` names in id order.
+const DYE_NAMES: [&str; 16] = [
+    "white",
+    "orange",
+    "magenta",
+    "light_blue",
+    "yellow",
+    "lime",
+    "pink",
+    "gray",
+    "light_gray",
+    "cyan",
+    "purple",
+    "blue",
+    "brown",
+    "green",
+    "red",
+    "black",
+];
+
+/// Whether `id` is a shulker box item (`Block.byItem instanceof ShulkerBoxBlock`).
+fn is_shulker_box(item_id: u16) -> bool {
+    soulshale_data::registry::ITEM
+        .name(item_id)
+        .is_some_and(|n| n == "minecraft:shulker_box" || n.ends_with("_shulker_box"))
+}
+
+/// `ShulkerBoxColoring.matches`: one shulker box and one dye, nothing else.
+fn matches_shulker_box_coloring(input: &CraftingInput) -> bool {
+    if input.ingredient_count != 2 {
+        return false;
+    }
+    let mut boxes = 0;
+    let mut dyes = 0;
+    for stack in input.non_empty() {
+        if is_shulker_box(stack.item) {
+            boxes += 1;
+        } else if dye_item_color(stack).is_some() {
+            dyes += 1;
+        } else {
+            return false;
+        }
+    }
+    boxes == 1 && dyes == 1
+}
+
+/// `ShulkerBoxColoring.assemble`: the box in the dye's colour, keeping its contents.
+fn assemble_shulker_box_coloring(input: &CraftingInput) -> ItemStack {
+    let mut shulker = None;
+    let mut color = None;
+    for stack in input.non_empty() {
+        if is_shulker_box(stack.item) {
+            shulker = Some(stack);
+        } else if let Some(c) = dye_item_color(stack) {
+            color = Some(c);
+        }
+    }
+    let (Some(found), Some(color)) = (shulker, color) else {
+        return ItemStack::EMPTY;
+    };
+    let Some(name) = usize::try_from(color).ok().and_then(|i| DYE_NAMES.get(i)) else {
+        return ItemStack::EMPTY;
+    };
+    let Some(item) = soulshale_data::registry::ITEM.id(&format!("minecraft:{name}_shulker_box"))
+    else {
+        return ItemStack::EMPTY;
+    };
+    let mut out = found.clone();
+    out.item = item;
+    out.count = 1;
+    out
+}
+
+/// `MapCloningRecipe.matches`: one filled map and at least one empty map.
+fn matches_map_cloning(input: &CraftingInput) -> bool {
+    let (Some(map), Some(filled)) = (
+        soulshale_data::registry::ITEM.id("minecraft:map"),
+        soulshale_data::registry::ITEM.id("minecraft:filled_map"),
+    ) else {
+        return false;
+    };
+    let mut maps = 0;
+    let mut filled_maps = 0;
+    for stack in input.non_empty() {
+        if stack.item == filled {
+            filled_maps += 1;
+        } else if stack.item == map {
+            maps += 1;
+        } else {
+            return false;
+        }
+    }
+    filled_maps == 1 && maps >= 1
+}
+
+/// `MapCloningRecipe.assemble`: the filled map copied once per empty map plus itself.
+fn assemble_map_cloning(input: &CraftingInput) -> ItemStack {
+    let (Some(map), Some(filled)) = (
+        soulshale_data::registry::ITEM.id("minecraft:map"),
+        soulshale_data::registry::ITEM.id("minecraft:filled_map"),
+    ) else {
+        return ItemStack::EMPTY;
+    };
+    let mut found = None;
+    let mut copies = 0;
+    for stack in input.non_empty() {
+        if stack.item == filled {
+            if found.is_some() {
+                return ItemStack::EMPTY;
+            }
+            found = Some(stack);
+        } else if stack.item == map {
+            copies += 1;
+        } else {
+            return ItemStack::EMPTY;
+        }
+    }
+    let Some(source) = found.filter(|_| copies >= 1) else {
+        return ItemStack::EMPTY;
+    };
+    let mut out = source.clone();
+    out.count = copies + 1;
+    out
+}
+
+/// `SuspiciousStewRecipe.matches`: bowl, brown mushroom, red mushroom and a small flower.
+fn matches_suspicious_stew(input: &CraftingInput, flower: &Ingredient) -> bool {
+    if input.ingredient_count != 4 {
+        return false;
+    }
+    let (mut bowl, mut brown, mut red, mut has_flower) = (false, false, false, false);
+    for stack in input.non_empty() {
+        let name = soulshale_data::registry::ITEM
+            .name(stack.item)
+            .unwrap_or_default();
+        if name == "minecraft:bowl" && !bowl {
+            bowl = true;
+        } else if name == "minecraft:brown_mushroom" && !brown {
+            brown = true;
+        } else if name == "minecraft:red_mushroom" && !red {
+            red = true;
+        } else if flower.test(stack) && !has_flower {
+            has_flower = true;
+        } else {
+            return false;
+        }
+    }
+    bowl && brown && red && has_flower
+}
+
+/// `SuspiciousStewRecipe.assemble`: a stew with the first ingredient's stew effects.
+fn assemble_suspicious_stew(input: &CraftingInput) -> ItemStack {
+    let Some(stew) = soulshale_data::registry::ITEM.id("minecraft:suspicious_stew") else {
+        return ItemStack::EMPTY;
+    };
+    let mut out = ItemStack::new(stew, 1);
+    for stack in input.items.iter().filter(|s| !s.is_empty()) {
+        let plain = ItemStack::new(stack.item, 1);
+        if let Some(effects) = plain.component(components::SUSPICIOUS_STEW_EFFECTS) {
+            out.set_component(
+                components::SUSPICIOUS_STEW_EFFECTS,
+                effects.to_vec().into_boxed_slice(),
+            );
+            break;
+        }
+    }
     out
 }
 
@@ -783,13 +972,7 @@ fn banner_color(stack: &ItemStack) -> Option<i32> {
         .name()
         .strip_prefix("minecraft:")?
         .strip_suffix("_banner")?;
-    let color = ItemStack::new(
-        soulshale_data::registry::ITEM
-            .id(&format!("minecraft:{name}_dye"))
-            .unwrap_or(0),
-        1,
-    );
-    soulshale_item::components::dye_color(&color)
+    crate::predicate::dye_id(name).map(i32::from)
 }
 
 /// Number of `banner_patterns` layers of a stack.

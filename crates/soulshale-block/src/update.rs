@@ -641,7 +641,7 @@ fn growing_plant_body(
 
 /// `LeavesBlock.getDistanceAt(state)`.
 fn leaves_distance_at(state: BlockState) -> i32 {
-    if tags().blocks.prevents_nearby_leaf_decay.contains(state) {
+    if tags().blocks.logs.contains(state) {
         0
     } else if class_of(state) == Class::Leaves {
         state.get(DISTANCE).unwrap_or(7)

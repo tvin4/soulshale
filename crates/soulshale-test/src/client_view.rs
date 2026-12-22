@@ -414,20 +414,16 @@ impl ClientView {
                 let f =
                     |v: f32| format!("{:.4}", (f64::from(v) * 10_000.0).round() / 10_000.0 + 0.0);
                 events.push(format!(
-                    "particles {name} {options} {} {} {} {} {} {} {} {} {} {} {} {} {}",
+                    "particles {name} {options} {} {} {} {} {} {} {} {} {}",
                     round(p.x),
                     round(p.y),
                     round(p.z),
                     f(p.x_dist),
                     f(p.y_dist),
                     f(p.z_dist),
-                    f(p.x_max_speed),
-                    f(p.y_max_speed),
-                    f(p.z_max_speed),
+                    f(p.max_speed),
                     p.count,
-                    p.randomization,
-                    p.override_limiter,
-                    p.always_show
+                    p.override_limiter
                 ));
             }
             BLOCK_EVENT if self.shown.particles => {

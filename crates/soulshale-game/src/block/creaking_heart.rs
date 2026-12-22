@@ -794,7 +794,6 @@ fn emit_particles(level: &mut Level, pos: BlockPos, count: i32, towards_creaking
         };
         let mut packet = crate::particles::packet(particle, source, 1, Vec3::ZERO, 0.0);
         packet.override_limiter = true;
-        packet.always_show = true;
         level.send_particles_packet(packet);
     }
 }

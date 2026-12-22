@@ -59,18 +59,14 @@ pub fn run(
     let packet = SharedPacket::of(&LevelParticles {
         particle,
         override_limiter: force,
-        always_show: false,
         x: pos.x,
         y: pos.y,
         z: pos.z,
         x_dist: delta.x as f32,
         y_dist: delta.y as f32,
         z_dist: delta.z as f32,
-        x_max_speed: speed,
-        y_max_speed: speed,
-        z_max_speed: speed,
+        max_speed: speed,
         count,
-        randomization: 0,
     });
     let range: f64 = if force { 512.0 } else { 32.0 };
     let mut reached = 0i32;

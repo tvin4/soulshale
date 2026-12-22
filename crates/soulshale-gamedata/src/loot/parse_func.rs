@@ -904,11 +904,13 @@ fn copy_custom_data_kind(o: &Map<String, Value>) -> Res<FuncKind> {
 
 /// `minecraft:exploration_map` of [`Parser::func_typed`].
 fn exploration_map_kind(o: &Map<String, Value>) -> Res<FuncKind> {
-    // `RegistryCodecs.holderSet(STRUCTURE)`, required: an id, a `#tag` or a list.
     let one = |s: &str| qualify_entry(s).into_owned();
+    // 1.21.1 fixes the destination to `#minecraft:on_treasure_maps` (no JSON field); newer
+    // data packs spell it `destination`.
     let destination: Vec<String> = match o.get("destination") {
         Some(Value::String(s)) => vec![one(s)],
         Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).map(one).collect(),
+        _ if !o.contains_key("destination") => vec!["#minecraft:on_treasure_maps".to_owned()],
         _ => return Err("exploration_map without destination".into()),
     };
     let decoration = o.get("decoration").and_then(Value::as_str).map_or_else(

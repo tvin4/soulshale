@@ -208,6 +208,14 @@ pub enum Crafting {
         star: Ingredient,
         result: ItemStack,
     },
+    /// 1.21.1 `crafting_special_shulkerboxcoloring`: one shulker box and one dye.
+    ShulkerBoxColoring,
+    /// 1.21.1 `crafting_special_suspiciousstew`: bowl, both mushrooms and a small flower.
+    SuspiciousStew {
+        flower: Ingredient,
+    },
+    /// 1.21.1 `crafting_special_mapcloning`: a filled map and empty maps.
+    MapCloning,
 }
 
 /// A crafting recipe with its id.
@@ -520,6 +528,144 @@ pub fn read_resolvable(
     }
 }
 
+/// An `ItemStackTemplate` of `count` items, for the results 1.21.1 `CustomRecipe`s create.
+fn stack_of(name: &str, count: i32) -> Result<ItemStack, String> {
+    Ok(ItemStack::new(ITEM.id(name).ok_or_else(|| format!("unknown item {name}"))?, count))
+}
+
+/// A `TransmuteResult` that keeps the input stack's item, count 1, no extra components.
+fn keep_input_result() -> TransmuteResult {
+    TransmuteResult {
+        item: None,
+        count: 1,
+        components: None,
+    }
+}
+
+/// A tag's items, or a fixed ingredient when the data pack does not define that tag. All
+/// tags used here exist in 1.21.1; the fixed lists keep a custom pack without them working
+/// for the common items.
+fn fixed_or_tag(name: &str, tag: &dyn Fn(&str) -> Option<Vec<u16>>) -> Result<Ingredient, String> {
+    if let Some(mut items) = tag(name) {
+        items.retain(|&i| i != 0);
+        items.sort_unstable();
+        items.dedup();
+        if items.is_empty() {
+            return Err(format!("Missing tag: '{name}' in 'minecraft:item'"));
+        }
+        return Ok(Ingredient {
+            items: items.into_boxed_slice(),
+            tag: Some(name.into()),
+            listed: None,
+            exact: None,
+        });
+    }
+    let fallback: &[&str] = match name {
+        "minecraft:dyeable" => &[
+            "minecraft:leather_helmet",
+            "minecraft:leather_chestplate",
+            "minecraft:leather_leggings",
+            "minecraft:leather_boots",
+            "minecraft:leather_horse_armor",
+            "minecraft:wolf_armor",
+        ],
+        "minecraft:decorated_pot_ingredients" => &[
+            "minecraft:brick",
+            "minecraft:angler_pottery_sherd",
+            "minecraft:archer_pottery_sherd",
+            "minecraft:arms_up_pottery_sherd",
+            "minecraft:blade_pottery_sherd",
+            "minecraft:brewer_pottery_sherd",
+            "minecraft:burn_pottery_sherd",
+            "minecraft:danger_pottery_sherd",
+            "minecraft:explorer_pottery_sherd",
+            "minecraft:friend_pottery_sherd",
+            "minecraft:heart_pottery_sherd",
+            "minecraft:heartbreak_pottery_sherd",
+            "minecraft:howl_pottery_sherd",
+            "minecraft:miner_pottery_sherd",
+            "minecraft:mourner_pottery_sherd",
+            "minecraft:plenty_pottery_sherd",
+            "minecraft:prize_pottery_sherd",
+            "minecraft:sheaf_pottery_sherd",
+            "minecraft:shelter_pottery_sherd",
+            "minecraft:skull_pottery_sherd",
+            "minecraft:snort_pottery_sherd",
+            "minecraft:flow_pottery_sherd",
+            "minecraft:guster_pottery_sherd",
+            "minecraft:scrape_pottery_sherd",
+        ],
+        "minecraft:small_flowers" => &[
+            "minecraft:dandelion",
+            "minecraft:poppy",
+            "minecraft:blue_orchid",
+            "minecraft:allium",
+            "minecraft:azure_bluet",
+            "minecraft:red_tulip",
+            "minecraft:orange_tulip",
+            "minecraft:white_tulip",
+            "minecraft:pink_tulip",
+            "minecraft:oxeye_daisy",
+            "minecraft:cornflower",
+            "minecraft:lily_of_the_valley",
+            "minecraft:wither_rose",
+            "minecraft:torchflower",
+        ],
+        "minecraft:banners" => &[
+            "minecraft:white_banner",
+            "minecraft:orange_banner",
+            "minecraft:magenta_banner",
+            "minecraft:light_blue_banner",
+            "minecraft:yellow_banner",
+            "minecraft:lime_banner",
+            "minecraft:pink_banner",
+            "minecraft:gray_banner",
+            "minecraft:light_gray_banner",
+            "minecraft:cyan_banner",
+            "minecraft:purple_banner",
+            "minecraft:blue_banner",
+            "minecraft:brown_banner",
+            "minecraft:green_banner",
+            "minecraft:red_banner",
+            "minecraft:black_banner",
+        ],
+        _ => &[],
+    };
+    if fallback.is_empty() {
+        return Err(format!("Missing tag: '{name}' in 'minecraft:item'"));
+    }
+    fixed_ingredient(fallback)
+}
+
+/// 1.21.1 `FireworkStarRecipe`'s hardcoded ingredients.
+fn vanilla_firework_star() -> Result<Crafting, String> {
+    let shape = |names: &[&str]| fixed_ingredient(names);
+    Ok(Crafting::FireworkStar {
+        shapes: vec![
+            (1, shape(&["minecraft:fire_charge"])?),
+            (2, shape(&["minecraft:gold_nugget"])?),
+            (
+                3,
+                shape(&[
+                    "minecraft:skeleton_skull",
+                    "minecraft:wither_skeleton_skull",
+                    "minecraft:creeper_head",
+                    "minecraft:player_head",
+                    "minecraft:dragon_head",
+                    "minecraft:zombie_head",
+                    "minecraft:piglin_head",
+                ])?,
+            ),
+            (4, shape(&["minecraft:feather"])?),
+        ],
+        trail: shape(&["minecraft:diamond"])?,
+        twinkle: shape(&["minecraft:glowstone_dust"])?,
+        fuel: shape(&["minecraft:gunpowder"])?,
+        dye: all_dyes()?,
+        result: stack_of("minecraft:firework_star", 1)?,
+    })
+}
+
 impl Recipes {
     /// [`Recipes::load`] with plugin recipes (id and recipe file JSON) after the packs'.
     pub fn load_with(
@@ -818,62 +964,153 @@ impl Recipes {
                 material: ing("material")?,
                 result: res()?,
             })),
-            "crafting_decorated_pot" => self.crafting.push(crafting(Crafting::DecoratedPot {
-                back: ing("back")?,
-                left: ing("left")?,
-                right: ing("right")?,
-                front: ing("front")?,
-                result: res()?,
-            })),
+            "crafting_decorated_pot" => {
+                if json.get("back").is_some() {
+                    // 26.x data-driven form.
+                    self.crafting.push(crafting(Crafting::DecoratedPot {
+                        back: ing("back")?,
+                        left: ing("left")?,
+                        right: ing("right")?,
+                        front: ing("front")?,
+                        result: res()?,
+                    }));
+                } else {
+                    // 1.21.1 `DecoratedPotRecipe`: four `#minecraft:decorated_pot_ingredients`
+                    // around an empty centre; the result is always a decorated pot.
+                    let sides = fixed_or_tag("minecraft:decorated_pot_ingredients", tag)?;
+                    self.crafting.push(crafting(Crafting::DecoratedPot {
+                        back: sides.clone(),
+                        left: sides.clone(),
+                        right: sides.clone(),
+                        front: sides,
+                        result: stack_of("minecraft:decorated_pot", 1)?,
+                    }));
+                }
+            }
             "crafting_special_repairitem" => self.crafting.push(crafting(Crafting::RepairItem)),
-            "crafting_special_bookcloning" => self.crafting.push(crafting(Crafting::BookCloning {
-                source: ing("source")?,
-                material: ing("material")?,
-                result: res()?,
-            })),
+            "crafting_special_bookcloning" => {
+                if json.get("source").is_some() {
+                    self.crafting.push(crafting(Crafting::BookCloning {
+                        source: ing("source")?,
+                        material: ing("material")?,
+                        result: res()?,
+                    }));
+                } else {
+                    self.crafting.push(crafting(Crafting::BookCloning {
+                        source: fixed_ingredient(&["minecraft:written_book"])?,
+                        material: fixed_ingredient(&["minecraft:writable_book"])?,
+                        result: stack_of("minecraft:written_book", 1)?,
+                    }));
+                }
+            }
             "crafting_dye" => self.crafting.push(crafting(Crafting::Dye {
                 target: ing("target")?,
                 dye: ing("dye")?,
                 result: transmute_result(json)?,
             })),
-            "crafting_special_bannerduplicate" => {
-                self.crafting.push(crafting(Crafting::BannerDuplicate {
-                    banner: ing("banner")?,
-                    result: transmute_result(json)?,
+            "crafting_special_armordye" => self.crafting.push(crafting(Crafting::Dye {
+                target: fixed_or_tag("minecraft:dyeable", tag)?,
+                dye: all_dyes()?,
+                result: keep_input_result(),
+            })),
+            "crafting_special_shulkerboxcoloring" => {
+                self.crafting.push(crafting(Crafting::ShulkerBoxColoring));
+            }
+            "crafting_special_suspiciousstew" => {
+                self.crafting.push(crafting(Crafting::SuspiciousStew {
+                    flower: fixed_or_tag("minecraft:small_flowers", tag)?,
                 }));
+            }
+            "crafting_special_tippedarrow" => self.crafting.push(crafting(Crafting::Imbue {
+                source: fixed_ingredient(&["minecraft:lingering_potion"])?,
+                material: fixed_ingredient(&["minecraft:arrow"])?,
+                result: stack_of("minecraft:tipped_arrow", 8)?,
+            })),
+            "crafting_special_bannerduplicate" => {
+                if json.get("banner").is_some() {
+                    self.crafting.push(crafting(Crafting::BannerDuplicate {
+                        banner: ing("banner")?,
+                        result: transmute_result(json)?,
+                    }));
+                } else {
+                    self.crafting.push(crafting(Crafting::BannerDuplicate {
+                        banner: fixed_or_tag("minecraft:banners", tag)?,
+                        result: keep_input_result(),
+                    }));
+                }
             }
             "crafting_special_shielddecoration" => {
-                self.crafting.push(crafting(Crafting::ShieldDecoration {
-                    banner: ing("banner")?,
-                    target: ing("target")?,
-                    result: transmute_result(json)?,
-                }));
+                if json.get("banner").is_some() {
+                    self.crafting.push(crafting(Crafting::ShieldDecoration {
+                        banner: ing("banner")?,
+                        target: ing("target")?,
+                        result: transmute_result(json)?,
+                    }));
+                } else {
+                    self.crafting.push(crafting(Crafting::ShieldDecoration {
+                        banner: fixed_or_tag("minecraft:banners", tag)?,
+                        target: fixed_ingredient(&["minecraft:shield"])?,
+                        result: keep_input_result(),
+                    }));
+                }
+            }
+            "crafting_special_mapcloning" => {
+                self.crafting.push(crafting(Crafting::MapCloning));
             }
             "crafting_special_mapextending" => {
-                self.crafting.push(crafting(Crafting::MapExtending {
-                    map: ing("map")?,
-                    material: ing("material")?,
-                    result: transmute_result(json)?,
-                }));
+                if json.get("map").is_some() {
+                    self.crafting.push(crafting(Crafting::MapExtending {
+                        map: ing("map")?,
+                        material: ing("material")?,
+                        result: transmute_result(json)?,
+                    }));
+                } else {
+                    self.crafting.push(crafting(Crafting::MapExtending {
+                        map: fixed_ingredient(&["minecraft:filled_map"])?,
+                        material: fixed_ingredient(&["minecraft:paper"])?,
+                        result: keep_input_result(),
+                    }));
+                }
             }
             "crafting_special_firework_star" => {
-                self.crafting
-                    .push(crafting(firework_star_recipe(json, tag)?));
+                if json.get("shapes").is_some() {
+                    self.crafting
+                        .push(crafting(firework_star_recipe(json, tag)?));
+                } else {
+                    self.crafting.push(crafting(vanilla_firework_star()?));
+                }
             }
             "crafting_special_firework_star_fade" => {
-                self.crafting.push(crafting(Crafting::FireworkStarFade {
-                    target: ing("target")?,
-                    dye: ing("dye")?,
-                    result: res()?,
-                }));
+                if json.get("target").is_some() {
+                    self.crafting.push(crafting(Crafting::FireworkStarFade {
+                        target: ing("target")?,
+                        dye: ing("dye")?,
+                        result: res()?,
+                    }));
+                } else {
+                    self.crafting.push(crafting(Crafting::FireworkStarFade {
+                        target: fixed_ingredient(&["minecraft:firework_star"])?,
+                        dye: all_dyes()?,
+                        result: stack_of("minecraft:firework_star", 1)?,
+                    }));
+                }
             }
             "crafting_special_firework_rocket" => {
-                self.crafting.push(crafting(Crafting::FireworkRocket {
-                    shell: ing("shell")?,
-                    fuel: ing("fuel")?,
-                    star: ing("star")?,
-                    result: res()?,
-                }));
+                if json.get("shell").is_some() {
+                    self.crafting.push(crafting(Crafting::FireworkRocket {
+                        shell: ing("shell")?,
+                        fuel: ing("fuel")?,
+                        star: ing("star")?,
+                        result: res()?,
+                    }));
+                } else {
+                    self.crafting.push(crafting(Crafting::FireworkRocket {
+                        shell: fixed_ingredient(&["minecraft:paper"])?,
+                        fuel: fixed_ingredient(&["minecraft:gunpowder"])?,
+                        star: fixed_ingredient(&["minecraft:firework_star"])?,
+                        result: stack_of("minecraft:firework_rocket", 3)?,
+                    }));
+                }
             }
             other => return Err(format!("unknown recipe type {other}")),
         }

@@ -40,6 +40,27 @@ pub struct EntityTypeInfo {
     pub baby: Option<BabyDimensions>,
 }
 
+/// Facts for entity type ids that 1.21.1 does not have (the compatibility names of newer
+/// releases keep their branches compileable).
+static UNKNOWN_ENTITY_TYPE: EntityTypeInfo = EntityTypeInfo {
+    name: "minecraft:unknown",
+    category: "misc",
+    width: 0.6,
+    height: 1.8,
+    eye_height: 1.62,
+    fixed_size: false,
+    fire_immune: false,
+    summonable: false,
+    can_spawn_far_from_player: false,
+    tracking_range: 10,
+    update_interval: 3,
+    track_deltas: true,
+    attributes: &[],
+    passenger_attachments: &[],
+    vehicle_attachment: [0.0, 0.0, 0.0],
+    baby: None,
+};
+
 /// Own dimensions of a baby (`BABY_DIMENSIONS`) with their attachment points.
 #[derive(Debug)]
 pub struct BabyDimensions {
@@ -63,7 +84,9 @@ pub struct AttributeInfo {
 impl EntityTypeId {
     #[inline]
     pub fn info(self) -> &'static EntityTypeInfo {
-        &ENTITY_TYPES[usize::from(self.0)]
+        ENTITY_TYPES
+            .get(usize::from(self.0))
+            .unwrap_or(&UNKNOWN_ENTITY_TYPE)
     }
 
     #[inline]

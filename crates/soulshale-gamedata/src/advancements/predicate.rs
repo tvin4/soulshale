@@ -1049,13 +1049,18 @@ pub enum Condition {
 }
 
 impl Condition {
-    /// Parses a condition holder: a named predicate or an inline condition.
+    /// Parses a condition holder: a named predicate or an inline condition. 1.21.1 names the
+    /// type field `condition`; the newer `type` is accepted as well.
     pub fn parse(v: &Value) -> Res<Condition> {
         if let Some(id) = v.as_str() {
             return Ok(Condition::Named(qualify(id).into_owned()));
         }
         let o = object(v)?;
-        let kind = qualify(string(o.get("type").ok_or("condition without type")?)?);
+        let kind = qualify(string(
+            o.get("condition")
+                .or_else(|| o.get("type"))
+                .ok_or("condition without type")?,
+        )?);
         let list = |key: &str| -> Res<Vec<Condition>> {
             match o.get(key) {
                 Some(Value::Array(items)) => items.iter().map(Condition::parse).collect(),
@@ -1084,8 +1089,24 @@ impl Condition {
                     [offset("offsetX")?, offset("offsetY")?, offset("offsetZ")?],
                 )
             }
+            crate::compat::loot_condition_type::BLOCK_STATE_PROPERTY => {
+                // 1.21.1: `{"condition":"minecraft:block_state_property","block":"id",
+                // "properties":{...}}`.
+                let mut m = Map::new();
+                if let Some(b) = o.get("block") {
+                    m.insert("blocks".to_owned(), b.clone());
+                }
+                if let Some(p) = o.get("properties") {
+                    m.insert("state".to_owned(), p.clone());
+                }
+                Condition::MatchBlock(BlockPredicate::parse(&m)?)
+            }
             crate::compat::loot_condition_type::MATCH_BLOCK => {
                 Condition::MatchBlock(BlockPredicate::parse(o)?)
+            }
+            crate::compat::loot_condition_type::REFERENCE => {
+                let name = string(o.get("name").ok_or("reference without name")?)?;
+                Condition::Named(qualify(name).into_owned())
             }
             crate::compat::loot_condition_type::MATCH_TOOL => {
                 Condition::MatchTool(o.get("predicate").map(ItemPredicate::parse).transpose()?)

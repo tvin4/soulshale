@@ -235,7 +235,6 @@ impl Movement {
             last_good: pos,
             received_move_packets: 0,
             known_move_packets: 0,
-            received_position_this_tick: false,
             dropped_position_ticks: 0,
             tick_count: 0,
             last_supported_blocks_send: 0,
@@ -405,7 +404,6 @@ impl Movement {
             self.known_movement = Vec3::ZERO;
         }
         self.received_movement_this_tick = false;
-        self.received_position_this_tick = false;
     }
 
     /// A packet listener can keep rejecting positions beyond the sent terrain without
@@ -589,12 +587,11 @@ impl Movement {
         if contains_invalid_values(pos, req_y, req_x) {
             return Err(Kick::invalid_movement());
         }
+        // 1.21.1 accepts every position packet; `handleMovePlayer` only throttles the speed
+        // check (`receivedMovePacketCount - knownMovePacketCount`) and never kicks for a
+        // second position in one tick (that check came with the later `client_tick_end`).
         if request.pos.is_some() {
-            if self.received_position_this_tick {
-                return Err(Kick::invalid_movement());
-            }
             self.dropped_position_ticks = 0;
-            self.received_position_this_tick = true;
         }
         if self.tick_count == 0 {
             self.reset_position(body.pos);
