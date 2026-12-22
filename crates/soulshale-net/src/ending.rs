@@ -131,7 +131,9 @@ mod tests {
                 for _ in 0..2 {
                     for _ in 0..100 {
                         client
-                            .send(&serverbound::ClientTickEnd)
+                            .send(&serverbound::Swing {
+                                hand: soulshale_protocol::packets::play::serverbound::Hand::MainHand,
+                            })
                             .map_err(|_| std::io::ErrorKind::ConnectionReset)?;
                     }
                     std::thread::sleep(Duration::from_millis(100));

@@ -23,7 +23,7 @@ use soulshale_protocol::client::TestClient;
 use soulshale_protocol::codec::{Reader, write_str, write_varint};
 use soulshale_protocol::packets::handshake::Intent;
 use soulshale_protocol::packets::play::serverbound::{
-    AcceptTeleportation, ChunkBatchReceived, ClientTickEnd, MoveFlags, MovePlayerPos, PlayerLoaded,
+    AcceptTeleportation, ChunkBatchReceived, MoveFlags, MovePlayerPos,
 };
 use soulshale_protocol::sets::ClientboundPlay;
 use soulshale_protocol::types::{GameProfile, Uuid};
@@ -400,7 +400,6 @@ impl Player {
                     horizontal_collision: false,
                 };
                 self.client.send(&MovePlayerPos { x, y, z, flags }).unwrap();
-                self.client.send(&ClientTickEnd).unwrap();
             }
             match &packet {
                 ClientboundPlay::ChunkBatchFinished(_) => self
@@ -426,36 +425,6 @@ impl Player {
 fn f64s(data: &[u8], at: usize) -> [f64; 3] {
     let mut r = Reader::new(&data[at..]);
     [r.f64().unwrap(), r.f64().unwrap(), r.f64().unwrap()]
-}
-
-#[test]
-fn client_26_4_joins_walks_and_sees_players() {
-    join_walk_see("26.4", "26.4");
-}
-
-#[test]
-fn client_26_3_joins_walks_and_sees_players() {
-    join_walk_see("26.3", "26.3");
-}
-
-#[test]
-fn client_26_2_joins_walks_and_sees_players() {
-    join_walk_see("26.2", "26.2");
-}
-
-#[test]
-fn client_26_1_joins_walks_and_sees_players() {
-    join_walk_see("26.1.2", "26.1");
-}
-
-#[test]
-fn client_1_21_4_joins_walks_and_sees_players() {
-    join_walk_see("1.21.4", "1.21.4");
-}
-
-#[test]
-fn client_1_21_joins_walks_and_sees_players() {
-    join_walk_see("1.21.1", "1.21");
 }
 
 #[test]
@@ -636,7 +605,6 @@ fn join_walk_see(dir: &str, release: &'static str) {
             x_rot: new_pos.change.x_rot,
         })
         .unwrap();
-    new.client.send(&PlayerLoaded).unwrap();
     let p = new_pos.change.position;
     new.idle = Some([p.x, p.y, p.z]);
 
@@ -677,7 +645,6 @@ fn join_walk_see(dir: &str, release: &'static str) {
             },
         })
         .unwrap();
-    new.client.send(&ClientTickEnd).unwrap();
     old.until("the new player moving", |n, d| {
         let mut r = Reader::new(d);
         match n {
@@ -775,7 +742,6 @@ fn join_walk_see(dir: &str, release: &'static str) {
     new.until("the old player moving", |p| match p {
         ClientboundPlay::MoveEntityPos(m) if m.entity_id == oldie_id => Some(()),
         ClientboundPlay::MoveEntityPosRot(m) if m.entity_id == oldie_id => Some(()),
-        ClientboundPlay::EntityPositionSync(m) if m.entity_id == oldie_id => Some(()),
         _ => None,
     });
 

@@ -126,7 +126,7 @@ fn position_sync_flag_sends_absolute_position() {
     let mut store = EntityStore::new();
     let viewer = NewEntity::new(ids::PLAYER, NetworkId(1), 1, Vec3::new(0.0, 64.0, 0.0));
     let viewer = store.spawn(viewer, |_| 1);
-    let ghast = NewEntity::new(ids::HAPPY_GHAST, NetworkId(2), 2, Vec3::new(3.0, 70.0, 3.0));
+    let ghast = NewEntity::new(ids::GHAST, NetworkId(2), 2, Vec3::new(3.0, 70.0, 3.0));
     let ghast = store.spawn(ghast, |_| 2);
     let mut tracker = ChunkTracker::new(settings);
     let viewers = [Viewer {

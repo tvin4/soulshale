@@ -195,10 +195,6 @@ fn configuration_sends_links_code_of_conduct_and_required_pack() {
             ClientboundConfiguration::SelectKnownPacks(p) => {
                 bob.send(&csb::SelectKnownPacks { packs: p.packs }).unwrap();
             }
-            ClientboundConfiguration::CodeOfConduct(c) => {
-                assert_eq!(c.text, "Be nice.");
-                bob.send(&csb::AcceptCodeOfConduct).unwrap();
-            }
             ClientboundConfiguration::ResourcePackPush(p) => {
                 assert!(p.required);
                 bob.send(&csb::ResourcePack {

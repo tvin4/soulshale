@@ -961,20 +961,6 @@ mod tests {
             err(&ArgumentType::TeamColor, "reset"),
             ("argument.color.invalid", Some(5))
         );
-        let (v, _) = ok(&ArgumentType::HexColor, "f0a");
-        assert_eq!(
-            g(v),
-            GameValue::HexColor(i32::from_ne_bytes(0xFFFF_00AA_u32.to_ne_bytes()))
-        );
-        let (v, _) = ok(&ArgumentType::HexColor, "123456");
-        assert_eq!(
-            g(v),
-            GameValue::HexColor(i32::from_ne_bytes(0xFF12_3456_u32.to_ne_bytes()))
-        );
-        assert_eq!(
-            err(&ArgumentType::HexColor, "12345"),
-            ("argument.hexcolor.invalid", Some(5))
-        );
     }
 
     #[test]
@@ -1043,16 +1029,6 @@ mod tests {
             panic!()
         };
         assert_eq!((slots.first(), slots.len()), (Some(&9), 27));
-        let (v, _) = ok(&ArgumentType::SlotSource, "weapon.*");
-        assert!(matches!(
-            g(v),
-            GameValue::SlotSource(SlotSourceArg::Range(_, _))
-        ));
-        let (v, _) = ok(&ArgumentType::SlotSource, "{type:'x'}");
-        assert!(matches!(
-            g(v),
-            GameValue::SlotSource(SlotSourceArg::Source(InlineOrId::Inline(_)))
-        ));
         assert!(suggest(&ArgumentType::ItemSlot, "armor.").contains(&"armor.feet".into()));
         assert!(!suggest(&ArgumentType::ItemSlot, "armor.").contains(&"armor.*".into()));
     }
@@ -1097,16 +1073,6 @@ mod tests {
             registry: "minecraft:worldgen/biome",
         };
         ok(&key, "#anything");
-        let sel = ArgumentType::ResourceSelector {
-            registry: "minecraft:test_instance",
-        };
-        let (v, _) = ok(&sel, "a/*");
-        assert_eq!(v, ArgValue::String("minecraft:a/*".into()));
-        ok(&sel, "*:a/t?o");
-        assert_eq!(
-            err(&sel, "b/*"),
-            ("argument.resource_selector.not_found", Some(3))
-        );
         let (v, _) = ok(&ArgumentType::Dimension, "the_nether");
         assert_eq!(v, ArgValue::Identifier("minecraft:the_nether".into()));
     }
@@ -1127,10 +1093,6 @@ mod tests {
         assert_eq!(
             err(&ArgumentType::Heightmap, "world_surface_wg"),
             ("argument.enum.invalid", Some(16))
-        );
-        assert_eq!(
-            err(&ArgumentType::SwingAnimation, "spin"),
-            ("argument.swing_animation.invalid", Some(4))
         );
     }
 

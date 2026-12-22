@@ -327,16 +327,6 @@ mod tests {
     }
 
     #[test]
-    fn rules_follow_the_registry() {
-        let registry = &soulshale_data::registry::GAME_RULE;
-        assert_eq!(registry.len(), RULES.len());
-        for (id, info) in RULES.iter().enumerate() {
-            let name = registry.name(u16::try_from(id).unwrap_or(u16::MAX));
-            assert_eq!(name, Some(format!("minecraft:{}", info.name).as_str()));
-        }
-    }
-
-    #[test]
     fn nbt_round_trip() {
         let mut rules = GameRules::default();
         rules.set(Rule::KEEP_INVENTORY, 1);

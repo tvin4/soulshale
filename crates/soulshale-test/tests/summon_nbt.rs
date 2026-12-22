@@ -197,7 +197,7 @@ fn glowing_tag_outlasts_the_effect() {
 #[test]
 fn non_mobs_keep_the_common_keys() {
     let mut world = world();
-    for kind in [ids::OAK_BOAT, ids::MINECART, ids::ITEM] {
+    for kind in [ids::BOAT, ids::MINECART, ids::ITEM] {
         let item = if kind == ids::ITEM {
             "Item:{id:\"minecraft:stone\",count:1},"
         } else {
@@ -491,7 +491,7 @@ fn data_merge_reaches_the_kind_data_of_objects() {
             &[("HasBeenShot", Tag::Byte(1))],
         ),
         (
-            ids::SPLASH_POTION,
+            ids::POTION,
             "{LeftOwner:1b}",
             &[("LeftOwner", Tag::Byte(1))],
         ),

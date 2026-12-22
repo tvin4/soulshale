@@ -1264,7 +1264,7 @@ mod tests {
             MinecartKind::of(ids::HOPPER_MINECART),
             Some(MinecartKind::Hopper)
         );
-        assert!(MinecartKind::of(ids::OAK_BOAT).is_none());
+        assert!(MinecartKind::of(ids::BOAT).is_none());
         assert_eq!(MinecartKind::CommandBlock.drop_item(), item_ids::MINECART);
         assert_eq!(MinecartKind::Chest.container_size(), 27);
         assert_eq!(MinecartKind::Hopper.default_display_offset(), 1);

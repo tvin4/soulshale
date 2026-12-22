@@ -1,16 +1,15 @@
 use soulshale_base::Vec3;
 use soulshale_protocol::Packet as _;
 use soulshale_protocol::codec::Reader;
-use soulshale_protocol::packets::play::clientbound::{Animate, SwingAnimation};
+use soulshale_protocol::packets::play::clientbound::Animate;
 
 use crate::mob::fam::SpawnReason;
 use crate::mob::{Kind, MobData, Tick};
 use crate::survival::Effect;
 
-/// A mob's swing is `swing_animation`: `animate` 0 (`WAKE_UP`) on an axolotl made the
-/// 26.3 client fail with a `ClassCastException` and drop the connection (#243).
+/// 1.21.1 has only the `animate` packet for mob swings.
 #[test]
-fn mob_swings_send_swing_animation_not_animate() {
+fn mob_swings_send_animate() {
     let mut level = crate::level::tests::flat_level();
     let mob = MobData::new(Kind::Axolotl, 1);
     let at = Vec3::new(0.5, -60.0, 0.5);
@@ -34,6 +33,5 @@ fn mob_swings_send_swing_animation_not_animate() {
             })
             .collect::<Vec<_>>()
     });
-    assert_eq!(ids, vec![SwingAnimation::ID, SwingAnimation::ID]);
-    assert!(!ids.contains(&Animate::ID));
+    assert_eq!(ids, vec![Animate::ID, Animate::ID]);
 }

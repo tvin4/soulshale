@@ -867,8 +867,7 @@ fn game_master_blocks_need_creative_and_op() {
         items::REPEATING_COMMAND_BLOCK,
         items::STRUCTURE_BLOCK,
         items::JIGSAW,
-        items::TEST_BLOCK,
-        items::TEST_INSTANCE_BLOCK,
+        // 1.21.1 has no test block or test instance block.
     ] {
         for (mode, permission, placed) in [
             (GameMode::Survival, 4, false),

@@ -9,9 +9,9 @@ use soulshale_protocol::codec::Encode;
 use soulshale_protocol::ids;
 use soulshale_protocol::packets::play::clientbound::{PlayerPosition, relative};
 use soulshale_protocol::packets::play::serverbound::{
-    AcceptTeleportation, Attack, ChunkBatchReceived, ClientCommand, ClientCommandAction,
-    ClientTickEnd, DigAction, Hand, MoveFlags, MovePlayerPos, MovePlayerPosRot, PickItemFromEntity,
-    PlayerActionPacket, PlayerLoaded, UseItemOn,
+    AcceptTeleportation, ChunkBatchReceived, ClientCommand, ClientCommandAction, DigAction, Hand,
+    Interact, InteractAction, MoveFlags, MovePlayerPos, MovePlayerPosRot, PickItem,
+    PlayerActionPacket, Swing, UseItemOn,
 };
 use soulshale_protocol::types::BlockPos;
 use tokio::sync::{OwnedSemaphorePermit, watch};
@@ -327,7 +327,6 @@ pub(super) fn after_read(
         }
         bot.metrics.joined.fetch_add(1, Ordering::Relaxed);
         bot.metrics.online.fetch_add(1, Ordering::Relaxed);
-        conn.queue(&PlayerLoaded)?;
     }
     if *joined && let Some((x, _, z)) = pos {
         let center = ((x / 16.0).floor() as i32, (z / 16.0).floor() as i32);
@@ -390,11 +389,9 @@ pub(super) async fn tick_moves(
                 conn.view.print_skins(bot.name);
             } else if text == "!pickentity" {
                 // A middle click on the nearest mob the bot sees.
-                if let Some((id, ..)) = nearest_mob(&st.seen, (*x, *y, *z)) {
-                    conn.queue(&PickItemFromEntity {
-                        id,
-                        include_data: false,
-                    })?;
+                if nearest_mob(&st.seen, (*x, *y, *z)).is_some() {
+                    // 1.21.1 `pick_item`: the selected hotbar slot.
+                    conn.queue(&PickItem { slot: 0 })?;
                 }
             } else {
                 if text.starts_with("/tp ") {
@@ -409,7 +406,6 @@ pub(super) async fn tick_moves(
         st.cheat
             .get_or_insert_with(|| CheatState::new(here, st.yaw))
             .tick(kind, conn, &st.seen, &st.ground, (x, y, z))?;
-        conn.queue(&ClientTickEnd)?;
         conn.flush().await?;
         return Ok(());
     }
@@ -428,7 +424,6 @@ pub(super) async fn tick_moves(
                 },
             })?;
         }
-        conn.queue(&ClientTickEnd)?;
         conn.flush().await?;
         return Ok(());
     }
@@ -448,7 +443,6 @@ pub(super) async fn tick_moves(
             horizontal_collision: false,
         },
     })?;
-    conn.queue(&ClientTickEnd)?;
     if let Some(every) = st.chat_every
         && tokio::time::Instant::now() >= st.next_chat
     {
@@ -645,7 +639,13 @@ fn survival_speed(
             speed = 0.0;
             if st.ticks >= st.next_attack {
                 st.next_attack = st.ticks + ATTACK_EVERY;
-                conn.queue(&Attack { entity_id: id })?;
+                conn.queue(&Interact {
+                    entity_id: id,
+                    action: InteractAction::Attack,
+                    hand: None,
+                    using_secondary_action: false,
+                })?;
+                conn.queue(&Swing { hand: Hand::MainHand })?;
                 bot.metrics.attacks.fetch_add(1, Ordering::Relaxed);
             }
         }

@@ -348,9 +348,7 @@ mod tests {
     use std::io::{Read, Write};
 
     use soulshale_protocol::frame::{FrameDecoder, FrameEncoder};
-    use soulshale_protocol::packets::login::{
-        CustomQuery, LoginFinished, SetupCompression, options,
-    };
+    use soulshale_protocol::packets::login::{CustomQuery, LoginFinished, SetupCompression};
     use soulshale_protocol::sets::ServerboundLogin;
     use soulshale_protocol::types::{Identifier, Uuid};
 
@@ -425,10 +423,15 @@ mod tests {
                     link = payload.and_then(|p| velocity::link_verify(&secret, &request, &p));
                 }
             }
+            // 1.21.1: the threshold packet is uncompressed, everything after it compressed.
             out.clear();
             encoder
                 .packet(&SetupCompression { threshold }, &mut out)
                 .unwrap();
+            socket.write_all(&out).unwrap();
+            encoder.set_compression(threshold);
+            decoder.set_compression(threshold);
+            out.clear();
             encoder
                 .packet(
                     &LoginFinished {
@@ -437,8 +440,7 @@ mod tests {
                             name: hello.name,
                             properties: Vec::new(),
                         },
-                        session_id: Uuid(0),
-                        options: options::COMPRESSION,
+                        strict_error_handling: false,
                     },
                     &mut out,
                 )
@@ -448,8 +450,6 @@ mod tests {
                 ServerboundLogin::decode(&next(&mut socket, &mut decoder)).unwrap(),
                 ServerboundLogin::LoginAcknowledged(_)
             ));
-            encoder.set_compression(threshold);
-            decoder.set_compression(threshold);
             link
         });
         (address, thread)

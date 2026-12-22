@@ -490,7 +490,6 @@ mod tests {
             (Attribute::ATTACK_SPEED, "minecraft:attack_speed"),
             (Attribute::ATTACK_DAMAGE, "minecraft:attack_damage"),
             (Attribute::MAX_HEALTH, "minecraft:max_health"),
-            (Attribute::AIR_DRAG_MODIFIER, "minecraft:air_drag_modifier"),
             (Attribute::ARMOR_TOUGHNESS, "minecraft:armor_toughness"),
             (Attribute::ATTACK_KNOCKBACK, "minecraft:attack_knockback"),
             (
@@ -498,7 +497,6 @@ mod tests {
                 "minecraft:explosion_knockback_resistance",
             ),
             (Attribute::FLYING_SPEED, "minecraft:flying_speed"),
-            (Attribute::FRICTION_MODIFIER, "minecraft:friction_modifier"),
             (
                 Attribute::MOVEMENT_EFFICIENCY,
                 "minecraft:movement_efficiency",
@@ -527,10 +525,6 @@ mod tests {
             (
                 Attribute::KNOCKBACK_RESISTANCE,
                 "minecraft:knockback_resistance",
-            ),
-            (
-                Attribute::WAYPOINT_TRANSMIT_RANGE,
-                "minecraft:waypoint_transmit_range",
             ),
         ] {
             assert_eq!(a.name(), name);

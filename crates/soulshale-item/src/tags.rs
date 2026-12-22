@@ -252,7 +252,7 @@ mod tests {
     fn loaded_tags_resolve_to_bits() {
         let empty = GameTags::default();
         assert_eq!(
-            empty.entity_known(ids::COW, entity_type::BURN_IN_DAYLIGHT),
+            empty.entity_known(ids::COW, entity_type::SENSITIVE_TO_SMITE),
             None
         );
         let custom = "custom:cows".to_owned();
@@ -260,7 +260,7 @@ mod tests {
             "minecraft:entity_type".to_owned(),
             HashMap::from([
                 (
-                    "minecraft:burn_in_daylight".to_owned(),
+                    "minecraft:sensitive_to_smite".to_owned(),
                     vec![u32::from(ids::COW.0)],
                 ),
                 (custom.clone(), vec![u32::from(ids::COW.0)]),
@@ -268,11 +268,11 @@ mod tests {
         )]);
         let tags = GameTags::build(&registry_tags);
         assert_eq!(
-            tags.entity_known(ids::COW, entity_type::BURN_IN_DAYLIGHT),
+            tags.entity_known(ids::COW, entity_type::SENSITIVE_TO_SMITE),
             Some(true)
         );
         assert_eq!(
-            tags.entity_known(ids::ZOMBIE, entity_type::BURN_IN_DAYLIGHT),
+            tags.entity_known(ids::ZOMBIE, entity_type::SENSITIVE_TO_SMITE),
             Some(false)
         );
         // A tag the packs do not have is empty, like Vanilla.

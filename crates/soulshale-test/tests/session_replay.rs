@@ -16,7 +16,7 @@ use soulshale_protocol::client::TestClient;
 use soulshale_protocol::codec::write_varint;
 use soulshale_protocol::packets::handshake::Intent;
 use soulshale_protocol::packets::play::serverbound::{
-    AcceptTeleportation, ClientTickEnd, MoveFlags, MovePlayerPos, PlayerLoaded,
+    AcceptTeleportation, MoveFlags, MovePlayerPos,
 };
 use soulshale_protocol::sets::ClientboundPlay;
 use soulshale_protocol::types::{GameProfile, Uuid};
@@ -205,7 +205,6 @@ fn record_walk(dir: &Path, storage: &str) -> (std::path::PathBuf, soulshale_prot
         })
         .unwrap();
     while !matches!(recv(&mut client), ClientboundPlay::LevelChunkWithLight(_)) {}
-    client.send(&PlayerLoaded).unwrap();
     for step in 1..=10 {
         let flags = MoveFlags {
             on_ground: true,
@@ -220,7 +219,6 @@ fn record_walk(dir: &Path, storage: &str) -> (std::path::PathBuf, soulshale_prot
                 flags,
             })
             .unwrap();
-        client.send(&ClientTickEnd).unwrap();
         std::thread::sleep(Duration::from_millis(50));
     }
     // An own command that may change the simulation while the session runs.

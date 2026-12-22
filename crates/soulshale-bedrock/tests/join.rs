@@ -112,11 +112,9 @@ fn java_sees_bedrock_player(java: &mut TestClient<TcpStream>) {
                 bedrock_entity = Some(e.entity_id);
                 start_x = Some(e.position.x);
             }
-            ClientboundPlay::EntityPositionSync(s) if Some(s.entity_id) == bedrock_entity => {
-                if let soulshale_protocol::packets::play::clientbound::PositionPath::Linear(p) =
-                    s.path
-                {
-                    moved |= p.x > start_x.unwrap_or(f64::MAX) + 0.5;
+            ClientboundPlay::TeleportEntity(s) if Some(s.entity_id) == bedrock_entity => {
+                if s.relatives & 0b111 == 0 {
+                    moved |= s.change.position.x > start_x.unwrap_or(f64::MAX) + 0.5;
                 }
             }
             ClientboundPlay::MoveEntityPos(m) if Some(m.entity_id) == bedrock_entity => {

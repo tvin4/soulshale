@@ -4,10 +4,10 @@
 use soulshale_protocol::codec::{Encode, write_str, write_varint};
 use soulshale_protocol::ids;
 use soulshale_protocol::packets::play::serverbound::{
-    Attack, ClientTickEnd, CommandSuggestion, ContainerClick, ContainerClose, ContainerInput,
-    CustomClickAction, CustomPayload, DigAction, Hand, HashedStack, Input, Interact, MoveFlags,
-    MovePlayerPosRot, PickItemFromBlock, PlayerAction, PlayerActionPacket, PlayerCommand,
-    PlayerInput, Punch, SetCarriedItem, UseItem, UseItemOn,
+    CommandSuggestion, ContainerClick, ContainerClose, ContainerInput, CustomPayload, DigAction,
+    Hand, HashedStack, Input, Interact, InteractAction, MoveFlags, MovePlayerPosRot, PickItem,
+    PlayerAction, PlayerActionPacket, PlayerCommand, PlayerInput, SetCarriedItem, Swing, UseItem,
+    UseItemOn,
 };
 use soulshale_protocol::types::{BlockPos, Identifier, LpVec3, RawBytes, Vec3};
 
@@ -67,11 +67,9 @@ pub(crate) fn say(conn: &mut Conn, text: &str, sequence: &mut i32, screen: i32) 
             }
         }
         Some("!pick") => {
-            if let Some(pos) = pos() {
-                conn.queue(&PickItemFromBlock {
-                    pos,
-                    include_data: false,
-                })?;
+            if pos().is_some() {
+                // 1.21.1 `pick_item`: the selected hotbar slot.
+                conn.queue(&PickItem { slot: 0 })?;
             }
         }
         Some("!use") => {
@@ -129,14 +127,8 @@ pub(crate) fn say(conn: &mut Conn, text: &str, sequence: &mut i32, screen: i32) 
         Some("!close") => conn.queue(&ContainerClose {
             container_id: screen,
         })?,
-        Some("!customclick") => {
-            if let Some(id) = words.get(1).and_then(|id| Identifier::new(id).ok()) {
-                conn.queue(&CustomClickAction {
-                    id,
-                    payload: RawBytes(click_payload(words.get(2..).unwrap_or_default())),
-                })?;
-            }
-        }
+        // 1.21.1 has no custom click action packet.
+        Some("!customclick") => {}
         Some("!payload") => {
             let data = words.get(2).map_or(Some(Vec::new()), |hex| hex_bytes(hex));
             if let (Some(channel), Some(data)) =
@@ -193,7 +185,7 @@ fn player_action(conn: &mut Conn, words: &[&str], sequence: &mut i32) -> BotResu
             y_rot: 0.0,
             x_rot: 0.0,
         })?,
-        Some("!swing") => conn.queue(&Punch)?,
+        Some("!swing") => conn.queue(&Swing { hand: Hand::MainHand })?,
         Some("!drop") if words.get(1) == Some(&"all") => {
             dig(conn, DigAction::DropAllItems, origin, sequence)?;
         }
@@ -212,19 +204,25 @@ fn player_action(conn: &mut Conn, words: &[&str], sequence: &mut i32) -> BotResu
         }
         Some("!attack") => {
             if let Some(entity_id) = num(1) {
-                conn.queue(&Attack { entity_id })?;
+                conn.queue(&Interact {
+                    entity_id,
+                    action: InteractAction::Attack,
+                    hand: None,
+                    using_secondary_action: false,
+                })?;
+                conn.queue(&Swing { hand: Hand::MainHand })?;
             }
         }
         Some("!interact") => {
             if let Some(entity_id) = num(1) {
                 conn.queue(&Interact {
                     entity_id,
-                    hand: Hand::MainHand,
-                    location: LpVec3(Vec3 {
+                    action: InteractAction::InteractAt {
                         x: 0.0,
                         y: 0.5,
                         z: 0.0,
-                    }),
+                    },
+                    hand: Some(Hand::MainHand),
                     using_secondary_action: false,
                 })?;
             }
@@ -251,9 +249,6 @@ fn player_action(conn: &mut Conn, words: &[&str], sequence: &mut i32) -> BotResu
                         horizontal_collision: false,
                     },
                 })?;
-                // The move is a client tick of its own: two positions in one client tick (with
-                // the bot's position reminder) are an invalid movement to the server.
-                conn.queue(&ClientTickEnd)?;
             }
         }
         _ => return Ok(false),

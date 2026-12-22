@@ -20,8 +20,7 @@ use soulshale_protocol::client::TestClient;
 use soulshale_protocol::codec::write_varint;
 use soulshale_protocol::packets::handshake::Intent;
 use soulshale_protocol::packets::play::serverbound::{
-    AcceptTeleportation, ChatCommand, ClientCommand, ClientCommandAction, ClientTickEnd, MoveFlags,
-    MovePlayerPos, PlayerLoaded,
+    AcceptTeleportation, ChatCommand, ClientCommand, ClientCommandAction, MoveFlags, MovePlayerPos,
 };
 use soulshale_protocol::sets::ClientboundPlay;
 use soulshale_protocol::types::{GameProfile, Uuid, Vec3};
@@ -181,7 +180,6 @@ impl Player {
         while new_world && !matches!(self.recv(), ClientboundPlay::LevelChunkWithLight(_)) {
             assert!(Instant::now() < deadline, "no chunks");
         }
-        self.client.send(&PlayerLoaded).unwrap();
         self.pos = pos;
     }
 
@@ -200,7 +198,6 @@ impl Player {
                     },
                 })
                 .unwrap();
-            self.client.send(&ClientTickEnd).unwrap();
             std::thread::sleep(Duration::from_millis(50));
         }
     }

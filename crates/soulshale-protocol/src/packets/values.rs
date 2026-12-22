@@ -467,37 +467,6 @@ mod tests {
         );
         let item = SlotDisplay::ItemStack(ItemStack::new(stone, 1));
         round_trip(
-            &cb::RecipeBookAdd {
-                entries: vec![(
-                    RecipeDisplayEntry {
-                        id: 1,
-                        display: RecipeDisplay::Shaped {
-                            width: 1,
-                            height: 1,
-                            ingredients: vec![SlotDisplay::Tag(ItemSet {
-                                tag: Some("minecraft:planks".into()),
-                                items: Box::default(),
-                            })],
-                            result: item,
-                            station: SlotDisplay::Item(stone),
-                        },
-                        group: Some(2),
-                        category: 0,
-                        requirements: Some(vec![ItemSet::direct(vec![stone])]),
-                    },
-                    3,
-                )],
-                replace: true,
-            },
-            |v| {
-                let entry = nth(v, "entries", 0);
-                assert_eq!(entry.get("highlight"), Some(&Tag::Byte(1)));
-                let display = entry.get("display").and_then(Tag::as_compound).expect("d");
-                let tag = nth(display, "ingredients", 0);
-                assert_eq!(str_of(tag, "tag"), Some("#minecraft:planks"));
-            },
-        );
-        round_trip(
             &super::handshake::Intention {
                 protocol_version: 1,
                 host: "h".into(),
@@ -527,14 +496,14 @@ mod tests {
         let argument = NodeKind::Argument {
             name: "x".into(),
             parser: Parser {
-                name: names::command_argument_type::FLOAT,
+                name: names::command_argument_type::BRIGADIER_FLOAT,
                 props: ParserProps::Float {
                     min: Some(0.5),
                     max: None,
                 },
             },
             suggestions: Some(Suggestions::Type(
-                names::command_suggestion_type::ASK_SERVER,
+                "minecraft:ask_server",
             )),
         };
         round_trip(
@@ -550,7 +519,7 @@ mod tests {
                 let parser = nth(v, "nodes", 2).get("parser").and_then(Tag::as_compound);
                 assert_eq!(
                     parser.and_then(|p| str_of(p, "type")),
-                    Some("minecraft:float")
+                    Some("brigadier:float")
                 );
             },
         );

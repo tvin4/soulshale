@@ -57,12 +57,18 @@ const LOAD: usize = 10;
 const SAVE: usize = 11;
 
 /// CPU time of the calling thread in nanoseconds (`CLOCK_THREAD_CPUTIME_ID`), so the numbers
-/// hold on a busy machine.
+/// hold on a busy machine. Zero where the platform has no such clock binding.
+#[cfg(unix)]
 fn thread_cpu_ns() -> u64 {
     use nix::time::{ClockId, clock_gettime};
     clock_gettime(ClockId::CLOCK_THREAD_CPUTIME_ID).map_or(0, |ts| {
         ts.tv_sec().cast_unsigned() * 1_000_000_000 + ts.tv_nsec().cast_unsigned()
     })
+}
+
+#[cfg(not(unix))]
+fn thread_cpu_ns() -> u64 {
+    0
 }
 
 impl Timings {

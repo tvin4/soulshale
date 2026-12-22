@@ -317,6 +317,9 @@ mod tests {
             nutrition: 5,
             saturation: 6.0,
             can_always_eat: false,
+            eat_seconds: 1.6,
+            using_converts_to: None,
+            effects: Vec::new(),
         });
         assert_eq!(food.food_level, 7);
         assert_eq!(food.saturation, 6.0);
@@ -324,6 +327,9 @@ mod tests {
             nutrition: 20,
             saturation: 30.0,
             can_always_eat: false,
+            eat_seconds: 1.6,
+            using_converts_to: None,
+            effects: Vec::new(),
         });
         assert_eq!((food.food_level, food.saturation), (20, 20.0));
     }

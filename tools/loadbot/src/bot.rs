@@ -20,11 +20,13 @@ use soulshale_protocol::packets::login::{
     CookieResponse, CustomQueryAnswer, Hello, LoginAcknowledged,
 };
 use soulshale_protocol::packets::play::clientbound::{
-    AddEntity, DisguisedChat, EntityPositionSync, MoveEntityPos, MoveEntityPosRot, OpenScreen,
-    PlayerChat, PlayerPosition, PositionPath, RemoveEntities, SetActionBarText, SetTitleText,
-    SystemChat, TabList, TeleportEntity, VecDelta,
+    AddEntity, DisguisedChat, MoveEntityPos, MoveEntityPosRot, OpenScreen, PlayerChat,
+    PlayerPosition, RemoveEntities, SetActionBarText, SetTitleText, SystemChat, TabList,
+    TeleportEntity, VecDelta,
 };
-use soulshale_protocol::packets::play::serverbound::{Attack, MoveFlags, MovePlayerPosRot, Punch};
+use soulshale_protocol::packets::play::serverbound::{
+    Interact, InteractAction, MoveFlags, MovePlayerPosRot, Swing,
+};
 use soulshale_protocol::sets::{ClientboundConfiguration, ClientboundLogin};
 use soulshale_protocol::text::Component;
 use soulshale_protocol::types::{BlockPos, Uuid};
@@ -583,8 +585,15 @@ impl CheatState {
             },
         })?;
         for id in hits {
-            conn.queue(&Attack { entity_id: id })?;
-            conn.queue(&Punch)?;
+            conn.queue(&Interact {
+                entity_id: id,
+                action: InteractAction::Attack,
+                hand: None,
+                using_secondary_action: false,
+            })?;
+            conn.queue(&Swing {
+                hand: soulshale_protocol::packets::play::serverbound::Hand::MainHand,
+            })?;
             conn.metrics.attacks.fetch_add(1, Ordering::Relaxed);
         }
         Ok(())
@@ -777,25 +786,23 @@ impl Conn {
             profile_id: Uuid::offline(name),
         })?;
         self.flush().await?;
-        let mut threshold = None;
         loop {
             let frame = self.next_frame().await?;
             match ClientboundLogin::decode(&frame).map_err(|e| format!("login: {e}"))? {
-                ClientboundLogin::SetupCompression(c) => threshold = Some(c.threshold),
-                ClientboundLogin::LoginFinished(f) => {
+                ClientboundLogin::SetupCompression(c) => {
+                    // 1.21.1: compression turns on as soon as the threshold arrives.
+                    self.encoder.set_compression(c.threshold);
+                    self.decoder.set_compression(c.threshold);
+                }
+                ClientboundLogin::LoginFinished(_) => {
                     self.queue(&LoginAcknowledged)?;
                     self.flush().await?;
-                    if f.options & soulshale_protocol::packets::login::options::COMPRESSION != 0 {
-                        let t = threshold.unwrap_or(0);
-                        self.encoder.set_compression(t);
-                        self.decoder.set_compression(t);
-                    }
                     break;
                 }
                 ClientboundLogin::LoginDisconnect(d) => {
                     return Err(format!("login refused: {}", d.reason.0.plain()));
                 }
-                ClientboundLogin::KeyRequest(_) | ClientboundLogin::ApplyOptions(_) => {
+                ClientboundLogin::Hello(_) => {
                     return Err("server is in online mode".into());
                 }
                 ClientboundLogin::CustomQuery(q) => self.queue(&CustomQueryAnswer {
@@ -839,7 +846,6 @@ impl Conn {
                 id::SELECT_KNOWN_PACKS
                     | id::KEEP_ALIVE
                     | id::PING
-                    | id::CODE_OF_CONDUCT
                     | id::DISCONNECT
                     | id::FINISH_CONFIGURATION
                     | id::COOKIE_REQUEST
@@ -856,9 +862,6 @@ impl Conn {
                     self.queue(&csb::KeepAlive { id: k.id })?;
                 }
                 ClientboundConfiguration::Ping(p) => self.queue(&csb::Pong { id: p.id })?,
-                ClientboundConfiguration::CodeOfConduct(_) => {
-                    self.queue(&csb::AcceptCodeOfConduct)?;
-                }
                 ClientboundConfiguration::CookieRequest(c) => self.queue(&csb::CookieResponse {
                     key: c.key,
                     payload: None,
@@ -970,17 +973,6 @@ impl Conn {
                     let m = MoveEntityPosRot::decode(&mut r)?;
                     Action::EntityMoved(m.entity_id, delta_blocks(&m.delta))
                 }
-                id::ENTITY_POSITION_SYNC if entities => {
-                    let s = EntityPositionSync::decode(&mut r)?;
-                    let p = match s.path {
-                        PositionPath::Linear(p) | PositionPath::OneStep(p, ..) => p,
-                        PositionPath::Stepped(steps, _) => match steps.last() {
-                            Some((p, _)) => *p,
-                            None => continue,
-                        },
-                    };
-                    Action::EntityAt(s.entity_id, [p.x, p.y, p.z])
-                }
                 id::TELEPORT_ENTITY if entities => {
                     let t = TeleportEntity::decode(&mut r)?;
                     // Relative teleports are rare; the next sync corrects them.
@@ -1068,7 +1060,7 @@ const READ: IdSet = IdSet::of(&READ_IDS);
 /// [`READ_IDS`] and the entity packets read with `entities`.
 const READ_ENTITIES: IdSet = {
     use ids::play::clientbound as id;
-    let mut all = [0; 18];
+    let mut all = [0; 17];
     let mut i = 0;
     while i < READ_IDS.len() {
         all[i] = READ_IDS[i];
@@ -1078,7 +1070,6 @@ const READ_ENTITIES: IdSet = {
         id::ADD_ENTITY,
         id::MOVE_ENTITY_POS,
         id::MOVE_ENTITY_POS_ROT,
-        id::ENTITY_POSITION_SYNC,
         id::TELEPORT_ENTITY,
         id::REMOVE_ENTITIES,
     ];

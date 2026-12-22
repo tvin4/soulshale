@@ -36,7 +36,7 @@ use soulshale_protocol::frame::FrameEncoder;
 use soulshale_protocol::packets::handshake::Intent;
 use soulshale_protocol::packets::play::serverbound as sb;
 use soulshale_protocol::sets::ClientboundPlay;
-use soulshale_protocol::types::{BlockPos, VarIntList};
+use soulshale_protocol::types::BlockPos;
 
 type R<T> = Result<T, String>;
 
@@ -159,7 +159,7 @@ fn reader(
                         x_rot: c.x_rot,
                     },
                 )
-                .and_then(|()| send(&out, &sb::PlayerLoaded))
+
             }
             _ => Ok(()),
         };
@@ -381,7 +381,6 @@ impl Session {
                     },
                 )?,
             }
-            self.send(BOB, &sb::ClientTickEnd)?;
             self.idle(0);
             std::thread::sleep(Duration::from_millis(50));
         }
@@ -456,7 +455,7 @@ fn run() -> R<()> {
     s.send(
         ALICE,
         &sb::DebugSubscriptionRequest {
-            subscriptions: VarIntList(vec![0]),
+            kind: soulshale_protocol::packets::play::clientbound::DebugSampleType::TickTime,
         },
     )?;
     s.send(ALICE, &sb::PingRequest { time: 1234 })?;

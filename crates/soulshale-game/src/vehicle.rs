@@ -32,9 +32,17 @@ pub use item::{apply_stack_entity_data, use_boat_item};
 pub use crate::state::vehicle::{BoatData, BoatKind, Status};
 
 impl BoatKind {
-    /// The boat kind of an entity type (`*_boat`, `*_chest_boat`, `*_raft`, `*_chest_raft`).
+    /// The boat kind of an entity type (`*_boat`, `*_chest_boat`, `*_raft`, `*_chest_raft`,
+    /// and 1.21.1's generic `boat` and `chest_boat`).
     pub fn of(kind: EntityTypeId) -> Option<BoatKind> {
         let name = kind.info().name;
+        if name == "minecraft:boat" || name == "minecraft:chest_boat" {
+            return Some(BoatKind {
+                kind,
+                raft: false,
+                chest: name == "minecraft:chest_boat",
+            });
+        }
         let raft = name.ends_with("_raft");
         if !raft && !name.ends_with("_boat") {
             return None;
@@ -46,9 +54,15 @@ impl BoatKind {
         })
     }
 
-    /// The item it drops (`getDropItem`): the item of the same name.
+    /// The item it drops (`getDropItem`): the item of the same name (oak for 1.21.1's
+    /// generic boat types until their NBT variant is read).
     pub fn drop_item(self) -> Option<u16> {
-        soulshale_data::registry::ITEM.id(self.kind.info().name)
+        let name = match self.kind.info().name {
+            "minecraft:boat" => "minecraft:oak_boat",
+            "minecraft:chest_boat" => "minecraft:oak_chest_boat",
+            name => name,
+        };
+        soulshale_data::registry::ITEM.id(name)
     }
 
     /// `getMaxPassengers`.
@@ -1382,12 +1396,12 @@ mod tests {
 
     #[test]
     fn boat_kinds() {
-        let oak = BoatKind::of(ids::OAK_BOAT).expect("boat");
+        let oak = BoatKind::of(ids::BOAT).expect("boat");
         assert!(!oak.raft && !oak.chest);
         assert_eq!(oak.max_passengers(), 2);
-        let raft = BoatKind::of(ids::BAMBOO_CHEST_RAFT).expect("raft");
-        assert!(raft.raft && raft.chest);
-        assert_eq!(raft.max_passengers(), 1);
+        let chest = BoatKind::of(ids::CHEST_BOAT).expect("chest boat");
+        assert!(!chest.raft && chest.chest);
+        assert_eq!(chest.max_passengers(), 1);
         assert!(BoatKind::of(ids::PIG).is_none());
         assert_eq!(
             oak.drop_item(),
@@ -1397,7 +1411,7 @@ mod tests {
 
     #[test]
     fn two_passengers_sit_front_and_back() {
-        let b = BoatData::new(BoatKind::of(ids::OAK_BOAT).expect("boat"), 0);
+        let b = BoatData::new(BoatKind::of(ids::BOAT).expect("boat"), 0);
         let front = passenger_offset(&b, 0.0, 2, 0, false);
         let back = passenger_offset(&b, 0.0, 2, 1, false);
         assert!((front.z - 0.2).abs() < 1e-6 && (back.z + 0.6).abs() < 1e-6);

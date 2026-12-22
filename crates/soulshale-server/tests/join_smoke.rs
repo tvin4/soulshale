@@ -17,8 +17,8 @@ use soulshale_protocol::packets::handshake::Intent;
 use soulshale_protocol::packets::play::clientbound::GameMode;
 use soulshale_protocol::packets::play::serverbound::{
     AcceptTeleportation, Chat, ChatCommand, ChunkBatchReceived, ClientCommand, ClientCommandAction,
-    ClientTickEnd, CommandSuggestion, DigAction, Hand, Input, MoveFlags, MovePlayerPos,
-    PlayerActionPacket, PlayerInput, PlayerLoaded, SetCreativeModeSlot, UseItemOn,
+    CommandSuggestion, DigAction, Hand, Input, MoveFlags, MovePlayerPos, PlayerActionPacket,
+    PlayerInput, SetCreativeModeSlot, UseItemOn,
 };
 use soulshale_protocol::sets::ClientboundPlay;
 use soulshale_protocol::types::BlockPos as WirePos;
@@ -142,8 +142,7 @@ impl Player {
                     horizontal_collision: false,
                 };
                 self.send(&MovePlayerPos { x, y, z, flags });
-                self.send(&ClientTickEnd);
-            }
+                    }
             match &packet {
                 ClientboundPlay::LevelChunkWithLight(c) => {
                     self.chunks.insert((c.x, c.z));
@@ -261,7 +260,6 @@ fn join(player: &mut Player) -> (f64, f64, f64) {
     player.until("chunks", |p| {
         matches!(p, ClientboundPlay::LevelChunkWithLight(_)).then_some(())
     });
-    player.send(&PlayerLoaded);
     (pos.x, pos.y, pos.z)
 }
 
@@ -344,11 +342,9 @@ fn two_players_join_see_each_other_and_rejoin() {
             horizontal_collision: false,
         },
     });
-    a.send(&ClientTickEnd);
     b.until("Alice moving", |p| match p {
         ClientboundPlay::MoveEntityPos(m) if m.entity_id == alice_id => Some(()),
         ClientboundPlay::MoveEntityPosRot(m) if m.entity_id == alice_id => Some(()),
-        ClientboundPlay::EntityPositionSync(m) if m.entity_id == alice_id => Some(()),
         _ => None,
     });
 
@@ -1207,7 +1203,6 @@ fn resting_arrows_send_no_updates() {
             ClientboundPlay::MoveEntityPos(m) => (&mut moves, m.entity_id),
             ClientboundPlay::MoveEntityPosRot(m) => (&mut moves, m.entity_id),
             ClientboundPlay::MoveEntityRot(m) => (&mut moves, m.entity_id),
-            ClientboundPlay::EntityPositionSync(m) => (&mut moves, m.entity_id),
             ClientboundPlay::SetEntityMotion(m) => (&mut moves, m.entity_id),
             _ => return None,
         };

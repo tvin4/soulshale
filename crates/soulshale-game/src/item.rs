@@ -150,10 +150,9 @@ mod tests {
             &mut none,
         );
         assert!(none.is_empty(), "{none:?}");
-        // `weapon` from the patch.
+        // 1.21.1 has no `weapon` component: a stick has no weapon info.
         assert!(weapon(&stick).is_none());
-        stick.set_component(ids::WEAPON, vec![2, 0, 0, 0, 0].into_boxed_slice());
-        assert_eq!(weapon(&stick).map(|w| w.item_damage_per_attack), Some(2));
+        let _ = &mut stick;
         // `!damage` makes a sword unbreakable in effect.
         let mut sword = ItemStack::new(items::DIAMOND_SWORD.0, 1);
         assert!(is_damageable(&sword));

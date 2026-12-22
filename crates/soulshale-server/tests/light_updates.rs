@@ -27,8 +27,8 @@ use soulshale_protocol::ids::play::clientbound as ids;
 use soulshale_protocol::packets::common::ClientInfo;
 use soulshale_protocol::packets::handshake::Intent;
 use soulshale_protocol::packets::play::serverbound::{
-    AcceptTeleportation, ChatCommand, ChunkBatchReceived, ClientInformation, ClientTickEnd,
-    KeepAlive, MoveFlags, MovePlayerPos, PlayerLoaded,
+    AcceptTeleportation, ChatCommand, ChunkBatchReceived, ClientInformation, KeepAlive, MoveFlags,
+    MovePlayerPos,
 };
 use soulshale_protocol::sets::ClientboundPlay;
 use soulshale_protocol::types::{GameProfile, Uuid, Vec3};
@@ -187,8 +187,7 @@ impl<S: Read + Write> Client<S> {
             horizontal_collision: false,
         };
         self.conn.send(&MovePlayerPos { x, y, z, flags }).unwrap();
-        self.conn.send(&ClientTickEnd).unwrap();
-    }
+            }
 
     fn handle(&mut self, raw: &[u8]) {
         let mut r = Reader::new(raw);
@@ -217,8 +216,7 @@ impl<S: Read + Write> Client<S> {
                 .unwrap(),
             ClientboundPlay::LevelChunkWithLight(c) => {
                 if self.chunks.is_empty() {
-                    self.conn.send(&PlayerLoaded).unwrap();
-                }
+                                    }
                 self.chunks.insert((c.x, c.z));
             }
             ClientboundPlay::ForgetLevelChunk(c) => {
