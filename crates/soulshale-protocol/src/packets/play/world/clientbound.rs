@@ -321,8 +321,9 @@ pub struct UpdateRecipes {
     pub item_sets: Vec<(String, Vec<i32>)>,
     /// Stonecutter recipes in recipe id order.
     pub stonecutter: Vec<StonecutterEntry>,
-    /// Raw 1.21.1 recipe list bytes as received. Empty when built locally, where the server
-    /// currently sends an empty list until the 1.21.1 recipe serializers are ported.
+    /// Raw 1.21.1 recipe list body as received or built by the server's `Recipes`: the VarInt recipe
+    /// count followed by each recipe id, serializer id and serializer payload. Empty when
+    /// there are no recipes, in which case an empty list is written.
     pub raw: Vec<u8>,
 }
 
@@ -335,9 +336,8 @@ impl Encode for UpdateRecipes {
             out.extend_from_slice(&self.raw);
             return;
         }
-        // 1.21.1 sends the full recipe list (`ClientboundUpdateRecipesPacket`). The recipe
-        // serializers are not ported yet, so the list is empty: clients join without a recipe
-        // book and can still craft.
+        // 1.21.1 sends the full recipe list (`ClientboundUpdateRecipesPacket`). With no raw
+        // body (no recipes) the list is empty.
         write_len(out, 0);
         let _ = (&self.item_sets, &self.stonecutter);
     }

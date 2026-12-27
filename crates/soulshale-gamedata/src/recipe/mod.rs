@@ -19,6 +19,7 @@
 
 pub mod book;
 mod fuel;
+mod network;
 mod remainder;
 mod runtime;
 
@@ -1355,9 +1356,12 @@ impl Recipes {
         self.brewing.iter().any(|r| r.reagent.test(stack))
     }
 
-    /// `ClientboundUpdateRecipesPacket`: the property sets and the stonecutter recipes.
+    /// `ClientboundUpdateRecipesPacket`: the 1.21.1 full recipe list, whose serializer payloads
+    /// are encoded in [`network::encode_update_recipes`].
     pub fn update_packet(&self) -> soulshale_protocol::packets::play::clientbound::UpdateRecipes {
         use soulshale_protocol::packets::play::clientbound::{StonecutterEntry, UpdateRecipes};
+        let mut raw = Vec::new();
+        network::encode_update_recipes(self, &mut raw);
         let set = |items: &mut Vec<i32>, ingredient: &Ingredient| {
             items.extend(ingredient.items().iter().map(|&i| i32::from(i)));
         };
@@ -1422,7 +1426,7 @@ impl Recipes {
         add("brewing_input", inputs);
         add("brewing_reagent", reagents);
         UpdateRecipes {
-            raw: Vec::new(),
+            raw,
             item_sets: sets,
             stonecutter: self
                 .stonecutting
