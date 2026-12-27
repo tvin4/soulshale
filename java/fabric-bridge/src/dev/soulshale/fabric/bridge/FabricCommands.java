@@ -3,8 +3,6 @@ package dev.soulshale.fabric.bridge;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.soulshale.fabric.api.CommandResult;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.class_2168;
@@ -13,37 +11,21 @@ import net.minecraft.class_7157;
 
 /**
  * Bridge between Fabric API's {@code CommandRegistrationCallback} and the Soulshale command
- * bridge. The callback class is loaded reflectively because the bridge jar does not bundle
- * Fabric API: it is present only when a server installs the published Fabric API module. Every
- * root literal of the Brigadier dispatcher becomes a Soulshale command whose argument line is
- * parsed by Brigadier, so the mod keeps its argument types and suggestion tree.
+ * bridge. Constructing {@link class_2170} runs the real fabric-command-api-v2 Mixin, which calls
+ * the registered Fabric mod callbacks with the Brigadier dispatcher. Every root literal of the
+ * dispatcher becomes a Soulshale command whose argument line is parsed by Brigadier, so mods
+ * keep their argument types and command tree.
  */
 public final class FabricCommands {
   private FabricCommands() {}
 
-  /** Runs the Fabric API callback if that module is installed; a missing module is fine. */
+  /** Runs Fabric API's command registration if that module is installed. */
   public static void registerAll() {
-    Class<?> callbackClass;
     try {
-      callbackClass = Class.forName("net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback");
-    } catch (ClassNotFoundException e) {
-      return;
-    }
-    try {
-      Field eventField = callbackClass.getField("EVENT");
-      Object event = eventField.get(null);
-      Object invoker = event.getClass().getMethod("invoker").invoke(event);
-      CommandDispatcher<class_2168> dispatcher = new CommandDispatcher<>();
-      Method register =
-          callbackClass.getMethod(
-              "register",
-              CommandDispatcher.class,
-              class_7157.class,
-              class_2170.class_5364.class);
-      register.invoke(invoker, dispatcher, class_7157.INSTANCE, class_2170.class_5364.DEDICATED);
-      bridge(dispatcher);
-    } catch (ReflectiveOperationException e) {
-      BridgeServer.log("error", "Fabric command API registration failed: " + rootCause(e));
+      class_2170 commands = new class_2170(class_2170.class_5364.DEDICATED, class_7157.INSTANCE);
+      bridge(commands.method_9235());
+    } catch (Throwable t) {
+      BridgeServer.log("error", "Fabric command API registration failed: " + t);
     }
   }
 
@@ -76,13 +58,5 @@ public final class FabricCommands {
             }
           });
     }
-  }
-
-  private static Throwable rootCause(Throwable error) {
-    Throwable current = error;
-    while (current.getCause() != null) {
-      current = current.getCause();
-    }
-    return current;
   }
 }

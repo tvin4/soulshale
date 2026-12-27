@@ -1,13 +1,12 @@
 package dev.soulshale.fabricapitest;
 
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.soulshale.fabric.api.CommandResult;
 import dev.soulshale.fabric.api.Soulshale;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
-import net.minecraft.class_2168;
+import net.minecraft.class_2170;
 import net.minecraft.class_2960;
 
 /**
@@ -47,8 +46,6 @@ public final class FabricApiTestMod implements ModInitializer {
         ctx -> CommandResult.reply("result=" + result));
     CommandRegistrationCallback.EVENT.register(
         (dispatcher, registryAccess, environment) ->
-            dispatcher.register(
-                LiteralArgumentBuilder.<class_2168>literal("fabric-api-command")
-                    .executes(context -> 7)));
+            dispatcher.register(class_2170.method_9247("fabric-api-command").executes(context -> 7)));
   }
 }
