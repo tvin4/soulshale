@@ -3,7 +3,7 @@
 //! the bridge jar (Knot's, transformable class path) and the test mod jars.
 
 use std::ffi::OsString;
-use std::io::Write as _;
+use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 
 use soulshale_platform::env;
@@ -326,6 +326,47 @@ pub fn build_test_mods(
         outer_jar,
         nested_jar,
     })
+}
+
+/// Extracts one entry of a jar (for example the Fabric API base module nested in the Fabric
+/// API umbrella jar) to `to`.
+pub fn extract_jar_entry(jar: &Path, entry: &str, to: &Path) -> Result<(), String> {
+    let bytes = fs::read(jar).map_err(|e| format!("{}: {e}", jar.display()))?;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
+        .map_err(|e| format!("{}: {e}", jar.display()))?;
+    let mut file = archive
+        .by_name(entry)
+        .map_err(|e| format!("{}: {entry}: {e}", jar.display()))?;
+    let mut out = Vec::new();
+    file.read_to_end(&mut out)
+        .map_err(|e| format!("{}: {entry}: {e}", jar.display()))?;
+    fs::write(to, &out).map_err(|e| format!("{}: {e}", to.display()))
+}
+
+/// Compiles the Fabric API base test mod (a real Fabric mod using the published Fabric API
+/// `EventFactory` from `fabric-api-base`) against the bridge jar and `fabric_api_mod`.
+pub fn build_fabric_api_test_mod(
+    out_dir: &Path,
+    runtime_jars: &[PathBuf],
+    layer: &BuiltJava,
+    fabric_api_jars: &[PathBuf],
+) -> Result<PathBuf, String> {
+    let javac = find_jdk_tool("javac");
+    let testmod = java_dir().join("testmods").join("fabric-api-test");
+    let mut cp_entries = runtime_jars.to_vec();
+    cp_entries.push(layer.bridge_jar.clone());
+    cp_entries.extend(fabric_api_jars.iter().cloned());
+    let cp = class_path(&cp_entries);
+    let classes = out_dir.join("fabric-api-test-classes");
+    compile_test_mod(&javac, &testmod.join("src"), &classes, &cp)?;
+    let mut files = Vec::new();
+    collect_tree(&classes, &classes, &mut files)?;
+    let resources = testmod.join("fabric.mod.json");
+    let bytes = fs::read(&resources).map_err(|e| format!("{}: {e}", resources.display()))?;
+    files.push(("fabric.mod.json".to_owned(), bytes));
+    let jar = out_dir.join("soulshale-fabric-api-test-1.0.0.jar");
+    write_jar(&jar, &files)?;
+    Ok(jar)
 }
 
 #[cfg(test)]

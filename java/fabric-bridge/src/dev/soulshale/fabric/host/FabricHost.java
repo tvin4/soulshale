@@ -2,6 +2,7 @@ package dev.soulshale.fabric.host;
 
 import dev.soulshale.fabric.bridge.BridgeRuntime;
 import dev.soulshale.fabric.bridge.BridgeServer;
+import dev.soulshale.fabric.bridge.FabricCommands;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,6 +29,7 @@ public final class FabricHost {
         "server",
         DedicatedServerModInitializer.class,
         DedicatedServerModInitializer::onInitializeServer);
+    FabricCommands.registerAll();
 
     BridgeServer bridge = new BridgeServer();
     bridge.start();

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "soulshale-fabric-api-test",
+  "version": "1.0.0",
+  "name": "Soulshale Fabric API Test Mod",
+  "description": "Uses the published Fabric API base EventFactory and Event phase API at runtime.",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.soulshale.fabricapitest.FabricApiTestMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.11",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api-base": "*",
+    "fabric-command-api-v2": "*"
+  }
+}

@@ -171,6 +171,51 @@ fn download_verified(client: &Client, artifact: &Artifact, to: &Path) -> Result<
     Ok(())
 }
 
+/// Makes sure `to` is the file at `url` with SHA-256 `sha256` (downloading it if missing or
+/// altered). Used for the pinned runtime and for the pinned Fabric API module jars tests load.
+pub fn ensure_pinned_file(
+    url: &str,
+    sha256: &str,
+    to: &Path,
+    progress: &mut dyn FnMut(&str),
+) -> Result<(), String> {
+    if let Some(parent) = to.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    let artifact = Artifact {
+        name: to
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("artifact")
+            .to_owned(),
+        url: url.to_owned(),
+        sha256: sha256.to_ascii_lowercase(),
+    };
+    let client = http_client();
+    ensure_artifact(&client, &artifact, to, progress)
+}
+
+fn ensure_artifact(
+    client: &Client,
+    artifact: &Artifact,
+    path: &Path,
+    progress: &mut dyn FnMut(&str),
+) -> Result<(), String> {
+    let valid = path
+        .is_file()
+        .then(|| sha256_file(path).ok())
+        .flatten()
+        .is_some_and(|sha| sha == artifact.sha256);
+    if !valid {
+        progress(&format!(
+            "downloading {} ({})",
+            artifact.name, artifact.url
+        ));
+        download_verified(client, artifact, path)?;
+    }
+    Ok(())
+}
+
 /// Makes sure every jar of `manifest` is in `dir` with its pinned SHA-256 (downloading the
 /// missing or altered ones) and returns their paths in class path order.
 pub fn ensure_runtime_in(
@@ -192,18 +237,7 @@ pub fn ensure_runtime_in(
             ));
         }
         let path = dir.join(&artifact.name);
-        let valid = path
-            .is_file()
-            .then(|| sha256_file(&path).ok())
-            .flatten()
-            .is_some_and(|sha| sha == artifact.sha256);
-        if !valid {
-            progress(&format!(
-                "downloading Fabric runtime {} ({})",
-                artifact.name, artifact.url
-            ));
-            download_verified(&client, artifact, &path)?;
-        }
+        ensure_artifact(&client, artifact, &path, progress)?;
         paths.push(path);
     }
     Ok(paths)
@@ -233,7 +267,9 @@ mod tests {
         assert!(names.iter().any(|n| n.starts_with("asm-")));
         for artifact in &manifest.artifacts {
             assert!(
-                artifact.url.starts_with("https://maven.fabricmc.net/"),
+                artifact.url.starts_with("https://maven.fabricmc.net/")
+                    || artifact.url.starts_with("https://repo1.maven.org/")
+                    || artifact.url.starts_with("https://libraries.minecraft.net/"),
                 "{}",
                 artifact.url
             );

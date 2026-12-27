@@ -14,9 +14,19 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use soulshale_fabric::build::{build_layer, build_test_mods, find_java, repo_root};
+use soulshale_fabric::build::{
+    build_fabric_api_test_mod, build_layer, build_test_mods, extract_jar_entry, find_java,
+    repo_root,
+};
 use soulshale_fabric::host::{FabricHost, HostConfig};
-use soulshale_fabric::runtime::{ensure_runtime_in, manifest};
+use soulshale_fabric::runtime::{ensure_pinned_file, ensure_runtime_in, manifest};
+
+/// Published Fabric API 0.116.19 for Minecraft 1.21.1 (umbrella jar with nested modules).
+const FABRIC_API_URL: &str = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.116.19+1.21.1/fabric-api-0.116.19+1.21.1.jar";
+const FABRIC_API_SHA256: &str =
+    "45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d";
+const FABRIC_API_BASE_ENTRY: &str = "META-INF/jars/fabric-api-base-0.116.19.jar";
+const FABRIC_API_COMMAND_ENTRY: &str = "META-INF/jars/fabric-command-api-v2-0.116.19.jar";
 
 fn work_dir() -> PathBuf {
     repo_root().join("target").join("fabric-bridge")
@@ -146,11 +156,42 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     assert!(mods.outer_jar.is_file());
     assert!(mods.nested_jar.is_file());
 
+    // The real published Fabric API base module, fetched from Maven and verified by SHA-256,
+    // loaded as a mod next to a test mod that uses its EventFactory.
+    let api_jar = out.join("cache").join("fabric-api-0.116.19+1.21.1.jar");
+    ensure_pinned_file(FABRIC_API_URL, FABRIC_API_SHA256, &api_jar, &mut |line| {
+        eprintln!("{line}");
+    })
+    .unwrap_or_else(|e| panic!("{e}"));
+    let api_base = out.join("fabric-api-base-0.116.19.jar");
+    extract_jar_entry(&api_jar, FABRIC_API_BASE_ENTRY, &api_base).unwrap_or_else(|e| panic!("{e}"));
+    let api_command = out.join("fabric-command-api-v2-0.116.19.jar");
+    extract_jar_entry(&api_jar, FABRIC_API_COMMAND_ENTRY, &api_command)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let api_test_mod = build_fabric_api_test_mod(
+        &out,
+        &runtime,
+        &layer,
+        &[api_base.clone(), api_command.clone()],
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+
     let server = prepare_server();
     let mods_dir = server.join("mods");
     std::fs::copy(
         &mods.outer_jar,
         mods_dir.join("soulshale-bridge-test-1.0.0.jar"),
+    )
+    .unwrap();
+    std::fs::copy(&api_base, mods_dir.join("fabric-api-base-0.116.19.jar")).unwrap();
+    std::fs::copy(
+        &api_command,
+        mods_dir.join("fabric-command-api-v2-0.116.19.jar"),
+    )
+    .unwrap();
+    std::fs::copy(
+        &api_test_mod,
+        mods_dir.join("soulshale-fabric-api-test-1.0.0.jar"),
     )
     .unwrap();
 
@@ -175,6 +216,9 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
         "java",
         "soulshale-bridge-test",
         "soulshale-nested-test",
+        "fabric-api-base",
+        "fabric-command-api-v2",
+        "soulshale-fabric-api-test",
     ] {
         assert!(
             mod_ids.contains(&expected),
@@ -216,6 +260,14 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     );
     let reply = host.command("nested-ping", &[]);
     assert_eq!(reply["message"], "pong from the nested mod");
+    let reply = host.command("fabric-api-event", &[]);
+    assert_eq!(
+        reply["message"], "result=event+fabric+after_default",
+        "{reply}"
+    );
+    let reply = host.command("fabric-api-command", &[]);
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(reply["message"], "result=7", "{reply}");
     let reply = host.command("bridge-server", &[]);
     assert_eq!(
         reply["message"],
