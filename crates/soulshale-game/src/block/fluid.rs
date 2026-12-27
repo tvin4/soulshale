@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 
 use soulshale_base::hash::FxHashMap;
 use soulshale_base::{BlockPos, Direction};
-use soulshale_block::{PosExt, StateExt};
+use soulshale_block::{Class, PosExt, StateExt, class_of};
 use soulshale_block::{is_full_block, merged_face_occludes};
 use soulshale_data::block::{BLOCK_COUNT, BLOCKS, BlockId, BlockKind, BlockState, PROPERTIES};
 use crate::compat::block_ids as ids;
@@ -22,10 +22,11 @@ use super::{block_tags, drops, is_liquid, is_solid};
 use crate::state::level::Level;
 use crate::update;
 
-/// `Fluids.WATER` (source and flowing states).
-pub const WATER: u16 = 1;
-/// `Fluids.LAVA` (source and flowing states).
-pub const LAVA: u16 = 2;
+/// `Fluids.WATER` (source and flowing states): the registry id of `minecraft:water` in 1.21.1
+/// (flowing states are canonicalised to the same type id in the generated fluid table).
+pub const WATER: u16 = 2;
+/// `Fluids.LAVA` (source and flowing states): the registry id of `minecraft:lava` in 1.21.1.
+pub const LAVA: u16 = 4;
 
 /// `Direction.Plane.HORIZONTAL`.
 const HORIZONTAL: [Direction; 4] = [
@@ -56,9 +57,11 @@ enum Kind {
 
 impl Kind {
     fn of(fluid: u16) -> Option<Kind> {
+        // Canonical generated ids are 2 (water) and 4 (lava); accept the flowing ids too for
+        // any direct registry lookup.
         match fluid {
-            WATER => Some(Kind::Water),
-            LAVA => Some(Kind::Lava),
+            1 | 2 => Some(Kind::Water),
+            3 | 4 => Some(Kind::Lava),
             _ => None,
         }
     }
@@ -78,12 +81,17 @@ impl Kind {
 
     /// `getSource()`.
     fn source_state(self) -> FluidState {
-        fluid_state(self.id(), 8, true)
+        fluid_state(self, 8, true, false)
     }
 
-    /// `getFlowing(amount)`: amount 8 is falling.
+    /// `getFlowing(amount)` (not falling).
     fn flowing_state(self, amount: i32) -> FluidState {
-        fluid_state(self.id(), amount, false)
+        fluid_state(self, amount, false, false)
+    }
+
+    /// `getFlowing(8, true)`: a falling column.
+    fn falling_state(self) -> FluidState {
+        fluid_state(self, 8, false, true)
     }
 
     /// `getDropOff`.
@@ -128,24 +136,31 @@ pub fn tick_delay(level: &Level, fluid: u16) -> i32 {
     }
 }
 
-/// The fluid state with these values (`source` and `level` of `FlowingFluid`).
+/// The fluid state of `kind` with this amount, source and falling flag (1.21.1 fluid states
+/// distinguish both `source` and `falling`; the fallback `FluidState::EMPTY` only happens for
+/// impossible combinations).
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "redstone power, levels, map bytes and frequencies are small bounded values (0..=255)"
 )]
-fn fluid_state(fluid: u16, amount: i32, source: bool) -> FluidState {
-    static TABLE: OnceLock<FxHashMap<(u16, u8, bool), FluidState>> = OnceLock::new();
+fn fluid_state(kind: Kind, amount: i32, source: bool, falling: bool) -> FluidState {
+    static TABLE: OnceLock<FxHashMap<(u16, u8, bool, bool), FluidState>> = OnceLock::new();
     let table = TABLE.get_or_init(|| {
         FLUID_STATES
             .iter()
             .enumerate()
-            .map(|(id, info)| ((info.fluid, info.amount, info.source), FluidState(id as u8)))
+            .map(|(id, info)| {
+                (
+                    (info.fluid, info.amount, info.source, info.falling),
+                    FluidState(id as u8),
+                )
+            })
             .collect()
     });
     let amount = amount.clamp(0, 8) as u8;
     table
-        .get(&(fluid, amount, source))
+        .get(&(kind.id(), amount, source, falling))
         .copied()
         .unwrap_or(FluidState::EMPTY)
 }
@@ -218,17 +233,41 @@ fn container(block: BlockId) -> Container {
     })[usize::from(block.0)]
 }
 
-/// `canHoldAnyFluid(state)`.
-fn can_hold_any_fluid(state: BlockState) -> bool {
-    container(state.block()) != Container::None
-        || block_tags().washed_away_by_fluids.contains(state)
+/// `canHoldFluid` of a block that is not a `LiquidBlockContainer` (1.21.1): doors, signs,
+/// ladders, sugar cane, bubble columns, the portals and structure voids refuse fluid; every
+/// block that does not block motion holds it.
+fn can_hold_plain(state: BlockState) -> bool {
+    let block = state.block();
+    let excluded = class_of(state) == Class::Door
+        || block_tags().signs.contains(state)
+        || [
+            ids::LADDER,
+            ids::SUGAR_CANE,
+            ids::BUBBLE_COLUMN,
+            ids::NETHER_PORTAL,
+            ids::END_PORTAL,
+            ids::END_GATEWAY,
+            ids::STRUCTURE_VOID,
+        ]
+        .contains(&block);
+    !excluded && !state.blocks_motion()
 }
 
-/// `canHoldSpecificFluid(level, pos, state, fluid)`.
+/// Whether a block can hold some fluid (`LiquidBlockContainer` or a non-motion-blocking block).
+fn can_hold_any_fluid(state: BlockState) -> bool {
+    match container(state.block()) {
+        Container::Waterlogged => true,
+        Container::Closed => false,
+        Container::None => can_hold_plain(state),
+    }
+}
+
+/// `canHoldFluid` with the fluid being placed (`SimpleWaterloggedBlock.canPlaceLiquid` takes
+/// only water sources).
 fn can_hold_specific_fluid(state: BlockState, fluid: FluidState) -> bool {
     match container(state.block()) {
-        Container::None => true,
-        // `SimpleWaterloggedBlock.canPlaceLiquid`: `isSourceOfType(Fluids.WATER)`.
+        Container::None => can_hold_plain(state),
+        // `SimpleWaterloggedBlock.canPlaceLiquid`: `fluid.isSourceOfType(Fluids.WATER)`.
         Container::Waterlogged => fluid.is_source_of(WATER),
         Container::Closed => false,
     }
@@ -327,7 +366,7 @@ fn new_liquid(level: &Level, kind: Kind, pos: BlockPos, state: BlockState) -> Fl
         && kind.is_same(above_fluid)
         && can_pass_through_wall(Direction::Up, state, above)
     {
-        return kind.flowing_state(8);
+        return kind.falling_state();
     }
     let amount = highest - kind.drop_off(level);
     if amount <= 0 {
@@ -696,8 +735,7 @@ pub fn waterlogged(state: BlockState) -> bool {
 
 /// The random tick of fluids: only lava ticks randomly, to set fire (`LavaFluid.randomTick`).
 pub fn random_tick(level: &mut Level, pos: BlockPos, fluid: FluidState) {
-    let kind = fluid.info().fluid;
-    if kind == LAVA {
+    if Kind::of(fluid.info().fluid) == Some(Kind::Lava) {
         super::fire::lava_random_tick(level, pos, fluid);
     }
 }

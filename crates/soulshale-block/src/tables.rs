@@ -82,6 +82,7 @@ block_tags!(
     piglin_repellents,
     logs,
     saplings,
+    signs,
     sculk_growth_inhibitors,
     sculk_replaceable,
     shulker_boxes,

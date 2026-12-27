@@ -763,6 +763,15 @@ fn fluids(data: &Path, regs: &Value) -> Result<String> {
     );
     for s in &states {
         let fluid = s["fluid"].as_str().unwrap_or_default();
+        // 1.21.1 has separate `flowing_water` / `water` (and `flowing_lava` / `lava`) fluid
+        // objects; behaviour code keys fluids by their type (`Fluids.WATER` / `Fluids.LAVA`,
+        // registry ids 2 and 4), and `source`/`falling` describe the state. Store the type id
+        // here so both source and flowing states compare equal to `names::fluid::WATER`/`LAVA`.
+        let fluid = match fluid {
+            "minecraft:flowing_water" => "minecraft:water",
+            "minecraft:flowing_lava" => "minecraft:lava",
+            other => other,
+        };
         let _ = writeln!(
             o,
             "    FluidStateInfo {{ fluid: {}, amount: {}, source: {}, falling: {}, own_height: {}, \

@@ -5,6 +5,7 @@
 use std::sync::{Arc, Mutex};
 
 use soulshale_base::{BlockPos, ChunkPos};
+use soulshale_block::PosExt;
 use crate::compat::block_ids as ids;
 
 use crate::hooks::{Event, EventKind, GameHooks, LentLevel, LentWrites};
@@ -102,6 +103,45 @@ fn block_form_lends_chunk_data() {
     super::fluid::tick(&mut level, lava_pos, lava, lava.fluid_state());
     assert_written(&level, &hooks, water_pos);
     assert_eq!(level.block(water_pos), ids::STONE.default_state());
+}
+
+/// 1.21.1 has separate source/flowing fluid registry ids (`water`/`flowing_water`): both
+/// canonicalise to the water type so sources spread sideways and falling columns.
+#[test]
+fn water_and_lava_spread_in_1_21_1() {
+    let mut level = flat_level();
+    let water_pos = BlockPos::new(4, -59, 4);
+    let source = ids::WATER.default_state();
+    let fluid = source.fluid_state();
+    assert!(super::fluid::is_water(fluid));
+    assert!(fluid.info().source);
+    level.set_block(water_pos, source, update::CLIENTS);
+    super::fluid::tick(&mut level, water_pos, source, fluid);
+    // Down into air: a falling water column.
+    let below_pos = water_pos.below();
+    let below = level.block(below_pos);
+    assert!(super::fluid::is_water(below.fluid_state()));
+    assert!(below.fluid_state().info().falling);
+    // At the floor the falling column spreads sideways with drop-off 1.
+    let fluid = below.fluid_state();
+    super::fluid::tick(&mut level, below_pos, below, fluid);
+    let side = level.block(BlockPos::new(5, -60, 4));
+    assert!(super::fluid::is_water(side.fluid_state()));
+    assert_eq!(side.fluid_state().info().amount, 7);
+    assert!(!side.fluid_state().info().source);
+    // The source itself stays a source.
+    assert!(level.block(water_pos).fluid_state().info().source);
+
+    let mut level = flat_level();
+    let lava_pos = BlockPos::new(4, -60, 4);
+    let lava = ids::LAVA.default_state();
+    let fluid = lava.fluid_state();
+    assert!(super::fluid::is_lava(fluid));
+    level.set_block(lava_pos, lava, update::CLIENTS);
+    super::fluid::tick(&mut level, lava_pos, lava, fluid);
+    let side = level.block(BlockPos::new(5, -60, 4));
+    assert!(super::fluid::is_lava(side.fluid_state()));
+    assert_eq!(side.fluid_state().info().amount, 6);
 }
 
 /// `BLOCK_SPREAD` (`BlockSpreadEvent`): the change goes through the block change helper all
