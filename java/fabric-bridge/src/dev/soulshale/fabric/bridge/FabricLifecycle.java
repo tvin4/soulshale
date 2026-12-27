@@ -57,22 +57,38 @@ public final class FabricLifecycle {
                 "onServerStopped",
                 new Class<?>[] {MinecraftServer.class},
                 SERVER);
-        case "server_tick_start" ->
-            fire(
-                "net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents",
-                "START_SERVER_TICK",
-                "net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents$StartTick",
-                "onStartTick",
-                new Class<?>[] {MinecraftServer.class},
-                SERVER);
-        case "server_tick_end" ->
-            fire(
-                "net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents",
-                "END_SERVER_TICK",
-                "net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents$EndTick",
-                "onEndTick",
-                new Class<?>[] {MinecraftServer.class},
-                SERVER);
+        case "server_tick_start" -> {
+          fire(
+              "net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents",
+              "START_SERVER_TICK",
+              "net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents$StartTick",
+              "onStartTick",
+              new Class<?>[] {MinecraftServer.class},
+              SERVER);
+          fire(
+              "net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents",
+              "START_WORLD_TICK",
+              "net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents$StartWorldTick",
+              "onStartTick",
+              new Class<?>[] {class_3218.class},
+              OVERWORLD);
+        }
+        case "server_tick_end" -> {
+          fire(
+              "net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents",
+              "END_SERVER_TICK",
+              "net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents$EndTick",
+              "onEndTick",
+              new Class<?>[] {MinecraftServer.class},
+              SERVER);
+          fire(
+              "net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents",
+              "END_WORLD_TICK",
+              "net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents$EndWorldTick",
+              "onEndTick",
+              new Class<?>[] {class_3218.class},
+              OVERWORLD);
+        }
         case "world_load" ->
             fire(
                 "net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents",

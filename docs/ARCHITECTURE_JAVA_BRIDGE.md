@@ -150,6 +150,10 @@ Requests from Rust to the JVM:
 | `commands.execute` | `{"name", "args": [..], "senderName", "senderUuid", "player": bool}` | `{"ok": bool, "message": "...", "broadcast": "..." \| null}` |
 | `events.player_join` | `{"name", "uuid"}` | `{"cancelled": bool, "message": "..." \| null, "defaultMessage": "..."}` (`message` null = keep the server's default) |
 | `events.player_leave` | `{"name", "uuid"}` | same as `player_join` |
+| `events.server_starting`, `events.server_started`, `events.server_stopping`, `events.server_stopped` | `{}` | `{"available": bool}` — fires the published Fabric API `ServerLifecycleEvents` event when `fabric-lifecycle-events-v1` is loaded |
+| `events.server_tick_start`, `events.server_tick_end` | `{}` | `{"available": bool}` — fires Fabric API `ServerTickEvents` start/end for the server and the stub overworld |
+| `events.world_load`, `events.world_unload` | `{}` | `{"available": bool}` — fires Fabric API `ServerWorldEvents` load/unload |
+| `events.lifecycle_selftest` | `{}` | `{"available": bool, "ran": bool}` — runs the stub `MinecraftServer`/`ServerLevel` methods through the Fabric API lifecycle mixin injections (test hook) |
 | `shutdown` | `{}` | `{"stopped": true}`; Rust then closes the JVM's stdin and waits for exit (kills after the timeout) |
 
 Requests from the JVM to Rust (answered by the in-server plugin on the reader thread):

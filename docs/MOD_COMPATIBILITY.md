@@ -25,28 +25,33 @@ the stated limit; **not implemented** = absent or refused with a clear message.
 | SHA-256 pins for `mods/` jars | works | resolver tests |
 | Fabric Loader 0.20.1 boot with an unmodified Loader and Mixin stack | works | `soulshale-fabric` integration test; server E2E log |
 | `preLaunch`, `main`, `server` entry points | works | test mod has all three; assertions on logs/commands |
-| SpongePowered Mixin 0.8.7 transformations | works on bridge classes | test mod's `@Inject` on `PlayerJoinEvent#getJoinMessage` changes the join/leave message through the JVM |
-| MixinExtras | boots | initialized by Fabric Loader in the test run; not exercised by a test mod |
+| SpongePowered Mixin 0.8.7 transformations | works on bridge and server stub classes | test mod's `@Inject` on `PlayerJoinEvent#getJoinMessage` changes the join/leave message; `fabric-lifecycle-events-v1` mixins inject into the bridge's `net.minecraft` server stubs and fire all server lifecycle/tick/world events |
+| MixinExtras | works on bridge and server stub classes | `MinecraftServerMixin`'s `@WrapOperation` on `createWorlds` fires `ServerWorldEvents.LOAD` in the integration test |
 | Access wideners | partial (wired, untested) | the game provider requests `CLASS_TWEAKS`; no test mod uses an access widener |
 | Mod commands (literal + greedy arguments, reply, broadcast, failure) | works | E2E: `bridge-greet`, `bridge-broadcast`, `bridge-server`, `nested-ping` |
+| Published Fabric API modules | partial: `fabric-api-base`, `fabric-command-api-v1`, `fabric-command-api-v2`, `fabric-lifecycle-events-v1` | see section 3; loaded unmodified from Fabric API 0.116.19 next to a test mod built against them (`fabric_host` integration test); other modules (networking, object-builder, item groups, registries, ...) are not loaded yet |
+| Fabric API commands (`CommandRegistrationCallback` v2 and legacy v1) | works | real `fabric-command-api-v2` Mixin injects into `net.minecraft.class_2170`; v2 and v1 callbacks register Brigadier commands (`fabric-api-command` → 7, `fabric-api-legacy-command` → 11) |
+| Fabric API lifecycle / tick / world events | works (events dispatched by the host) | `ServerLifecycleEvents` (starting/started/stopping/stopped), `ServerTickEvents` (server and world tick start/end), `ServerWorldEvents` (load/unload) observed by the real test mod both through Mixin-injected own methods and through bridge calls; Fabric layer plugin forwards server start/stop, world load/unload and every tick. Block entity, entity and chunk events of the module exist in the API but are not driven by the Rust world yet |
 | Player join / leave events with message change and cancellation | works | integration test (bridge) and server E2E; cancel flag covered by unit test of the response handling only (no client join in E2E) |
 | Host calls from mods (`Soulshale.broadcast`, `sendToPlayer`) | works | `bridge-upcall` E2E: mod broadcasts from inside a command handler |
 | Runtime pinned with SHA-256, verified download, offline reuse | works | `soulshale-fabric` test |
 | No JVM without server-side mods | works | layer returns before starting a host; plugin E2E without mods not separately timed (code path) |
-| `net.minecraft.*` classes (named or intermediary) | **not implemented** | mods referencing them fail to link |
-| Fabric API modules (`net.fabricmc.fabric.api.*`) | **not implemented** | see section 3 |
-| Mixins targeting Minecraft classes | **not implemented** | nothing to target yet |
+| `net.minecraft.*` classes (named or intermediary) | partial (intermediary subset) | `class_2960` ResourceLocation, `class_7157` CommandBuildContext, `class_2168` CommandSourceStack, `class_2170` Commands/CommandSelection, `class_2338` BlockPos, `class_2586` BlockEntity, `class_1297` Entity, `class_1937` Level, `class_2818` LevelChunk, `class_3218` ServerLevel, `class_3222` ServerPlayer, `class_3194` FullChunkStatus and `net.minecraft.server.MinecraftServer` with the method shapes the loaded Fabric API mixins inject into; no blocks/items/registries/real world state |
+| Mixins targeting Minecraft classes | partial | only the classes listed above exist and are stubs shaped for `fabric-lifecycle-events-v1`; mixins with other targets (chunk generation/holder, data pack contents, living entity, player manager, chunk map) log a missing-target warning and are skipped |
 | Blocks, items, entities, block entities, inventories, world access, registries | **not implemented** | no bridge API or Rust-side registration path |
-| Custom packets, plugin channels, resource/data packs from mods | **not implemented** | — |
+| Custom packets, plugin channels, resource/data packs from mods | **not implemented** | `fabric-networking-api-v1` is not loaded yet |
 | Client mod handshake (required mods / protocol check) | partial | `SOULSHALE_FABRIC_CLIENT_REQUIRED` fails startup if a required mod is not installed server-side; no network handshake yet |
 | Fabric API's client entry points | not applicable on a server | client-only mods and client entry points are not run |
 | Automatic restart of a crashed JVM | **not implemented** | pending calls fail with an error; plugin stays failed until server restart |
 | Line-size limit on JVM output | **not implemented** | documented robustness gap |
 
 **Bottom line:** real Fabric Loader, real Mixin engine, real metadata/dependency rules, real
-nested jars — but only mods written against `dev.soulshale.fabric.api` work. A published mod
-built for `net.minecraft` / Fabric API will be detected, validated and refused or fail at class
-loading; it will not run yet.
+nested jars, and four unmodified published Fabric API modules (`fabric-api-base`,
+`fabric-command-api-v1`, `fabric-command-api-v2`, `fabric-lifecycle-events-v1`) load and dispatch
+command and lifecycle/tick/world events. Mods written against `dev.soulshale.fabric.api` work as
+before. A published mod that only needs those Fabric API pieces can load; a mod that needs
+`fabric-networking-api-v1`, registries, blocks, items, entities or real world access still fails
+at class loading and will not run yet.
 
 ## 2. What was tested
 
@@ -57,6 +62,11 @@ Test mods in `java/fabric-bridge/testmods` (built from source, never committed a
   `/bridge-server`, leave handler), a Mixin on `PlayerJoinEvent`, and a nested jar.
 - `soulshale-nested-test`: nested at `META-INF/jars/soulshale-nested-test-1.0.0.jar`, registers
   `/nested-ping`; the outer mod declares a dependency on it.
+- `soulshale-fabric-api-test`: built against the published Fabric API 0.116.19 module jars
+  (`fabric-api-base`, `fabric-command-api-v1`, `fabric-command-api-v2`,
+  `fabric-lifecycle-events-v1`): creates an array-backed event with custom phases, registers
+  commands through the v2 and legacy v1 callbacks, and listens to server lifecycle, server/world
+  tick and world load/unload events; its `/fabric-api-lifecycle` command reports what it saw.
 
 Automated checks (all passing in this fork's runs):
 
@@ -64,7 +74,8 @@ Automated checks (all passing in this fork's runs):
   resolution, conflicts, cycles, pins, ecosystem refusals).
 - 4 unit tests and the `fabric_host` integration test in `soulshale-fabric`: real Fabric Loader
   0.20.1 boot, nested mod, commands, events, Mixin-modified message, host upcall, preLaunch log,
-  clean shutdown.
+  clean shutdown, four real Fabric API modules, real v1/v2 command callbacks, lifecycle/tick/world
+  events fired through Mixin-injected stub server methods and through bridge invokers.
 - 6 unit tests in `soulshale-fabric-layer`.
 - `server_e2e` (`#[ignore]`, run explicitly): real `soulshale` server, plugin in
   `plugins/fabric/`, mod in `mods/`, five console commands through the bridge, clean stop.

@@ -17,7 +17,17 @@ public final class class_2170 {
   public enum class_5364 {
     ALL,
     DEDICATED,
-    INTEGRATED
+    INTEGRATED;
+
+    /** Intermediary aliases of the 1.21.1 enum constants (`CommandSelection.*`). */
+    public static final class_5364 field_25419 = ALL;
+    public static final class_5364 field_25420 = DEDICATED;
+    public static final class_5364 field_25421 = INTEGRATED;
+
+    /** {@code CommandSelection.values()}. */
+    public static class_5364[] method_36791() {
+      return new class_5364[] {ALL, DEDICATED, INTEGRATED};
+    }
   }
 
   @SuppressWarnings("unused")

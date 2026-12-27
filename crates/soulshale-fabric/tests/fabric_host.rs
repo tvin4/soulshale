@@ -27,6 +27,7 @@ const FABRIC_API_SHA256: &str =
     "45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d";
 const FABRIC_API_BASE_ENTRY: &str = "META-INF/jars/fabric-api-base-0.116.19.jar";
 const FABRIC_API_COMMAND_ENTRY: &str = "META-INF/jars/fabric-command-api-v2-0.116.19.jar";
+const FABRIC_API_COMMAND_V1_ENTRY: &str = "META-INF/jars/fabric-command-api-v1-0.116.19.jar";
 const FABRIC_API_LIFECYCLE_ENTRY: &str = "META-INF/jars/fabric-lifecycle-events-v1-0.116.19.jar";
 
 fn work_dir() -> PathBuf {
@@ -169,6 +170,9 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     let api_command = out.join("fabric-command-api-v2-0.116.19.jar");
     extract_jar_entry(&api_jar, FABRIC_API_COMMAND_ENTRY, &api_command)
         .unwrap_or_else(|e| panic!("{e}"));
+    let api_command_v1 = out.join("fabric-command-api-v1-0.116.19.jar");
+    extract_jar_entry(&api_jar, FABRIC_API_COMMAND_V1_ENTRY, &api_command_v1)
+        .unwrap_or_else(|e| panic!("{e}"));
     let api_lifecycle = out.join("fabric-lifecycle-events-v1-0.116.19.jar");
     extract_jar_entry(&api_jar, FABRIC_API_LIFECYCLE_ENTRY, &api_lifecycle)
         .unwrap_or_else(|e| panic!("{e}"));
@@ -176,7 +180,12 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
         &out,
         &runtime,
         &layer,
-        &[api_base.clone(), api_command.clone(), api_lifecycle.clone()],
+        &[
+            api_base.clone(),
+            api_command.clone(),
+            api_command_v1.clone(),
+            api_lifecycle.clone(),
+        ],
     )
     .unwrap_or_else(|e| panic!("{e}"));
 
@@ -191,6 +200,11 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     std::fs::copy(
         &api_command,
         mods_dir.join("fabric-command-api-v2-0.116.19.jar"),
+    )
+    .unwrap();
+    std::fs::copy(
+        &api_command_v1,
+        mods_dir.join("fabric-command-api-v1-0.116.19.jar"),
     )
     .unwrap();
     std::fs::copy(
@@ -226,6 +240,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
         "soulshale-bridge-test",
         "soulshale-nested-test",
         "fabric-api-base",
+        "fabric-command-api-v1",
         "fabric-command-api-v2",
         "fabric-lifecycle-events-v1",
         "soulshale-fabric-api-test",
@@ -278,6 +293,10 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     let reply = host.command("fabric-api-command", &[]);
     assert_eq!(reply["ok"], true, "{reply}");
     assert_eq!(reply["message"], "result=7", "{reply}");
+    // The deprecated v1 command API dispatches through the v2 callback with the dedicated flag.
+    let reply = host.command("fabric-api-legacy-command", &[]);
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(reply["message"], "result=11", "{reply}");
     // Drive the stub server through the methods the published Fabric API lifecycle mixins inject
     // into: every event must arrive through the real Mixin handlers.
     let probe = host.call("events.lifecycle_selftest", &json!({}));
@@ -306,7 +325,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     let reply = host.command("fabric-api-lifecycle", &[]);
     assert_eq!(
         reply["message"],
-        "events=world_load,starting,started,stopping,world_unload,stopped,starting,started,world_load ticks=3/3 world_ticks=1/1",
+        "events=world_load,starting,started,stopping,world_unload,stopped,starting,started,world_load ticks=3/3 world_ticks=3/3",
         "{reply}"
     );
     let stopping = host.call("events.server_stopping", &json!({}));
@@ -316,7 +335,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     let reply = host.command("fabric-api-lifecycle", &[]);
     assert_eq!(
         reply["message"],
-        "events=world_load,starting,started,stopping,world_unload,stopped,starting,started,world_load,stopping,stopped ticks=3/3 world_ticks=1/1",
+        "events=world_load,starting,started,stopping,world_unload,stopped,starting,started,world_load,stopping,stopped ticks=3/3 world_ticks=3/3",
         "{reply}"
     );
     let reply = host.command("bridge-server", &[]);

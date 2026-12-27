@@ -60,6 +60,13 @@ public final class FabricApiTestMod implements ModInitializer {
     CommandRegistrationCallback.EVENT.register(
         (dispatcher, registryAccess, environment) ->
             dispatcher.register(class_2170.method_9247("fabric-api-command").executes(context -> 7)));
+    // The legacy v1 command API (deprecated, 0 mixins) dispatches through the v2 callback above.
+    net.fabricmc.fabric.api.command.v1.CommandRegistrationCallback.EVENT.register(
+        (dispatcher, dedicated) ->
+            dispatcher.register(
+                class_2170
+                    .method_9247("fabric-api-legacy-command")
+                    .executes(context -> dedicated ? 11 : 9)));
 
     ServerLifecycleEvents.SERVER_STARTING.register(server -> LIFECYCLE.add("starting"));
     ServerLifecycleEvents.SERVER_STARTED.register(server -> LIFECYCLE.add("started"));
