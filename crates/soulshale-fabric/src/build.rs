@@ -129,6 +129,7 @@ fn compile(
         "21".into(),
         "-encoding".into(),
         "UTF-8".into(),
+        "-g".into(),
         "-nowarn".into(),
         "-d".into(),
         out_dir.as_os_str().to_owned(),

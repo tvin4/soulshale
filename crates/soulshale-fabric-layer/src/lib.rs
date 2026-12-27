@@ -149,6 +149,13 @@ impl Plugin for FabricLayer {
             }
         }
         register_events(load)?;
+        // Mods listening to Fabric API's server lifecycle and world events observe the host
+        // starting (the bridge fires them through the published Fabric API event invokers).
+        for method in ["events.server_starting", "events.world_load", "events.server_started"] {
+            if let Err(err) = host.call(method, &json!({}), CALL_TIMEOUT) {
+                warn!("Fabric: {method} failed: {err}");
+            }
+        }
         info!(
             "Fabric: loaded {} mod(s) and {} command(s): {}",
             loaded.len(),
@@ -171,6 +178,15 @@ impl Plugin for FabricLayer {
                 "Fabric: stopping the JVM with {} mod(s) loaded",
                 self.loaded.len()
             );
+            for method in [
+                "events.server_stopping",
+                "events.world_unload",
+                "events.server_stopped",
+            ] {
+                if let Err(err) = host.call(method, &json!({}), CALL_TIMEOUT) {
+                    warn!("Fabric: {method} failed: {err}");
+                }
+            }
             host.shutdown(Duration::from_secs(5));
         }
         Ok(())
@@ -195,6 +211,24 @@ fn register_mod_command(load: &mut Load<FabricLayer>, name: &str) -> Result<()> 
 }
 
 fn register_events(load: &mut Load<FabricLayer>) -> Result<()> {
+    // Fabric API's server tick events: START_SERVER_TICK on tick start, END_SERVER_TICK on tick
+    // end. When no server-side mods are loaded there is no JVM (`host` is None) and nothing runs.
+    load.on::<event::TickStart>().handle(|layer, _ctx, _e| {
+        if let Some(host) = layer.host.as_ref()
+            && let Err(err) = host.call("events.server_tick_start", &json!({}), CALL_TIMEOUT)
+        {
+            warn!("Fabric: events.server_tick_start failed: {err}");
+        }
+        Ok(())
+    })?;
+    load.on::<event::TickEnd>().handle(|layer, _ctx, _e| {
+        if let Some(host) = layer.host.as_ref()
+            && let Err(err) = host.call("events.server_tick_end", &json!({}), CALL_TIMEOUT)
+        {
+            warn!("Fabric: events.server_tick_end failed: {err}");
+        }
+        Ok(())
+    })?;
     load.on::<event::PlayerJoin>().handle(|layer, _ctx, e| {
         let name = e.name().to_owned();
         let uuid = uuid_string(e.player());

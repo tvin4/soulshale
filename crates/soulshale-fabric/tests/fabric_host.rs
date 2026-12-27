@@ -27,6 +27,7 @@ const FABRIC_API_SHA256: &str =
     "45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d";
 const FABRIC_API_BASE_ENTRY: &str = "META-INF/jars/fabric-api-base-0.116.19.jar";
 const FABRIC_API_COMMAND_ENTRY: &str = "META-INF/jars/fabric-command-api-v2-0.116.19.jar";
+const FABRIC_API_LIFECYCLE_ENTRY: &str = "META-INF/jars/fabric-lifecycle-events-v1-0.116.19.jar";
 
 fn work_dir() -> PathBuf {
     repo_root().join("target").join("fabric-bridge")
@@ -168,11 +169,14 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     let api_command = out.join("fabric-command-api-v2-0.116.19.jar");
     extract_jar_entry(&api_jar, FABRIC_API_COMMAND_ENTRY, &api_command)
         .unwrap_or_else(|e| panic!("{e}"));
+    let api_lifecycle = out.join("fabric-lifecycle-events-v1-0.116.19.jar");
+    extract_jar_entry(&api_jar, FABRIC_API_LIFECYCLE_ENTRY, &api_lifecycle)
+        .unwrap_or_else(|e| panic!("{e}"));
     let api_test_mod = build_fabric_api_test_mod(
         &out,
         &runtime,
         &layer,
-        &[api_base.clone(), api_command.clone()],
+        &[api_base.clone(), api_command.clone(), api_lifecycle.clone()],
     )
     .unwrap_or_else(|e| panic!("{e}"));
 
@@ -187,6 +191,11 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     std::fs::copy(
         &api_command,
         mods_dir.join("fabric-command-api-v2-0.116.19.jar"),
+    )
+    .unwrap();
+    std::fs::copy(
+        &api_lifecycle,
+        mods_dir.join("fabric-lifecycle-events-v1-0.116.19.jar"),
     )
     .unwrap();
     std::fs::copy(
@@ -218,6 +227,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
         "soulshale-nested-test",
         "fabric-api-base",
         "fabric-command-api-v2",
+        "fabric-lifecycle-events-v1",
         "soulshale-fabric-api-test",
     ] {
         assert!(
@@ -268,6 +278,47 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     let reply = host.command("fabric-api-command", &[]);
     assert_eq!(reply["ok"], true, "{reply}");
     assert_eq!(reply["message"], "result=7", "{reply}");
+    // Drive the stub server through the methods the published Fabric API lifecycle mixins inject
+    // into: every event must arrive through the real Mixin handlers.
+    let probe = host.call("events.lifecycle_selftest", &json!({}));
+    assert_eq!(probe["available"], true, "{probe}");
+    assert_eq!(probe["ran"], true, "{probe}");
+    let reply = host.command("fabric-api-lifecycle", &[]);
+    assert_eq!(
+        reply["message"],
+        "events=world_load,starting,started,stopping,world_unload,stopped ticks=1/1 world_ticks=1/1",
+        "{reply}"
+    );
+    // Published Fabric API lifecycle and tick events, dispatched by the bridge through the real
+    // event invokers and observed by the test mod.
+    let started = host.call("events.server_starting", &json!({}));
+    assert_eq!(started["available"], true, "{started}");
+    let started = host.call("events.server_started", &json!({}));
+    assert_eq!(started["available"], true, "{started}");
+    let loaded = host.call("events.world_load", &json!({}));
+    assert_eq!(loaded["available"], true, "{loaded}");
+    for _ in 0..2 {
+        let tick = host.call("events.server_tick_start", &json!({}));
+        assert_eq!(tick["available"], true, "{tick}");
+        let tick = host.call("events.server_tick_end", &json!({}));
+        assert_eq!(tick["available"], true, "{tick}");
+    }
+    let reply = host.command("fabric-api-lifecycle", &[]);
+    assert_eq!(
+        reply["message"],
+        "events=world_load,starting,started,stopping,world_unload,stopped,starting,started,world_load ticks=3/3 world_ticks=1/1",
+        "{reply}"
+    );
+    let stopping = host.call("events.server_stopping", &json!({}));
+    assert_eq!(stopping["available"], true, "{stopping}");
+    let stopped = host.call("events.server_stopped", &json!({}));
+    assert_eq!(stopped["available"], true, "{stopped}");
+    let reply = host.command("fabric-api-lifecycle", &[]);
+    assert_eq!(
+        reply["message"],
+        "events=world_load,starting,started,stopping,world_unload,stopped,starting,started,world_load,stopping,stopped ticks=3/3 world_ticks=1/1",
+        "{reply}"
+    );
     let reply = host.command("bridge-server", &[]);
     assert_eq!(
         reply["message"],

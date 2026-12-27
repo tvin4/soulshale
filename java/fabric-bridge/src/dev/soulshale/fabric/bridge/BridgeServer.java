@@ -224,6 +224,15 @@ public final class BridgeServer {
           "leave",
           Json.string(params.get("name"), "Player"),
           Json.string(params.get("uuid"), ""));
+      case "events.server_starting" -> FabricLifecycle.fire("server_starting");
+      case "events.server_started" -> FabricLifecycle.fire("server_started");
+      case "events.server_stopping" -> FabricLifecycle.fire("server_stopping");
+      case "events.server_stopped" -> FabricLifecycle.fire("server_stopped");
+      case "events.server_tick_start" -> FabricLifecycle.fire("server_tick_start");
+      case "events.server_tick_end" -> FabricLifecycle.fire("server_tick_end");
+      case "events.world_load" -> FabricLifecycle.fire("world_load");
+      case "events.world_unload" -> FabricLifecycle.fire("world_unload");
+      case "events.lifecycle_selftest" -> FabricLifecycle.selfTest();
       case "shutdown" -> result("stopped", true);
       default -> throw new IllegalArgumentException("unknown bridge method " + method);
     };
