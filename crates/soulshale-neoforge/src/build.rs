@@ -223,6 +223,50 @@ pub fn build_test_mod(
     Ok(jar)
 }
 
+/// Compiles the minimal Mojang-named `minecraft` module (`module-info.java` and
+/// `net.minecraft.server.Main`) used by the bounded FML launch prototype.
+pub fn build_fml_game_jar(out_dir: &Path) -> Result<PathBuf, String> {
+    let javac = find_jdk_tool("javac");
+    let source = java_dir().join("fml-probe").join("src").join("minecraft");
+    let classes = out_dir.join("fml-minecraft-classes");
+    clean_dir(&classes)?;
+    let mut sources = Vec::new();
+    list_files(&source, Some("java"), &mut sources)?;
+    compile(&javac, &classes, "", &sources)?;
+    let mut files = Vec::new();
+    collect_tree(&classes, &classes, &mut files)?;
+    files.push((
+        "META-INF/MANIFEST.MF".to_owned(),
+        b"Manifest-Version: 1.0\r\n\r\n".to_vec(),
+    ));
+    let jar = out_dir.join("minecraft-1.21.1-probe.jar");
+    write_jar(&jar, &files)?;
+    Ok(jar)
+}
+
+/// Compiles the minimal built-in `neoforge` stub mod (mod descriptor, `@Mod` class and the
+/// `NoVizFallback` class FML's no-window provider asks for) for the FML launch prototype.
+pub fn build_fml_neoforge_stub_jar(
+    out_dir: &Path,
+    runtime_jars: &[PathBuf],
+) -> Result<PathBuf, String> {
+    let javac = find_jdk_tool("javac");
+    let stub = java_dir().join("fml-probe").join("neoforge-stub");
+    let classes = out_dir.join("fml-neoforge-stub-classes");
+    clean_dir(&classes)?;
+    let mut sources = Vec::new();
+    list_files(&stub.join("src"), Some("java"), &mut sources)?;
+    compile(&javac, &classes, &class_path(runtime_jars), &sources)?;
+    let mut files = Vec::new();
+    collect_tree(&classes, &classes, &mut files)?;
+    let descriptor = stub.join("META-INF").join("neoforge.mods.toml");
+    let bytes = fs::read(&descriptor).map_err(|e| format!("{}: {e}", descriptor.display()))?;
+    files.push(("META-INF/neoforge.mods.toml".to_owned(), bytes));
+    let jar = out_dir.join("neoforge-21.1.268-universal-probe.jar");
+    write_jar(&jar, &files)?;
+    Ok(jar)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -237,5 +281,15 @@ mod tests {
         assert!(dir
             .join("testmods/neoforge-test/META-INF/neoforge.mods.toml")
             .is_file());
+    }
+
+    #[test]
+    fn the_fml_probe_source_tree_exists() {
+        let probe = java_dir().join("fml-probe");
+        assert!(probe.join("src/minecraft/module-info.java").is_file());
+        assert!(probe
+            .join("src/minecraft/net/minecraft/server/Main.java")
+            .is_file());
+        assert!(probe.join("neoforge-stub/META-INF/neoforge.mods.toml").is_file());
     }
 }

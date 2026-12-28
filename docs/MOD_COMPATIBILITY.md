@@ -210,7 +210,7 @@ classes and Fabric API modules incrementally.
 | Entry model | `ModInitializer.onInitialize`, `DedicatedServerModInitializer` | `@Mod` class with constructor injected with `IEventBus`/`ModContainer`; `DeferredRegister` for registries; `RegisterEvent` | `@Mod` class, `DeferredRegister` |
 | Events | Fabric API callbacks (Mixin hooks) | `NeoForge.EVENT_BUS` / mod bus, `@SubscribeEvent`, `RegisterEvent`; heavily tied to Minecraft classes in event signatures | MinecraftForge event bus |
 | Game coupling | `GameProvider` is designed to be replaced (the prototype proves it) | Loader assumes the real Minecraft class hierarchy, Forge's patches and its own classes compile against Minecraft/`com.mojang` types | Same |
-| Our status | real Fabric Loader 0.20.1 + Mixin 0.8.7; `fabric-api-base`, `fabric-command-api-v1`, `fabric-command-api-v2`, `fabric-lifecycle-events-v1` loaded and tested | prototype server plugin (`plugins/neoforge/`, crate `soulshale-neoforge-layer` + `soulshale-neoforge` + `java/neoforge-bridge`): real FML 4.0.45 `ModDiscoverer`/`ModValidator` over SecureJarHandler discovers and validates mod jars; loads `@Mod` classes with the real NeoForge annotations/event bus; no full ModLauncher game launch or Mojang-named Minecraft classes yet | detection only |
+| Our status | real Fabric Loader 0.20.1 + Mixin 0.8.7; `fabric-api-base`, `fabric-command-api-v1`, `fabric-command-api-v2`, `fabric-lifecycle-events-v1` loaded and tested | prototype server plugin (`plugins/neoforge/`, crate `soulshale-neoforge-layer` + `soulshale-neoforge` + `java/neoforge-bridge`): real FML 4.0.45 `ModDiscoverer` over SecureJarHandler; **real ModLauncher 11.0.5 + FML 4.0.45 launch prototype** with a minimal `minecraft` module (`net.minecraft.server.Main`), FML Java language loader/`@Mod` construction and mod-bus event dispatch; real NeoForge 21.1.268 universal jar starts and discovers nested libraries, but needs a real Mojang-named Minecraft class layer (`net.minecraft.core.Holder`, etc.) | detection only |
 
 ### Can NeoForge run on Soulshale?
 
@@ -284,23 +284,50 @@ classes and Fabric API modules incrementally.
   - is exposed to the server through the `neoforge` plugin: `/neoforge` lists the loaded
     `@Mod` classes, `/neoforge post <eventClass> [arg]` posts an event on the mod event bus and
     replies with its value; on shutdown it sends `shutdown` to the JVM and waits for its exit.
-  Tests (`cargo test -p soulshale-neoforge`: 3 unit + 2 integration; `-p soulshale-neoforge-layer`:
-  3 unit + 1 ignored whole-server E2E, passing) built a test mod against the real NeoForge
-  annotations/event bus; FML 4.0.45 discovers the same jar (`FML discovered 1 mod(s):
+  Tests (`cargo test -p soulshale-neoforge`: 4 unit + 3 integration, including `fml_launch`;
+  `-p soulshale-neoforge-layer`: 3 unit + 1 ignored whole-server E2E, passing) built a test mod
+  against the real NeoForge annotations/event bus; FML 4.0.45 discovers the same jar (`FML discovered 1 mod(s):
   soulshale_neoforge_test 1.0.0 ...`) and the host replies
   `@@ READY mods=soulshale_neoforge_test@1.0.0:... fml=1` and
   `@@ POST hello+lambda+subscriber` to a posted custom event; the whole-server E2E drives
   `/neoforge` and `/neoforge post dev.soulshale.neoforgertest.ProbeEvent hello` through a real
   `soulshale` server and stops it cleanly.
-  - **What it does not do yet:** no full ModLauncher `BootstrapLauncher`/`Launcher` game launch or
-    FML language-loader/mod-construction stack (FML's `ModDiscoverer` is driven directly, not
-    through a ModLauncher game-layer module system), no access transformers, no coremods/Mixins
-    on NeoForge classes, no transformed Minecraft classes (so published mods that touch
-    `net.minecraft.*` or FML internals fail at class loading), no `NeoForge.EVENT_BUS` game bus,
-    no registries/`DeferredRegister`, no server events/commands from mods beyond the
-    `/neoforge post` probe. It is a foundation for those pieces, not NeoForge mod compatibility.
-    The next bounded step is a real ModLauncher launch with a minimal Mojang-named
-    `net.minecraft` game layer, then hooking FML's language loaders and mod construction.
+  - **FML launch probe (`soulshale-neoforge` test `fml_launch`).** A bounded real
+    `cpw.mods.bootstraplauncher.BootstrapLauncher` launch with `--launchTarget forgeserver`
+    and ModLauncher 11.0.5 + FML 4.0.45 now runs end to end:
+    - the runtime manifest also pins and SHA-256-verifies Bootstraplauncher 2.0.2, ASM
+      commons/analysis/util 9.10.1, earlydisplay, access transformers, Sponge Mixin
+      0.16.4+mixin.0.8.7, Nashorn, JLine, log4j-core/slf4j2-impl and Guava transitives;
+    - `build_fml_game_jar` compiles a minimal `module minecraft` with the Mojang-named
+      `net.minecraft.server.Main`, and `build_fml_neoforge_stub_jar` builds a minimal built-in
+      `neoforge` stub mod (descriptor + `@Mod` class + `NoVizFallback`); the real test mod is
+      loaded next to it;
+    - ModLauncher transforms the `minecraft` module and invokes `net.minecraft.server.Main.main`;
+      the entry point drives FML's real `ModLoader.gatherAndInitializeMods`, which constructs
+      both `@Mod` classes through the real FML Java language loader with a real
+      `IEventBus` (`net.neoforged.bus.EventBus`) and its listener processes a mod-bus event;
+    - the test asserts `ModLauncher 11.0.5`, the FML mod list, `@@ MINECRAFT_MAIN
+      module=minecraft`, `@@ FML_TEST_MOD_CONSTRUCTED ...`, `@@ NEOFORGE_STUB_CONSTRUCTED ...`,
+      `@@ FML_GATHER_DONE errors=false` and
+      `@@ MAIN_MODLIST ... initialized=injected fired=hello+lambda`.
+    - Replacing the stub `neoforge` jar with the **real** `neoforge-21.1.268-universal.jar`
+      demonstrates the next blocker precisely: FML discovers NeoForge and its nested
+      `mixinextras-neoforge`/`coremods` JarJar libraries, logs missing `net.minecraft.*` mixin
+      targets and then fails constructing `net.neoforged.neoforge.common.NeoForgeMod` with
+      `NoClassDefFoundError: net/minecraft/core/Holder`. That is why a real Mojang-named
+      Minecraft class layer is the next required piece before unmodified NeoForge/Create mods.
+  - **What it does not do yet:** the FML launch uses a minimal stub `minecraft` module and a
+    stub `neoforge` mod, not the real NeoForge server jar or a real Minecraft world; there is
+    no real `net.minecraft` class layer yet (blocks, items, registries, holders, block
+    entities, menus, network, resources), so the real NeoForge universal jar and published
+    mods such as Create 6.0.10 cannot construct their mod classes; no access transformers/
+    coremods/Mixin on real Minecraft classes, no `NeoForge.EVENT_BUS` game bus, no
+    registries/`DeferredRegister`, no server events/commands from mods beyond the
+    `/neoforge post` probe. It is a foundation for those pieces, not NeoForge mod
+    compatibility. The next bounded step is expanding the Mojang-named `net.minecraft`
+    layer (starting with `Holder`/registry types and real NeoForge bootstrap) until the real
+    universal jar constructs `NeoForgeMod`, then adding blocks/items/block entities/menus
+    and network for Create.
   - **Create (NeoForge 1.21.1) assessment:** `create-1.21.1-6.0.10.jar` (Modrinth, 19,123,767
     bytes, SHA-256 `ef87fe5709f1ba1f5b8bb20a2925b5afb4669e178fd6d8bf10c167759eefe37a`) was inspected
     read-only without modifying it. It has 2,692 Create classes plus nested jars

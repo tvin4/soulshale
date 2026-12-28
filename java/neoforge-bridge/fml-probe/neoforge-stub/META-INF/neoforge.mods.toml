@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="LGPL v2.1"
+
+[[mods]]
+modId="neoforge"
+version="21.1.268"
+displayName="NeoForge minimal probe"

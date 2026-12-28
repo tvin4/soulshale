@@ -126,3 +126,120 @@ sha256 = "7b96bf3ee68949abb5bc465559ac270e0551596fa34523fddf890ec418dde13c"
 name = "logging-1.2.7.jar"
 url = "https://libraries.minecraft.net/com/mojang/logging/1.2.7/logging-1.2.7.jar"
 sha256 = "3dc3190204bac5f4184d8405bfe1f724f73a6a15a0d3f36ec7f69e6872c1a76c"
+
+# Full ModLauncher 11.0.5 + FML 4.0.45 launch dependencies (Bootstraplauncher, Mixin,
+# access transformers, ASM utilities, terminal/logging and Guava transitives).
+[[artifact]]
+name = "bootstraplauncher-2.0.2.jar"
+url = "https://maven.neoforged.net/releases/cpw/mods/bootstraplauncher/2.0.2/bootstraplauncher-2.0.2.jar"
+sha256 = "d3f29309140540570fd6c709509706aa8fb133c1c8aef24491688f1a3f4e1d49"
+
+[[artifact]]
+name = "asm-commons-9.10.1.jar"
+url = "https://maven.neoforged.net/releases/org/ow2/asm/asm-commons/9.10.1/asm-commons-9.10.1.jar"
+sha256 = "6d0abefb7cbf972ea16edb37ec14835372505063a45f976ab7ea889ed9497895"
+
+[[artifact]]
+name = "asm-util-9.10.1.jar"
+url = "https://maven.neoforged.net/releases/org/ow2/asm/asm-util/9.10.1/asm-util-9.10.1.jar"
+sha256 = "1bb99d091fba2597dc6d51193e9bbcf0d8447e7ed96bd8f0198b18152f09655c"
+
+[[artifact]]
+name = "asm-analysis-9.10.1.jar"
+url = "https://maven.neoforged.net/releases/org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1.jar"
+sha256 = "dede75a21306b65974ecd8f87114ff6970f09fb794157a4ca09ab25c888c2bfc"
+
+[[artifact]]
+name = "earlydisplay-4.0.45.jar"
+url = "https://maven.neoforged.net/releases/net/neoforged/fancymodloader/earlydisplay/4.0.45/earlydisplay-4.0.45.jar"
+sha256 = "27a791a19a7967b89cbaa820e7748ad6a1e9d8460217d232c4006f852884044f"
+
+[[artifact]]
+name = "accesstransformers-10.0.1.jar"
+url = "https://maven.neoforged.net/releases/net/neoforged/accesstransformers/10.0.1/accesstransformers-10.0.1.jar"
+sha256 = "89fb0dc3d68f8a5961f309ee110dad7d2c1094ba204595602b71e02e104838a1"
+
+[[artifact]]
+name = "at-modlauncher-10.0.1.jar"
+url = "https://maven.neoforged.net/releases/net/neoforged/accesstransformers/at-modlauncher/10.0.1/at-modlauncher-10.0.1.jar"
+sha256 = "2a4b447c6944a2b89e383c1eed9a26bb5cc60330a5bb26ef0a912a38d52df935"
+
+[[artifact]]
+name = "sponge-mixin-0.16.4+mixin.0.8.7.jar"
+url = "https://maven.neoforged.net/releases/net/fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/sponge-mixin-0.16.4+mixin.0.8.7.jar"
+sha256 = "921a2ca066d82d15d2939efd5eb22754e308db74b1e4277130a76625c3638dfd"
+
+[[artifact]]
+name = "nashorn-core-15.4.jar"
+url = "https://maven.neoforged.net/releases/org/openjdk/nashorn/nashorn-core/15.4/nashorn-core-15.4.jar"
+sha256 = "6f816e84dfd63a81d4eaa7829c08337bbaff3ec683ff3bf6bbd90d017a00dc6f"
+
+[[artifact]]
+name = "antlr4-runtime-4.13.1.jar"
+url = "https://maven.neoforged.net/releases/org/antlr/antlr4-runtime/4.13.1/antlr4-runtime-4.13.1.jar"
+sha256 = "54665d2838cc66458343468efc539e454fc95b46a8a04b13c6ac43fc9be63505"
+
+[[artifact]]
+name = "srgutils-0.4.15.jar"
+url = "https://maven.neoforged.net/releases/net/minecraftforge/srgutils/0.4.15/srgutils-0.4.15.jar"
+sha256 = "f6bdebb7fae108329acddfc812f237c7f6328a98e3f282a105edfc161d0215e3"
+
+[[artifact]]
+name = "plexus-utils-3.3.0.jar"
+url = "https://maven.neoforged.net/releases/org/codehaus/plexus/plexus-utils/3.3.0/plexus-utils-3.3.0.jar"
+sha256 = "76d174792540e2775af94d03d10fb2d3c776e2cd0ac0ebf427d3e570072bb9ce"
+
+[[artifact]]
+name = "jline-reader-3.20.0.jar"
+url = "https://maven.neoforged.net/releases/org/jline/jline-reader/3.20.0/jline-reader-3.20.0.jar"
+sha256 = "acd1c94d1e228aa7b7962f69b21ed3a9fd828eb3a63e4baf9086954e626af1f0"
+
+[[artifact]]
+name = "jline-terminal-3.20.0.jar"
+url = "https://maven.neoforged.net/releases/org/jline/jline-terminal/3.20.0/jline-terminal-3.20.0.jar"
+sha256 = "12125170e795519ba6dc8010c070b53c76aae92b485c1e37530e54ab5dd08d43"
+
+[[artifact]]
+name = "noexception-1.7.1.jar"
+url = "https://maven.neoforged.net/releases/com/machinezoo/noexception/noexception/1.7.1/noexception-1.7.1.jar"
+sha256 = "3d70aaea3904918587a21bdf99ab6ade9ab1dd0eaf6119344ba513f60f575816"
+
+[[artifact]]
+name = "terminalconsoleappender-1.3.0.jar"
+url = "https://maven.neoforged.net/releases/net/minecrell/terminalconsoleappender/1.3.0/terminalconsoleappender-1.3.0.jar"
+sha256 = "1afea1bca095068f7f4483f061feed94753be34233ddb0df9ec380fc14d5a985"
+
+[[artifact]]
+name = "log4j-core-2.22.1.jar"
+url = "https://libraries.minecraft.net/org/apache/logging/log4j/log4j-core/2.22.1/log4j-core-2.22.1.jar"
+sha256 = "46dccecac556623d8e2ce8648496824a82951d139062a4e61148aff1a25ed18d"
+
+[[artifact]]
+name = "log4j-slf4j2-impl-2.22.1.jar"
+url = "https://libraries.minecraft.net/org/apache/logging/log4j/log4j-slf4j2-impl/2.22.1/log4j-slf4j2-impl-2.22.1.jar"
+sha256 = "1920cd69d8682c7ef249bb407a3d0685723aa1785867cf4c53258da6bf14da97"
+
+[[artifact]]
+name = "listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar"
+url = "https://libraries.minecraft.net/com/google/guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar"
+sha256 = "b372a037d4230aa57fbeffdef30fd6123f9c0c2db85d0aced00c91b974f33f99"
+
+[[artifact]]
+name = "jsr305-3.0.2.jar"
+url = "https://libraries.minecraft.net/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar"
+sha256 = "766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7"
+
+[[artifact]]
+name = "checker-qual-3.33.0.jar"
+url = "https://libraries.minecraft.net/org/checkerframework/checker-qual/3.33.0/checker-qual-3.33.0.jar"
+sha256 = "e316255bbfcd9fe50d165314b85abb2b33cb2a66a93c491db648e498a82c2de1"
+
+[[artifact]]
+name = "error_prone_annotations-2.18.0.jar"
+url = "https://libraries.minecraft.net/com/google/errorprone/error_prone_annotations/2.18.0/error_prone_annotations-2.18.0.jar"
+sha256 = "9e6814cb71816988a4fd1b07a993a8f21bb7058d522c162b1de849e19bea54ae"
+
+[[artifact]]
+name = "j2objc-annotations-2.8.jar"
+url = "https://libraries.minecraft.net/com/google/j2objc/j2objc-annotations/2.8/j2objc-annotations-2.8.jar"
+sha256 = "f02a95fa1a5e95edb3ed859fd0fb7df709d121a35290eff8b74dce2ab7f4d6ed"
