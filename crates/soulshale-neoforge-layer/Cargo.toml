@@ -1,0 +1,23 @@
+[package]
+name = "soulshale-neoforge-layer"
+description = "The Soulshale plugin that runs NeoForge prototype mods from mods/ in a JVM host with the real NeoForge annotations and event bus."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[lib]
+name = "soulshale_neoforge_layer"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soulshale-neoforge.workspace = true
+soulshale-platform.workspace = true
+soulshale-plugin.workspace = true
+
+[lints]
+workspace = true

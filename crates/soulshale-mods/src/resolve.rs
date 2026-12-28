@@ -115,6 +115,9 @@ pub struct ResolveOptions {
     pub pins: Vec<String>,
     /// Keep mods whose environment is `client` (tests; a dedicated server skips them).
     pub include_client_only: bool,
+    /// Ignore NeoForge jars in `mods/` instead of refusing them (the NeoForge layer plugin
+    /// resolves them separately).
+    pub skip_neoforge: bool,
 }
 
 /// Parses an operator's pin list: comma-separated `hex` or `name=hex` entries, case-insensitive.
@@ -241,6 +244,7 @@ fn collect_inputs(
                     errors,
                 );
             }
+            JarKind::NeoForge if options.skip_neoforge => {}
             JarKind::NeoForge => errors.push(describe_other_loader(
                 &jar,
                 &label,

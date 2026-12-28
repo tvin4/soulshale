@@ -2151,6 +2151,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "soulshale-neoforge-layer"
+version = "0.1.0-beta.35"
+dependencies = [
+ "soulshale-neoforge",
+ "soulshale-platform",
+ "soulshale-plugin",
+]
+
+[[package]]
 name = "soulshale-net"
 version = "0.1.0-beta.35"
 dependencies = [

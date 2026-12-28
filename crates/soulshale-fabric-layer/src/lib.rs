@@ -49,9 +49,14 @@ impl Plugin for FabricLayer {
             fabric_loader: manifest.loader.clone(),
             java: settings.java_feature_version.clone(),
         };
+        // When the separate NeoForge layer plugin is installed it resolves the NeoForge jars
+        // in `mods/` itself; the Fabric resolver then leaves them alone instead of refusing them.
+        let neoforge_layer =
+            settings.server_root.join("plugins").join("neoforge").join("plugin.toml").is_file();
         let options = ResolveOptions {
             pins: parse_pins(&settings.pins),
             include_client_only: false,
+            skip_neoforge: neoforge_layer,
         };
         let resolution = match resolve(&settings.mods_dir, &builtins, &options) {
             Ok(resolution) => resolution,

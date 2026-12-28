@@ -1,0 +1,10 @@
+# The package description the server reads before it loads the library.
+id = "neoforge"
+name = "Soulshale NeoForge Layer (prototype)"
+version = "0.1.0"
+# Plugin API version the plugin needs.
+api = "1.0"
+# Base name of the library: libsoulshale_neoforge_layer.so, soulshale_neoforge_layer.dll, ...
+library = "soulshale_neoforge_layer"
+description = "Prototype: loads NeoForge @Mod classes from mods/ against the real NeoForge annotations and event bus in a sidecar JVM."
+uses = ["files", "network"]

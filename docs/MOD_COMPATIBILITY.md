@@ -138,7 +138,7 @@ classes and Fabric API modules incrementally.
 | Entry model | `ModInitializer.onInitialize`, `DedicatedServerModInitializer` | `@Mod` class with constructor injected with `IEventBus`/`ModContainer`; `DeferredRegister` for registries; `RegisterEvent` | `@Mod` class, `DeferredRegister` |
 | Events | Fabric API callbacks (Mixin hooks) | `NeoForge.EVENT_BUS` / mod bus, `@SubscribeEvent`, `RegisterEvent`; heavily tied to Minecraft classes in event signatures | MinecraftForge event bus |
 | Game coupling | `GameProvider` is designed to be replaced (the prototype proves it) | Loader assumes the real Minecraft class hierarchy, Forge's patches and its own classes compile against Minecraft/`com.mojang` types | Same |
-| Our status | real Fabric Loader 0.20.1 + Mixin 0.8.7; `fabric-api-base`, `fabric-command-api-v1`, `fabric-command-api-v2`, `fabric-lifecycle-events-v1` loaded and tested | prototype only (`soulshale-neoforge` + `java/neoforge-bridge`); not wired into the server yet | detection only |
+| Our status | real Fabric Loader 0.20.1 + Mixin 0.8.7; `fabric-api-base`, `fabric-command-api-v1`, `fabric-command-api-v2`, `fabric-lifecycle-events-v1` loaded and tested | prototype server plugin (`plugins/neoforge/`, crate `soulshale-neoforge-layer` + `soulshale-neoforge` + `java/neoforge-bridge`) loads `@Mod` classes with the real NeoForge annotations/event bus; no ModLauncher/FML or Minecraft classes yet | detection only |
 
 ### Can NeoForge run on Soulshale?
 
@@ -177,9 +177,11 @@ classes and Fabric API modules incrementally.
   `NeoForge mod \`examplemod\` 1.2.3 is not supported yet ... (requires examplemod -> neoforge
   [21.1.0,), examplemod -> minecraft [1.21.1,1.21.2))`). That is inspection only: no NeoForge
   class loading, ModLauncher or event bus runs.
-- **NeoForge prototype (this fork).** A first, deliberately small step exists as the separate
-  crate `soulshale-neoforge` and Java source `java/neoforge-bridge`; nothing is wired into the
-  server plugin yet and `mods/` jars are still refused by `soulshale-fabric-layer`. The prototype:
+- **NeoForge prototype (this fork).** A first, deliberately small step is wired into the server as
+  the separate plugin `plugins/neoforge/` (`soulshale-neoforge-layer`, with
+  `soulshale-neoforge` and `java/neoforge-bridge`). When that plugin is installed, the Fabric
+  layer plugin leaves NeoForge jars in `mods/` to it instead of refusing them; without the
+  NeoForge plugin the Fabric layer still refuses them. The prototype:
   - pins and SHA-256-verifies the real NeoForge 21.1.268 stack pieces it needs
     (`fancymodloader:loader:4.0.45` for `@Mod`/`@EventBusSubscriber`/`IModBusEvent`,
     `net.neoforged:bus:8.0.5` for the real `IEventBus`/`EventBus`, `mergetool:2.0.0:api` for
@@ -193,16 +195,22 @@ classes and Fabric API modules incrementally.
     child class loader, instantiates `@Mod` classes with a real `IEventBus` constructor parameter
     (or a no-argument constructor) and registers `@EventBusSubscriber` classes on the bus;
   - posts events through the real `net.neoforged:bus` `EventBus`, so constructor
-    `IEventBus.addListener(...)` lambdas and `@SubscribeEvent` listeners both run.
-  Tests (`cargo test -p soulshale-neoforge`) built a test mod against the real NeoForge
-  annotations/event bus; the host replies `@@ READY mods=soulshale-neoforge-test@1.0.0:...` and
-  `@@ POST hello+lambda+subscriber` to a posted custom event.
+    `IEventBus.addListener(...)` lambdas and `@SubscribeEvent` listeners both run;
+  - is exposed to the server through the `neoforge` plugin: `/neoforge` lists the loaded
+    `@Mod` classes, `/neoforge post <eventClass> [arg]` posts an event on the mod event bus and
+    replies with its value; on shutdown it sends `shutdown` to the JVM and waits for its exit.
+  Tests (`cargo test -p soulshale-neoforge` and `-p soulshale-neoforge-layer`) built a test mod
+  against the real NeoForge annotations/event bus; the host replies
+  `@@ READY mods=soulshale-neoforge-test@1.0.0:...` and `@@ POST hello+lambda+subscriber` to a
+  posted custom event, and the whole-server E2E (`cargo test -p soulshale-neoforge-layer --test
+  server_e2e -- --ignored`) drives `/neoforge` and `/neoforge post dev.soulshale.neoforgertest.ProbeEvent hello`
+  through a real `soulshale` server and stops it cleanly.
   - **What it does not do yet:** no ModLauncher/BootstrapLauncher, no FML mod discovery or
     SecureJarHandler module layer, no access transformers, no coremods/Mixins on NeoForge classes,
     no transformed Minecraft classes (so published mods that touch `net.minecraft.*` or FML
     internals fail at class loading), no `NeoForge.EVENT_BUS` game bus, no registries/`DeferredRegister`,
-    no bridge commands/events to the Rust server. It is a foundation for those pieces, not
-    NeoForge mod compatibility.
+    no server events/commands from mods beyond the `/neoforge post` probe. It is a foundation for
+    those pieces, not NeoForge mod compatibility.
 - A future loader integration should add one module per loader behind a small internal interface
   (metadata scanner + dependency rules + Java host launcher + capability list) rather than
   branching inside the resolver. The resolver's version predicates and load-order logic are
@@ -217,7 +225,7 @@ classes and Fabric API modules incrementally.
 | Jar kind | Detection | Behaviour in this fork |
 |---|---|---|
 | Fabric (`fabric.mod.json`) | works | loaded through Fabric Loader when the bridge API is sufficient |
-| `META-INF/neoforge.mods.toml` | works | the server plugin refuses the jar in `mods/` (`soulshale-mods::neoforge` names mods, versions and required `neoforge`/`minecraft` ranges); the separate `soulshale-neoforge` prototype crate resolves it and loads `@Mod` classes with the real NeoForge event bus (see section 4) |
+| `META-INF/neoforge.mods.toml` | works | loaded by the prototype `plugins/neoforge/` plugin (`soulshale-neoforge-layer` + `soulshale-neoforge`): resolves the descriptor and loads `@Mod` classes with the real NeoForge event bus (see section 4); without that plugin the Fabric layer refuses the jar in `mods/` and names mods, versions and required `neoforge`/`minecraft` ranges |
 | `META-INF/mods.toml` | works | same descriptor parser, refused in `mods/` |
 | Bukkit/Spigot/Paper (`plugin.yml`, `paper-plugin.yml`) | works | refused in `mods/`; belongs in `plugins/` where the Open Bukkit Layer loads it unchanged |
 | Native/WASM Soulshale plugins | unchanged | `plugins/<id>/`, not affected by the mod layer |
