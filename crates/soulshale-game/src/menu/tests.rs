@@ -51,7 +51,9 @@ fn recipes_load_every_type() {
     assert_eq!(r.cooking.len(), 112);
     assert_eq!(r.stonecutting.len(), 250);
     assert_eq!(r.smithing.len(), 27);
-    assert_eq!(r.brewing.len(), 292);
+    // 1.21.1 has no data-driven brewing recipes; its hardcoded BrewingRecipeRegistry mixes are
+    // generated as 51 fixed potion-to-potion recipes (container mixes are not generated yet).
+    assert_eq!(r.brewing.len(), 51);
 }
 
 #[test]

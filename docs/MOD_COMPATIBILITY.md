@@ -89,11 +89,14 @@ Automated checks (all passing in this fork's runs):
 - 6 unit tests in `soulshale-fabric-layer`.
 - Minecraft 1.21.1 has no `cooking_fuel` item component: the fuel table is hardcoded in
   `AbstractFurnaceBlockEntity.getFuel`. `soulshale-gamedata` now falls back to those 1.21.1 burn
-  times and furnace speeds when the 26.x data providers are zero (`soulshale-game` tests:
-  621 passed / 39 failed, was 618 / 42; `fuel_and_cooking_times` and
-  `furnace_smelts_in_200_ticks_and_burns_coal` now pass). Brewing recipes are still read as the
-  26.x data-driven `brewing` recipes; 1.21.1's hardcoded `BrewingRecipeRegistry` is not ported
-  yet (brewing tests still fail).
+  times and furnace speeds when the 26.x data providers are zero.
+- Minecraft 1.21.1 has no data-driven `brewing` recipes: its `BrewingRecipeRegistry` is
+  hardcoded. When a 1.21.1 data pack defines no `brewing` recipes, `soulshale-gamedata` now
+  generates the 51 fixed potion-to-potion mixes of 1.21.1 (including the 1.21 trial-chamber
+  potions); container mixes (gunpowder / dragon's breath) are not generated yet.
+  `soulshale-game --lib`: 623 passed / 37 failed (was 618 / 42); `recipes_load_every_type`,
+  `brewing_stand_brews_awkward_potions_with_blaze_powder`, `fuel_and_cooking_times` and
+  `furnace_smelts_in_200_ticks_and_burns_coal` now pass.
 - `server_e2e` (`#[ignore]`, run explicitly): real `soulshale` server, plugin in
   `plugins/fabric/`, mod in `mods/`, five console commands through the bridge, clean stop.
 

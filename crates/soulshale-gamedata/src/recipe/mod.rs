@@ -18,6 +18,7 @@
 //! (`data/<ns>/context_int_provider/`), evaluated per furnace kind.
 
 pub mod book;
+mod brewing_1_21;
 mod fuel;
 mod network;
 mod remainder;
@@ -755,6 +756,10 @@ impl Recipes {
             } else {
                 info.insert(id, book::RecipeInfo::of(&json));
             }
+        }
+        // 1.21.1 has no data-driven `brewing` recipes: its BrewingRecipeRegistry is hardcoded.
+        if recipes.brewing.is_empty() {
+            recipes.brewing = brewing_1_21::builtin();
         }
         // A plugin mix can specialize a built-in mix, for example with an exact bottle.
         if !extra.is_empty() {
