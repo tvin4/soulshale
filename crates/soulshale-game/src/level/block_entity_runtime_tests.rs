@@ -171,3 +171,123 @@ fn dynamic_block_entity_ticks_and_keeps_nbt() {
         "ticks saved after load with merged NBT"
     );
 }
+
+/// Create's simple kinetic block entities in the native world: a driven cogwheel/shaft passes
+/// its speed along its axis to idle siblings (recording the source block), advances the
+/// rotation angle with Create's `convertToAngular` factor, and stops when its speed is cleared.
+#[test]
+fn simple_kinetic_entity_drives_axial_neighbours_and_rotates() {
+    use crate::block::kinetic::{ANGLE_KEY, SOURCE_KEY, SPEED_KEY, speed_of};
+    use soulshale_base::ChunkPos;
+    use soulshale_nbt::Tag;
+
+    let properties = vec![(
+        "axis".to_owned(),
+        vec!["x".to_owned(), "y".to_owned(), "z".to_owned()],
+    )];
+    let defaults = vec![("axis".to_owned(), "x".to_owned())];
+    let cogwheel = soulshale_data::dynamic::register_block_def(
+        "kinetictest:cogwheel",
+        &properties,
+        &defaults,
+        Some("create:simple_kinetic"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let shaft = soulshale_data::dynamic::register_block_def(
+        "kinetictest:shaft",
+        &properties,
+        &defaults,
+        Some("create:simple_kinetic"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(cogwheel.default_state().value_by_name("axis"), Some("x"));
+
+    let mut level = flat_level();
+    let chunk = ChunkPos::new(9, 9);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let driver = BlockPos::new(9 * 16 + 1, -60, 9 * 16 + 3);
+    let driven = BlockPos::new(9 * 16 + 2, -60, 9 * 16 + 3);
+    let side = BlockPos::new(9 * 16 + 2, -60, 9 * 16 + 4);
+    assert!(level.set_block(driver, cogwheel.default_state(), update::ALL));
+    assert!(level.set_block(driven, shaft.default_state(), update::ALL));
+    let side_state = shaft
+        .default_state()
+        .with_by_name("axis", "y")
+        .unwrap_or_else(|| panic!("axis=y"));
+    assert!(level.set_block(side, side_state, update::ALL));
+
+    // A freshly placed kinetic block entity starts with Create's Speed: 0.0f.
+    match level.block_entity(driven) {
+        Some(E::Dynamic(entity)) => {
+            assert_eq!(entity.data.get(SPEED_KEY), Some(&Tag::Float(0.0)));
+        }
+        other => panic!("dynamic block entity: {other:?}"),
+    }
+
+    if let Some(E::Dynamic(entity)) = level.block_entity_mut(driver) {
+        entity.data.insert(SPEED_KEY, Tag::Float(16.0));
+    }
+    for _ in 0..3 {
+        super::tests::tick(&mut level);
+    }
+    let source_tag = Tag::IntArray(vec![driver.x, driver.y, driver.z]);
+    let angle = |level: &crate::state::level::Level, pos| match level.block_entity(pos) {
+        Some(E::Dynamic(entity)) => match entity.data.get(ANGLE_KEY) {
+            Some(Tag::Float(v)) => Some(*v),
+            _ => None,
+        },
+        _ => None,
+    };
+    match level.block_entity(driven) {
+        Some(E::Dynamic(entity)) => {
+            assert_eq!(speed_of(&entity.data), 16.0);
+            assert_eq!(entity.data.get(SOURCE_KEY), Some(&source_tag));
+        }
+        other => panic!("driven dynamic block entity: {other:?}"),
+    }
+    let driver_angle = angle(&level, driver).unwrap_or_else(|| panic!("driver angle"));
+    let driven_angle = angle(&level, driven).unwrap_or_else(|| panic!("driven angle"));
+    assert!((driver_angle - 3.0 * 4.8).abs() < 0.01, "driver angle {driver_angle}");
+    assert!((driven_angle - 3.0 * 4.8).abs() < 0.01, "driven angle {driven_angle}");
+    // A perpendicular block with another axis is not driven.
+    match level.block_entity(side) {
+        Some(E::Dynamic(entity)) => {
+            assert_eq!(speed_of(&entity.data), 0.0);
+            assert_eq!(entity.data.get(SOURCE_KEY), None);
+            assert_eq!(entity.data.get(ANGLE_KEY), Some(&Tag::Float(0.0)));
+        }
+        other => panic!("side dynamic block entity: {other:?}"),
+    }
+
+    // Changing the driver's speed updates the driven block on the next tick and is saved as
+    // Create's Speed/Source fields.
+    if let Some(E::Dynamic(entity)) = level.block_entity_mut(driver) {
+        entity.data.insert(SPEED_KEY, Tag::Float(8.0));
+    }
+    super::tests::tick(&mut level);
+    match level.block_entity(driven) {
+        Some(E::Dynamic(entity)) => assert_eq!(speed_of(&entity.data), 8.0),
+        other => panic!("driven dynamic block entity: {other:?}"),
+    }
+    let saved = level.block_entity_nbt(driven).expect("saved driven block entity");
+    assert_eq!(saved.get(SPEED_KEY), Some(&Tag::Float(8.0)));
+    assert_eq!(saved.get(SOURCE_KEY), Some(&source_tag));
+    assert!(saved.get(ANGLE_KEY).is_some());
+
+    // Stopping the driver clears the speed and Source of the driven block.
+    if let Some(E::Dynamic(entity)) = level.block_entity_mut(driver) {
+        entity.data.insert(SPEED_KEY, Tag::Float(0.0));
+    }
+    super::tests::tick(&mut level);
+    super::tests::tick(&mut level);
+    match level.block_entity(driven) {
+        Some(E::Dynamic(entity)) => {
+            assert_eq!(speed_of(&entity.data), 0.0);
+            assert_eq!(entity.data.get(SOURCE_KEY), None);
+        }
+        other => panic!("driven dynamic block entity: {other:?}"),
+    }
+}

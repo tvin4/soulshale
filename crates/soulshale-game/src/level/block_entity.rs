@@ -80,9 +80,10 @@ pub fn foreign_key(key: &str) -> bool {
 fn foreign_of(nbt: &Compound) -> Compound {
     let mut out = Compound::new();
     for (key, value) in nbt.iter() {
-        // The generic dynamic block entity manages its own tick counter: it must not be
-        // shadowed by a stale copy kept as foreign data on save.
-        if key == crate::state::level::block_entity::DYNAMIC_TICKS_KEY {
+        // The generic dynamic block entity manages its own reserved `soulshale:*` fields
+        // (`soulshale:ticks`, `soulshale:angle`): they must not be shadowed by stale copies
+        // kept as foreign data on save.
+        if key.starts_with("soulshale:") {
             continue;
         }
         if foreign_key(key) && !matches!(value, Tag::Compound(c) if c.is_empty()) {
@@ -492,7 +493,11 @@ fn ticker_of(entity: &BlockEntity) -> Option<TickerFn> {
         BlockEntity::SculkShrieker(_) => Some(crate::block::sculk_shrieker::tick_block_entity),
         BlockEntity::SculkCatalyst(_) => Some(crate::block::sculk_catalyst::tick_block_entity),
         BlockEntity::CreakingHeart(_) => Some(crate::block::creaking_heart::server_tick),
-        BlockEntity::Dynamic(_) => Some(crate::block::dynamic::tick),
+        BlockEntity::Dynamic(entity) => Some(if crate::block::kinetic::is_simple_kinetic_kind(entity.kind) {
+            crate::block::kinetic::tick
+        } else {
+            crate::block::dynamic::tick
+        }),
     }
 }
 
@@ -594,7 +599,11 @@ pub fn new_block_entity(state: BlockState) -> Option<BlockEntity> {
         // A dynamic (modded) block gets a generic block entity when the bridge declared a
         // block entity type for it (Create's `create:simple_kinetic`, ...).
         let kind = block.info().block_entity;
-        (kind != u16::MAX).then(|| BlockEntity::Dynamic(Box::new(DynamicBlockEntity::new(kind))))
+        (kind != u16::MAX).then(|| {
+            let mut entity = DynamicBlockEntity::new(kind);
+            crate::block::kinetic::seed(&mut entity);
+            BlockEntity::Dynamic(Box::new(entity))
+        })
     } else {
         crate::block::container::new_block_entity(block)
     }

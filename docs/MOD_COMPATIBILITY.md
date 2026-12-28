@@ -95,8 +95,8 @@ Automated checks (all passing in this fork's runs):
   generates the 51 fixed potion-to-potion mixes of 1.21.1 (including the 1.21 trial-chamber
   potions) plus the two container mixes (`potion + gunpowder -> splash_potion`,
   `splash_potion + dragon's breath -> lingering_potion`, preserving the bottle's
-  `potion_contents`). `soulshale-game --lib`: **654 passed / 0 failed / 16 ignored**
-  (669 tests; was 618 passed / 42 failed before the 1.21.1 gameplay fixes). Tests of features
+  `potion_contents`). `soulshale-game --lib`: **656 passed / 0 failed / 16 ignored**
+  (672 tests; was 618 passed / 42 failed before the 1.21.1 gameplay fixes). Tests of features
   that do not exist in Minecraft 1.21.1 are `#[ignore]`d or use 1.21.1 fixtures (Creaking
   Heart 1.21.4, Copper Chests, `sign_text_front`/`sign_text_back` item components, Test
   Blocks/Test Instances 1.21.2+, colored bundles `red_bundle`, the Nautilus mount, the
@@ -425,13 +425,14 @@ classes and Fabric API modules incrementally.
       `data` keeps every saved NBT field verbatim (metadata `id`/`x`/`y`/`z` excluded), `ticks`
       is the `soulshale:ticks` counter advanced every game tick by the generic ticker
       `block::dynamic::tick` in block-ticking chunks. NBT load/save, `/data merge`-like
-      `load_block_entity_nbt`, runtime state keeping and `is_valid` are wired; `soulshale:ticks`
-      is excluded from the "foreign key" preservation so a stale copy cannot shadow the live
-      counter on save (regression covered by `dynamic_block_entity_ticks_and_keeps_nbt`, which
-      also exercises a forced chunk without player tickets). New commands
-      `/neoforge native place <blockState>` (e.g.
-      `create:cogwheel[axis=x,waterlogged=false]`), `/neoforge native get`,
-      `/neoforge native be`, `/neoforge native be merge <snbt>` and
+      `load_block_entity_nbt`, runtime state keeping and `is_valid` are wired; reserved
+      `soulshale:*` keys are excluded from the "foreign key" preservation so a stale copy cannot
+      shadow the live counter or angle on save (regression covered by
+      `dynamic_block_entity_ticks_and_keeps_nbt`, which also exercises a forced chunk without
+      player tickets). New commands `/neoforge native place <blockState>` (e.g.
+      `create:cogwheel[axis=x,waterlogged=false]`), `/neoforge native place at <x> <y> <z>
+      <blockState>`, `/neoforge native get`, `/neoforge native be`,
+      `/neoforge native be at <x> <y> <z>`, `/neoforge native be merge <snbt>` and
       `/neoforge native item <itemId>` exercise the native Rust world; `native place` also
       force-loads chunk (0,0) so its generic block entity keeps ticking without a player nearby.
       The `official_server_e2e` test with unmodified Create 6.0.10 places the stateful block,
@@ -442,6 +443,26 @@ classes and Fabric API modules incrementally.
       full Soulshale restart finds the same state, `Source:42`, the block entity id and tick
       count persisted in the Rust world save while the manifest re-registers the dynamic
       entries;
+    - **Create simple kinetic block entities (`create:simple_kinetic`, `block::kinetic`).**
+      Dynamic block entities whose type is `create:simple_kinetic` (Create's shafts, cogwheels,
+      large cogwheels, ...) keep Create's saved kinetic fields verbatim (`Speed` float, `Source`
+      `[x, y, z]` int array); a freshly placed one is seeded with `Speed: 0.0f`. A block with a
+      non-zero `Speed` and no `Source` drives coaxially adjacent `create:simple_kinetic` blocks
+      with the same `axis` state property: they copy its speed and record its position as
+      `Source`; driven blocks follow later speed changes, and lose speed/`Source` when their
+      source stops, disappears or is no longer kinetic. Every tick the rotation angle advances
+      by Create's `convertToAngular(speed) = speed * 360 / 60 / 20` (`speed * 0.3` degrees) in
+      the runtime field `soulshale:angle` and the generic `soulshale:ticks` counter advances;
+      `simple_kinetic_entity_drives_axial_neighbours_and_rotates` covers driving a coaxial
+      shaft, ignoring a perpendicular block, following a speed change, saving Create's
+      `Speed`/`Source` NBT/angle and stopping. In `official_server_e2e`, placing
+      `create:shaft[axis=x,waterlogged=false]` at `(6, 100, 7)` and merging `{Speed:16.0f}` into
+      the cogwheel at `(5, 100, 7)` makes the shaft's block entity log
+      `{id:"create:simple_kinetic",x:6,y:100,z:7,Speed:16.0f,"soulshale:angle":9.6f,Source:[I;5,100,7],"soulshale:ticks":6L,components:{}}`,
+      then `Speed:16.0f` and `"soulshale:angle":211.20009f` two seconds later (angle advances by
+      4.8 degrees per tick), and after restarting Soulshale both blocks keep `Speed:16.0f` and
+      their angles/ticks (`Source:[I;5,100,7]`, `Source:42` on the cogwheel) in the Rust world
+      save;
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -456,18 +477,21 @@ classes and Fabric API modules incrementally.
       joined the official Create world directly through Soulshale's port without a transfer;
     - **limits:** the native dynamic registry gives foreign blocks/items their identity,
       compatible vanilla state properties, placement/persistence and a generic ticking block
-      entity in Soulshale's Rust world, but dynamic blocks are still generic opaque solid cubes
-      without Create shapes, kinetics, menus, recipes or mod behaviour, and dynamic items have
-      no mod components. Properties outside the vanilla `PROPERTIES` table are skipped (22
-      Create blocks with only custom properties lose them), so the dynamic state space is a
-      subset of the official registry. Vanilla clients do not know the dynamic block state ids
-      or item ids (no client registry/asset sync yet; untrusted client item ids are still
-      limited to built-in items). The registry/world bridge also exports data and lets Soulshale
-      read/drive the official backend, without making the Rust world load Create behaviour; the
-      official NeoForge server remains a separate process on its own port and world folder in
-      the cache. With `SOULSHALE_FORWARD_TO` active the native Rust world is not reached on that
-      port until forwarding is removed and the server restarted. Client-only setup
-      (`--installClient`, rendering, shaders) is not covered by the automated tests.
+      entity in Soulshale's Rust world, with a minimal kinetic subset for Create's
+      `create:simple_kinetic` blocks (coaxial same-axis speed propagation, Create `Speed`/
+      `Source` fields and `convertToAngular` rotation angle), but dynamic blocks are still
+      generic opaque solid cubes without Create shapes, cogwheel meshing ratios, stress,
+      gearboxes/clutches/other Create block entity types, menus, recipes or mod behaviour, and
+      dynamic items have no mod components. Properties outside the vanilla `PROPERTIES` table
+      are skipped (22 Create blocks whose properties are all outside it lose them), so the
+      dynamic state space is a subset of the official registry. Vanilla clients do not know the
+      dynamic block state ids or item ids (no client registry/asset sync yet; untrusted client
+      item ids are still limited to built-in items). The registry/world bridge also exports data
+      and lets Soulshale read/drive the official backend, without making the Rust world load
+      Create behaviour; the official NeoForge server remains a separate process on its own port
+      and world folder in the cache. With `SOULSHALE_FORWARD_TO` active the native Rust world is
+      not reached on that port until forwarding is removed and the server restarted. Client-only
+      setup (`--installClient`, rendering, shaders) is not covered by the automated tests.
   - **What the prototype host (default mode) does not do yet:** the FML launch probe uses a
     minimal stub `minecraft` module and a stub `neoforge` mod, not the real NeoForge server jar
     or a real Minecraft world; there is no real `net.minecraft` class layer in the sidecar host

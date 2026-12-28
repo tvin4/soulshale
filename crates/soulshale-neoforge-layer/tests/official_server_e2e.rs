@@ -66,6 +66,18 @@ fn ticks_in(line: &str) -> Option<u64> {
     digits.parse().ok()
 }
 
+/// The `soulshale:angle` float (`"soulshale:angle":<n>f` in SNBT) of a logged block entity.
+fn angle_in(line: &str) -> Option<f64> {
+    const KEY: &str = "soulshale:angle";
+    let start = line.find(KEY)? + KEY.len();
+    let rest = line[start..].trim_start_matches('"').strip_prefix(':')?;
+    let digits: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-')
+        .collect();
+    digits.parse().ok()
+}
+
 struct Server {
     child: Child,
     lines: Arc<Mutex<Vec<String>>>,
@@ -529,6 +541,101 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
             ticks_after > ticks_after_merge,
             "generic block entity did not tick: before={ticks_after_merge}, after={ticks_after}"
         );
+
+        // Create's simple kinetic block entity semantics: place a coaxial shaft next to the
+        // cogwheel, give the cogwheel a Speed, and check that the shaft adopts the speed and
+        // source and keeps rotating (angle advances by convertToAngular).
+        let from_shaft = srv.count();
+        srv.command(
+            "neoforge native place at 6 100 7 create:shaft[axis=x,waterlogged=false]",
+            "NeoForge native: scheduled place `create:shaft[axis=x,waterlogged=false]` at (6, 100, 7)",
+            Duration::from_secs(20),
+        );
+        assert!(
+            srv.wait_for(
+                from_shaft,
+                "NeoForge native: placed create:shaft[axis=x,waterlogged=false] at (6, 100, 7) changed=true",
+                Duration::from_secs(30)
+            ),
+            "{}",
+            srv.recent(from_shaft)
+        );
+        let from_shaft_be = srv.count();
+        srv.command(
+            "neoforge native be at 6 100 7",
+            "NeoForge native: scheduled block entity read at (6, 100, 7)",
+            Duration::from_secs(20),
+        );
+        let shaft_before = srv
+            .wait_for_line(
+                from_shaft_be,
+                "NeoForge native: block entity at (6, 100, 7) is {",
+                Duration::from_secs(15),
+            )
+            .unwrap_or_else(|| panic!("no shaft block entity:\n{}", srv.recent(from_shaft_be)));
+        assert!(
+            shaft_before.contains("id:\"create:simple_kinetic\"")
+                && shaft_before.contains("Speed:0.0f"),
+            "unexpected initial shaft block entity: {shaft_before}"
+        );
+        srv.command(
+            "neoforge native be merge {Speed:16.0f}",
+            "NeoForge native: merged {Speed:16.0f} into block entity at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        // Wait for the coaxial shaft to adopt Speed and Source from the cogwheel.
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut shaft_line = None;
+        while Instant::now() < deadline {
+            let from = srv.count();
+            srv.command(
+                "neoforge native be at 6 100 7",
+                "NeoForge native: scheduled block entity read at (6, 100, 7)",
+                Duration::from_secs(20),
+            );
+            let line = srv
+                .wait_for_line(
+                    from,
+                    "NeoForge native: block entity at (6, 100, 7) is {",
+                    Duration::from_secs(15),
+                )
+                .unwrap_or_else(|| panic!("no shaft block entity:\n{}", srv.recent(from)));
+            if line.contains("Speed:16.0f") && line.contains("Source:[I;5,100,7]") {
+                shaft_line = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        let shaft_line = shaft_line.unwrap_or_else(|| {
+            panic!(
+                "shaft did not adopt Speed/Source from the cogwheel:\n{}",
+                srv.recent(0)
+            )
+        });
+        let angle_a = angle_in(&shaft_line).unwrap_or_else(|| panic!("no angle in {shaft_line}"));
+        std::thread::sleep(Duration::from_secs(2));
+        let from_angle = srv.count();
+        srv.command(
+            "neoforge native be at 6 100 7",
+            "NeoForge native: scheduled block entity read at (6, 100, 7)",
+            Duration::from_secs(20),
+        );
+        let shaft_after = srv
+            .wait_for_line(
+                from_angle,
+                "NeoForge native: block entity at (6, 100, 7) is {",
+                Duration::from_secs(15),
+            )
+            .unwrap_or_else(|| panic!("no shaft block entity:\n{}", srv.recent(from_angle)));
+        let angle_b = angle_in(&shaft_after).unwrap_or_else(|| panic!("no angle in {shaft_after}"));
+        assert!(
+            shaft_after.contains("Speed:16.0f") && shaft_after.contains("Source:[I;5,100,7]"),
+            "shaft lost its kinetic state: {shaft_line} -> {shaft_after}"
+        );
+        assert!(
+            (angle_b - angle_a).rem_euclid(360.0) > 1.0,
+            "shaft did not rotate: {angle_a} -> {angle_b}"
+        );
     }
 
     // A client connecting to Soulshale's own port gets a configuration-phase transfer packet to
@@ -701,6 +808,26 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 && reloaded.contains("id:\"create:")
                 && ticks_in(&reloaded).is_some_and(|ticks| ticks > 0),
             "dynamic block entity NBT did not persist across restart: {reloaded}"
+        );
+        // The shaft driven by the cogwheel keeps its persisted kinetic state (Speed/Source).
+        let from_shaft2 = srv.count();
+        srv.command(
+            "neoforge native be at 6 100 7",
+            "NeoForge native: scheduled block entity read at (6, 100, 7)",
+            Duration::from_secs(20),
+        );
+        let shaft2 = srv
+            .wait_for_line(
+                from_shaft2,
+                "NeoForge native: block entity at (6, 100, 7) is {",
+                Duration::from_secs(15),
+            )
+            .unwrap_or_else(|| panic!("no shaft block entity after restart:\n{}", srv.recent(from_shaft2)));
+        assert!(
+            shaft2.contains("Speed:16.0f")
+                && shaft2.contains("Source:[I;5,100,7]")
+                && angle_in(&shaft2).is_some(),
+            "shaft kinetic state did not persist across restart: {shaft2}"
         );
     }
     {
