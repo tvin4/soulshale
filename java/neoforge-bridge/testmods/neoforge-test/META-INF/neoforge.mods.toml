@@ -3,18 +3,18 @@ loaderVersion="[4,)"
 license="MIT"
 
 [[mods]]
-modId="soulshale-neoforge-test"
+modId="soulshale_neoforge_test"
 version="1.0.0"
 displayName="Soulshale NeoForge Test Mod"
 
-[[dependencies.soulshale-neoforge-test]]
+[[dependencies.soulshale_neoforge_test]]
 modId="neoforge"
 type="required"
 versionRange="[21.1.0,)"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.soulshale-neoforge-test]]
+[[dependencies.soulshale_neoforge_test]]
 modId="minecraft"
 type="required"
 versionRange="[1.21.1,1.21.2)"

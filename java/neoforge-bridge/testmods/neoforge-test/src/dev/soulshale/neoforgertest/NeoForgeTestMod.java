@@ -8,7 +8,7 @@ import net.neoforged.fml.common.Mod;
  * event bus. Its {@code (IEventBus)} constructor is injected by the Soulshale prototype host and
  * registers a lambda listener on the mod event bus.
  */
-@Mod("soulshale-neoforge-test")
+@Mod("soulshale_neoforge_test")
 public final class NeoForgeTestMod {
   public static volatile String constructorInfo = "none";
 

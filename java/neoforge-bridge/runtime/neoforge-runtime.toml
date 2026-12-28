@@ -1,8 +1,10 @@
 # Pinned NeoForge 21.1.268 prototype runtime for Minecraft 1.21.1.
 #
-# The real NeoForge/FML annotation and event bus jars (LGPL-2.1) from maven.neoforged.net, the
-# Dist enum from mergetool, log4j-api (used by the NeoForge EventBus) from Maven Central and ASM
-# (class annotation scanning) from maven.fabricmc.net, downloaded on first use into the cache and
+# The real NeoForge/FML annotation, mod-discovery and event bus jars (LGPL-2.1) from
+# maven.neoforged.net, the Dist enum from mergetool, log4j-api (used by the NeoForge EventBus)
+# from Maven Central, ASM from maven.fabricmc.net, plus FML's ModLauncher/SecureJarHandler
+# discovery dependencies (ModLauncher, SecureJarHandler, JarJar, night-config, Maven artifact,
+# SLF4J/Gson/Guava/commons-lang3, Mojang logging), downloaded on first use into the cache and
 # verified against these SHA-256 hashes. No jar is committed to the repository.
 
 game = "1.21.1"
@@ -43,3 +45,84 @@ sha256 = "ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb"
 name = "asm-tree-9.10.1.jar"
 url = "https://maven.fabricmc.net/org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.jar"
 sha256 = "3dfb0d5b6a106cd40b5b250e39935fbf2f927f4477546a5369a3ac609cf0506b"
+
+# FML 4.0.45 mod discovery (`ModDiscoverer`/`ModValidator`, real descriptors and SecureJarHandler).
+[[artifact]]
+name = "modlauncher-11.0.5.jar"
+url = "https://maven.neoforged.net/releases/cpw/mods/modlauncher/11.0.5/modlauncher-11.0.5.jar"
+sha256 = "fd9b9fc7cf043d2264ea0113eac6b258f0a71fece5b00e831bfbdf9726c78a24"
+
+[[artifact]]
+name = "securejarhandler-3.0.8.jar"
+url = "https://maven.neoforged.net/releases/cpw/mods/securejarhandler/3.0.8/securejarhandler-3.0.8.jar"
+sha256 = "945c63d6deafc821616b0380c23867d9b8c2852438f8a6df72732ab933fc587d"
+
+[[artifact]]
+name = "coremods-7.0.3.jar"
+url = "https://maven.neoforged.net/releases/net/neoforged/coremods/7.0.3/coremods-7.0.3.jar"
+sha256 = "d24c0d3e31af23cac36a0f9f98654b875f678b27ddccd8b28d331c1878a6de4a"
+
+[[artifact]]
+name = "JarJarFileSystems-0.4.1.jar"
+url = "https://maven.neoforged.net/releases/net/neoforged/JarJarFileSystems/0.4.1/JarJarFileSystems-0.4.1.jar"
+sha256 = "d9f88af1223ff23395c64ff0b0fe367563288a37bd38709bf667b6b39944bfab"
+
+[[artifact]]
+name = "JarJarSelector-0.4.1.jar"
+url = "https://maven.neoforged.net/releases/net/neoforged/JarJarSelector/0.4.1/JarJarSelector-0.4.1.jar"
+sha256 = "f34bab02a5e967650dc52b7cb37a200051a7078f7d1868597699d78697da2400"
+
+[[artifact]]
+name = "JarJarMetadata-0.4.1.jar"
+url = "https://maven.neoforged.net/releases/net/neoforged/JarJarMetadata/0.4.1/JarJarMetadata-0.4.1.jar"
+sha256 = "05d7b89f09c6de1a9b61d0e786c8fd808aed044babf321653e14abd6740d5546"
+
+[[artifact]]
+name = "night-config-core-3.8.3.jar"
+url = "https://repo1.maven.org/maven2/com/electronwill/night-config/core/3.8.3/core-3.8.3.jar"
+sha256 = "971dc88c1c22085611ee1c300f5bbf8595938178e819befbb5e98c3cbd272b79"
+
+[[artifact]]
+name = "night-config-toml-3.8.3.jar"
+url = "https://repo1.maven.org/maven2/com/electronwill/night-config/toml/3.8.3/toml-3.8.3.jar"
+sha256 = "ccb92882264bf071e3916ab122fe5ea3e211b8ebf199201698a1324f151f928f"
+
+[[artifact]]
+name = "maven-artifact-3.8.5.jar"
+url = "https://repo1.maven.org/maven2/org/apache/maven/maven-artifact/3.8.5/maven-artifact-3.8.5.jar"
+sha256 = "91172bc294d6eab02fc9f45f4ea01fd0e418962d128cf489abea7b6957d988ee"
+
+[[artifact]]
+name = "jopt-simple-5.0.4.jar"
+url = "https://repo1.maven.org/maven2/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar"
+sha256 = "df26cc58f235f477db07f753ba5a3ab243ebe5789d9f89ecf68dd62ea9a66c28"
+
+[[artifact]]
+name = "slf4j-api-2.0.9.jar"
+url = "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar"
+sha256 = "0818930dc8d7debb403204611691da58e49d42c50b6ffcfdce02dadb7c3c2b6c"
+
+[[artifact]]
+name = "gson-2.10.1.jar"
+url = "https://repo1.maven.org/maven2/com/google/code/gson/gson/2.10.1/gson-2.10.1.jar"
+sha256 = "4241c14a7727c34feea6507ec801318a3d4a90f070e4525681079fb94ee4c593"
+
+[[artifact]]
+name = "guava-32.1.2-jre.jar"
+url = "https://repo1.maven.org/maven2/com/google/guava/guava/32.1.2-jre/guava-32.1.2-jre.jar"
+sha256 = "bc65dea7cfd9e4dacf8419d8af0e741655857d27885bb35d943d7187fc3a8fce"
+
+[[artifact]]
+name = "failureaccess-1.0.1.jar"
+url = "https://repo1.maven.org/maven2/com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar"
+sha256 = "a171ee4c734dd2da837e4b16be9df4661afab72a41adaf31eb84dfdaf936ca26"
+
+[[artifact]]
+name = "commons-lang3-3.14.0.jar"
+url = "https://repo1.maven.org/maven2/org/apache/commons/commons-lang3/3.14.0/commons-lang3-3.14.0.jar"
+sha256 = "7b96bf3ee68949abb5bc465559ac270e0551596fa34523fddf890ec418dde13c"
+
+[[artifact]]
+name = "logging-1.2.7.jar"
+url = "https://libraries.minecraft.net/com/mojang/logging/1.2.7/logging-1.2.7.jar"
+sha256 = "3dc3190204bac5f4184d8405bfe1f724f73a6a15a0d3f36ec7f69e6872c1a76c"

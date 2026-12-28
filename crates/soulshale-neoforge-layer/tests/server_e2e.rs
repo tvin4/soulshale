@@ -185,7 +185,7 @@ fn soulshale_server_runs_neoforge_prototype_mods_from_mods_dir() {
     }
     std::fs::copy(
         &test_mod,
-        mods_dir.join("soulshale-neoforge-test-1.0.0.jar"),
+        mods_dir.join("soulshale_neoforge_test-1.0.0.jar"),
     )
     .unwrap();
     std::fs::write(server.join("eula.txt"), "eula=true\n").unwrap();
@@ -205,14 +205,14 @@ fn soulshale_server_runs_neoforge_prototype_mods_from_mods_dir() {
         srv.recent(0)
     );
     assert!(
-        srv.all_contains("NeoForge prototype: loaded 1 mod(s): soulshale-neoforge-test 1.0.0 (Soulshale NeoForge Test Mod)"),
+        srv.all_contains("NeoForge prototype: loaded 1 mod(s): soulshale_neoforge_test 1.0.0 (Soulshale NeoForge Test Mod)"),
         "{}",
         srv.recent(0)
     );
     let timeout = Duration::from_secs(20);
     srv.command(
         "neoforge",
-        "NeoForge prototype: soulshale-neoforge-test 1.0.0 (Soulshale NeoForge Test Mod)",
+        "NeoForge prototype: soulshale_neoforge_test 1.0.0 (Soulshale NeoForge Test Mod)",
         timeout,
     );
     srv.command(

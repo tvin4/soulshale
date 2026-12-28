@@ -8,7 +8,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
  * {@code @SubscribeEvent} method is discovered by the prototype host from the class file and
  * registered on the real NeoForge event bus.
  */
-@EventBusSubscriber(modid = "soulshale-neoforge-test")
+@EventBusSubscriber(modid = "soulshale_neoforge_test")
 public final class NeoForgeTestSubscriber {
   @SubscribeEvent
   public static void onProbe(ProbeEvent event) {

@@ -19,6 +19,8 @@ pub struct HostConfig {
     pub java: PathBuf,
     /// Working directory of the JVM.
     pub server_root: PathBuf,
+    /// The `mods/` folder handed to FML mod discovery.
+    pub mods_dir: PathBuf,
     /// Pinned NeoForge/ASM/etc. jars, in class path order.
     pub runtime_jars: Vec<PathBuf>,
     /// The compiled NeoForge host jar.
@@ -57,9 +59,20 @@ impl NeoForgeHostProcess {
             .current_dir(&config.server_root)
             .arg("-Xms16m")
             .arg(format!("-Xmx{}m", config.heap_mb.max(64)))
+            // SecureJarHandler (FML's mod file scanner) needs these opens on Java 21.
+            .args([
+                "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+                "--add-opens=java.base/java.lang=ALL-UNNAMED",
+                "--add-opens=java.base/java.util=ALL-UNNAMED",
+                "--add-opens=java.base/java.nio=ALL-UNNAMED",
+                "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+                "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+            ])
             .arg("-cp")
             .arg(class_path(&cp))
             .arg("dev.soulshale.neoforge.host.NeoForgeHost")
+            .arg("--mods-dir")
+            .arg(&config.mods_dir)
             .args(&config.mod_args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -257,7 +270,7 @@ mod tests {
         let server = work.join("server");
         let mods = server.join("mods");
         std::fs::create_dir_all(&mods).unwrap();
-        std::fs::copy(&test_mod, mods.join("soulshale-neoforge-test-1.0.0.jar")).unwrap();
+        std::fs::copy(&test_mod, mods.join("soulshale_neoforge_test-1.0.0.jar")).unwrap();
         write_jar(
             &mods.join("legacy-forge.jar"),
             &[(
@@ -273,6 +286,7 @@ mod tests {
         let config = HostConfig {
             java: find_java(),
             server_root: server.clone(),
+            mods_dir: server.join("mods"),
             runtime_jars: runtime,
             host_jar,
             mod_args: resolution.host_args(),
@@ -285,7 +299,7 @@ mod tests {
             });
         assert!(
             host.ready_line().contains(
-                "soulshale-neoforge-test@1.0.0:dev.soulshale.neoforgertest.NeoForgeTestMod"
+                "soulshale_neoforge_test@1.0.0:dev.soulshale.neoforgertest.NeoForgeTestMod"
             ),
             "{}",
             host.ready_line()

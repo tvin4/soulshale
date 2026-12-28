@@ -210,7 +210,7 @@ classes and Fabric API modules incrementally.
 | Entry model | `ModInitializer.onInitialize`, `DedicatedServerModInitializer` | `@Mod` class with constructor injected with `IEventBus`/`ModContainer`; `DeferredRegister` for registries; `RegisterEvent` | `@Mod` class, `DeferredRegister` |
 | Events | Fabric API callbacks (Mixin hooks) | `NeoForge.EVENT_BUS` / mod bus, `@SubscribeEvent`, `RegisterEvent`; heavily tied to Minecraft classes in event signatures | MinecraftForge event bus |
 | Game coupling | `GameProvider` is designed to be replaced (the prototype proves it) | Loader assumes the real Minecraft class hierarchy, Forge's patches and its own classes compile against Minecraft/`com.mojang` types | Same |
-| Our status | real Fabric Loader 0.20.1 + Mixin 0.8.7; `fabric-api-base`, `fabric-command-api-v1`, `fabric-command-api-v2`, `fabric-lifecycle-events-v1` loaded and tested | prototype server plugin (`plugins/neoforge/`, crate `soulshale-neoforge-layer` + `soulshale-neoforge` + `java/neoforge-bridge`) loads `@Mod` classes with the real NeoForge annotations/event bus; no ModLauncher/FML or Minecraft classes yet | detection only |
+| Our status | real Fabric Loader 0.20.1 + Mixin 0.8.7; `fabric-api-base`, `fabric-command-api-v1`, `fabric-command-api-v2`, `fabric-lifecycle-events-v1` loaded and tested | prototype server plugin (`plugins/neoforge/`, crate `soulshale-neoforge-layer` + `soulshale-neoforge` + `java/neoforge-bridge`): real FML 4.0.45 `ModDiscoverer`/`ModValidator` over SecureJarHandler discovers and validates mod jars; loads `@Mod` classes with the real NeoForge annotations/event bus; no full ModLauncher game launch or Mojang-named Minecraft classes yet | detection only |
 
 ### Can NeoForge run on Soulshale?
 
@@ -255,34 +255,52 @@ classes and Fabric API modules incrementally.
   layer plugin leaves NeoForge jars in `mods/` to it instead of refusing them; without the
   NeoForge plugin the Fabric layer still refuses them. The prototype:
   - pins and SHA-256-verifies the real NeoForge 21.1.268 stack pieces it needs
-    (`fancymodloader:loader:4.0.45` for `@Mod`/`@EventBusSubscriber`/`IModBusEvent`,
-    `net.neoforged:bus:8.0.5` for the real `IEventBus`/`EventBus`, `mergetool:2.0.0:api` for
-    `Dist`, `typetools:0.6.3` and `log4j-api:2.22.1` for the bus, ASM 9.10.1 for class scanning);
+    (`fancymodloader:loader:4.0.45` for `@Mod`/`@EventBusSubscriber`/`IModBusEvent` and FML mod
+    discovery, `net.neoforged:bus:8.0.5` for the real `IEventBus`/`EventBus`,
+    `mergetool:2.0.0:api` for `Dist`, `typetools:0.6.3`, `log4j-api:2.22.1`, ASM 9.10.1) and
+    FML's discovery class path (`cpw.mods:modlauncher:11.0.5`, `cpw.mods:securejarhandler:3.0.8`,
+    `net.neoforged:coremods:7.0.3`, JarJar 0.4.1 file systems/selector/metadata, night-config
+    3.8.3, maven-artifact 3.8.5, jopt-simple 5.0.4, slf4j-api 2.0.9, Gson 2.10.1, Guava
+    32.1.2-jre, commons-lang3 3.14.0 and Mojang logging 1.2.7);
   - resolves `mods/*.jar` through `META-INF/neoforge.mods.toml` (`soulshale-mods::neoforge`),
     checks `modLoader = "javafml"`, required dependencies against the built-in NeoForge
     `21.1.268` / Minecraft `1.21.1` (Maven-style ranges `[21.1.0,)`, `[1.21.1,1.21.2)`), and
     between the resolved mods; reports duplicate ids, missing mods and Forge dependencies;
-  - starts a small JVM host (`dev.soulshale.neoforge.host.NeoForgeHost`) with the pinned jars,
-    scans mod class files with ASM for `@Mod` and `@EventBusSubscriber`, loads the mod jars in a
-    child class loader, instantiates `@Mod` classes with a real `IEventBus` constructor parameter
-    (or a no-argument constructor) and registers `@EventBusSubscriber` classes on the bus;
+  - starts a small JVM host (`dev.soulshale.neoforge.host.NeoForgeHost`) with the pinned jars
+    and the Java opens SecureJarHandler needs; the host first runs the **real FML 4.0.45 mod
+    discovery pipeline** (`dev.soulshale.neoforge.host.FmlDiscovery`: `ModsFolderLocator`,
+    `ModDiscoverer.discoverMods()`, `ModValidator.stage1Validation()` with SecureJarHandler
+    ZIP file systems) over `mods/`: it validates `META-INF/neoforge.mods.toml`, mod ids,
+    language loaders and dependencies, reports non-fatal warnings (e.g. an old Forge
+    `mods.toml`), fails on FML errors and logs `FML discovered N mod(s): <id> <version>
+    (<name>)`; the `@@ READY` line carries `fml=N`. The test mod was renamed to the valid FML
+    mod id `soulshale_neoforge_test` (hyphens are rejected by FML);
+  - after discovery it scans mod class files with ASM for `@Mod` and `@EventBusSubscriber`,
+    loads the mod jars in a child class loader, instantiates `@Mod` classes with a real
+    `IEventBus` constructor parameter (or a no-argument constructor) and registers
+    `@EventBusSubscriber` classes on the bus;
   - posts events through the real `net.neoforged:bus` `EventBus`, so constructor
     `IEventBus.addListener(...)` lambdas and `@SubscribeEvent` listeners both run;
   - is exposed to the server through the `neoforge` plugin: `/neoforge` lists the loaded
     `@Mod` classes, `/neoforge post <eventClass> [arg]` posts an event on the mod event bus and
     replies with its value; on shutdown it sends `shutdown` to the JVM and waits for its exit.
-  Tests (`cargo test -p soulshale-neoforge` and `-p soulshale-neoforge-layer`) built a test mod
-  against the real NeoForge annotations/event bus; the host replies
-  `@@ READY mods=soulshale-neoforge-test@1.0.0:...` and `@@ POST hello+lambda+subscriber` to a
-  posted custom event, and the whole-server E2E (`cargo test -p soulshale-neoforge-layer --test
-  server_e2e -- --ignored`) drives `/neoforge` and `/neoforge post dev.soulshale.neoforgertest.ProbeEvent hello`
-  through a real `soulshale` server and stops it cleanly.
-  - **What it does not do yet:** no ModLauncher/BootstrapLauncher, no FML mod discovery or
-    SecureJarHandler module layer, no access transformers, no coremods/Mixins on NeoForge classes,
-    no transformed Minecraft classes (so published mods that touch `net.minecraft.*` or FML
-    internals fail at class loading), no `NeoForge.EVENT_BUS` game bus, no registries/`DeferredRegister`,
-    no server events/commands from mods beyond the `/neoforge post` probe. It is a foundation for
-    those pieces, not NeoForge mod compatibility.
+  Tests (`cargo test -p soulshale-neoforge`: 3 unit + 2 integration; `-p soulshale-neoforge-layer`:
+  3 unit + 1 ignored whole-server E2E, passing) built a test mod against the real NeoForge
+  annotations/event bus; FML 4.0.45 discovers the same jar (`FML discovered 1 mod(s):
+  soulshale_neoforge_test 1.0.0 ...`) and the host replies
+  `@@ READY mods=soulshale_neoforge_test@1.0.0:... fml=1` and
+  `@@ POST hello+lambda+subscriber` to a posted custom event; the whole-server E2E drives
+  `/neoforge` and `/neoforge post dev.soulshale.neoforgertest.ProbeEvent hello` through a real
+  `soulshale` server and stops it cleanly.
+  - **What it does not do yet:** no full ModLauncher `BootstrapLauncher`/`Launcher` game launch or
+    FML language-loader/mod-construction stack (FML's `ModDiscoverer` is driven directly, not
+    through a ModLauncher game-layer module system), no access transformers, no coremods/Mixins
+    on NeoForge classes, no transformed Minecraft classes (so published mods that touch
+    `net.minecraft.*` or FML internals fail at class loading), no `NeoForge.EVENT_BUS` game bus,
+    no registries/`DeferredRegister`, no server events/commands from mods beyond the
+    `/neoforge post` probe. It is a foundation for those pieces, not NeoForge mod compatibility.
+    The next bounded step is a real ModLauncher launch with a minimal Mojang-named
+    `net.minecraft` game layer, then hooking FML's language loaders and mod construction.
   - **Create (NeoForge 1.21.1) assessment:** `create-1.21.1-6.0.10.jar` (Modrinth, 19,123,767
     bytes, SHA-256 `ef87fe5709f1ba1f5b8bb20a2925b5afb4669e178fd6d8bf10c167759eefe37a`) was inspected
     read-only without modifying it. It has 2,692 Create classes plus nested jars

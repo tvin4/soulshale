@@ -44,9 +44,19 @@ impl Host {
         let mut cp = runtime.to_vec();
         cp.push(host_jar.to_path_buf());
         let child = Command::new(find_java())
+            .args([
+                "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+                "--add-opens=java.base/java.lang=ALL-UNNAMED",
+                "--add-opens=java.base/java.util=ALL-UNNAMED",
+                "--add-opens=java.base/java.nio=ALL-UNNAMED",
+                "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+                "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+            ])
             .arg("-cp")
             .arg(class_path(&cp))
             .arg("dev.soulshale.neoforge.host.NeoForgeHost")
+            .arg("--mods-dir")
+            .arg(server_root.join("mods"))
             .args(args)
             .current_dir(server_root)
             .stdin(Stdio::piped())
@@ -196,7 +206,7 @@ fn neoforge_host_injects_real_event_bus_and_dispatches_events() {
     std::fs::create_dir_all(&mods_dir).unwrap();
     std::fs::copy(
         &test_mod,
-        mods_dir.join("soulshale-neoforge-test-1.0.0.jar"),
+        mods_dir.join("soulshale_neoforge_test-1.0.0.jar"),
     )
     .unwrap();
     // A non-NeoForge jar is skipped (here an old Forge descriptor) instead of breaking the scan.
@@ -211,7 +221,7 @@ fn neoforge_host_injects_real_event_bus_and_dispatches_events() {
 
     let resolution = resolve_server(&server).unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(resolution.mods.len(), 1, "{resolution:?}");
-    assert_eq!(resolution.mods[0].mod_id, "soulshale-neoforge-test");
+    assert_eq!(resolution.mods[0].mod_id, "soulshale_neoforge_test");
     assert_eq!(resolution.mods[0].version, "1.0.0");
     assert_eq!(
         resolution.mods[0].display_name,
@@ -233,8 +243,16 @@ fn neoforge_host_injects_real_event_bus_and_dispatches_events() {
         .unwrap_or_default();
     assert!(
         ready_line
-            .contains("soulshale-neoforge-test@1.0.0:dev.soulshale.neoforgertest.NeoForgeTestMod"),
+            .contains("soulshale_neoforge_test@1.0.0:dev.soulshale.neoforgertest.NeoForgeTestMod"),
         "{ready_line}"
+    );
+    assert!(ready_line.contains("fml=1"), "{ready_line}");
+    assert!(
+        host.dump().contains(
+            "FML discovered 1 mod(s): soulshale_neoforge_test 1.0.0 (Soulshale NeoForge Test Mod)"
+        ),
+        "{}",
+        host.dump()
     );
 
     // Post a custom event on the real NeoForge EventBus: the constructor lambda (registered with

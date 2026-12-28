@@ -10,6 +10,8 @@ import java.lang.reflect.Method;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -53,7 +55,44 @@ public final class NeoForgeHost {
   private NeoForgeHost() {}
 
   public static void main(String[] args) throws Exception {
-    List<ModSpec> specs = parseSpecs(args);
+    Path modsDir = Paths.get("mods");
+    List<String> hostArgs = new ArrayList<>();
+    for (int i = 0; i < args.length; i++) {
+      if (args[i].equals("--mods-dir")) {
+        if (i + 1 >= args.length) {
+          fail("--mods-dir needs a path");
+        }
+        modsDir = Paths.get(args[++i]);
+      } else {
+        hostArgs.add(args[i]);
+      }
+    }
+    List<ModSpec> specs = parseSpecs(hostArgs.toArray(new String[0]));
+    FmlDiscovery.Result fml;
+    try {
+      fml = FmlDiscovery.discover(modsDir);
+    } catch (Throwable t) {
+      fail("FML mod discovery failed: " + t.getMessage());
+      return;
+    }
+    for (String warning : fml.warnings()) {
+      System.err.println("[neoforge-host] FML warning: " + warning);
+    }
+    List<String> fmlIds = new ArrayList<>();
+    for (FmlDiscovery.Mod mod : fml.mods()) {
+      fmlIds.add(mod.id());
+    }
+    for (ModSpec spec : specs) {
+      if (!fmlIds.contains(spec.modId())) {
+        fail("FML did not discover mod " + spec.modId() + " in " + modsDir);
+      }
+    }
+    List<String> fmlSummary = new ArrayList<>();
+    for (FmlDiscovery.Mod mod : fml.mods()) {
+      fmlSummary.add(mod.id() + " " + mod.version() + " (" + mod.displayName() + ")");
+    }
+    System.err.println("[neoforge-host] FML discovered " + fml.mods().size()
+        + " mod(s): " + String.join(", ", fmlSummary));
     Map<String, Set<String>> jars = new LinkedHashMap<>();
     for (ModSpec spec : specs) {
       jars.computeIfAbsent(spec.jar(), k -> new LinkedHashSet<>());
@@ -104,7 +143,7 @@ public final class NeoForgeHost {
       registerSubscriber(bus, subscriber, loadedIds, modLoader);
     }
 
-    System.out.println("@@ READY mods=" + String.join(",", loaded));
+    System.out.println("@@ READY mods=" + String.join(",", loaded) + " fml=" + fml.mods().size());
     System.out.flush();
 
     BufferedReader in =
@@ -272,7 +311,7 @@ public final class NeoForgeHost {
     List<ModSpec> specs = new ArrayList<>();
     for (int i = 0; i < args.length; i++) {
       if (!args[i].equals("--mod") || i + 1 >= args.length) {
-        fail("usage: NeoForgeHost --mod <jar>|<modId>|<version>");
+        fail("usage: NeoForgeHost [--mods-dir <dir>] --mod <jar>|<modId>|<version>");
       }
       String[] parts = args[++i].split("\\|", 3);
       if (parts.length != 3) {

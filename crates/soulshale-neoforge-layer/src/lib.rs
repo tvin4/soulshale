@@ -84,6 +84,7 @@ impl Plugin for NeoForgeLayer {
         let config = HostConfig {
             java: settings.java.clone(),
             server_root: settings.server_root.clone(),
+            mods_dir: settings.mods_dir.clone(),
             runtime_jars,
             host_jar,
             mod_args: resolution.host_args(),
