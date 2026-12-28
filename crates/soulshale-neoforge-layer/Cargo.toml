@@ -19,5 +19,8 @@ soulshale-neoforge.workspace = true
 soulshale-platform.workspace = true
 soulshale-plugin.workspace = true
 
+[dev-dependencies]
+soulshale-protocol.workspace = true
+
 [lints]
 workspace = true

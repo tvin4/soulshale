@@ -10,8 +10,12 @@
 //!   NeoForge 21.1.268 installer, installs the patched Minecraft 1.21.1 server into a cache
 //!   folder and launches it with genuine ModLauncher/FML and the NeoForge jars from `mods/`.
 //!   Unmodified published mods run in that official server process (verified with Create
-//!   6.0.10 on 1.21.1); it is a separate server process on its own port, not bridged into the
-//!   Rust server's world.
+//!   6.0.10 on 1.21.1). By default players who connect to this server get a vanilla
+//!   configuration-phase transfer packet to the official server (`SOULSHALE_NEOFORGE_TRANSFER_HOST`,
+//!   default `127.0.0.1`, port `SOULSHALE_NEOFORGE_PORT`) before the vanilla brand/feature
+//!   packets, so even NeoForge clients (which reject non-NeoForge servers during configuration)
+//!   reach it; `SOULSHALE_NEOFORGE_TRANSFER=off` disables that gateway. The official server is
+//!   still a separate process/world, not Soulshale's Rust world.
 //!
 //! Without NeoForge mods in `mods/` no JVM is started.
 
@@ -36,8 +40,10 @@ use soulshale_neoforge::official::{
 use soulshale_neoforge::resolve::{NeoForgeResolution, discover_in, resolve_in};
 use soulshale_neoforge::runtime::{ensure_runtime_in, manifest};
 use soulshale_platform::fs;
+use soulshale_plugin::abi::network::packet_state;
+use soulshale_plugin::nbt::{Compound, Nbt};
 use soulshale_plugin::prelude::*;
-use soulshale_plugin::{Invocation, error, info, warn};
+use soulshale_plugin::{Invocation, error, info, network, raw, warn};
 
 use host::{HostConfig, NeoForgeHostProcess};
 use settings::{Mode, Settings};
@@ -135,6 +141,91 @@ impl Plugin for NeoForgeLayer {
             Mode::Host => start_host(&settings, &resolution)?,
             Mode::Official => start_official(&settings, &resolution, &mods)?,
         };
+        // In official mode players who join this server are handed over to the real NeoForge
+        // server with a vanilla transfer packet (a client reconnects to the official server,
+        // which has the real patched Minecraft/NeoForge classes and the mods from `mods/`).
+        if let (Mode::Official, Backend::Official { port, .. }) = (settings.mode, &backend)
+            && settings.transfer
+        {
+            let port = *port;
+            let host = settings.transfer_host.clone();
+            let target = format!("{host}:{port}");
+            let handler_target = target.clone();
+            // Configuration-phase transfer: the client gets `transfer` before the first
+            // `update_enabled_features`, so even a NeoForge client that refuses vanilla servers
+            // (and would reject Soulshale's non-NeoForge handshake) is sent to the official
+            // NeoForge server before it can disconnect. The play-state PlayerJoin transfer below
+            // remains as a fallback for connections that somehow reach the world.
+            let transfer_value = Compound::new()
+                .with("host", Nbt::String(host.clone()))
+                .with("port", Nbt::Int(i32::from(port)));
+            let transfer_body = network::encode(
+                packet_state::CONFIGURATION,
+                true,
+                "minecraft:transfer",
+                &transfer_value,
+            )
+            .map_err(|e| Error::msg(format!("NeoForge gateway transfer packet: {e}")))?;
+            let features_id = network::packet_id(
+                packet_state::CONFIGURATION,
+                true,
+                "minecraft:update_enabled_features",
+            )
+            .map_err(|e| Error::msg(format!("NeoForge gateway update_enabled_features: {e}")))?;
+            let payload_id = network::packet_id(
+                packet_state::CONFIGURATION,
+                true,
+                "minecraft:custom_payload",
+            )
+            .map_err(|e| Error::msg(format!("NeoForge gateway custom_payload: {e}")))?;
+            // `start_configuration` sends the `minecraft:brand` custom payload first. A NeoForge
+            // client treats a server brand before any NeoForge negotiation as a vanilla server
+            // and disconnects immediately, so the first configuration custom payload is replaced
+            // by the transfer. `update_enabled_features` (the next packet) is cancelled too so
+            // no client ever sees the vanilla configuration.
+            network::listen(true, packet_state::CONFIGURATION, payload_id).handle(
+                move |packet| {
+                    let connection = packet.connection();
+                    raw::network::hold_configuration(connection)?;
+                    raw::network::send_connection(connection, &transfer_body, 0)?;
+                    packet.cancel();
+                    Ok(())
+                },
+            )?;
+            network::listen(true, packet_state::CONFIGURATION, features_id).handle(|packet| {
+                packet.cancel();
+                Ok(())
+            })?;
+            info!(
+                "NeoForge official: configuration-phase transfer to the official NeoForge server at {target} is active"
+            );
+            load.on::<event::PlayerJoin>()
+                .handle(move |_layer, _ctx, e| {
+                    let player = Player::new(e.player());
+                    match player.transfer(&host, u32::from(port)) {
+                        Ok(()) => {
+                            info!(
+                                "NeoForge official: transferred {} to {handler_target}",
+                                e.name()
+                            );
+                        }
+                        Err(err) => {
+                            warn!(
+                                "NeoForge official: cannot transfer {} to {handler_target}: {err}",
+                                e.name()
+                            );
+                        }
+                    }
+                    Ok(())
+                })?;
+            info!(
+                "NeoForge official: players joining this server are transferred to the official NeoForge server at {target} (set SOULSHALE_NEOFORGE_TRANSFER=off to disable)"
+            );
+        } else if settings.mode == Mode::Host && settings.transfer {
+            warn!(
+                "SOULSHALE_NEOFORGE_TRANSFER is only used in official mode; players are not transferred in host mode"
+            );
+        }
         info!(
             "{}: loaded {} mod(s): {}",
             mode_label(settings.mode),

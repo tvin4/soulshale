@@ -361,7 +361,7 @@ macro_rules! common_clientbound {
             pub payload: $crate::types::RawBytes,
         }
 
-        /// `transfer` to another server.
+        /// `transfer` to another server (1.21.1: host and port only).
         #[derive(Debug, Clone, PartialEq, Eq, $crate::Packet)]
         #[packet(state = $state, dir = Clientbound, name = "transfer")]
         pub struct Transfer {
@@ -369,9 +369,6 @@ macro_rules! common_clientbound {
             pub host: String,
             #[field(varint)]
             pub port: i32,
-            /// Properties the client sends on in the transfer handshake (26.4).
-            #[field(max_len = 1024)]
-            pub properties: Vec<$crate::types::StringPair>,
         }
 
         /// `update_tags`: tags of every networked registry.
@@ -404,6 +401,28 @@ mod tests {
         );
         let mut r = Reader::new(&bytes);
         assert_eq!(ClientInfo::decode(&mut r).unwrap(), info);
+        r.finish(0).unwrap();
+    }
+
+    /// 1.21.1 `transfer`: host string + VarInt port, with no 26.4 `properties` list.
+    #[test]
+    fn transfer_has_only_host_and_port_fields() {
+        let packet = crate::packets::play::clientbound::Transfer {
+            host: "127.0.0.1".to_owned(),
+            port: 25565,
+        };
+        let mut bytes = Vec::new();
+        packet.encode(&mut bytes);
+        let mut expected = vec![9];
+        expected.extend_from_slice(b"127.0.0.1");
+        // 25565 as a VarInt.
+        expected.extend_from_slice(&[0xDD, 0xC7, 0x01]);
+        assert_eq!(bytes, expected);
+        let mut r = Reader::new(&bytes);
+        assert_eq!(
+            crate::packets::play::clientbound::Transfer::decode(&mut r).unwrap(),
+            packet
+        );
         r.finish(0).unwrap();
     }
 }

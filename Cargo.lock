@@ -2157,6 +2157,7 @@ dependencies = [
  "soulshale-neoforge",
  "soulshale-platform",
  "soulshale-plugin",
+ "soulshale-protocol",
 ]
 
 [[package]]

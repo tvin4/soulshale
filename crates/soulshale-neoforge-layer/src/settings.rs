@@ -65,6 +65,11 @@ pub struct Settings {
     pub official_port: u16,
     /// Heap of the official NeoForge server in MiB (`SOULSHALE_NEOFORGE_HEAP_MB`, default 2048).
     pub official_heap_mb: u32,
+    /// Transfer players who join this server to the official NeoForge server
+    /// (`SOULSHALE_NEOFORGE_TRANSFER`, default on in `official` mode, off in `host` mode).
+    pub transfer: bool,
+    /// Host players are transferred to (`SOULSHALE_NEOFORGE_TRANSFER_HOST`, default `127.0.0.1`).
+    pub transfer_host: String,
     /// The optional prebuilt host jar (next to `plugin.toml`).
     pub host_jar: PathBuf,
     /// The `java` program.
@@ -130,6 +135,12 @@ impl Settings {
                 .map_err(|e| format!("SOULSHALE_NEOFORGE_HEAP_MB `{value}`: {e}"))?,
             None => 2048,
         };
+        let transfer = match get("SOULSHALE_NEOFORGE_TRANSFER") {
+            Some(value) => parse_switch("SOULSHALE_NEOFORGE_TRANSFER", &value)?,
+            None => mode == Mode::Official,
+        };
+        let transfer_host = get("SOULSHALE_NEOFORGE_TRANSFER_HOST")
+            .map_or_else(|| "127.0.0.1".to_owned(), |value| value.trim().to_owned());
         let host_jar = get("SOULSHALE_NEOFORGE_HOST_JAR")
             .map_or_else(|| data_dir.join("neoforge-host.jar"), PathBuf::from);
         let java = get("SOULSHALE_JAVA").map_or_else(|| PathBuf::from("java"), PathBuf::from);
@@ -142,9 +153,20 @@ impl Settings {
             installer_dir,
             official_port,
             official_heap_mb,
+            transfer,
+            transfer_host,
             host_jar,
             java,
         })
+    }
+}
+
+/// Parses an on/off setting (`on`, `true`, `yes`, `1` / `off`, `false`, `no`, `0`).
+fn parse_switch(name: &str, value: &str) -> Result<bool, String> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "on" | "true" | "yes" | "1" => Ok(true),
+        "off" | "false" | "no" | "0" => Ok(false),
+        other => Err(format!("{name} `{other}` is not `on` or `off`")),
     }
 }
 
@@ -182,6 +204,8 @@ mod tests {
         );
         assert_eq!(settings.official_port, 25565);
         assert_eq!(settings.official_heap_mb, 2048);
+        assert!(!settings.transfer);
+        assert_eq!(settings.transfer_host, "127.0.0.1");
         assert_eq!(
             settings.host_jar,
             Path::new("/srv/server/plugins/neoforge/neoforge-host.jar")
@@ -204,6 +228,8 @@ mod tests {
                 ("SOULSHALE_NEOFORGE_INSTALLER_DIR", "/i"),
                 ("SOULSHALE_NEOFORGE_PORT", "25599"),
                 ("SOULSHALE_NEOFORGE_HEAP_MB", "1024"),
+                ("SOULSHALE_NEOFORGE_TRANSFER", "on"),
+                ("SOULSHALE_NEOFORGE_TRANSFER_HOST", "play.example.com"),
             ]),
         )
         .unwrap_or_else(|e| panic!("{e}"));
@@ -217,6 +243,29 @@ mod tests {
         assert_eq!(settings.installer_dir, Path::new("/i"));
         assert_eq!(settings.official_port, 25599);
         assert_eq!(settings.official_heap_mb, 1024);
+        assert!(settings.transfer);
+        assert_eq!(settings.transfer_host, "play.example.com");
+    }
+
+    #[test]
+    fn official_mode_transfers_by_default_and_switches_can_be_disabled() {
+        let data = Path::new("/srv/server/plugins/neoforge");
+        let official = Settings::from_lookup(data, env(&[("SOULSHALE_NEOFORGE_MODE", "official")]))
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert!(official.transfer);
+        assert_eq!(official.transfer_host, "127.0.0.1");
+        let off = Settings::from_lookup(
+            data,
+            env(&[
+                ("SOULSHALE_NEOFORGE_MODE", "official"),
+                ("SOULSHALE_NEOFORGE_TRANSFER", "off"),
+            ]),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        assert!(!off.transfer);
+        assert!(
+            Settings::from_lookup(data, env(&[("SOULSHALE_NEOFORGE_TRANSFER", "maybe")]),).is_err()
+        );
     }
 
     #[test]

@@ -170,10 +170,13 @@ pub fn configure_properties(install_dir: &Path, port: u16) -> Result<(), String>
         fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?
     } else {
         format!(
-            "online-mode=false\nserver-port={port}\nlevel-name=world\nmotd=Soulshale NeoForge runtime\nview-distance=6\nsimulation-distance=4\n"
+            "online-mode=false\nserver-port={port}\naccepts-transfers=true\nlevel-name=world\nmotd=Soulshale NeoForge runtime\nview-distance=6\nsimulation-distance=4\n"
         )
     };
     let updated = set_property(&text, "server-port", &port.to_string());
+    // Players handed over by Soulshale's transfer gateway arrive with a transfer handshake;
+    // Vanilla/NeoForge refuses those unless `accepts-transfers=true`.
+    let updated = set_property(&updated, "accepts-transfers", "true");
     fs::write(&path, updated).map_err(|e| format!("{}: {e}", path.display()))
 }
 

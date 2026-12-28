@@ -272,6 +272,7 @@ packet_set! {
         RemoveEntities(play::clientbound::RemoveEntities),
         Respawn(play::clientbound::Respawn),
         RotateHead(play::clientbound::RotateHead),
+        Transfer(play::clientbound::Transfer),
         SetChunkCacheCenter(play::clientbound::SetChunkCacheCenter),
         SetDefaultSpawnPosition(play::clientbound::SetDefaultSpawnPosition),
         SetEntityData(play::clientbound::SetEntityData),

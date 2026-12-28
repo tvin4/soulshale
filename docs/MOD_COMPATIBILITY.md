@@ -210,7 +210,7 @@ classes and Fabric API modules incrementally.
 | Entry model | `ModInitializer.onInitialize`, `DedicatedServerModInitializer` | `@Mod` class with constructor injected with `IEventBus`/`ModContainer`; `DeferredRegister` for registries; `RegisterEvent` | `@Mod` class, `DeferredRegister` |
 | Events | Fabric API callbacks (Mixin hooks) | `NeoForge.EVENT_BUS` / mod bus, `@SubscribeEvent`, `RegisterEvent`; heavily tied to Minecraft classes in event signatures | MinecraftForge event bus |
 | Game coupling | `GameProvider` is designed to be replaced (the prototype proves it) | Loader assumes the real Minecraft class hierarchy, Forge's patches and its own classes compile against Minecraft/`com.mojang` types | Same |
-| Our status | real Fabric Loader 0.20.1 + Mixin 0.8.7; `fabric-api-base`, `fabric-command-api-v1`, `fabric-command-api-v2`, `fabric-lifecycle-events-v1` loaded and tested | prototype server plugin (`plugins/neoforge/`, crate `soulshale-neoforge-layer` + `soulshale-neoforge` + `java/neoforge-bridge`): real FML 4.0.45 `ModDiscoverer` over SecureJarHandler; bounded real ModLauncher 11.0.5 + FML 4.0.45 launch with a minimal `minecraft` module and FML `@Mod`/`EventBus` dispatch; **official runtime mode** (`SOULSHALE_NEOFORGE_MODE=official`, `soulshale-neoforge::official`): pinned official NeoForge 21.1.268 installer installs the patched Minecraft 1.21.1 server into a cache, genuine ModLauncher/FML boots it with real mods, and **unmodified Create 6.0.10 loads and boots** (Flywheel/Ponder from nested jars, `Create 6.0.10 initializing!`, `Done (...)`); runs as a separate official server process not yet bridged into the Rust world | detection only |
+| Our status | real Fabric Loader 0.20.1 + Mixin 0.8.7; `fabric-api-base`, `fabric-command-api-v1`, `fabric-command-api-v2`, `fabric-lifecycle-events-v1` loaded and tested | prototype server plugin (`plugins/neoforge/`, crate `soulshale-neoforge-layer` + `soulshale-neoforge` + `java/neoforge-bridge`): real FML 4.0.45 `ModDiscoverer` over SecureJarHandler; bounded real ModLauncher 11.0.5 + FML 4.0.45 launch with a minimal `minecraft` module and FML `@Mod`/`EventBus` dispatch; **official runtime mode** (`SOULSHALE_NEOFORGE_MODE=official`, `soulshale-neoforge::official`): pinned official NeoForge 21.1.268 installer installs the patched Minecraft 1.21.1 server into a cache, genuine ModLauncher/FML boots it with real mods, and **unmodified Create 6.0.10 loads and boots** (Flywheel/Ponder from nested jars, `Create 6.0.10 initializing!`, `Done (...)`); **configuration-phase transfer gateway** sends players from Soulshale's port to the official server (real NeoForge client with Create joined through it; vanilla clients excluded with the NeoForge message), still a separate official server process not sharing the Rust world | detection only |
 
 ### Can NeoForge run on Soulshale?
 
@@ -288,7 +288,7 @@ classes and Fabric API modules incrementally.
     `@Mod` classes, `/neoforge post <eventClass> [arg]` posts an event on the mod event bus and
     replies with its value; on shutdown it sends `shutdown` to the JVM and waits for its exit.
   Tests (`cargo test -p soulshale-neoforge`: 6 unit + 4 integration, including `fml_launch` and
-  `official_server`; `-p soulshale-neoforge-layer`: 4 unit + 2 ignored whole-server E2E, passing)
+  `official_server`; `-p soulshale-neoforge-layer`: 5 unit + 2 ignored whole-server E2E, passing)
   built a test mod against the real NeoForge annotations/event bus; FML 4.0.45 discovers the same jar (`FML discovered 1 mod(s):
   soulshale_neoforge_test 1.0.0 ...`) and the host replies
   `@@ READY mods=soulshale_neoforge_test@1.0.0:... fml=1` and
@@ -352,11 +352,35 @@ classes and Fabric API modules incrementally.
       `official_server_e2e` whole-server test, where Soulshale's plugin installed/launched the
       official server and `/neoforge` listed
       `create 6.0.10 (Create), soulshale_neoforge_test 1.0.0 (Soulshale NeoForge Test Mod)`;
+    - **player gateway (`SOULSHALE_NEOFORGE_TRANSFER`, default on in official mode):** players
+      who connect to Soulshale's own port are handed over to the official NeoForge server with a
+      vanilla configuration-phase `transfer` packet (`SOULSHALE_NEOFORGE_TRANSFER_HOST`, default
+      `127.0.0.1`, port `SOULSHALE_NEOFORGE_PORT`; set `SOULSHALE_NEOFORGE_TRANSFER=off` to
+      disable). The plugin intercepts the first configuration `minecraft:custom_payload`
+      (`minecraft:brand`, which a NeoForge client treats as a vanilla server and disconnects
+      from), holds the connection in configuration, sends `minecraft:transfer` and cancels the
+      vanilla brand/`update_enabled_features`; the official install's `server.properties` is
+      kept at `accepts-transfers=true` so the client's transfer handshake is accepted, and a
+      play-state `PlayerJoin` transfer remains as fallback. The 1.21.1 `transfer` packet was
+      also fixed to its real wire shape (host + `VarInt` port only; the 26.4 `properties` list
+      caused real 1.21.1 clients to reject it with `found 1 bytes extra`; protocol test
+      `transfer_has_only_host_and_port_fields`), which also fixes `/soulshale move_out`, tunnel
+      transfers, proxy transfers and plugin `Player::transfer` on 1.21.1;
+    - **verified with real clients:** the `official_server_e2e` test connects a protocol client
+      to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
+      `127.0.0.1:<official_port>`. Manually (not part of cargo), a real 1.21.1 vanilla client
+      connected to Soulshale's gateway port received `Transferred to another server`, reconnected
+      to the official port and got NeoForge's `You are trying to connect to a server that is
+      running NeoForge...` message; a real NeoForge 21.1.268 client with unmodified Create
+      6.0.10 (Flywheel + Ponder via Create's JarJar jars) connected to the same Soulshale gateway
+      port, transferred to the official server and joined the Create-loaded world
+      (`CreateClient logged in with entity id 2 ...`, `CreateClient joined the game`);
     - **limits:** this runs a separate official NeoForge server process on its own port and own
-      world folder inside the cache; it is not bridged into Soulshale's Rust world, players,
-      chunks or entity simulation, and the official server still needs `mods/` jars to be
-      compatible with vanilla 1.21.1 NeoForge on their own terms. Client-only setup
-      (`--installClient`, rendering, shaders) is not covered by the dedicated-server test.
+      world folder inside the cache; the gateway redirects the client with a transfer packet
+      rather than sharing Soulshale's Rust world, players, chunks or entity simulation, and the
+      official server still needs `mods/` jars to be compatible with vanilla 1.21.1 NeoForge on
+      their own terms. Client-only setup (`--installClient`, rendering, shaders) is not covered
+      by the automated tests.
   - **What the prototype host (default mode) does not do yet:** the FML launch probe uses a
     minimal stub `minecraft` module and a stub `neoforge` mod, not the real NeoForge server jar
     or a real Minecraft world; there is no real `net.minecraft` class layer in the sidecar host
@@ -386,11 +410,13 @@ classes and Fabric API modules incrementally.
   branching inside the resolver. The resolver's version predicates and load-order logic are
   reusable; the metadata format, entry model and event bridge are not.
 - Recommended order: keep the official NeoForge runtime as the working path for unmodified
-  published NeoForge mods (Create 6.0.10 boots there), then either bridge that server into
-  Soulshale (world/player/plugin-channel integration) or grow the Fabric `net.minecraft` subset
-  and a shared named Minecraft layer so both loaders can run mods inside the Rust server. Until a
-  bridge exists, real NeoForge mods run in the separate official process on their own port; this
-  is documented here rather than presented as native-world compatibility.
+  published NeoForge mods (Create 6.0.10 boots there, and the configuration-phase transfer
+  gateway lets players join it through Soulshale's port), then either bridge that server deeper
+  into Soulshale (shared world/player state or a raw connection forward instead of a client
+  transfer) or grow the Fabric `net.minecraft` subset and a shared named Minecraft layer so both
+  loaders can run mods inside the Rust server. The gateway still transfers the client to a
+  separate official process; this is documented here rather than presented as native-world
+  compatibility.
 
 ## 5. Other ecosystems
 

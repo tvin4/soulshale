@@ -344,7 +344,6 @@ impl Server {
             player.sink.send(&Transfer {
                 host,
                 port: i32::from(port),
-                properties: Vec::new(),
             });
             transferred += 1;
         }

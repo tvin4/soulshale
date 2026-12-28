@@ -6,5 +6,5 @@ version = "0.1.0"
 api = "1.0"
 # Base name of the library: libsoulshale_neoforge_layer.so, soulshale_neoforge_layer.dll, ...
 library = "soulshale_neoforge_layer"
-description = "NeoForge layer: host mode loads @Mod classes with the real FML/EventBus runtime; official mode (SOULSHALE_NEOFORGE_MODE=official) installs and launches the official NeoForge 21.1.268 server for real mods."
+description = "NeoForge layer: host mode loads @Mod classes with the real FML/EventBus runtime; official mode (SOULSHALE_NEOFORGE_MODE=official) installs and launches the official NeoForge 21.1.268 server for real mods and transfers players joining Soulshale to it."
 uses = ["files", "network"]

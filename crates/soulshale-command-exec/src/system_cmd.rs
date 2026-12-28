@@ -879,7 +879,6 @@ fn transfer(
             sink.send(&Transfer {
                 host: host.clone(),
                 port,
-                properties: Vec::new(),
             });
         }
         tracker.track(player, 1);

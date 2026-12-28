@@ -60,7 +60,7 @@ struct Server {
 }
 
 impl Server {
-    fn start(server_dir: &Path, envs: &[(&str, String)]) -> Self {
+    fn start(server_dir: &Path, envs: &[(&str, String)], official_port: u16) -> Self {
         let binary = server_binary();
         let mut command = Command::new(&binary);
         command
@@ -68,7 +68,8 @@ impl Server {
             .env("SOULSHALE_EULA", "true")
             .env("SOULSHALE_JAVA", find_java())
             .env("SOULSHALE_NEOFORGE_MODE", "official")
-            .env("SOULSHALE_NEOFORGE_PORT", free_port().to_string())
+            .env("SOULSHALE_NEOFORGE_PORT", official_port.to_string())
+            .env("SOULSHALE_NEOFORGE_TRANSFER_HOST", "127.0.0.1")
             .env(
                 "SOULSHALE_NEOFORGE_OFFICIAL_DIR",
                 target_dir()
@@ -225,16 +226,17 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         wanted_display = format!("create 6.0.10 (Create), {wanted_display}");
     }
     std::fs::write(server.join("eula.txt"), "eula=true\n").unwrap();
+    let soulshale_port = free_port();
+    let official_port = free_port();
     std::fs::write(
         server.join("server.properties"),
         format!(
-            "online-mode=false\nserver-port={}\nlevel-name=world\nview-distance=4\nsimulation-distance=4\nmotd=NeoForge official E2E\n",
-            free_port()
+            "online-mode=false\nserver-port={soulshale_port}\nlevel-name=world\nview-distance=4\nsimulation-distance=4\nmotd=NeoForge official E2E\n",
         ),
     )
     .unwrap();
 
-    let mut srv = Server::start(&server, &[]);
+    let mut srv = Server::start(&server, &[], official_port);
     let started = srv.wait_for(0, "Done (", Duration::from_secs(360));
     if !started {
         let recent = srv.recent(0);
@@ -279,6 +281,54 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         &format!("NeoForge official: {wanted_display} (real NeoForge 21.1.268 server on port"),
         Duration::from_secs(20),
     );
+
+    // A client connecting to Soulshale's own port gets a configuration-phase transfer packet to
+    // the official NeoForge server (`127.0.0.1:<official_port>` by default in official mode)
+    // before `update_enabled_features`, so even NeoForge clients (which reject non-NeoForge
+    // servers during configuration) are sent to the official server.
+    {
+        use soulshale_protocol::client::TestClient;
+        use soulshale_protocol::packets::common::ClientInfo;
+        use soulshale_protocol::packets::configuration::serverbound::ClientInformation;
+        use soulshale_protocol::packets::handshake::Intent;
+        use soulshale_protocol::sets::ClientboundConfiguration;
+        use std::net::TcpStream;
+
+        let from_join = srv.count();
+        let stream = TcpStream::connect(("127.0.0.1", soulshale_port)).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(20)))
+            .unwrap();
+        let mut client = TestClient::new(stream);
+        client
+            .handshake("localhost", soulshale_port, Intent::Login)
+            .unwrap();
+        client.login("TransferProbe", None).unwrap();
+        client
+            .send(&ClientInformation(ClientInfo::default()))
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let mut transfer = None;
+        while Instant::now() < deadline && transfer.is_none() {
+            let raw = client
+                .recv_raw()
+                .unwrap_or_else(|e| panic!("recv before transfer failed: {e:?}"));
+            if let ClientboundConfiguration::Transfer(t) =
+                ClientboundConfiguration::decode(&raw).unwrap()
+            {
+                transfer = Some(t);
+            }
+        }
+        let transfer = transfer.unwrap_or_else(|| {
+            panic!("no configuration transfer; log:\n{}", srv.recent(from_join))
+        });
+        assert_eq!(transfer.host, "127.0.0.1");
+        assert_eq!(transfer.port, i32::from(official_port));
+        eprintln!(
+            ">>> client TransferProbe got configuration transfer to {}:{}",
+            transfer.host, transfer.port
+        );
+    }
     let from = srv.count();
     eprintln!(">>> stop");
     writeln!(srv.child.stdin.as_mut().unwrap(), "stop").unwrap();

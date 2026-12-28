@@ -96,7 +96,6 @@ pub(crate) fn hand_off(tunnel: &Tunnel, players: &soulshale_server_state::player
             player.sink.send(&Transfer {
                 host,
                 port: i32::from(port),
-                properties: Vec::new(),
             });
         }
     }
