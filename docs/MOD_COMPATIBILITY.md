@@ -95,7 +95,7 @@ Automated checks (all passing in this fork's runs):
   generates the 51 fixed potion-to-potion mixes of 1.21.1 (including the 1.21 trial-chamber
   potions) plus the two container mixes (`potion + gunpowder -> splash_potion`,
   `splash_potion + dragon's breath -> lingering_potion`, preserving the bottle's
-  `potion_contents`). `soulshale-game --lib`: 633 passed / 19 failed / 16 ignored (668 tests;
+  `potion_contents`). `soulshale-game --lib`: 637 passed / 15 failed / 16 ignored (668 tests;
   was 618 passed / 42 failed). Tests of features that do not exist in Minecraft 1.21.1 are
   `#[ignore]`d with the reason instead of failing: Creaking Heart (1.21.4), Copper Chests,
   `sign_text_front`/`sign_text_back` item components, Test Blocks/Test Instances (1.21.2+),
@@ -104,7 +104,10 @@ Automated checks (all passing in this fork's runs):
   `*_tool_materials`/`repairs_*_armor` item tags are later): `soulshale-gamedata` now falls back
   to the 1.21.1 materials (planks, stone tag, iron/diamond/gold/netherite ingots, leather,
   turtle/armadillo scute) for anvil repairs; `attribute_id` also accepts `minecraft:<name>` for
-  the 1.21.1 `minecraft:generic.<name>` attributes.
+  the 1.21.1 `minecraft:generic.<name>` attributes. The `RangedAttribute` min/max table is back in
+  1.21.1 registry order (max health 1..1024, not clamped to 1.0), fixing effect/health-boost,
+  mob attribute round-trip and water movement efficiency tests; milk buckets clear effects by
+  the 1.21.1 item class rule.
   `recipes_load_every_type`, `brewing_stand_brews_awkward_potions_with_blaze_powder`,
   `brewing_stand_makes_splash_and_lingering_potions`, `fuel_and_cooking_times`,
   `furnace_smelts_in_200_ticks_and_burns_coal`, `flower_beds_stack_and_face_the_player`,

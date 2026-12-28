@@ -118,48 +118,40 @@ impl Attribute {
     }
 }
 
-/// `RangedAttribute` minimum and maximum, by registry id.
-const RANGES: [(f64, f64); 40] = [
-    (0.0, 2048.0),     // air_drag_modifier
-    (0.0, 30.0),       // armor
-    (0.0, 20.0),       // armor_toughness
-    (0.0, 2048.0),     // attack_damage
-    (0.0, 5.0),        // attack_knockback
-    (0.0, 1024.0),     // attack_speed
-    (0.0, 512.0),      // below_name_distance
-    (0.0, 1024.0),     // block_break_speed
-    (0.0, 64.0),       // block_interaction_range
-    (0.0, 1.0),        // bounciness
-    (0.0, 1024.0),     // burning_time
-    (0.0, 32.0),       // camera_distance
-    (0.0, 1.0),        // explosion_knockback_resistance
-    (0.0, 64.0),       // entity_interaction_range
-    (0.0, 100.0),      // fall_damage_multiplier
-    (0.0, 1024.0),     // flying_speed
-    (0.0, 2048.0),     // follow_range
-    (0.0, 2048.0),     // friction_modifier
-    (-1.0, 1.0),       // gravity
-    (0.0, 32.0),       // jump_strength
-    (-2.0, 1.0),       // knockback_resistance
-    (-1024.0, 1024.0), // luck
-    (0.0, 2048.0),     // max_absorption
-    (1.0, 1024.0),     // max_health
-    (0.0, 1024.0),     // mining_efficiency
-    (0.0, 1.0),        // movement_efficiency
-    (0.0, 1024.0),     // movement_speed
-    (0.0, 512.0),      // name_tag_distance
-    (0.0, 1024.0),     // oxygen_bonus
-    (-1024.0, 1024.0), // safe_fall_distance
-    (0.0625, 16.0),    // scale
-    (0.0, 1.0),        // sneaking_speed
-    (0.0, 1.0),        // spawn_reinforcements
-    (0.0, 10.0),       // step_height
-    (0.0, 20.0),       // submerged_mining_speed
-    (0.0, 1.0),        // sweeping_damage_ratio
-    (0.0, 2048.0),     // tempt_range
-    (0.0, 1.0),        // water_movement_efficiency
-    (0.0, 6.0e7),      // waypoint_transmit_range
-    (0.0, 6.0e7),      // waypoint_receive_range
+/// `RangedAttribute` minimum and maximum, by registry id in Minecraft 1.21.1 order (the
+/// attributes 0..30 of `Attribute` above).
+const RANGES: [(f64, f64); 31] = [
+    (0.0, 30.0),       // 0 armor
+    (0.0, 20.0),       // 1 armor_toughness
+    (0.0, 2048.0),     // 2 attack_damage
+    (0.0, 5.0),        // 3 attack_knockback
+    (0.0, 1024.0),     // 4 attack_speed
+    (0.0, 1024.0),     // 5 block_break_speed
+    (0.0, 64.0),       // 6 block_interaction_range
+    (0.0, 1024.0),     // 7 burning_time
+    (0.0, 1.0),        // 8 explosion_knockback_resistance
+    (0.0, 64.0),       // 9 entity_interaction_range
+    (0.0, 100.0),      // 10 fall_damage_multiplier
+    (0.0, 1024.0),     // 11 flying_speed
+    (0.0, 2048.0),     // 12 follow_range
+    (-1.0, 1.0),       // 13 gravity
+    (0.0, 32.0),       // 14 jump_strength
+    (0.0, 1.0),        // 15 knockback_resistance
+    (-1024.0, 1024.0), // 16 luck
+    (0.0, 2048.0),     // 17 max_absorption
+    (1.0, 1024.0),     // 18 max_health
+    (0.0, 1024.0),     // 19 mining_efficiency
+    (0.0, 1.0),        // 20 movement_efficiency
+    (0.0, 1024.0),     // 21 movement_speed
+    (0.0, 1024.0),     // 22 oxygen_bonus
+    (-1024.0, 1024.0), // 23 safe_fall_distance
+    (0.0625, 16.0),    // 24 scale
+    (0.0, 1.0),        // 25 sneaking_speed
+    (0.0, 1.0),        // 26 spawn_reinforcements
+    (0.0, 10.0),       // 27 step_height
+    (0.0, 20.0),       // 28 submerged_mining_speed
+    (0.0, 1.0),        // 29 sweeping_damage_ratio
+    (0.0, 1.0),        // 30 water_movement_efficiency
 ];
 
 /// One `AttributeModifier` on an attribute.

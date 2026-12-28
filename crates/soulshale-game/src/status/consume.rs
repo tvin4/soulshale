@@ -157,9 +157,14 @@ pub fn on_consume(
     drinker: Option<soulshale_world::entity::EntityId>,
 ) {
     listeners(data, stack, kind, host, drinker);
-    for effect in
-        soulshale_item::consumable::consumable(data, stack).map_or_else(Vec::new, |c| c.effects)
-    {
+    let mut effects =
+        soulshale_item::consumable::consumable(data, stack).map_or_else(Vec::new, |c| c.effects);
+    // 1.21.1 `MilkBucketItem.finishUsingItem` clears all effects by item class (its
+    // `consumable` component has no `clear_all_effects` entry in 1.21.1 data).
+    if soulshale_item::item::item_id(stack).name() == "minecraft:milk_bucket" {
+        effects.push(ConsumeEffect::ClearAll);
+    }
+    for effect in effects {
         apply_status(data, &effect, kind, host, random);
     }
 }

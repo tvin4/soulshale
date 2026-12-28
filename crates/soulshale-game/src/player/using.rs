@@ -853,6 +853,18 @@ fn consume(
             }
         }
     }
+    // 1.21.1 `MilkBucketItem.finishUsingItem`: clear all effects by item class.
+    if crate::item::item_id(stack).name() == "minecraft:milk_bucket" {
+        with_host(ents, env, player, |host| {
+            crate::effect::consume::apply_status(
+                data,
+                &ConsumeEffect::ClearAll,
+                kind,
+                host,
+                &mut || 0.0,
+            );
+        });
+    }
     let events = crate::game_events::events();
     let event = if c.drink { events.drink } else { events.eat };
     player_game_event(ents, env, player, event);
