@@ -13,6 +13,7 @@ publish = false
 [dependencies]
 soulshale-mods.workspace = true
 soulshale-platform.workspace = true
+serde_json.workspace = true
 sha2.workspace = true
 toml.workspace = true
 zip.workspace = true

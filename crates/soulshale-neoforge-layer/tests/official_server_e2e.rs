@@ -297,6 +297,69 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         Duration::from_secs(20),
     );
 
+    // The companion bridge mod exports the official backend's real registries to Soulshale.
+    assert!(
+        srv.all_contains("NeoForge official: bridge registry snapshot blocks="),
+        "{}",
+        srv.recent(0)
+    );
+    srv.command(
+        "neoforge registry",
+        "NeoForge registry: blocks=",
+        Duration::from_secs(20),
+    );
+    let (probe_block, find_expect) = if std::env::var_os("SOULSHALE_CREATE_JAR").is_some() {
+        srv.command(
+            "neoforge registry create",
+            "NeoForge registry `create`: blocks=",
+            Duration::from_secs(20),
+        );
+        assert!(
+            srv.all_contains("create:acacia_window"),
+            "{}",
+            srv.recent(0)
+        );
+        (
+            "create:cogwheel",
+            "NeoForge registry: create:cogwheel is in blocks",
+        )
+    } else {
+        (
+            "minecraft:stone",
+            "NeoForge registry: minecraft:stone is in blocks",
+        )
+    };
+    srv.command(
+        &format!("neoforge find {probe_block}"),
+        find_expect,
+        Duration::from_secs(20),
+    );
+    let from_bridge = srv.count();
+    srv.command(
+        &format!("neoforge cmd soulshale-bridge place-spawn {probe_block}"),
+        &format!("NeoForge official: sent `soulshale-bridge place-spawn {probe_block}`"),
+        Duration::from_secs(20),
+    );
+    assert!(
+        srv.wait_for(
+            from_bridge,
+            &format!("soulshale-bridge placed {probe_block}"),
+            Duration::from_secs(15)
+        ),
+        "{}",
+        srv.recent(from_bridge)
+    );
+    srv.command(
+        "neoforge world",
+        "NeoForge world: minecraft:overworld",
+        Duration::from_secs(20),
+    );
+    assert!(
+        srv.all_contains(probe_block),
+        "world snapshot missing {probe_block}:\n{}",
+        srv.recent(from_bridge)
+    );
+
     // A client connecting to Soulshale's own port gets a configuration-phase transfer packet to
     // the official NeoForge server (`127.0.0.1:<official_port>` by default in official mode)
     // before `update_enabled_features`, so even NeoForge clients (which reject non-NeoForge

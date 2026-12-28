@@ -1,0 +1,448 @@
+//! Reads the snapshots written by the Soulshale companion mod running inside the official
+//! NeoForge backend (`java/neoforge-bridge/official-bridge`):
+//! - `soulshale-bridge/registry.json`: every registered block, item, block entity type, menu,
+//!   entity type, fluid, attribute, mob effect, recipe type and recipe serializer (including
+//!   entries registered by mods such as Create);
+//! - `soulshale-bridge/world.json`: the block states and block entity data of a loaded box,
+//!   written by the backend console command `soulshale-bridge dump <from> <to>`.
+
+use std::path::{Path, PathBuf};
+
+use soulshale_platform::fs;
+
+/// File name of the compiled companion mod copied into the official install's `mods/`.
+pub const BRIDGE_JAR: &str = "soulshale-bridge-1.0.0.jar";
+/// Folder below the official install holding the bridge outputs and compiled bridge classes.
+pub const BRIDGE_DIR: &str = "soulshale-bridge";
+
+/// Where the bridge mod writes the registry snapshot.
+pub fn registry_path(install_dir: &Path) -> PathBuf {
+    install_dir.join(BRIDGE_DIR).join("registry.json")
+}
+
+/// Where the bridge mod writes the world snapshot of `soulshale-bridge dump`.
+pub fn world_path(install_dir: &Path) -> PathBuf {
+    install_dir.join(BRIDGE_DIR).join("world.json")
+}
+
+/// Every jar under `<install_dir>/libraries`, sorted: the class path for compiling the bridge
+/// mod against the official NeoForge/Minecraft libraries.
+pub fn library_jars(install_dir: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut jars = Vec::new();
+    let libraries = install_dir.join("libraries");
+    collect_jars(&libraries, &mut jars)?;
+    jars.sort();
+    Ok(jars)
+}
+
+fn collect_jars(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    let entries = fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("{}: {e}", dir.display()))?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_jars(&path, out)?;
+        } else if path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("jar"))
+        {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// The registry snapshot written by the companion mod on server start.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RegistrySnapshot {
+    /// Registered block ids (`minecraft:stone`, `create:cogwheel`, ...).
+    pub blocks: Vec<String>,
+    /// Registered item ids.
+    pub items: Vec<String>,
+    /// Registered block entity type ids.
+    pub block_entities: Vec<String>,
+    /// Registered menu type ids.
+    pub menus: Vec<String>,
+    /// Registered entity type ids.
+    pub entity_types: Vec<String>,
+    /// Registered fluid ids.
+    pub fluids: Vec<String>,
+    /// Registered attribute ids.
+    pub attributes: Vec<String>,
+    /// Registered mob effect ids.
+    pub mob_effects: Vec<String>,
+    /// Registered recipe type ids.
+    pub recipe_types: Vec<String>,
+    /// Registered recipe serializer ids.
+    pub recipe_serializers: Vec<String>,
+}
+
+impl RegistrySnapshot {
+    /// Parses `registry.json`.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let root: serde_json::Value =
+            serde_json::from_str(text).map_err(|e| format!("bridge registry JSON: {e}"))?;
+        Ok(Self {
+            blocks: strings(&root, "blocks")?,
+            items: strings(&root, "items")?,
+            block_entities: strings(&root, "block_entities")?,
+            menus: strings(&root, "menus")?,
+            entity_types: strings(&root, "entity_types")?,
+            fluids: strings(&root, "fluids")?,
+            attributes: strings(&root, "attributes")?,
+            mob_effects: strings(&root, "mob_effects")?,
+            recipe_types: strings(&root, "recipe_types")?,
+            recipe_serializers: strings(&root, "recipe_serializers")?,
+        })
+    }
+
+    /// Reads and parses `registry.json`.
+    pub fn load(path: &Path) -> Result<Self, String> {
+        let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Self::parse(&text)
+    }
+
+    /// The number of entries in each registry: blocks, items, block entities, menus, entity
+    /// types, fluids, attributes, mob effects, recipe types, recipe serializers.
+    pub fn counts(&self) -> [usize; 10] {
+        [
+            self.blocks.len(),
+            self.items.len(),
+            self.block_entities.len(),
+            self.menus.len(),
+            self.entity_types.len(),
+            self.fluids.len(),
+            self.attributes.len(),
+            self.mob_effects.len(),
+            self.recipe_types.len(),
+            self.recipe_serializers.len(),
+        ]
+    }
+
+    fn categories(&self) -> [(&'static str, &[String]); 10] {
+        [
+            ("blocks", &self.blocks),
+            ("items", &self.items),
+            ("block_entities", &self.block_entities),
+            ("menus", &self.menus),
+            ("entity_types", &self.entity_types),
+            ("fluids", &self.fluids),
+            ("attributes", &self.attributes),
+            ("mob_effects", &self.mob_effects),
+            ("recipe_types", &self.recipe_types),
+            ("recipe_serializers", &self.recipe_serializers),
+        ]
+    }
+
+    /// One-line totals of the snapshot.
+    pub fn summary(&self) -> String {
+        let [
+            blocks,
+            items,
+            block_entities,
+            menus,
+            entity_types,
+            fluids,
+            attributes,
+            mob_effects,
+            recipe_types,
+            recipe_serializers,
+        ] = self.counts();
+        format!(
+            "blocks={blocks} items={items} block_entities={block_entities} menus={menus} entity_types={entity_types} fluids={fluids} attributes={attributes} mob_effects={mob_effects} recipe_types={recipe_types} recipe_serializers={recipe_serializers}"
+        )
+    }
+
+    /// Entries of one namespace: `(blocks, items, block_entities, menus, entity_types)` counts.
+    pub fn namespace_counts(&self, namespace: &str) -> [usize; 5] {
+        let prefix = format!("{namespace}:");
+        let count = |list: &[String]| list.iter().filter(|name| name.starts_with(&prefix)).count();
+        [
+            count(&self.blocks),
+            count(&self.items),
+            count(&self.block_entities),
+            count(&self.menus),
+            count(&self.entity_types),
+        ]
+    }
+
+    /// A report of one namespace: counts and up to `limit` sample names per category.
+    pub fn namespace_report(&self, namespace: &str, limit: usize) -> String {
+        let [blocks, items, block_entities, menus, entity_types] = self.namespace_counts(namespace);
+        let prefix = format!("{namespace}:");
+        let mut parts = vec![format!(
+            "blocks={blocks} items={items} block_entities={block_entities} menus={menus} entity_types={entity_types}"
+        )];
+        for (label, list, count) in [
+            ("blocks", &self.blocks, blocks),
+            ("items", &self.items, items),
+            ("block_entities", &self.block_entities, block_entities),
+            ("menus", &self.menus, menus),
+            ("entity_types", &self.entity_types, entity_types),
+        ] {
+            if count == 0 {
+                continue;
+            }
+            let mut sample: Vec<&str> = list
+                .iter()
+                .filter(|name| name.starts_with(&prefix))
+                .map(String::as_str)
+                .take(limit)
+                .collect();
+            let truncated = count > sample.len();
+            let mut text = sample.join(", ");
+            if truncated {
+                text.push_str(", ...");
+            }
+            parts.push(format!("{label}[{count}]: {text}"));
+        }
+        parts.join("; ")
+    }
+
+    /// The categories (`blocks`, `items`, ...) that contain the exact id `name`.
+    pub fn find(&self, name: &str) -> Vec<&'static str> {
+        self.categories()
+            .into_iter()
+            .filter(|(_, list)| list.iter().any(|entry| entry == name))
+            .map(|(label, _)| label)
+            .collect()
+    }
+
+    /// Whether any registry in the snapshot contains the exact id `name`.
+    pub fn contains(&self, name: &str) -> bool {
+        !self.find(name).is_empty()
+    }
+}
+
+fn strings(root: &serde_json::Value, key: &str) -> Result<Vec<String>, String> {
+    let array = root
+        .get(key)
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| format!("bridge registry JSON: `{key}` is missing or not an array"))?;
+    array
+        .iter()
+        .map(|value| {
+            value
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| format!("bridge registry JSON: `{key}` contains a non-string entry"))
+        })
+        .collect()
+}
+
+/// One non-air block of a world snapshot.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorldBlock {
+    /// Block position.
+    pub x: i32,
+    /// Block position.
+    pub y: i32,
+    /// Block position.
+    pub z: i32,
+    /// Block id (`create:cogwheel`).
+    pub block: String,
+    /// Block id with properties (`create:cogwheel[facing=north]`).
+    pub state: String,
+    /// Block entity type id when the position holds one.
+    pub block_entity: Option<String>,
+    /// The block entity's SNBT when the position holds one.
+    pub nbt: Option<String>,
+}
+
+/// The world snapshot written by `soulshale-bridge dump <from> <to>`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorldSnapshot {
+    /// Dimension id (`minecraft:overworld`).
+    pub dimension: String,
+    /// First corner (normalized).
+    pub from: [i32; 3],
+    /// Second corner (normalized).
+    pub to: [i32; 3],
+    /// The non-air blocks of the box.
+    pub blocks: Vec<WorldBlock>,
+}
+
+impl WorldSnapshot {
+    /// Parses `world.json`.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let root: serde_json::Value =
+            serde_json::from_str(text).map_err(|e| format!("bridge world JSON: {e}"))?;
+        let dimension = root
+            .get("dimension")
+            .and_then(serde_json::Value::as_str)
+            .ok_or("bridge world JSON: `dimension` is missing")?
+            .to_owned();
+        let from = position(&root, "from")?;
+        let to = position(&root, "to")?;
+        let raw_blocks = root
+            .get("blocks")
+            .and_then(serde_json::Value::as_array)
+            .ok_or("bridge world JSON: `blocks` is missing or not an array")?;
+        let mut blocks = Vec::with_capacity(raw_blocks.len());
+        for raw in raw_blocks {
+            let text_field = |key: &str| -> Result<String, String> {
+                raw.get(key)
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned)
+                    .ok_or_else(|| format!("bridge world JSON: a block has no `{key}`"))
+            };
+            let int_field = |key: &str| -> Result<i32, String> {
+                raw.get(key)
+                    .and_then(serde_json::Value::as_i64)
+                    .and_then(|value| i32::try_from(value).ok())
+                    .ok_or_else(|| format!("bridge world JSON: a block has no `{key}`"))
+            };
+            blocks.push(WorldBlock {
+                x: int_field("x")?,
+                y: int_field("y")?,
+                z: int_field("z")?,
+                block: text_field("block")?,
+                state: text_field("state")?,
+                block_entity: raw
+                    .get("block_entity")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned),
+                nbt: raw
+                    .get("nbt")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned),
+            });
+        }
+        Ok(Self {
+            dimension,
+            from,
+            to,
+            blocks,
+        })
+    }
+
+    /// Reads and parses `world.json`.
+    pub fn load(path: &Path) -> Result<Self, String> {
+        let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Self::parse(&text)
+    }
+
+    /// Whether the given block id appears in the snapshot.
+    pub fn contains_block(&self, block: &str) -> bool {
+        self.blocks.iter().any(|entry| entry.block == block)
+    }
+
+    /// A one-line report of the snapshot and up to `limit` listed blocks.
+    pub fn summary(&self, limit: usize) -> String {
+        let total = self.blocks.len();
+        let mut listed: Vec<String> = self
+            .blocks
+            .iter()
+            .take(limit)
+            .map(|block| {
+                let mut text =
+                    format!("{} at ({}, {}, {})", block.state, block.x, block.y, block.z);
+                if let Some(be) = &block.block_entity {
+                    text.push_str(&format!(" [block_entity={be}]"));
+                }
+                text
+            })
+            .collect();
+        if total > limit {
+            listed.push(format!("... {} more", total - limit));
+        }
+        let detail = if listed.is_empty() {
+            "no non-air blocks".to_owned()
+        } else {
+            listed.join(", ")
+        };
+        format!(
+            "{} ({},{},{}..{},{},{}) {total} block(s): {detail}",
+            self.dimension,
+            self.from[0],
+            self.from[1],
+            self.from[2],
+            self.to[0],
+            self.to[1],
+            self.to[2]
+        )
+    }
+}
+
+fn position(root: &serde_json::Value, key: &str) -> Result<[i32; 3], String> {
+    let array = root
+        .get(key)
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| format!("bridge world JSON: `{key}` is missing or not an array"))?;
+    let mut out = [0i32; 3];
+    for (slot, value) in out.iter_mut().zip(array.iter()) {
+        *slot = value
+            .as_i64()
+            .and_then(|number| i32::try_from(number).ok())
+            .ok_or_else(|| format!("bridge world JSON: `{key}` has a non-integer coordinate"))?;
+    }
+    if array.len() != 3 {
+        return Err(format!("bridge world JSON: `{key}` needs three numbers"));
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_a_registry_snapshot() {
+        let text = r#"{
+            "blocks": ["create:cogwheel", "minecraft:stone"],
+            "items": ["create:andesite_alloy", "minecraft:diamond"],
+            "block_entities": ["create:cogwheel", "minecraft:chest"],
+            "menus": ["minecraft:generic_9x3"],
+            "entity_types": ["minecraft:pig"],
+            "fluids": ["minecraft:water"],
+            "attributes": ["minecraft:generic.max_health"],
+            "mob_effects": ["minecraft:speed"],
+            "recipe_types": ["minecraft:crafting"],
+            "recipe_serializers": ["minecraft:crafting_shaped"]
+        }"#;
+        let snapshot = RegistrySnapshot::parse(text).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(snapshot.counts()[0], 2);
+        assert_eq!(snapshot.namespace_counts("create"), [1, 1, 1, 0, 0]);
+        assert_eq!(
+            snapshot.find("create:cogwheel"),
+            vec!["blocks", "block_entities"]
+        );
+        assert!(snapshot.contains("create:andesite_alloy"));
+        assert!(!snapshot.contains("create:missing"));
+        assert!(
+            snapshot
+                .namespace_report("create", 8)
+                .contains("create:cogwheel")
+        );
+        assert!(snapshot.summary().contains("blocks=2"));
+    }
+
+    #[test]
+    fn parses_a_world_snapshot() {
+        let text = r#"{
+            "dimension": "minecraft:overworld",
+            "from": [5, 80, 7],
+            "to": [5, 80, 7],
+            "blocks": [{
+                "x": 5, "y": 80, "z": 7,
+                "block": "create:cogwheel",
+                "state": "create:cogwheel[facing=north]",
+                "block_entity": "create:cogwheel",
+                "nbt": "{id:\"create:cogwheel\"}"
+            }]
+        }"#;
+        let snapshot = WorldSnapshot::parse(text).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(snapshot.dimension, "minecraft:overworld");
+        assert!(snapshot.contains_block("create:cogwheel"));
+        assert_eq!(
+            snapshot.blocks[0].block_entity.as_deref(),
+            Some("create:cogwheel")
+        );
+        assert!(
+            snapshot
+                .summary(8)
+                .contains("create:cogwheel[facing=north]")
+        );
+        assert!(snapshot.summary(8).contains("block_entity=create:cogwheel"));
+    }
+}

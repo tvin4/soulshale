@@ -371,6 +371,11 @@ impl OfficialServer {
         }
     }
 
+    /// Sends one console command line to the official server's standard input.
+    pub fn command(&mut self, line: &str) -> Result<(), String> {
+        self.send(line)
+    }
+
     fn send(&mut self, line: &str) -> Result<(), String> {
         let Some(stdin) = self.stdin.as_mut() else {
             return Err("the official NeoForge server's input is closed".into());

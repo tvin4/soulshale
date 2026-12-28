@@ -23,6 +23,7 @@
     reason = "product names such as NeoForge and FML are written as they are"
 )]
 
+pub mod bridge;
 pub mod build;
 pub mod official;
 pub mod resolve;

@@ -263,6 +263,28 @@ pub fn build_fml_neoforge_stub_jar(
     Ok(jar)
 }
 
+/// Compiles the Soulshale companion mod for the official NeoForge backend from
+/// `java/neoforge-bridge/official-bridge` against the official install's libraries into
+/// `out_dir/soulshale-bridge-1.0.0.jar`. The mod only uses NeoForge/vanilla APIs: it exports
+/// registered names and a world block snapshot for Soulshale's plugin.
+pub fn build_official_bridge_jar(out_dir: &Path, classpath: &[PathBuf]) -> Result<PathBuf, String> {
+    let javac = find_jdk_tool("javac");
+    let bridge = java_dir().join("official-bridge");
+    let classes = out_dir.join("official-bridge-classes");
+    clean_dir(&classes)?;
+    let mut sources = Vec::new();
+    list_files(&bridge.join("src"), Some("java"), &mut sources)?;
+    compile(&javac, &classes, &class_path(classpath), &sources)?;
+    let mut files = Vec::new();
+    collect_tree(&classes, &classes, &mut files)?;
+    let descriptor = bridge.join("META-INF").join("neoforge.mods.toml");
+    let bytes = fs::read(&descriptor).map_err(|e| format!("{}: {e}", descriptor.display()))?;
+    files.push(("META-INF/neoforge.mods.toml".to_owned(), bytes));
+    let jar = out_dir.join("soulshale-bridge-1.0.0.jar");
+    write_jar(&jar, &files)?;
+    Ok(jar)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -293,6 +315,17 @@ mod tests {
         assert!(
             probe
                 .join("neoforge-stub/META-INF/neoforge.mods.toml")
+                .is_file()
+        );
+    }
+
+    #[test]
+    fn the_official_bridge_mod_source_tree_exists() {
+        let bridge = java_dir().join("official-bridge");
+        assert!(bridge.join("META-INF/neoforge.mods.toml").is_file());
+        assert!(
+            bridge
+                .join("src/dev/soulshale/officialbridge/OfficialBridgeMod.java")
                 .is_file()
         );
     }

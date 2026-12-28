@@ -17,7 +17,10 @@
 //!   reach it; `SOULSHALE_NEOFORGE_TRANSFER=off` disables that gateway. Starting Soulshale
 //!   with `SOULSHALE_FORWARD_TO=127.0.0.1:<port>` instead makes Soulshale's own port a raw
 //!   TCP forwarder to the official backend (no client transfer or second public port). The
-//!   official server is still a separate process/world, not Soulshale's Rust world.
+//!   companion mod `soulshale_bridge` exports the backend's registry snapshot and world block
+//!   snapshots, exposed through `/neoforge registry`, `/neoforge find`, `/neoforge cmd` and
+//!   `/neoforge world`. The official server is still a separate process/world, not Soulshale's
+//!   Rust world.
 //!
 //! Without NeoForge mods in `mods/` no JVM is started.
 
@@ -32,9 +35,10 @@ mod settings;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use soulshale_neoforge::build::build_host;
+use soulshale_neoforge::bridge::{self, RegistrySnapshot, WorldSnapshot};
+use soulshale_neoforge::build::{build_host, build_official_bridge_jar};
 use soulshale_neoforge::official::{
     LogSink, OfficialServer, OfficialServerConfig, configure_properties, ensure_installer_in,
     install_server_in, mods_dir as official_mods_dir, write_eula,
@@ -65,6 +69,10 @@ pub struct NeoForgeLayer {
     backend: Option<Backend>,
     mode: Mode,
     mods: Vec<String>,
+    /// Registry snapshot exported by the official backend's companion bridge mod.
+    registry: Option<RegistrySnapshot>,
+    /// The official install directory (for the bridge's world snapshot).
+    official_dir: Option<PathBuf>,
 }
 
 /// Whether the server folder's `eula.txt` accepts the Minecraft EULA.
@@ -132,6 +140,8 @@ impl Plugin for NeoForgeLayer {
                 backend: None,
                 mode: settings.mode,
                 mods: Vec::new(),
+                registry: None,
+                official_dir: None,
             });
         }
         let mods: Vec<String> = resolution
@@ -139,10 +149,20 @@ impl Plugin for NeoForgeLayer {
             .iter()
             .map(|m| format!("{} {} ({})", m.mod_id, m.version, m.display_name))
             .collect();
-        let backend = match settings.mode {
-            Mode::Host => start_host(&settings, &resolution)?,
-            Mode::Official => start_official(&settings, &resolution, &mods)?,
+        let (backend, registry) = match settings.mode {
+            Mode::Host => (start_host(&settings, &resolution)?, None),
+            Mode::Official => {
+                let (backend, registry) = start_official(&settings, &resolution, &mods)?;
+                (backend, Some(registry))
+            }
         };
+        let official_dir = (settings.mode == Mode::Official).then(|| settings.official_dir.clone());
+        if let Some(snapshot) = &registry {
+            info!(
+                "NeoForge official: bridge registry snapshot {}",
+                snapshot.summary()
+            );
+        }
         // In official mode players who join this server are handed over to the real NeoForge
         // server with a vanilla transfer packet (a client reconnects to the official server,
         // which has the real patched Minecraft/NeoForge classes and the mods from `mods/`).
@@ -247,12 +267,46 @@ impl Plugin for NeoForgeLayer {
                             layer.post_command(&args, inv)
                         },
                     ),
-                )),
+                ))
+                .then(
+                    Command::<NeoForgeLayer>::literal("registry")
+                        .executes(|layer, _ctx, inv| layer.registry_command(None, inv))
+                        .then(
+                            Command::<NeoForgeLayer>::argument("namespace", ArgType::GreedyString)
+                                .executes(|layer, _ctx, inv| {
+                                    let ns = inv.string("namespace").unwrap_or_default().to_owned();
+                                    let ns = ns.trim();
+                                    layer.registry_command((!ns.is_empty()).then_some(ns), inv)
+                                }),
+                        ),
+                )
+                .then(Command::<NeoForgeLayer>::literal("find").then(
+                    Command::<NeoForgeLayer>::argument("name", ArgType::GreedyString).executes(
+                        |layer, _ctx, inv| {
+                            let name = inv.string("name").unwrap_or_default().to_owned();
+                            layer.find_command(name.trim(), inv)
+                        },
+                    ),
+                ))
+                .then(Command::<NeoForgeLayer>::literal("cmd").then(
+                    Command::<NeoForgeLayer>::argument("line", ArgType::GreedyString).executes(
+                        |layer, _ctx, inv| {
+                            let line = inv.string("line").unwrap_or_default().to_owned();
+                            layer.cmd_command(&line, inv)
+                        },
+                    ),
+                ))
+                .then(
+                    Command::<NeoForgeLayer>::literal("world")
+                        .executes(|layer, _ctx, inv| layer.world_command(inv)),
+                ),
         )?;
         Ok(Self {
             backend: Some(backend),
             mode: settings.mode,
             mods,
+            registry,
+            official_dir,
         })
     }
 
@@ -360,7 +414,7 @@ fn start_official(
     settings: &Settings,
     resolution: &NeoForgeResolution,
     mods: &[String],
-) -> Result<Backend> {
+) -> Result<(Backend, RegistrySnapshot)> {
     if !eula_accepted(&settings.server_root) {
         return Err(Error::msg(format!(
             "the official NeoForge runtime requires accepting the Minecraft EULA in {} (eula.txt with eula=true)",
@@ -380,8 +434,27 @@ fn start_official(
     let mut jars: Vec<PathBuf> = resolution.mods.iter().map(|m| m.jar.clone()).collect();
     jars.sort();
     jars.dedup();
-    sync_official_mods(&official_mods_dir(&settings.official_dir), &jars)
+    let official_mods = official_mods_dir(&settings.official_dir);
+    sync_official_mods(&official_mods, &jars)
         .map_err(|e| Error::msg(format!("NeoForge official mods: {e}")))?;
+    // Companion mod: exports the real registry names and world snapshots from this official
+    // backend for Soulshale's plugin (`/neoforge registry`, `/neoforge find`, `/neoforge world`).
+    let classpath = bridge::library_jars(&settings.official_dir)
+        .map_err(|e| Error::msg(format!("NeoForge bridge libraries: {e}")))?;
+    let bridge_jar =
+        build_official_bridge_jar(&settings.official_dir.join(bridge::BRIDGE_DIR), &classpath)
+            .map_err(|e| Error::msg(format!("NeoForge bridge mod: {e}")))?;
+    fs::copy(&bridge_jar, official_mods.join(bridge::BRIDGE_JAR))
+        .map_err(|e| {
+            format!(
+                "{} -> {}: {e}",
+                bridge_jar.display(),
+                official_mods.join(bridge::BRIDGE_JAR).display()
+            )
+        })
+        .map_err(|e| Error::msg(format!("NeoForge bridge mod: {e}")))?;
+    let _ = fs::remove_file(bridge::registry_path(&settings.official_dir));
+    let _ = fs::remove_file(bridge::world_path(&settings.official_dir));
     write_eula(&settings.official_dir)
         .map_err(|e| Error::msg(format!("NeoForge official EULA: {e}")))?;
     configure_properties(&settings.official_dir, settings.official_port)
@@ -411,10 +484,28 @@ fn start_official(
             settings.official_port
         );
     }
-    Ok(Backend::Official {
-        server,
-        port: settings.official_port,
-    })
+    let registry_file = bridge::registry_path(&settings.official_dir);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let registry = loop {
+        match RegistrySnapshot::load(&registry_file) {
+            Ok(snapshot) => break snapshot,
+            Err(e) if Instant::now() >= deadline => {
+                warn!(
+                    "NeoForge official: bridge registry snapshot {} was not written: {e}",
+                    registry_file.display()
+                );
+                break RegistrySnapshot::default();
+            }
+            Err(_) => std::thread::sleep(Duration::from_millis(100)),
+        }
+    };
+    Ok((
+        Backend::Official {
+            server,
+            port: settings.official_port,
+        },
+        registry,
+    ))
 }
 
 impl NeoForgeLayer {
@@ -450,6 +541,84 @@ impl NeoForgeLayer {
             .post(event_class, arg)
             .map_err(|e| Error::msg(format!("NeoForge post {event_class}: {e}")))?;
         inv.reply(&Text::plain(format!("NeoForge event: {value}")))?;
+        Ok(1)
+    }
+
+    fn registry_command(&self, namespace: Option<&str>, inv: &Invocation<'_>) -> Result<i32> {
+        let Some(registry) = &self.registry else {
+            return Err(Error::msg(
+                "the NeoForge registry bridge is only available in official mode",
+            ));
+        };
+        let text = match namespace {
+            None => format!("NeoForge registry: {}", registry.summary()),
+            Some(ns) => format!(
+                "NeoForge registry `{ns}`: {}",
+                registry.namespace_report(ns, 8)
+            ),
+        };
+        inv.reply(&Text::plain(text))?;
+        Ok(1)
+    }
+
+    fn find_command(&self, name: &str, inv: &Invocation<'_>) -> Result<i32> {
+        let Some(registry) = &self.registry else {
+            return Err(Error::msg(
+                "the NeoForge registry bridge is only available in official mode",
+            ));
+        };
+        if name.is_empty() {
+            return Err(Error::msg("usage: /neoforge find <registry id>"));
+        }
+        let categories = registry.find(name);
+        let text = if categories.is_empty() {
+            format!("NeoForge registry: {name} is not registered")
+        } else {
+            format!("NeoForge registry: {name} is in {}", categories.join(", "))
+        };
+        inv.reply(&Text::plain(text))?;
+        Ok(1)
+    }
+
+    fn cmd_command(&mut self, line: &str, inv: &Invocation<'_>) -> Result<i32> {
+        let line = line.trim();
+        if line.is_empty() {
+            return Err(Error::msg("usage: /neoforge cmd <command line>"));
+        }
+        let Some(backend) = self.backend.as_mut() else {
+            return Err(Error::msg("the NeoForge layer has no running backend"));
+        };
+        match backend {
+            Backend::Official { server, .. } => {
+                server
+                    .command(line)
+                    .map_err(|e| Error::msg(format!("NeoForge official command: {e}")))?;
+                inv.reply(&Text::plain(format!("NeoForge official: sent `{line}`")))?;
+                Ok(1)
+            }
+            Backend::Host(_) => Err(Error::msg(
+                "/neoforge cmd is only available with the official server backend",
+            )),
+        }
+    }
+
+    fn world_command(&self, inv: &Invocation<'_>) -> Result<i32> {
+        let Some(dir) = &self.official_dir else {
+            return Err(Error::msg(
+                "the NeoForge world bridge is only available in official mode",
+            ));
+        };
+        let path = bridge::world_path(dir);
+        let snapshot = WorldSnapshot::load(&path).map_err(|e| {
+            Error::msg(format!(
+                "NeoForge world snapshot {}: {e} (run /neoforge cmd soulshale-bridge dump <x1> <y1> <z1> <x2> <y2> <z2>)",
+                path.display()
+            ))
+        })?;
+        inv.reply(&Text::plain(format!(
+            "NeoForge world: {}",
+            snapshot.summary(16)
+        )))?;
         Ok(1)
     }
 }

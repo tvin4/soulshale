@@ -2143,6 +2143,7 @@ dependencies = [
 name = "soulshale-neoforge"
 version = "0.1.0-beta.35"
 dependencies = [
+ "serde_json",
  "sha2",
  "soulshale-mods",
  "soulshale-platform",
