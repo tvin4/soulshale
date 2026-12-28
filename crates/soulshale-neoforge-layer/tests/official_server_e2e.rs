@@ -2,8 +2,11 @@
 //! binary starts with `plugins/neoforge/`, `SOULSHALE_NEOFORGE_MODE=official` and a NeoForge test
 //! mod in `mods/`; the plugin downloads the pinned official NeoForge 21.1.268 installer, installs
 //! the patched Minecraft 1.21.1 server into its cache and boots it with genuine ModLauncher/FML.
-//! The test drives `/neoforge` on the Soulshale console and stops everything cleanly. Set
-//! `SOULSHALE_CREATE_JAR` to also load unmodified Create 6.0.10 in the official server.
+//! The test drives `/neoforge` on the Soulshale console, checks the configuration-phase transfer
+//! packet from Soulshale's port, then restarts Soulshale with `SOULSHALE_FORWARD_TO` and checks
+//! that a status ping on Soulshale's port is answered by the official NeoForge server (raw TCP
+//! forwarding), and stops everything cleanly. Set `SOULSHALE_CREATE_JAR` to also load unmodified
+//! Create 6.0.10 in the official server.
 //!
 //! Ignored by default because it needs the server binary and the plugin library built first and
 //! downloads the NeoForge installer/Minecraft libraries on the first run:
@@ -237,12 +240,24 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
     .unwrap();
 
     let mut srv = Server::start(&server, &[], official_port);
-    let started = srv.wait_for(0, "Done (", Duration::from_secs(360));
-    if !started {
+    // Wait for Soulshale's own listener (official-server log lines are forwarded with the
+    // `[neoforge] NeoForge server:` prefix, so `Listening on 0.0.0.0:<port>` is Soulshale's).
+    let listening = srv.wait_for(
+        0,
+        &format!("Listening on 0.0.0.0:{soulshale_port}"),
+        Duration::from_secs(360),
+    );
+    if !listening {
         let recent = srv.recent(0);
         let _ = srv.child.kill();
         panic!("Soulshale server did not start:\n{recent}");
     }
+    let from_done = srv.count();
+    assert!(
+        srv.wait_for(from_done, "Done (", Duration::from_secs(120)),
+        "Soulshale server did not finish starting:\n{}",
+        srv.recent(from_done)
+    );
     assert!(
         srv.all_contains("NeoForge official: real NeoForge 21.1.268 server ready on port"),
         "{}",
@@ -331,6 +346,113 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
     }
     let from = srv.count();
     eprintln!(">>> stop");
+    writeln!(srv.child.stdin.as_mut().unwrap(), "stop").unwrap();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let status = loop {
+        if let Some(status) = srv.child.try_wait().unwrap() {
+            break status;
+        }
+        if Instant::now() >= deadline {
+            let _ = srv.child.kill();
+            panic!("server did not stop:\n{}", srv.recent(from));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert!(
+        status.success(),
+        "server exited with {status}:\n{}",
+        srv.recent(from)
+    );
+    assert!(
+        srv.all_contains(&format!(
+            "NeoForge: stopping the official server with {expected_mods} mod(s) loaded"
+        )),
+        "{}",
+        srv.recent(from)
+    );
+
+    // Raw TCP forwarding on Soulshale's own port: with SOULSHALE_FORWARD_TO pointing at the
+    // official NeoForge port, accepted connections are piped byte-for-byte to the official
+    // server (NeoForge clients connect directly, no transfer/reconnect, no second public port).
+    let official_port2 = free_port();
+    let soulshale_port2 = free_port();
+    std::fs::write(
+        server.join("server.properties"),
+        format!(
+            "online-mode=false\nserver-port={soulshale_port2}\nlevel-name=world\nview-distance=4\nsimulation-distance=4\nmotd=Soulshale native world\n",
+        ),
+    )
+    .unwrap();
+    let mut srv = Server::start(
+        &server,
+        &[
+            (
+                "SOULSHALE_FORWARD_TO",
+                format!("127.0.0.1:{official_port2}"),
+            ),
+            ("SOULSHALE_NEOFORGE_TRANSFER", "off".to_owned()),
+        ],
+        official_port2,
+    );
+    let started = srv.wait_for(
+        0,
+        &format!("Listening on 0.0.0.0:{soulshale_port2}"),
+        Duration::from_secs(360),
+    );
+    if !started {
+        let recent = srv.recent(0);
+        let _ = srv.child.kill();
+        panic!("Soulshale server did not start (raw forward):\n{recent}");
+    }
+    let from_done = srv.count();
+    assert!(
+        srv.wait_for(from_done, "Done (", Duration::from_secs(120)),
+        "Soulshale server did not finish starting (raw forward):\n{}",
+        srv.recent(from_done)
+    );
+    assert!(
+        srv.all_contains("Forwarding every connection on")
+            && srv.all_contains(&format!(
+                "raw TCP to 127.0.0.1:{official_port2} (SOULSHALE_FORWARD_TO)"
+            )),
+        "{}",
+        srv.recent(0)
+    );
+    assert!(
+        srv.all_contains(&format!(
+            "NeoForge official: real NeoForge 21.1.268 server ready on port {official_port2}"
+        )),
+        "{}",
+        srv.recent(0)
+    );
+    {
+        use soulshale_protocol::client::TestClient;
+        use soulshale_protocol::packets::handshake::Intent;
+        use std::net::TcpStream;
+
+        let stream = TcpStream::connect(("127.0.0.1", soulshale_port2)).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        let mut client = TestClient::new(stream);
+        client
+            .handshake("localhost", soulshale_port2, Intent::Status)
+            .unwrap();
+        let json = client
+            .status()
+            .unwrap_or_else(|e| panic!("status through raw forward failed: {e:?}"));
+        assert!(
+            json.contains("Soulshale NeoForge runtime"),
+            "status through Soulshale's port was not the official server: {json}"
+        );
+        assert!(
+            !json.contains("Soulshale native world"),
+            "status came from the native server instead of the official server: {json}"
+        );
+        eprintln!(">>> raw-forward status came from the official NeoForge server");
+    }
+    let from = srv.count();
+    eprintln!(">>> stop (raw forward)");
     writeln!(srv.child.stdin.as_mut().unwrap(), "stop").unwrap();
     let deadline = Instant::now() + Duration::from_secs(60);
     let status = loop {

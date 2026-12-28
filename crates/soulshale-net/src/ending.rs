@@ -132,7 +132,8 @@ mod tests {
                     for _ in 0..100 {
                         client
                             .send(&serverbound::Swing {
-                                hand: soulshale_protocol::packets::play::serverbound::Hand::MainHand,
+                                hand:
+                                    soulshale_protocol::packets::play::serverbound::Hand::MainHand,
                             })
                             .map_err(|_| std::io::ErrorKind::ConnectionReset)?;
                     }

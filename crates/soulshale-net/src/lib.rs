@@ -812,6 +812,27 @@ fn open_tcp(
     (read, out)
 }
 
+/// Pipes an accepted connection unchanged to `target` (`SOULSHALE_FORWARD_TO`): a transparent
+/// TCP front for another server (such as the official NeoForge backend) on the server's port.
+async fn forward_raw(mut socket: soulshale_platform::net::TcpStream, target: SocketAddr) {
+    let _ = socket.set_nodelay(true);
+    let connect = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        soulshale_platform::net::TcpStream::connect(target),
+    )
+    .await;
+    match connect {
+        Ok(Ok(mut upstream)) => {
+            let _ = upstream.set_nodelay(true);
+            if let Err(e) = tokio::io::copy_bidirectional(&mut socket, &mut upstream).await {
+                log::debug!("Raw forward to {target} ended: {e}");
+            }
+        }
+        Ok(Err(e)) => log::warn!("Raw forward to {target}: connect failed: {e}"),
+        Err(_) => log::warn!("Raw forward to {target}: connect timed out"),
+    }
+}
+
 async fn accept_loop(listener: soulshale_platform::net::TcpListener, shared: Arc<Shared>) {
     let mut retry = accept_retry::AcceptRetry::default();
     loop {
@@ -834,6 +855,10 @@ fn serve(
     shared: &Arc<Shared>,
     tunnel: u32,
 ) {
+    if let Some(target) = shared.connections.forward_target() {
+        tokio::spawn(forward_raw(socket, target));
+        return;
+    }
     let guard = match shared.limiter.admit_or_wait(addr.ip()) {
         limits::Admission::Admitted(guard) => guard,
         // The pending pool is full for its address group (a burst of logins): wait for room

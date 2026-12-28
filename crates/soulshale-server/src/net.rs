@@ -85,8 +85,12 @@ pub(crate) fn level_info(
     LevelInfo {
         levels,
         dimension: Identifier::new(dimension).unwrap_or_else(|_| Identifier::vanilla("overworld")),
-        dimension_type: i32::try_from(registry_index(packs, crate::compat::registry::DIMENSION_TYPE, kind))
-            .unwrap_or(0),
+        dimension_type: i32::try_from(registry_index(
+            packs,
+            crate::compat::registry::DIMENSION_TYPE,
+            kind,
+        ))
+        .unwrap_or(0),
         is_flat,
         hashed_seed,
         sea_level,
@@ -264,7 +268,11 @@ pub(crate) fn prepare(
     });
     let with_raw = config.profile != soulshale_config::Profile::Vanilla;
     let extra: &[(&str, &str, &serde_json::Value)] = if with_raw {
-        &[(crate::compat::registry::CHAT_TYPE, RAW_CHAT_TYPE, &raw_chat_type)]
+        &[(
+            crate::compat::registry::CHAT_TYPE,
+            RAW_CHAT_TYPE,
+            &raw_chat_type,
+        )]
     } else {
         &[]
     };
@@ -571,6 +579,21 @@ impl NetState {
             Network::start_inherited(net, &status, configuration, None, inherited).map_err(
                 |e| StartError::Io(format!("cannot listen on {ip}:{}: {e}", p.server_port)),
             )?;
+        if let Some(value) = soulshale_platform::env::var("SOULSHALE_FORWARD_TO")
+            .ok()
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty())
+        {
+            let target: std::net::SocketAddr = value.parse().map_err(|_| {
+                StartError::Io(format!(
+                    "SOULSHALE_FORWARD_TO `{value}` is not an IP:port address"
+                ))
+            })?;
+            network.connections().set_forward(Some(target));
+            log::info!(
+                "Forwarding every connection on {bind} raw TCP to {target} (SOULSHALE_FORWARD_TO)"
+            );
+        }
         let bedrock_sockets = handed
             .as_mut()
             .and_then(soulshale_net::handover::Package::take_bedrock);

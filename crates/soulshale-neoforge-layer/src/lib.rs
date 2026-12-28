@@ -14,8 +14,10 @@
 //!   configuration-phase transfer packet to the official server (`SOULSHALE_NEOFORGE_TRANSFER_HOST`,
 //!   default `127.0.0.1`, port `SOULSHALE_NEOFORGE_PORT`) before the vanilla brand/feature
 //!   packets, so even NeoForge clients (which reject non-NeoForge servers during configuration)
-//!   reach it; `SOULSHALE_NEOFORGE_TRANSFER=off` disables that gateway. The official server is
-//!   still a separate process/world, not Soulshale's Rust world.
+//!   reach it; `SOULSHALE_NEOFORGE_TRANSFER=off` disables that gateway. Starting Soulshale
+//!   with `SOULSHALE_FORWARD_TO=127.0.0.1:<port>` instead makes Soulshale's own port a raw
+//!   TCP forwarder to the official backend (no client transfer or second public port). The
+//!   official server is still a separate process/world, not Soulshale's Rust world.
 //!
 //! Without NeoForge mods in `mods/` no JVM is started.
 
@@ -403,6 +405,12 @@ fn start_official(
         mods.len(),
         mods.join(", ")
     );
+    if soulshale_platform::env::var("SOULSHALE_FORWARD_TO").is_err() {
+        info!(
+            "NeoForge official: set SOULSHALE_FORWARD_TO=127.0.0.1:{} when starting Soulshale to forward raw connections on Soulshale's own port to the official server (no client transfer)",
+            settings.official_port
+        );
+    }
     Ok(Backend::Official {
         server,
         port: settings.official_port,

@@ -151,7 +151,11 @@ pub struct NetMemory {
 
 /// The open connections by number. Cheap to clone.
 #[derive(Clone, Default)]
-pub struct Connections(Arc<Mutex<HashMap<u64, Entry>>>);
+pub struct Connections {
+    entries: Arc<Mutex<HashMap<u64, Entry>>>,
+    /// Raw TCP target new connections on the server's ports are forwarded to, if any.
+    forward: Arc<std::sync::RwLock<Option<std::net::SocketAddr>>>,
+}
 
 impl std::fmt::Debug for Connections {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -160,6 +164,17 @@ impl std::fmt::Debug for Connections {
 }
 
 impl Connections {
+    /// The raw TCP target new connections on the server's ports are forwarded to
+    /// (`SOULSHALE_FORWARD_TO`), if any.
+    pub fn forward_target(&self) -> Option<std::net::SocketAddr> {
+        *self.forward.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Sets or clears raw TCP forwarding of new connections on the server's ports.
+    pub fn set_forward(&self, target: Option<std::net::SocketAddr>) {
+        *self.forward.write().unwrap_or_else(PoisonError::into_inner) = target;
+    }
+
     pub(crate) fn add(
         &self,
         connection: u64,
@@ -168,7 +183,7 @@ impl Connections {
         holds: Arc<Holds>,
         login: Arc<LoginProfile>,
     ) {
-        self.0
+        self.entries
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(
@@ -185,7 +200,7 @@ impl Connections {
     /// The open connections, the heap bytes of their receive and send buffers, and the bytes
     /// queued for them (`/soulshale memory`; shared packets in a queue count fully).
     pub fn memory(&self) -> NetMemory {
-        let map = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let map = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
         let mut memory = NetMemory {
             connections: map.len(),
             ..NetMemory::default()
@@ -198,7 +213,7 @@ impl Connections {
     }
 
     pub(crate) fn remove(&self, connection: u64) {
-        self.0
+        self.entries
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&connection);
@@ -209,7 +224,7 @@ impl Connections {
         connection: u64,
         f: impl FnOnce(&Entry) -> Result<R, ConnectionError>,
     ) -> Result<R, ConnectionError> {
-        let map = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let map = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
         map.get(&connection)
             .map_or(Err(ConnectionError::NotFound), f)
     }
