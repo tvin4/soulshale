@@ -200,6 +200,29 @@ pub fn blocks_attacks(stack: &ItemStack) -> Option<BlocksAttacks> {
     if stack.is_empty() {
         return None;
     }
+    // 1.21.1 `ShieldItem`: shields block by their item class, before the `blocks_attacks`
+    // component existed. The values are 1.21.1 `LivingEntity`/`Player` shield constants:
+    // 5 tick delay, full block in the 90 degree frontal cone, durability cost from blocked
+    // damage >= 3.0 (1 + floor(damage)), disabled for 5 seconds (= 100 ticks at scale 1),
+    // bypassed by `#minecraft:bypasses_shield`.
+    if item::item_id(stack).name() == "minecraft:shield"
+        && item::item_id(stack).info().blocks_attacks.is_none()
+    {
+        return Some(BlocksAttacks {
+            block_delay_seconds: 0.25,
+            disable_cooldown_scale: 1.0,
+            damage_reductions: vec![DamageReduction {
+                horizontal_blocking_angle: 90.0,
+                types: None,
+                base: 0.0,
+                factor: 1.0,
+            }],
+            item_damage: [3.0, 1.0, 1.0],
+            bypassed_by: Some(DamageSet::Tag(Cow::Borrowed("minecraft:bypasses_shield"))),
+            block_sound: None,
+            disabled_sound: None,
+        });
+    }
     let b = item::item_id(stack).info().blocks_attacks?;
     let sound = |s: &'static str| (!s.is_empty()).then_some(Cow::Borrowed(s));
     Some(BlocksAttacks {
@@ -227,13 +250,18 @@ pub fn block_delay_ticks(stack: &ItemStack) -> Option<i32> {
     if stack.is_empty() {
         return None;
     }
-    let seconds = item::item_id(stack).info().blocks_attacks?.block_delay_seconds;
+    let seconds = item::item_id(stack)
+        .info()
+        .blocks_attacks?
+        .block_delay_seconds;
     Some(round(seconds * 20.0))
 }
 
 /// Whether the stack has a `blocks_attacks` component.
 pub fn has_blocks_attacks(stack: &ItemStack) -> bool {
-    !stack.is_empty() && item::item_id(stack).info().blocks_attacks.is_some()
+    !stack.is_empty()
+        && (item::item_id(stack).info().blocks_attacks.is_some()
+            || item::item_id(stack).name() == "minecraft:shield")
 }
 
 #[cfg(test)]

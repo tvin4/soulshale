@@ -95,11 +95,15 @@ Automated checks (all passing in this fork's runs):
   generates the 51 fixed potion-to-potion mixes of 1.21.1 (including the 1.21 trial-chamber
   potions) plus the two container mixes (`potion + gunpowder -> splash_potion`,
   `splash_potion + dragon's breath -> lingering_potion`, preserving the bottle's
-  `potion_contents`). `soulshale-game --lib`: 627 passed / 34 failed / 7 ignored (was 618 / 42);
+  `potion_contents`). `soulshale-game --lib`: 629 passed / 32 failed / 7 ignored (was 618 / 42);
   `recipes_load_every_type`, `brewing_stand_brews_awkward_potions_with_blaze_powder`,
   `brewing_stand_makes_splash_and_lingering_potions`, `fuel_and_cooking_times`,
   `furnace_smelts_in_200_ticks_and_burns_coal`, `flower_beds_stack_and_face_the_player`,
-  `entity_view::tests::keys_become_flags_and_values` and `fish_buckets_are_not_eaten` pass.
+  `entity_view::tests::keys_become_flags_and_values`, `fish_buckets_are_not_eaten`,
+  `blocking::tests::shield_defaults` and `block::dispenser::tests::registry_matches_bootstrap`
+  pass. 1.21.1 shields block by item class (no `blocks_attacks` component): `blocking.rs`
+  provides the 1.21.1 shield defaults (5 tick delay, 90 degree block, durability threshold 3,
+  5 s disable, `#minecraft:bypasses_shield`).
 - 1.21.1-specific class rules restored in `soulshale-game`: `PinkPetalsBlock` is handled as the
   1.21.1 flower bed kind (placement, survival, bonemeal); the entity view test uses the 1.21.1
   `POSE` serializer id 21; honey bottles use 40 ticks and shields 72000 ticks as in their 1.21.1

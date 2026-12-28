@@ -1,11 +1,11 @@
 //! Dispenser behaviour tests on the flat test world (grass at Y -61).
 
-use soulshale_base::{BlockPos, Direction};
-use soulshale_block::{PosExt, StateExt};
 use crate::compat::block_ids as ids;
+use crate::compat::item_ids as items;
 use crate::compat::property::{AGE, CHARGES, DOUBLE_BLOCK_HALF, FACING, HONEY_LEVEL};
 use crate::compat::values::DoubleBlockHalf;
-use crate::compat::item_ids as items;
+use soulshale_base::{BlockPos, Direction};
+use soulshale_block::{PosExt, StateExt};
 
 use super::{Behaviour, behaviour_of, tick};
 use crate::block::container;
@@ -100,9 +100,11 @@ fn registry_matches_bootstrap() {
         behaviour_of(data, &stack(items::IRON_HELMET, 1)),
         Behaviour::Equipment
     );
+    // 1.21.1 has no generic equipment behavior for saddles (the saddle's dispense behavior only
+    // saddles a horse, `DispenseItemBehavior$3`); only armor/equippable items are Equipment.
     assert_eq!(
         behaviour_of(data, &stack(items::SADDLE, 1)),
-        Behaviour::Equipment
+        Behaviour::Default
     );
     assert_eq!(
         behaviour_of(data, &stack(items::STONE, 1)),
