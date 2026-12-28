@@ -507,6 +507,21 @@ classes and Fabric API modules incrementally.
       `"soulshale:stress":0.0f,"soulshale:capacity":262144.0f,"soulshale:overstressed":0b`
       (16384 × 16) and a placed `create:water_wheel[facing=west]` block entity logs
       `{id:"create:water_wheel",...,Speed:0.0f,FlowScore:0,...,"soulshale:overstressed":0b,...}`;
+    - **NeoForge client bridge (`java/neoforge-bridge/client-bridge`, client-side companion
+      mod).** A tiny Mixin mod for NeoForge 21.1.268 clients that cancels
+      `NetworkRegistry.initializeOtherConnection`, marks the connection `ConnectionType.OTHER`
+      with an empty payload setup, loads NeoForge's default server configs and installs its
+      packet filters, so a NeoForge client with mods (including unmodified Create 6.0.10) can
+      connect to Soulshale's native vanilla-protocol server instead of disconnecting with
+      `You are trying to connect to a server that is not running NeoForge...`. Verified
+      manually with a real NeoForge 21.1.268 + Create 6.0.10 client: without the bridge it
+      disconnected as above; with the bridge it logged `Connecting to 127.0.0.1, 25575` and
+      `CreateProbe joined the game` and stayed in the native world for over 90 seconds (the
+      server logged `CreateProbe ... logged in` / `logged in with entity id ... at (0.5, 63,
+      0.5)`); no crash report was produced after loading default server configs. The bridge is
+      mod-agnostic; the server-side official state/item/block-entity id remapping that would
+      make modded blocks/items render in that client is still to do (vanilla content renders
+      normally through this bridge).
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -536,6 +551,10 @@ classes and Fabric API modules incrementally.
       outside it lose them), so the dynamic state space is a subset of the official registry.
       Vanilla clients do not know the dynamic block state ids or item ids (no client
       registry/asset sync yet; untrusted client item ids are still limited to built-in items).
+      A NeoForge client with the client bridge can join the native server, but without the
+      official registry id remapping on the wire dynamic block states/items still map to
+      whatever the client has at Soulshale's internal ids instead of the intended modded
+      blocks.
       The registry/world bridge also exports data and lets Soulshale read/drive the official
       backend, without making the Rust world load Create behaviour; the official NeoForge
       server remains a separate process on its own port and world folder in the cache. With

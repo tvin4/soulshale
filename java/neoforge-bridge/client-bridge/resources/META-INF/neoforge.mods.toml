@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+issueTrackerURL="https://github.com/tvin4/soulshale/issues"
+
+[[mods]]
+modId="soulshale_client"
+version="1.0.0"
+displayName="Soulshale Client Bridge"
+description="Allows a NeoForge client to connect to Soulshale's native vanilla-protocol server."
+
+[[mixins]]
+config="soulshale_client.mixins.json"
+
+[[dependencies.soulshale_client]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.soulshale_client]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="CLIENT"

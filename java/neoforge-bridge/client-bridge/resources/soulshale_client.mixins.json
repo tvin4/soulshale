@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.soulshale.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "NetworkRegistryMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
