@@ -95,8 +95,8 @@ Automated checks (all passing in this fork's runs):
   generates the 51 fixed potion-to-potion mixes of 1.21.1 (including the 1.21 trial-chamber
   potions) plus the two container mixes (`potion + gunpowder -> splash_potion`,
   `splash_potion + dragon's breath -> lingering_potion`, preserving the bottle's
-  `potion_contents`). `soulshale-game --lib`: **657 passed / 0 failed / 16 ignored**
-  (673 tests; was 618 passed / 42 failed before the 1.21.1 gameplay fixes). Tests of features
+  `potion_contents`). `soulshale-game --lib`: **660 passed / 0 failed / 16 ignored**
+  (676 tests; was 618 passed / 42 failed before the 1.21.1 gameplay fixes). Tests of features
   that do not exist in Minecraft 1.21.1 are `#[ignore]`d or use 1.21.1 fixtures (Creaking
   Heart 1.21.4, Copper Chests, `sign_text_front`/`sign_text_back` item components, Test
   Blocks/Test Instances 1.21.2+, colored bundles `red_bundle`, the Nautilus mount, the
@@ -477,6 +477,36 @@ classes and Fabric API modules incrementally.
       restarting Soulshale the probe keeps `Source:42`, the shaft keeps `Speed:16.0f` and the
       large cogwheel keeps `Speed:-8.0f` with its source, angle and tick count in the Rust
       world save;
+    - **Create water wheels and stress (`create:water_wheel`, `create:large_water_wheel`,
+      `block::kinetic`).** Water wheels are source blocks of their own series with Create's
+      saved `FlowScore` int and `Speed` float (seeded with `FlowScore: 0`, `Speed: 0.0f`).
+      Every 20 ticks the wheel computes its flow score with Create's
+      `WaterWheelBlockEntity.determineAndApplyFlowScore` rules: the small wheel checks its four
+      side neighbours perpendicular to its rotation axis (`facing` axis), the large wheel
+      (`axis` property, size 2) checks the 12 offsets of `LARGE_OFFSETS`; at each offset the
+      flowing fluid's `FluidState.getFlow` vector is masked to the plane perpendicular to the
+      wheel axis (water and lava supported through
+      `mob::living::fluid_flow`), normalised, rotated 90 degrees around the axis and counted
+      when `|dot| > 0.5`. Generated speed is `clamp(FlowScore, -1, 1) * 8 / size` (±8 for the
+      small wheel, ±4 for the large one) and drives the network like the motor. The companion
+      bridge exports Create's stress metadata (`block_stress_impacts` and
+      `block_stress_capacities`) by reflection on `com.simibubi.create.api.stress.BlockStressValues`
+      (absent without Create); the manifest and dynamic registry store it, e.g. with Create
+      6.0.10 `create:creative_motor` capacity 16384, `create:water_wheel` 32,
+      `create:large_water_wheel` 128, machine impacts such as `create:deployer` 4.0 and no
+      impact on simple shafts/cogwheels. Kinetic networks write
+      `soulshale:stress = Σ impact × |speed|`, `soulshale:capacity = Σ capacity × |source speed|`
+      and `soulshale:overstressed` (1 when the source declares a positive capacity and
+      stress > capacity); an overstressed network keeps its theoretical `Speed` but stops
+      rotating (`soulshale:angle` stays) until the load is removed.
+      `overstressed_kinetic_network_stops_rotation` covers stress/capacity/overstress and
+      recovery, `water_wheel_offsets_and_speeds_follow_create` covers Create's offsets,
+      rotation vector and speed formula, and `water_wheel_without_flow_stays_stopped` places a
+      small water wheel with no flowing water (FlowScore 0, Speed 0, shaft stays stopped). In
+      `official_server_e2e` the motor-driven network logs
+      `"soulshale:stress":0.0f,"soulshale:capacity":262144.0f,"soulshale:overstressed":0b`
+      (16384 × 16) and a placed `create:water_wheel[facing=west]` block entity logs
+      `{id:"create:water_wheel",...,Speed:0.0f,FlowScore:0,...,"soulshale:overstressed":0b,...}`;
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -492,12 +522,16 @@ classes and Fabric API modules incrementally.
     - **limits:** the native dynamic registry gives foreign blocks/items their identity,
       compatible vanilla state properties, placement/persistence and a generic ticking block
       entity in Soulshale's Rust world, with a kinetic subset for Create's `create:simple_kinetic`
-      blocks and the creative motor (Create's shaft/cogwheel meshing ratios and `Speed`/`Source`
-      fields, motor `ScrollValue`/`facing`, `convertToAngular` rotation angle and stale-network
-      clearing), but dynamic blocks are still generic opaque solid cubes without Create shapes,
-      water wheels and their water-flow scoring, stress/overstress, gearboxes, clutches,
-      gearshifts, speed controllers, chain drives, other Create block entity types, menus,
-      recipes or mod behaviour, and dynamic items have no mod components. Properties outside
+      blocks, the creative motor and small/large water wheels (Create's shaft/cogwheel meshing
+      ratios and `Speed`/`Source` fields, motor `ScrollValue`/`facing`, water wheel flow-score
+      offsets and speed formula, stress/capacity/overstress from Create's exported values,
+      `convertToAngular` rotation angle and stale-network clearing), but dynamic blocks are
+      still generic opaque solid cubes without Create shapes, gearboxes, clutches, gearshifts,
+      speed controllers, chain drives, other Create block entity types, menus, recipes or mod
+      behaviour, and dynamic items have no mod components. The large water wheel's two-block
+      `extension` structure is not specially handled (both halves get their own dynamic block
+      entity) and water wheel flow is verified without flowing water in the automated tests
+      (the flow-score helpers are unit-tested, real flowing-water wheels are not). Properties outside
       the vanilla `PROPERTIES` table are skipped (22 Create blocks whose properties are all
       outside it lose them), so the dynamic state space is a subset of the official registry.
       Vanilla clients do not know the dynamic block state ids or item ids (no client

@@ -37,17 +37,29 @@ use crate::state::level::block_entity::{BlockEntity, DynamicBlockEntity};
 pub const SIMPLE_KINETIC: &str = "create:simple_kinetic";
 /// Create's creative motor block entity type.
 pub const MOTOR: &str = "create:motor";
+/// Create's small water wheel block entity type (`create:water_wheel`).
+pub const WATER_WHEEL: &str = "create:water_wheel";
+/// Create's large water wheel block entity type (`create:large_water_wheel`).
+pub const LARGE_WATER_WHEEL: &str = "create:large_water_wheel";
 /// Create's saved speed field (float).
 pub const SPEED_KEY: &str = "Speed";
 /// Create's saved source block position (int array `[x, y, z]`).
 pub const SOURCE_KEY: &str = "Source";
 /// Create's creative motor scroll value (int, default 16).
 pub const SCROLL_VALUE_KEY: &str = "ScrollValue";
+/// Create's water wheel flow score (int, -1..=1 times the hitting streams).
+pub const FLOW_SCORE_KEY: &str = "FlowScore";
 /// Rotation angle in degrees maintained by this module (not a Create field; Create derives it
 /// from the game time for rendering).
 pub const ANGLE_KEY: &str = "soulshale:angle";
 /// The source's tick counter when the network last propagated to this block.
 pub const NET_TICK_KEY: &str = "soulshale:net_tick";
+/// Total network stress (`Σ impact × |speed|`) in Create stress units.
+pub const STRESS_KEY: &str = "soulshale:stress";
+/// Total network capacity (`Σ capacity × |source speed|`) in Create stress units.
+pub const CAPACITY_KEY: &str = "soulshale:capacity";
+/// `1` when the kinetic network is overstressed (stress > capacity), else `0`.
+pub const OVERSTRESSED_KEY: &str = "soulshale:overstressed";
 /// Create's `KineticBlockEntity.convertToAngular`: `speed * 360 / 60 / 20`.
 const ANGULAR_PER_SPEED: f32 = 360.0 / 60.0 / 20.0;
 /// Ticks a driven block may miss a propagation from its source before it clears itself.
@@ -60,25 +72,40 @@ enum KineticBlock {
     SmallCog,
     LargeCog,
     Motor,
+    WaterWheel,
+    LargeWaterWheel,
 }
 
 /// Whether block entity type `kind` runs this module's ticker.
 pub fn is_kinetic_kind(kind: u16) -> bool {
     matches!(
         soulshale_data::dynamic::block_entity_name(kind),
-        Some(SIMPLE_KINETIC | MOTOR)
+        Some(SIMPLE_KINETIC | MOTOR | WATER_WHEEL | LARGE_WATER_WHEEL)
     )
 }
 
-/// Whether block entity type `kind` is Create's `create:simple_kinetic`.
-pub fn is_simple_kinetic_kind(kind: u16) -> bool {
-    soulshale_data::dynamic::block_entity_name(kind) == Some(SIMPLE_KINETIC)
-}
-
-/// Initializes a freshly created kinetic block entity with Create's default `Speed` field.
+/// Initializes a freshly created kinetic block entity with Create's default fields.
 pub fn seed(entity: &mut DynamicBlockEntity) {
-    if is_simple_kinetic_kind(entity.kind) && entity.data.get(SPEED_KEY).is_none() {
-        entity.data.insert(SPEED_KEY, Tag::Float(0.0));
+    match soulshale_data::dynamic::block_entity_name(entity.kind) {
+        Some(SIMPLE_KINETIC) => {
+            if entity.data.get(SPEED_KEY).is_none() {
+                entity.data.insert(SPEED_KEY, Tag::Float(0.0));
+            }
+        }
+        Some(MOTOR) => {
+            if entity.data.get(SCROLL_VALUE_KEY).is_none() {
+                entity.data.insert(SCROLL_VALUE_KEY, Tag::Int(16));
+            }
+        }
+        Some(WATER_WHEEL | LARGE_WATER_WHEEL) => {
+            if entity.data.get(SPEED_KEY).is_none() {
+                entity.data.insert(SPEED_KEY, Tag::Float(0.0));
+            }
+            if entity.data.get(FLOW_SCORE_KEY).is_none() {
+                entity.data.insert(FLOW_SCORE_KEY, Tag::Int(0));
+            }
+        }
+        _ => {}
     }
 }
 
@@ -137,6 +164,8 @@ fn kinetic_block(state: BlockState) -> Option<KineticBlock> {
         "create:cogwheel" => Some(KineticBlock::SmallCog),
         "create:large_cogwheel" => Some(KineticBlock::LargeCog),
         "create:creative_motor" => Some(KineticBlock::Motor),
+        "create:water_wheel" => Some(KineticBlock::WaterWheel),
+        "create:large_water_wheel" => Some(KineticBlock::LargeWaterWheel),
         _ => None,
     }
 }
@@ -146,6 +175,8 @@ fn kinetic_block(state: BlockState) -> Option<KineticBlock> {
 fn expected_block_entity(block: KineticBlock) -> &'static str {
     match block {
         KineticBlock::Motor => MOTOR,
+        KineticBlock::WaterWheel => WATER_WHEEL,
+        KineticBlock::LargeWaterWheel => LARGE_WATER_WHEEL,
         _ => SIMPLE_KINETIC,
     }
 }
@@ -196,7 +227,7 @@ fn facing_of(state: BlockState) -> Option<Offset> {
 /// `IRotate.getRotationAxis` for the simulated blocks.
 fn rotation_axis(block: KineticBlock, state: BlockState) -> Option<usize> {
     match block {
-        KineticBlock::Motor => {
+        KineticBlock::Motor | KineticBlock::WaterWheel => {
             let facing = facing_of(state)?;
             Some(axis_index(facing))
         }
@@ -369,15 +400,120 @@ fn motor_generated_speed(state: BlockState, data: &Compound) -> f32 {
     if positive { scroll } else { -scroll }
 }
 
-/// Whether a kinetic block entity at `pos` is an active source (creative motor, or a
-/// `simple_kinetic` block with no external `Source` and a non-zero `Speed`).
+/// Whether a kinetic block entity at `pos` is an active source (creative motor, water wheel, or
+/// a `simple_kinetic` block with no external `Source` and a non-zero `Speed`).
 fn is_driver(kind: u16, data: &Compound, pos: BlockPos) -> bool {
-    if soulshale_data::dynamic::block_entity_name(kind) == Some(MOTOR) {
+    if matches!(
+        soulshale_data::dynamic::block_entity_name(kind),
+        Some(MOTOR | WATER_WHEEL | LARGE_WATER_WHEEL)
+    ) {
         return true;
     }
     let source = source_of(data);
     let own = source.is_none() || source == Some(pos);
     own && speed_of(data).abs() > f32::EPSILON
+}
+
+/// Rotates a vector 90 degrees around the positive unit axis (right-handed, `axis × v`).
+fn rotate_90(v: (f64, f64, f64), axis: usize) -> (f64, f64, f64) {
+    match axis {
+        0 => (0.0, -v.2, v.1),
+        1 => (v.2, 0.0, -v.0),
+        _ => (-v.1, v.0, 0.0),
+    }
+}
+
+/// `WaterWheelBlockEntity.SMALL_OFFSETS` / `LARGE_OFFSETS` for one wheel axis.
+fn wheel_offsets(block: KineticBlock, axis: usize) -> Vec<Offset> {
+    let mut perpendicular = Vec::new();
+    for (index, unit) in AXES.iter().enumerate() {
+        if index != axis {
+            perpendicular.push(*unit);
+            perpendicular.push((-unit.0, -unit.1, -unit.2));
+        }
+    }
+    match block {
+        KineticBlock::WaterWheel => perpendicular,
+        KineticBlock::LargeWaterWheel => {
+            let mut out = Vec::new();
+            for d in &perpendicular {
+                out.push((d.0 * 2, d.1 * 2, d.2 * 2));
+                for e in &perpendicular {
+                    if axis_index(*e) != axis_index(*d) {
+                        out.push((d.0 * 2 + e.0, d.1 * 2 + e.1, d.2 * 2 + e.2));
+                    }
+                }
+            }
+            out
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// `WaterWheelBlockEntity.determineAndApplyFlowScore`: counts flowing fluid streams around the
+/// wheel that hit one of its blades (`|dot(flow, rotated offset)| > 0.5`).
+fn flow_score(level: &Level, pos: BlockPos, state: BlockState, block: KineticBlock) -> i32 {
+    let Some(axis) = rotation_axis(block, state) else {
+        return 0;
+    };
+    let unit = AXES[axis];
+    // The flow component along the wheel's axis does not turn it.
+    let mask = (
+        1.0 - f64::from(unit.0),
+        1.0 - f64::from(unit.1),
+        1.0 - f64::from(unit.2),
+    );
+    let facts = crate::contact_blocks::fluid_facts();
+    let water_id = soulshale_data::registry::FLUID.id(soulshale_data::names::fluid::WATER);
+    let lava_id = soulshale_data::registry::FLUID.id(soulshale_data::names::fluid::LAVA);
+    let mut score = 0;
+    for offset in wheel_offsets(block, axis) {
+        let p = BlockPos::new(pos.x + offset.0, pos.y + offset.1, pos.z + offset.2);
+        if !level.is_loaded(p) {
+            continue;
+        }
+        let fluid = level.fluid(p);
+        if fluid.is_empty() {
+            continue;
+        }
+        let fluid_type = fluid.info().fluid;
+        let water = Some(fluid_type) == water_id;
+        let lava = Some(fluid_type) == lava_id;
+        if !water && !lava {
+            continue;
+        }
+        let flow = crate::mob::living::fluid_flow(level, facts, p, fluid, water);
+        let flow = (flow.x * mask.0, flow.y * mask.1, flow.z * mask.2);
+        let len_sq = flow.0 * flow.0 + flow.1 * flow.1 + flow.2 * flow.2;
+        if len_sq == 0.0 {
+            continue;
+        }
+        let inv = 1.0 / len_sq.sqrt();
+        let flow = (flow.0 * inv, flow.1 * inv, flow.2 * inv);
+        let len = (f64::from(offset.0 * offset.0 + offset.1 * offset.1 + offset.2 * offset.2)).sqrt();
+        let offset_unit = (
+            f64::from(offset.0) / len,
+            f64::from(offset.1) / len,
+            f64::from(offset.2) / len,
+        );
+        let rotated = rotate_90(offset_unit, axis);
+        let dot = flow.0 * rotated.0 + flow.1 * rotated.1 + flow.2 * rotated.2;
+        if dot.abs() > 0.5 {
+            score += if dot > 0.0 { 1 } else { -1 };
+        }
+    }
+    score
+}
+
+/// Water wheel generated speed (`WaterWheelBlockEntity.getGeneratedSpeed`): clamped flow score
+/// times 8 divided by the wheel size (1 for the small wheel, 2 for the large one).
+fn water_wheel_speed(flow_score: i32, block: KineticBlock) -> f32 {
+    let size = if block == KineticBlock::LargeWaterWheel {
+        2.0
+    } else {
+        1.0
+    };
+    flow_score.clamp(-1, 1) as f32 * 8.0 / size
 }
 
 /// What the traversal assigns to one reached block.
@@ -450,14 +586,32 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
     let Some(BlockEntity::Dynamic(own)) = level.block_entity(pos) else {
         return;
     };
-    let kind = own.kind;
     let source = source_of(&own.data);
-    let is_motor = soulshale_data::dynamic::block_entity_name(kind) == Some(MOTOR);
     let own_ticks = own.ticks;
+    let is_source = matches!(
+        block,
+        KineticBlock::Motor | KineticBlock::WaterWheel | KineticBlock::LargeWaterWheel
+    );
 
-    if is_motor {
-        // A creative motor is always its own source; its speed comes from ScrollValue/facing.
-        let generated = motor_generated_speed(state, &own.data);
+    if is_source {
+        // Motors and water wheels are their own source: the motor's speed comes from
+        // ScrollValue/facing, a water wheel's from its water flow score (lazily every 20 ticks).
+        let generated = match block {
+            KineticBlock::Motor => motor_generated_speed(state, &own.data),
+            KineticBlock::WaterWheel | KineticBlock::LargeWaterWheel => {
+                let score = if own_ticks % 20 == 0 {
+                    let computed = flow_score(level, pos, state, block);
+                    if let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(pos) {
+                        entity.data.insert(FLOW_SCORE_KEY, Tag::Int(computed));
+                    }
+                    computed
+                } else {
+                    i32::try_from(int_of(&own.data, FLOW_SCORE_KEY, 0)).unwrap_or(0)
+                };
+                water_wheel_speed(score, block)
+            }
+            _ => 0.0,
+        };
         if let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(pos) {
             entity.data.insert(SPEED_KEY, Tag::Float(generated));
             entity.data.remove(SOURCE_KEY);
@@ -466,7 +620,7 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
                 .insert(NET_TICK_KEY, Tag::Long(i64::try_from(own_ticks).unwrap_or(i64::MAX)));
         }
         let reached = traverse(level, pos, state, block, generated);
-        apply(level, reached, pos, generated, own_ticks);
+        apply(level, reached, pos, state, generated, own_ticks);
     } else if source.is_none() || source == Some(pos) {
         // A `simple_kinetic` block without an external source drives its own network when its
         // Speed is non-zero. An idle block (Speed 0) does not clear its neighbours: driven
@@ -484,7 +638,7 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
         }
         if speed.abs() > f32::EPSILON {
             let reached = traverse(level, pos, state, block, speed);
-            apply(level, reached, pos, speed, own_ticks);
+            apply(level, reached, pos, state, speed, own_ticks);
         }
     } else if let Some(root) = source {
         // A driven block stays driven only while its source is an active kinetic source that
@@ -511,30 +665,70 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
                 entity.data.insert(SPEED_KEY, Tag::Float(0.0));
                 entity.data.remove(SOURCE_KEY);
                 entity.data.remove(NET_TICK_KEY);
+                entity.data.remove(STRESS_KEY);
+                entity.data.remove(CAPACITY_KEY);
+                entity.data.remove(OVERSTRESSED_KEY);
             }
         }
     }
 
     if let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(pos) {
         let speed = speed_of(&entity.data);
+        let overstressed = matches!(entity.data.get(OVERSTRESSED_KEY), Some(Tag::Byte(v)) if *v != 0);
+        let effective = if overstressed { 0.0 } else { speed };
         let angle = float_of(&entity.data, ANGLE_KEY).unwrap_or(0.0);
-        let next = (angle + speed * ANGULAR_PER_SPEED).rem_euclid(360.0);
+        let next = (angle + effective * ANGULAR_PER_SPEED).rem_euclid(360.0);
         entity.data.insert(ANGLE_KEY, Tag::Float(next));
         entity.ticks = entity.ticks.wrapping_add(1);
     }
 }
 
-/// Writes the traversal's speeds and sources into the reached block entities.
+/// Writes the traversal's speeds, sources and Create's network stress into the reached block
+/// entities. Overstress uses `Σ impact × |speed|` against `Σ capacity × |source speed|`
+/// (Create's `KineticNetwork` formula) when the source declares a positive capacity.
 fn apply(
     level: &mut Level,
     reached: Vec<Reached>,
     root: BlockPos,
+    root_state: BlockState,
     root_speed: f32,
     root_ticks: u64,
 ) {
+    let active_speed = root_speed.abs() > f32::EPSILON;
+    let (root_impact, root_capacity) = soulshale_data::dynamic::stress_of(root_state.block());
+    let mut total_stress = root_impact * root_speed.abs();
+    let mut total_capacity = root_capacity * root_speed.abs();
+    let mut states: Vec<Option<BlockState>> = Vec::with_capacity(reached.len());
+    for update in &reached {
+        if update.active && active_speed {
+            let state = level.block(update.pos);
+            let (impact, capacity) = soulshale_data::dynamic::stress_of(state.block());
+            total_stress += impact * update.speed.abs();
+            total_capacity += capacity * update.speed.abs();
+            states.push(Some(state));
+        } else {
+            states.push(None);
+        }
+    }
+    let overstressed =
+        active_speed && total_capacity > 0.0 && total_stress > total_capacity + 1e-4;
+    let stress_tag = Tag::Float(total_stress);
+    let capacity_tag = Tag::Float(total_capacity);
+    let over_tag = Tag::Byte(i8::from(overstressed));
+    if let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(root) {
+        if active_speed {
+            entity.data.insert(STRESS_KEY, stress_tag.clone());
+            entity.data.insert(CAPACITY_KEY, capacity_tag.clone());
+            entity.data.insert(OVERSTRESSED_KEY, over_tag.clone());
+        } else {
+            entity.data.remove(STRESS_KEY);
+            entity.data.remove(CAPACITY_KEY);
+            entity.data.insert(OVERSTRESSED_KEY, Tag::Byte(0));
+        }
+    }
     let source_tag = Tag::IntArray(vec![root.x, root.y, root.z]);
     let net_tick = Tag::Long(i64::try_from(root_ticks).unwrap_or(i64::MAX));
-    for update in reached {
+    for (update, _state) in reached.into_iter().zip(states) {
         let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(update.pos) else {
             continue;
         };
@@ -547,10 +741,16 @@ fn apply(
                 entity.data.insert(SOURCE_KEY, source_tag.clone());
             }
             entity.data.insert(NET_TICK_KEY, net_tick.clone());
+            entity.data.insert(STRESS_KEY, stress_tag.clone());
+            entity.data.insert(CAPACITY_KEY, capacity_tag.clone());
+            entity.data.insert(OVERSTRESSED_KEY, over_tag.clone());
         } else if root_speed == 0.0 {
             entity.data.insert(SPEED_KEY, Tag::Float(0.0));
             entity.data.remove(SOURCE_KEY);
             entity.data.remove(NET_TICK_KEY);
+            entity.data.remove(STRESS_KEY);
+            entity.data.remove(CAPACITY_KEY);
+            entity.data.insert(OVERSTRESSED_KEY, Tag::Byte(0));
         }
     }
 }
@@ -573,5 +773,32 @@ mod tests {
         assert_eq!(axis_of_string("y"), Some(1));
         assert_eq!(axis_of_string("z"), Some(2));
         assert_eq!(axis_of_string("diagonal"), None);
+    }
+
+    #[test]
+    fn water_wheel_offsets_and_speeds_follow_create() {
+        let small = wheel_offsets(KineticBlock::WaterWheel, 0);
+        assert_eq!(small.len(), 4);
+        assert!(small.iter().all(|o| o.0 == 0));
+        assert!(small.contains(&(0, 1, 0)) && small.contains(&(0, -1, 0)));
+        assert!(small.contains(&(0, 0, 1)) && small.contains(&(0, 0, -1)));
+        let large = wheel_offsets(KineticBlock::LargeWaterWheel, 0);
+        assert_eq!(large.len(), 12);
+        assert!(large.iter().all(|o| o.0 == 0));
+        assert!(large.contains(&(0, 2, 0)) && large.contains(&(0, 2, 1)));
+        assert!(large.contains(&(0, -1, 2)) && large.contains(&(0, -2, -1)));
+
+        assert_eq!(water_wheel_speed(1, KineticBlock::WaterWheel), 8.0);
+        assert_eq!(water_wheel_speed(-1, KineticBlock::WaterWheel), -8.0);
+        assert_eq!(water_wheel_speed(3, KineticBlock::WaterWheel), 8.0);
+        assert_eq!(water_wheel_speed(1, KineticBlock::LargeWaterWheel), 4.0);
+        assert_eq!(water_wheel_speed(-4, KineticBlock::LargeWaterWheel), -4.0);
+        assert_eq!(water_wheel_speed(0, KineticBlock::WaterWheel), 0.0);
+
+        // `axis × v`: +90 degrees around the positive axis.
+        assert_eq!(rotate_90((0.0, 1.0, 0.0), 0), (0.0, 0.0, 1.0));
+        assert_eq!(rotate_90((0.0, 0.0, 1.0), 0), (0.0, -1.0, 0.0));
+        assert_eq!(rotate_90((0.0, 0.0, 1.0), 1), (1.0, 0.0, 0.0));
+        assert_eq!(rotate_90((1.0, 0.0, 0.0), 2), (0.0, 1.0, 0.0));
     }
 }

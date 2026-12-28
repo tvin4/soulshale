@@ -8,6 +8,16 @@ use super::block_entity::BlockEntity as E;
 use super::tests::flat_level;
 use super::update;
 
+/// Serializes tests that register `create:*` blocks and Create stress values in the
+/// process-wide dynamic registry.
+static KINETIC_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn kinetic_guard() -> std::sync::MutexGuard<'static, ()> {
+    KINETIC_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// Loading data into a live block entity (`/data merge block`, Paper's `BlockState.update`)
 /// keeps what Vanilla's `loadAdditional` does not load: the ringing bell, the active conduit,
 /// the creaking heart's signal and the chest's viewers.
@@ -181,6 +191,7 @@ fn simple_kinetic_entity_drives_axial_neighbours_and_rotates() {
     use soulshale_base::ChunkPos;
     use soulshale_nbt::Tag;
 
+    let _guard = kinetic_guard();
     let properties = vec![(
         "axis".to_owned(),
         vec!["x".to_owned(), "y".to_owned(), "z".to_owned()],
@@ -333,6 +344,7 @@ fn kinetic_network_meshes_cogwheels_and_runs_motors() {
     use soulshale_base::ChunkPos;
     use soulshale_nbt::Tag;
 
+    let _guard = kinetic_guard();
     let axis_properties = vec![(
         "axis".to_owned(),
         vec!["x".to_owned(), "y".to_owned(), "z".to_owned()],
@@ -455,4 +467,166 @@ fn kinetic_network_meshes_cogwheels_and_runs_motors() {
         assert_eq!(speed_at(&level, pos), 0.0, "stale network at {pos:?}");
         assert_eq!(source_at(&level, pos), None, "stale source at {pos:?}");
     }
+}
+
+/// A water wheel gets Create's default FlowScore/Speed fields, is a kinetic source block for
+/// its axis, and without flowing water around it stays at speed 0 (and does not drive a shaft).
+#[test]
+fn water_wheel_without_flow_stays_stopped() {
+    use crate::block::kinetic::{FLOW_SCORE_KEY, SOURCE_KEY, SPEED_KEY, speed_of};
+    use soulshale_base::ChunkPos;
+    use soulshale_nbt::Tag;
+
+    let _guard = kinetic_guard();
+    let facing_values: Vec<String> = ["north", "east", "south", "west", "up", "down"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let facing_properties = vec![("facing".to_owned(), facing_values)];
+    let facing_defaults = vec![("facing".to_owned(), "north".to_owned())];
+    let wheel = soulshale_data::dynamic::register_block_def(
+        "create:water_wheel",
+        &facing_properties,
+        &facing_defaults,
+        Some("create:water_wheel"),
+    )
+    .unwrap_or_else(|e| panic!("create:water_wheel: {e}"));
+    let axis_properties = vec![(
+        "axis".to_owned(),
+        vec!["x".to_owned(), "y".to_owned(), "z".to_owned()],
+    )];
+    let axis_defaults = vec![("axis".to_owned(), "x".to_owned())];
+    let shaft = soulshale_data::dynamic::register_block_def(
+        "create:shaft",
+        &axis_properties,
+        &axis_defaults,
+        Some("create:simple_kinetic"),
+    )
+    .unwrap_or_else(|e| panic!("create:shaft: {e}"));
+    let mut level = flat_level();
+    let chunk = ChunkPos::new(11, 11);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let base_x = 11 * 16;
+    let base_z = 11 * 16;
+    let wheel_pos = BlockPos::new(base_x + 1, -60, base_z + 3);
+    let shaft_pos = BlockPos::new(base_x + 2, -60, base_z + 3);
+    let wheel_state = wheel
+        .default_state()
+        .with_by_name("facing", "east")
+        .unwrap_or_else(|| panic!("facing=east"));
+    assert!(level.set_block(wheel_pos, wheel_state, update::ALL));
+    assert!(level.set_block(shaft_pos, shaft.default_state(), update::ALL));
+    for _ in 0..25 {
+        super::tests::tick(&mut level);
+    }
+    match level.block_entity(wheel_pos) {
+        Some(E::Dynamic(entity)) => {
+            assert_eq!(speed_of(&entity.data), 0.0);
+            assert_eq!(entity.data.get(FLOW_SCORE_KEY), Some(&Tag::Int(0)));
+            assert_eq!(entity.data.get(SOURCE_KEY), None);
+        }
+        other => panic!("water wheel block entity: {other:?}"),
+    }
+    match level.block_entity(shaft_pos) {
+        Some(E::Dynamic(entity)) => {
+            assert_eq!(speed_of(&entity.data), 0.0);
+            assert_eq!(entity.data.get(SOURCE_KEY), None);
+        }
+        other => panic!("shaft block entity: {other:?}"),
+    }
+}
+
+/// Create stress overstress: a network whose total stress impact times speed exceeds its
+/// source's capacity times speed stops rotating (theoretical Speed stays) until the load is
+/// removed; stress/capacity/overstressed are written into the block entities.
+#[test]
+fn overstressed_kinetic_network_stops_rotation() {
+    use crate::block::kinetic::{
+        ANGLE_KEY, CAPACITY_KEY, OVERSTRESSED_KEY, SPEED_KEY, STRESS_KEY, speed_of,
+    };
+    use soulshale_base::ChunkPos;
+    use soulshale_nbt::Tag;
+
+    let _guard = kinetic_guard();
+    let axis_properties = vec![(
+        "axis".to_owned(),
+        vec!["x".to_owned(), "y".to_owned(), "z".to_owned()],
+    )];
+    let axis_defaults = vec![("axis".to_owned(), "x".to_owned())];
+    let cogwheel = soulshale_data::dynamic::register_block_def(
+        "create:cogwheel",
+        &axis_properties,
+        &axis_defaults,
+        Some("create:simple_kinetic"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let facing_values: Vec<String> = ["north", "east", "south", "west", "up", "down"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let motor = soulshale_data::dynamic::register_block_def(
+        "create:creative_motor",
+        &[("facing".to_owned(), facing_values)],
+        &[("facing".to_owned(), "north".to_owned())],
+        Some("create:motor"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let motor_state = motor
+        .default_state()
+        .with_by_name("facing", "east")
+        .unwrap_or_else(|| panic!("facing=east"));
+    // Motor capacity 1 per speed unit, cogwheel impact 1000 per speed unit: 16 speed gives
+    // 16000 stress against capacity 16.
+    soulshale_data::dynamic::register_block_stress("create:creative_motor", 0.0, 1.0);
+    soulshale_data::dynamic::register_block_stress("create:cogwheel", 1000.0, 0.0);
+
+    let mut level = flat_level();
+    let chunk = ChunkPos::new(12, 12);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let base_x = 12 * 16;
+    let base_z = 12 * 16;
+    let motor_pos = BlockPos::new(base_x + 1, -60, base_z + 3);
+    let cog_pos = BlockPos::new(base_x + 2, -60, base_z + 3);
+    assert!(level.set_block(motor_pos, motor_state, update::ALL));
+    assert!(level.set_block(cog_pos, cogwheel.default_state(), update::ALL));
+    for _ in 0..3 {
+        super::tests::tick(&mut level);
+    }
+    let field = |level: &crate::state::level::Level, pos, key| match level.block_entity(pos) {
+        Some(E::Dynamic(entity)) => entity.data.get(key).cloned(),
+        other => panic!("kinetic block entity at {pos:?}: {other:?}"),
+    };
+    assert_eq!(field(&level, motor_pos, SPEED_KEY), Some(Tag::Float(16.0)));
+    assert_eq!(field(&level, cog_pos, SPEED_KEY), Some(Tag::Float(16.0)));
+    assert_eq!(field(&level, cog_pos, OVERSTRESSED_KEY), Some(Tag::Byte(1)));
+    assert_eq!(field(&level, motor_pos, STRESS_KEY), Some(Tag::Float(16000.0)));
+    assert_eq!(field(&level, motor_pos, CAPACITY_KEY), Some(Tag::Float(16.0)));
+    // Overstressed networks do not rotate: the angle stays 0 while theoretical Speed is 16.
+    assert_eq!(field(&level, motor_pos, ANGLE_KEY), Some(Tag::Float(0.0)));
+    assert_eq!(field(&level, cog_pos, ANGLE_KEY), Some(Tag::Float(0.0)));
+
+    // Removing the load clears overstress on the next driver tick and rotation resumes.
+    soulshale_data::dynamic::register_block_stress("create:cogwheel", 0.0, 0.0);
+    for _ in 0..2 {
+        super::tests::tick(&mut level);
+    }
+    assert_eq!(field(&level, cog_pos, OVERSTRESSED_KEY), Some(Tag::Byte(0)));
+    assert_eq!(field(&level, motor_pos, OVERSTRESSED_KEY), Some(Tag::Byte(0)));
+    match level.block_entity(motor_pos) {
+        Some(E::Dynamic(entity)) => {
+            assert_eq!(speed_of(&entity.data), 16.0);
+            match entity.data.get(ANGLE_KEY) {
+                Some(Tag::Float(angle)) => assert!((*angle - 9.6).abs() < 0.05, "angle {angle}"),
+                other => panic!("motor angle: {other:?}"),
+            }
+        }
+        other => panic!("motor block entity: {other:?}"),
+    }
+    soulshale_data::dynamic::register_block_stress("create:creative_motor", 0.0, 0.0);
 }

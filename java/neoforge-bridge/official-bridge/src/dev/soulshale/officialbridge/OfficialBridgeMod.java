@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -191,6 +192,19 @@ public final class OfficialBridgeMod {
     JsonObject blockProperties = new JsonObject();
     JsonObject blockDefaultStates = new JsonObject();
     JsonObject blockEntitiesOfBlocks = new JsonObject();
+    JsonObject blockStressImpacts = new JsonObject();
+    JsonObject blockStressCapacities = new JsonObject();
+    Method stressImpact = null;
+    Method stressCapacity = null;
+    try {
+      Class<?> stressValues =
+          Class.forName("com.simibubi.create.api.stress.BlockStressValues");
+      stressImpact = stressValues.getMethod("getImpact", Block.class);
+      stressCapacity = stressValues.getMethod("getCapacity", Block.class);
+    } catch (ReflectiveOperationException | LinkageError ignored) {
+      stressImpact = null;
+      stressCapacity = null;
+    }
     for (ResourceLocation id : BuiltInRegistries.BLOCK.keySet()) {
       if ("minecraft".equals(id.getNamespace())) {
         continue;
@@ -198,6 +212,12 @@ public final class OfficialBridgeMod {
       Block block = BuiltInRegistries.BLOCK.get(id);
       if (block == null) {
         continue;
+      }
+      if (stressImpact != null) {
+        addStress(stressImpact, block, id, blockStressImpacts);
+      }
+      if (stressCapacity != null) {
+        addStress(stressCapacity, block, id, blockStressCapacities);
       }
       BlockState defaultState = block.defaultBlockState();
       JsonObject properties = new JsonObject();
@@ -223,6 +243,8 @@ public final class OfficialBridgeMod {
     root.add("block_properties", blockProperties);
     root.add("block_default_states", blockDefaultStates);
     root.add("block_entities_of_blocks", blockEntitiesOfBlocks);
+    root.add("block_stress_impacts", blockStressImpacts);
+    root.add("block_stress_capacities", blockStressCapacities);
     Files.writeString(
         BRIDGE_DIR.resolve("registry.json"),
         GSON.toJson(root),
@@ -236,6 +258,22 @@ public final class OfficialBridgeMod {
       values.add(property.getName(value));
     }
     out.add(property.getName(), values);
+  }
+
+  /// Exports a Create stress value (impact or capacity) through reflection, so the bridge mod
+  /// stays independent of Create at compile time (when Create is absent the class lookup fails).
+  private static void addStress(Method getter, Block block, ResourceLocation id, JsonObject out) {
+    try {
+      Object value = getter.invoke(null, block);
+      if (value instanceof Number number) {
+        double stress = number.doubleValue();
+        if (stress != 0.0 && !Double.isNaN(stress) && !Double.isInfinite(stress)) {
+          out.addProperty(id.toString(), stress);
+        }
+      }
+    } catch (ReflectiveOperationException | RuntimeException ignored) {
+      // Stress values are optional metadata: a failing lookup leaves the block out.
+    }
   }
 
   private static <T extends Comparable<T>> void addDefaultValue(

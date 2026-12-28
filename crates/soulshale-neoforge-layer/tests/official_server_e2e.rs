@@ -727,6 +727,35 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
             "creative motor block entity: {motor}"
         );
         assert!(
+            motor.contains("\"soulshale:stress\"")
+                && motor.contains("\"soulshale:capacity\"")
+                && motor.contains("\"soulshale:overstressed\":0b"),
+            "Create stress metadata missing on the motor network: {motor}"
+        );
+        // A real Create water wheel with no flowing water stays stopped at FlowScore 0.
+        let from_wheel = srv.count();
+        srv.command(
+            "neoforge native place at 13 100 8 create:water_wheel[facing=west]",
+            "NeoForge native: scheduled place `create:water_wheel[facing=west]` at (13, 100, 8)",
+            Duration::from_secs(20),
+        );
+        assert!(
+            srv.wait_for(
+                from_wheel,
+                "NeoForge native: placed create:water_wheel[facing=west] at (13, 100, 8) changed=true",
+                Duration::from_secs(30)
+            ),
+            "{}",
+            srv.recent(from_wheel)
+        );
+        let wheel = read_be(&mut srv, 13, 100, 8);
+        assert!(
+            wheel.contains("id:\"create:water_wheel\"")
+                && wheel.contains("Speed:0.0f")
+                && wheel.contains("FlowScore:0"),
+            "water wheel block entity: {wheel}"
+        );
+        assert!(
             angle_in(&motor_shaft).is_some(),
             "shaft rotation angle missing: {motor_shaft}"
         );

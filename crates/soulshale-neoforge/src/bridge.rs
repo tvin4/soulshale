@@ -54,7 +54,7 @@ fn collect_jars(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
 }
 
 /// The registry snapshot written by the companion mod on server start.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct RegistrySnapshot {
     /// Registered block ids (`minecraft:stone`, `create:cogwheel`, ...).
     pub blocks: Vec<String>,
@@ -82,6 +82,10 @@ pub struct RegistrySnapshot {
     pub block_default_states: BTreeMap<String, BTreeMap<String, String>>,
     /// Block entity type of non-Vanilla blocks that have one, by block id.
     pub block_entities_of_blocks: BTreeMap<String, String>,
+    /// Create stress impact of non-Vanilla blocks, by block id (empty without Create).
+    pub block_stress_impacts: BTreeMap<String, f64>,
+    /// Create stress capacity of non-Vanilla blocks, by block id (empty without Create).
+    pub block_stress_capacities: BTreeMap<String, f64>,
 }
 
 impl RegistrySnapshot {
@@ -103,6 +107,8 @@ impl RegistrySnapshot {
             block_properties: block_properties(&root)?,
             block_default_states: string_map_map(&root, "block_default_states")?,
             block_entities_of_blocks: string_map(&root, "block_entities_of_blocks")?,
+            block_stress_impacts: number_map(&root, "block_stress_impacts")?,
+            block_stress_capacities: number_map(&root, "block_stress_capacities")?,
         })
     }
 
@@ -222,6 +228,25 @@ impl RegistrySnapshot {
     pub fn contains(&self, name: &str) -> bool {
         !self.find(name).is_empty()
     }
+}
+
+/// Optional block id → number map (absent: empty map).
+fn number_map(root: &serde_json::Value, key: &str) -> Result<BTreeMap<String, f64>, String> {
+    let Some(value) = root.get(key) else {
+        return Ok(BTreeMap::new());
+    };
+    let object = value
+        .as_object()
+        .ok_or_else(|| format!("bridge registry JSON: `{key}` is not an object"))?;
+    object
+        .iter()
+        .map(|(name, value)| {
+            value
+                .as_f64()
+                .map(|number| (name.clone(), number))
+                .ok_or_else(|| format!("bridge registry JSON: `{key}.{name}` is not a number"))
+        })
+        .collect()
 }
 
 /// Optional block id → string map (absent or empty: empty map).

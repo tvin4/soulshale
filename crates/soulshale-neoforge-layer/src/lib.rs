@@ -608,12 +608,31 @@ fn write_dynamic_registry_manifest(
             block_entities_json.insert(name.clone(), serde_json::Value::String(kind.clone()));
         }
     }
+    // Create's stress impact/capacity per block (exported by the bridge via reflection).
+    let mut impacts_json = serde_json::Map::new();
+    for (name, value) in &registry.block_stress_impacts {
+        if !name.starts_with("minecraft:")
+            && let Some(number) = serde_json::Number::from_f64(*value)
+        {
+            impacts_json.insert(name.clone(), serde_json::Value::Number(number));
+        }
+    }
+    let mut capacities_json = serde_json::Map::new();
+    for (name, value) in &registry.block_stress_capacities {
+        if !name.starts_with("minecraft:")
+            && let Some(number) = serde_json::Number::from_f64(*value)
+        {
+            capacities_json.insert(name.clone(), serde_json::Value::Number(number));
+        }
+    }
     let manifest = serde_json::json!({
         "blocks": blocks,
         "items": items,
         "block_properties": properties_json,
         "block_default_states": defaults_json,
         "block_entities_of_blocks": block_entities_json,
+        "block_stress_impacts": impacts_json,
+        "block_stress_capacities": capacities_json,
     });
     let path = settings.server_root.join("dynamic-registry.json");
     let text = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;

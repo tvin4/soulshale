@@ -44,6 +44,7 @@ struct Dynamic {
     item_names: HashMap<String, u16>,
     block_entities: Vec<&'static str>,
     block_entity_names: HashMap<String, u16>,
+    stress: HashMap<String, (f32, f32)>,
 }
 
 impl std::fmt::Debug for Dynamic {
@@ -427,6 +428,40 @@ pub fn clear_for_tests() {
     *state = Dynamic::default();
 }
 
+/// Registers a dynamic block's Create stress metadata (impact per speed unit and capacity per
+/// speed unit); `0.0` for both clears it. Stored apart from [`BlockInfo`] so the generated
+/// built-in block table stays unchanged.
+pub fn register_block_stress(name: &str, impact: f32, capacity: f32) {
+    let full = qualify(name).into_owned();
+    if full.is_empty() || !full.contains(':') || full.ends_with(':') {
+        return;
+    }
+    let mut state = dynamic().lock().unwrap_or_else(PoisonError::into_inner);
+    if impact == 0.0 && capacity == 0.0 {
+        state.stress.remove(&full);
+    } else {
+        state.stress.insert(full, (impact, capacity));
+    }
+}
+
+/// Create stress `(impact, capacity)` of a block; `(0.0, 0.0)` for built-in blocks and blocks
+/// without registered stress metadata.
+pub fn stress_of(block: BlockId) -> (f32, f32) {
+    if block.0 < BLOCK_COUNT as u16 {
+        return (0.0, 0.0);
+    }
+    let Some(info) = block_info(block.0) else {
+        return (0.0, 0.0);
+    };
+    dynamic()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .stress
+        .get(info.name)
+        .copied()
+        .unwrap_or((0.0, 0.0))
+}
+
 /// Static facts of a block id with dynamic fallback; `None` only for unregistered ids.
 pub fn info_of(block: BlockId) -> Option<&'static BlockInfo> {
     let index = usize::from(block.0);
@@ -493,6 +528,14 @@ mod tests {
         assert_eq!(ItemId::by_name("modtest:first_item"), Some(other));
         assert_eq!(other.block(), None);
         assert_eq!(other.info().max_stack_size, 64);
+
+        // Create stress metadata (impact, capacity) registered for a dynamic block.
+        assert_eq!(stress_of(first), (0.0, 0.0));
+        register_block_stress("modtest:first_block", 0.5, 2.0);
+        assert_eq!(stress_of(first), (0.5, 2.0));
+        register_block_stress("modtest:first_block", 0.0, 0.0);
+        assert_eq!(stress_of(first), (0.0, 0.0));
+        assert_eq!(stress_of(BlockId(1)), (0.0, 0.0));
 
         // Built-in lookups stay untouched.
         assert_eq!(BlockId::by_name("minecraft:stone"), Some(BlockId(1)));

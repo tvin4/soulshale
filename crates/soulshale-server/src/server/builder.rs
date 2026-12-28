@@ -56,6 +56,8 @@ fn register_dynamic_registry(dir: &std::path::Path) -> Result<(), StartError> {
     let property_map = object_map("block_properties");
     let default_map = object_map("block_default_states");
     let block_entity_map = object_map("block_entities_of_blocks");
+    let stress_impact_map = object_map("block_stress_impacts");
+    let stress_capacity_map = object_map("block_stress_capacities");
     let mut blocks = 0usize;
     let mut with_properties = 0usize;
     let mut states = 0usize;
@@ -107,6 +109,17 @@ fn register_dynamic_registry(dir: &std::path::Path) -> Result<(), StartError> {
         if !info.properties.is_empty() {
             with_properties += 1;
         }
+        // Create stress metadata for this block (absent or zero without Create).
+        let stress = |map: &serde_json::Map<String, serde_json::Value>| -> f32 {
+            map.get(&name)
+                .and_then(serde_json::Value::as_f64)
+                .map_or(0.0, |value| value as f32)
+        };
+        soulshale_data::dynamic::register_block_stress(
+            &name,
+            stress(&stress_impact_map),
+            stress(&stress_capacity_map),
+        );
         states += usize::from(info.state_count);
         blocks += 1;
     }
