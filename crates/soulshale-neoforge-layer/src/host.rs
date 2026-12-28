@@ -1,10 +1,10 @@
 //! Sidecar JVM process of the NeoForge layer prototype: starts `NeoForgeHost` with the pinned
 //! runtime and the resolved mods, waits for `@@ READY` and sends `post` / `shutdown` commands.
 
-use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::PathBuf;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use soulshale_platform::process::{Child, ChildStdin, Command, Stdio};

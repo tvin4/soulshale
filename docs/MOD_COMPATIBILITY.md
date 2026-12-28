@@ -210,7 +210,7 @@ classes and Fabric API modules incrementally.
 | Entry model | `ModInitializer.onInitialize`, `DedicatedServerModInitializer` | `@Mod` class with constructor injected with `IEventBus`/`ModContainer`; `DeferredRegister` for registries; `RegisterEvent` | `@Mod` class, `DeferredRegister` |
 | Events | Fabric API callbacks (Mixin hooks) | `NeoForge.EVENT_BUS` / mod bus, `@SubscribeEvent`, `RegisterEvent`; heavily tied to Minecraft classes in event signatures | MinecraftForge event bus |
 | Game coupling | `GameProvider` is designed to be replaced (the prototype proves it) | Loader assumes the real Minecraft class hierarchy, Forge's patches and its own classes compile against Minecraft/`com.mojang` types | Same |
-| Our status | real Fabric Loader 0.20.1 + Mixin 0.8.7; `fabric-api-base`, `fabric-command-api-v1`, `fabric-command-api-v2`, `fabric-lifecycle-events-v1` loaded and tested | prototype server plugin (`plugins/neoforge/`, crate `soulshale-neoforge-layer` + `soulshale-neoforge` + `java/neoforge-bridge`): real FML 4.0.45 `ModDiscoverer` over SecureJarHandler; **real ModLauncher 11.0.5 + FML 4.0.45 launch prototype** with a minimal `minecraft` module (`net.minecraft.server.Main`), FML Java language loader/`@Mod` construction and mod-bus event dispatch; real NeoForge 21.1.268 universal jar starts and discovers nested libraries, but needs a real Mojang-named Minecraft class layer (`net.minecraft.core.Holder`, etc.) | detection only |
+| Our status | real Fabric Loader 0.20.1 + Mixin 0.8.7; `fabric-api-base`, `fabric-command-api-v1`, `fabric-command-api-v2`, `fabric-lifecycle-events-v1` loaded and tested | prototype server plugin (`plugins/neoforge/`, crate `soulshale-neoforge-layer` + `soulshale-neoforge` + `java/neoforge-bridge`): real FML 4.0.45 `ModDiscoverer` over SecureJarHandler; bounded real ModLauncher 11.0.5 + FML 4.0.45 launch with a minimal `minecraft` module and FML `@Mod`/`EventBus` dispatch; **official runtime mode** (`SOULSHALE_NEOFORGE_MODE=official`, `soulshale-neoforge::official`): pinned official NeoForge 21.1.268 installer installs the patched Minecraft 1.21.1 server into a cache, genuine ModLauncher/FML boots it with real mods, and **unmodified Create 6.0.10 loads and boots** (Flywheel/Ponder from nested jars, `Create 6.0.10 initializing!`, `Done (...)`); runs as a separate official server process not yet bridged into the Rust world | detection only |
 
 ### Can NeoForge run on Soulshale?
 
@@ -249,11 +249,14 @@ classes and Fabric API modules incrementally.
   `NeoForge mod \`examplemod\` 1.2.3 is not supported yet ... (requires examplemod -> neoforge
   [21.1.0,), examplemod -> minecraft [1.21.1,1.21.2))`). That is inspection only: no NeoForge
   class loading, ModLauncher or event bus runs.
-- **NeoForge prototype (this fork).** A first, deliberately small step is wired into the server as
-  the separate plugin `plugins/neoforge/` (`soulshale-neoforge-layer`, with
-  `soulshale-neoforge` and `java/neoforge-bridge`). When that plugin is installed, the Fabric
-  layer plugin leaves NeoForge jars in `mods/` to it instead of refusing them; without the
-  NeoForge plugin the Fabric layer still refuses them. The prototype:
+- **NeoForge layer (`plugins/neoforge/`, this fork).** Wired into the server as the separate
+  plugin `plugins/neoforge/` (`soulshale-neoforge-layer`, with `soulshale-neoforge` and
+  `java/neoforge-bridge`). When that plugin is installed, the Fabric layer plugin leaves
+  NeoForge jars in `mods/` to it instead of refusing them; without the NeoForge plugin the
+  Fabric layer still refuses them. It has two selectable backends (`SOULSHALE_NEOFORGE_MODE`):
+  the default `host` sidecar prototype described first below, and `official` which installs and
+  launches the genuine official NeoForge 21.1.268 server (patched Minecraft 1.21.1 + real
+  ModLauncher/FML) for unmodified published mods such as Create 6.0.10. The prototype host:
   - pins and SHA-256-verifies the real NeoForge 21.1.268 stack pieces it needs
     (`fancymodloader:loader:4.0.45` for `@Mod`/`@EventBusSubscriber`/`IModBusEvent` and FML mod
     discovery, `net.neoforged:bus:8.0.5` for the real `IEventBus`/`EventBus`,
@@ -284,9 +287,9 @@ classes and Fabric API modules incrementally.
   - is exposed to the server through the `neoforge` plugin: `/neoforge` lists the loaded
     `@Mod` classes, `/neoforge post <eventClass> [arg]` posts an event on the mod event bus and
     replies with its value; on shutdown it sends `shutdown` to the JVM and waits for its exit.
-  Tests (`cargo test -p soulshale-neoforge`: 4 unit + 3 integration, including `fml_launch`;
-  `-p soulshale-neoforge-layer`: 3 unit + 1 ignored whole-server E2E, passing) built a test mod
-  against the real NeoForge annotations/event bus; FML 4.0.45 discovers the same jar (`FML discovered 1 mod(s):
+  Tests (`cargo test -p soulshale-neoforge`: 6 unit + 4 integration, including `fml_launch` and
+  `official_server`; `-p soulshale-neoforge-layer`: 4 unit + 2 ignored whole-server E2E, passing)
+  built a test mod against the real NeoForge annotations/event bus; FML 4.0.45 discovers the same jar (`FML discovered 1 mod(s):
   soulshale_neoforge_test 1.0.0 ...`) and the host replies
   `@@ READY mods=soulshale_neoforge_test@1.0.0:... fml=1` and
   `@@ POST hello+lambda+subscriber` to a posted custom event; the whole-server E2E drives
@@ -316,18 +319,55 @@ classes and Fabric API modules incrementally.
       targets and then fails constructing `net.neoforged.neoforge.common.NeoForgeMod` with
       `NoClassDefFoundError: net/minecraft/core/Holder`. That is why a real Mojang-named
       Minecraft class layer is the next required piece before unmodified NeoForge/Create mods.
-  - **What it does not do yet:** the FML launch uses a minimal stub `minecraft` module and a
-    stub `neoforge` mod, not the real NeoForge server jar or a real Minecraft world; there is
-    no real `net.minecraft` class layer yet (blocks, items, registries, holders, block
-    entities, menus, network, resources), so the real NeoForge universal jar and published
-    mods such as Create 6.0.10 cannot construct their mod classes; no access transformers/
-    coremods/Mixin on real Minecraft classes, no `NeoForge.EVENT_BUS` game bus, no
-    registries/`DeferredRegister`, no server events/commands from mods beyond the
-    `/neoforge post` probe. It is a foundation for those pieces, not NeoForge mod
-    compatibility. The next bounded step is expanding the Mojang-named `net.minecraft`
-    layer (starting with `Holder`/registry types and real NeoForge bootstrap) until the real
-    universal jar constructs `NeoForgeMod`, then adding blocks/items/block entities/menus
-    and network for Create.
+  - **Official NeoForge 21.1.268 runtime (`SOULSHALE_NEOFORGE_MODE=official`,
+    `soulshale-neoforge::official`).** This is the first path that actually loads unmodified
+    published NeoForge mods:
+    - the plugin pins the official `neoforge-21.1.268-installer.jar`
+      (SHA-256 `6e9da1f350ab34b303ebdec2d446389bd176632d84b61f7ba52eb5a80086c8ff`) and downloads
+      it into the server cache; the installer itself downloads and hash-checks the Minecraft
+      1.21.1 server and the NeoForge/ModLauncher/FML libraries and applies NeoForge's binary
+      patches into `<server>/mods/.cache/neoforge/official` (Mojang/NeoForge jars are never
+      committed to the repository);
+    - the plugin discovers the NeoForge jars in `mods/` without the prototype's strict
+      dependency resolver (`resolve::discover_in`: FML resolves dependencies, jar-in-jar
+      libraries and `side` rules itself), copies those top-level jars into the install's
+      `mods/`, requires the server's `eula.txt` to accept the EULA, writes the install's
+      `eula.txt`, sets `server-port` to `SOULSHALE_NEOFORGE_PORT` (default 25565), and starts the
+      real server through the installer-generated `win_args.txt`/`unix_args.txt`
+      (`BootstrapLauncher --launchTarget forgeserver` with ModLauncher 11.0.5 + FML 4.0.45 and
+      the real patched `net.minecraft.*` classes);
+    - it waits for the vanilla `Done (...)` line (timeout 240s) and logs
+      `NeoForge official: real NeoForge 21.1.268 server ready on port ...`; `/neoforge` lists the
+      mods and the server port; on plugin disable it sends `stop` and waits up to 30s for a
+      graceful exit;
+    - **verified with unmodified Create 6.0.10** (`create-1.21.1-6.0.10.jar`, 19,123,767 bytes,
+      SHA-256 `ef87fe5709f1ba1f5b8bb20a2925b5afb4669e178fd6d8bf10c167759eefe37a`): FML's Mod List
+      contains `Create 6.0.10 (create)`, `Flywheel 1.0.6 (flywheel)` and
+      `Ponder 1.0.82+mc1.21.1 (ponder)` (Flywheel and Ponder load from Create's nested JarJar
+      jars), Create logs `Create 6.0.10 initializing! Commit hash:
+      ac0c444d9828da3453ae8cc65338e8de063286fb`, `Created 157 recipes which will be injected into
+      the game` and `Loaded 1290 recipes` / `1399 advancements`, and the server reaches
+      `Done (6.388s)!`; on `stop` it shuts down cleanly. This was checked both by the
+      `official_server` integration test with `SOULSHALE_CREATE_JAR=<create jar>` and by the
+      `official_server_e2e` whole-server test, where Soulshale's plugin installed/launched the
+      official server and `/neoforge` listed
+      `create 6.0.10 (Create), soulshale_neoforge_test 1.0.0 (Soulshale NeoForge Test Mod)`;
+    - **limits:** this runs a separate official NeoForge server process on its own port and own
+      world folder inside the cache; it is not bridged into Soulshale's Rust world, players,
+      chunks or entity simulation, and the official server still needs `mods/` jars to be
+      compatible with vanilla 1.21.1 NeoForge on their own terms. Client-only setup
+      (`--installClient`, rendering, shaders) is not covered by the dedicated-server test.
+  - **What the prototype host (default mode) does not do yet:** the FML launch probe uses a
+    minimal stub `minecraft` module and a stub `neoforge` mod, not the real NeoForge server jar
+    or a real Minecraft world; there is no real `net.minecraft` class layer in the sidecar host
+    (blocks, items, registries, holders, block entities, menus, network, resources), so the real
+    NeoForge universal jar and published mods such as Create 6.0.10 cannot construct their mod
+    classes in host mode (real universal jar reaches `NeoForgeMod` construction and stops at
+    `NoClassDefFoundError: net/minecraft/core/Holder`); no access transformers/coremods/Mixin on
+    real Minecraft classes in host mode, no `NeoForge.EVENT_BUS` game bus, no
+    registries/`DeferredRegister`, no server events/commands from mods beyond the `/neoforge
+    post` probe. Use `official` mode for real published NeoForge mods until the Rust-side
+    Minecraft layer or a tighter bridge exists.
   - **Create (NeoForge 1.21.1) assessment:** `create-1.21.1-6.0.10.jar` (Modrinth, 19,123,767
     bytes, SHA-256 `ef87fe5709f1ba1f5b8bb20a2925b5afb4669e178fd6d8bf10c167759eefe37a`) was inspected
     read-only without modifying it. It has 2,692 Create classes plus nested jars
@@ -335,26 +375,29 @@ classes and Fabric API modules incrementally.
     `Registrate-MC1.21-1.3.0+67`), `create.mixins.json`, and requires `neoforge [21.1.219,)`,
     `minecraft [1.21.1]`, `ponder` and (client) `flywheel`. It registers blocks, block entities,
     items, fluids, menus, entities, recipes, capabilities and client renderers through NeoForge
-    registries/events and Mixin. Making the unmodified Create jar run therefore requires the real
-    FML/ModLauncher mod-discovery and registry stack plus a substantial Mojang-named Minecraft
-    class layer (blocks/items/registries/block entities/menus/events/network) — the current
-    stub host cannot load it. That is the long-term direction after the Fabric layer and the
-    NeoForge prototype; no claim of Create compatibility is made.
+    registries/events and Mixin. Unmodified Create 6.0.10 now loads and boots in the **official
+    runtime mode** described above (verified by tests/logs), but it does not yet run inside the
+    stub sidecar host or inside Soulshale's own Rust world/network; bridging the official
+    NeoForge server (or recreating the required Minecraft class/registry layer) is the remaining
+    long-term work. No claim is made that Create blocks/items are playable through Soulshale's
+    native server yet.
 - A future loader integration should add one module per loader behind a small internal interface
   (metadata scanner + dependency rules + Java host launcher + capability list) rather than
   branching inside the resolver. The resolver's version predicates and load-order logic are
   reusable; the metadata format, entry model and event bridge are not.
-- Recommended order: finish the Fabric `net.minecraft` subset and Fabric API first; grow the
-  NeoForge prototype against that same named/transformed class layer (or a Mojang-named layer)
-  and only then wire it into a server plugin. Until then NeoForge mods are detected and rejected
-  by the server with a clear message and the limitation is documented here rather than faked.
+- Recommended order: keep the official NeoForge runtime as the working path for unmodified
+  published NeoForge mods (Create 6.0.10 boots there), then either bridge that server into
+  Soulshale (world/player/plugin-channel integration) or grow the Fabric `net.minecraft` subset
+  and a shared named Minecraft layer so both loaders can run mods inside the Rust server. Until a
+  bridge exists, real NeoForge mods run in the separate official process on their own port; this
+  is documented here rather than presented as native-world compatibility.
 
 ## 5. Other ecosystems
 
 | Jar kind | Detection | Behaviour in this fork |
 |---|---|---|
 | Fabric (`fabric.mod.json`) | works | loaded through Fabric Loader when the bridge API is sufficient |
-| `META-INF/neoforge.mods.toml` | works | loaded by the prototype `plugins/neoforge/` plugin (`soulshale-neoforge-layer` + `soulshale-neoforge`): resolves the descriptor and loads `@Mod` classes with the real NeoForge event bus (see section 4); without that plugin the Fabric layer refuses the jar in `mods/` and names mods, versions and required `neoforge`/`minecraft` ranges |
+| `META-INF/neoforge.mods.toml` | works | loaded by the `plugins/neoforge/` plugin (`soulshale-neoforge-layer` + `soulshale-neoforge`): host mode resolves the descriptor and loads `@Mod` classes with the real NeoForge event bus; official mode (`SOULSHALE_NEOFORGE_MODE=official`) installs and launches the real NeoForge 21.1.268 server (patched Minecraft 1.21.1 + ModLauncher/FML from the SHA-256-pinned official installer) with the jars from `mods/`, verified with unmodified Create 6.0.10 (see section 4); without that plugin the Fabric layer refuses the jar in `mods/` and names mods, versions and required `neoforge`/`minecraft` ranges |
 | `META-INF/mods.toml` | works | same descriptor parser, refused in `mods/` |
 | Bukkit/Spigot/Paper (`plugin.yml`, `paper-plugin.yml`) | works | refused in `mods/`; belongs in `plugins/` where the Open Bukkit Layer loads it unchanged |
 | Native/WASM Soulshale plugins | unchanged | `plugins/<id>/`, not affected by the mod layer |

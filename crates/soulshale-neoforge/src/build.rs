@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use soulshale_platform::env;
 use soulshale_platform::fs;
 use soulshale_platform::process::Command;
-use zip::write::SimpleFileOptions;
 use zip::ZipWriter;
+use zip::write::SimpleFileOptions;
 
 /// The repository root (two levels above this crate).
 pub fn repo_root() -> PathBuf {
@@ -48,11 +48,7 @@ pub fn find_java() -> PathBuf {
 }
 
 fn path_separator() -> &'static str {
-    if cfg!(windows) {
-        ";"
-    } else {
-        ":"
-    }
+    if cfg!(windows) { ";" } else { ":" }
 }
 
 fn class_path(entries: &[PathBuf]) -> String {
@@ -274,22 +270,30 @@ mod tests {
     #[test]
     fn the_java_source_tree_exists() {
         let dir = java_dir();
-        assert!(dir
-            .join("src/dev/soulshale/neoforge/host/NeoForgeHost.java")
-            .is_file());
+        assert!(
+            dir.join("src/dev/soulshale/neoforge/host/NeoForgeHost.java")
+                .is_file()
+        );
         assert!(dir.join("runtime/neoforge-runtime.toml").is_file());
-        assert!(dir
-            .join("testmods/neoforge-test/META-INF/neoforge.mods.toml")
-            .is_file());
+        assert!(
+            dir.join("testmods/neoforge-test/META-INF/neoforge.mods.toml")
+                .is_file()
+        );
     }
 
     #[test]
     fn the_fml_probe_source_tree_exists() {
         let probe = java_dir().join("fml-probe");
         assert!(probe.join("src/minecraft/module-info.java").is_file());
-        assert!(probe
-            .join("src/minecraft/net/minecraft/server/Main.java")
-            .is_file());
-        assert!(probe.join("neoforge-stub/META-INF/neoforge.mods.toml").is_file());
+        assert!(
+            probe
+                .join("src/minecraft/net/minecraft/server/Main.java")
+                .is_file()
+        );
+        assert!(
+            probe
+                .join("neoforge-stub/META-INF/neoforge.mods.toml")
+                .is_file()
+        );
     }
 }

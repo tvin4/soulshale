@@ -1,0 +1,308 @@
+//! Whole-server end-to-end test of the NeoForge layer's official mode: the real `soulshale`
+//! binary starts with `plugins/neoforge/`, `SOULSHALE_NEOFORGE_MODE=official` and a NeoForge test
+//! mod in `mods/`; the plugin downloads the pinned official NeoForge 21.1.268 installer, installs
+//! the patched Minecraft 1.21.1 server into its cache and boots it with genuine ModLauncher/FML.
+//! The test drives `/neoforge` on the Soulshale console and stops everything cleanly. Set
+//! `SOULSHALE_CREATE_JAR` to also load unmodified Create 6.0.10 in the official server.
+//!
+//! Ignored by default because it needs the server binary and the plugin library built first and
+//! downloads the NeoForge installer/Minecraft libraries on the first run:
+//! `cargo build -p soulshale -p soulshale-neoforge-layer`, then
+//! `cargo test -p soulshale-neoforge-layer --test official_server_e2e -- --ignored --nocapture`.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a test: a failed step fails it"
+)]
+
+use std::io::{BufRead as _, BufReader, Write as _};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use soulshale_neoforge::build::{build_host, build_test_mod, find_java, repo_root};
+use soulshale_neoforge::runtime::{ensure_runtime_in, manifest};
+
+fn target_dir() -> PathBuf {
+    std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| repo_root().join("target"), PathBuf::from)
+}
+
+fn server_binary() -> PathBuf {
+    let name = if cfg!(windows) {
+        "soulshale.exe"
+    } else {
+        "soulshale"
+    };
+    target_dir().join("debug").join(name)
+}
+
+fn plugin_library() -> PathBuf {
+    let name = if cfg!(windows) {
+        "soulshale_neoforge_layer.dll"
+    } else if cfg!(target_os = "macos") {
+        "libsoulshale_neoforge_layer.dylib"
+    } else {
+        "libsoulshale_neoforge_layer.so"
+    };
+    target_dir().join("debug").join(name)
+}
+
+fn free_port() -> u16 {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.local_addr().unwrap().port()
+}
+
+struct Server {
+    child: Child,
+    lines: Arc<Mutex<Vec<String>>>,
+}
+
+impl Server {
+    fn start(server_dir: &Path, envs: &[(&str, String)]) -> Self {
+        let binary = server_binary();
+        let mut command = Command::new(&binary);
+        command
+            .current_dir(server_dir)
+            .env("SOULSHALE_EULA", "true")
+            .env("SOULSHALE_JAVA", find_java())
+            .env("SOULSHALE_NEOFORGE_MODE", "official")
+            .env("SOULSHALE_NEOFORGE_PORT", free_port().to_string())
+            .env(
+                "SOULSHALE_NEOFORGE_OFFICIAL_DIR",
+                target_dir()
+                    .join("neoforge-official-e2e")
+                    .join("install")
+                    .display()
+                    .to_string(),
+            )
+            .env(
+                "SOULSHALE_NEOFORGE_INSTALLER_DIR",
+                target_dir()
+                    .join("neoforge-official")
+                    .join("installer")
+                    .display()
+                    .to_string(),
+            )
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for (key, value) in envs {
+            command.env(key, value);
+        }
+        let mut child = command
+            .spawn()
+            .unwrap_or_else(|e| panic!("cannot start {}: {e}", binary.display()));
+        let lines = Arc::new(Mutex::new(Vec::new()));
+        let stdout = child.stdout.take().unwrap();
+        let stderr = child.stderr.take().unwrap();
+        for stream in [
+            Box::new(stdout) as Box<dyn std::io::Read + Send>,
+            Box::new(stderr) as Box<dyn std::io::Read + Send>,
+        ] {
+            let lines = Arc::clone(&lines);
+            std::thread::spawn(move || {
+                for line in BufReader::new(stream).lines().map_while(Result::ok) {
+                    eprintln!("{line}");
+                    lines.lock().unwrap().push(line);
+                }
+            });
+        }
+        Self { child, lines }
+    }
+
+    fn count(&self) -> usize {
+        self.lines.lock().unwrap().len()
+    }
+
+    fn wait_for(&self, from: usize, needle: &str, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        while Instant::now() < deadline {
+            if self
+                .lines
+                .lock()
+                .unwrap()
+                .iter()
+                .skip(from)
+                .any(|line| line.contains(needle))
+            {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        false
+    }
+
+    fn command(&mut self, command: &str, expect: &str, timeout: Duration) {
+        let from = self.count();
+        eprintln!(">>> {command}");
+        writeln!(self.child.stdin.as_mut().unwrap(), "{command}").unwrap();
+        self.child.stdin.as_mut().unwrap().flush().unwrap();
+        assert!(
+            self.wait_for(from, expect, timeout),
+            "expected `{expect}` after `/{command}`; recent output:\n{}",
+            self.recent(from)
+        );
+    }
+
+    fn recent(&self, from: usize) -> String {
+        self.lines
+            .lock()
+            .unwrap()
+            .iter()
+            .skip(from.saturating_sub(5))
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    fn all_contains(&self, needle: &str) -> bool {
+        self.lines
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|l| l.contains(needle))
+    }
+}
+
+#[test]
+#[ignore = "starts Soulshale + the official NeoForge server; run after `cargo build -p soulshale -p soulshale-neoforge-layer`, see the module docs"]
+fn soulshale_runs_the_official_neoforge_server_with_mods() {
+    let binary = server_binary();
+    let plugin = plugin_library();
+    assert!(
+        binary.is_file(),
+        "{} is missing: run `cargo build -p soulshale -p soulshale-neoforge-layer` first",
+        binary.display()
+    );
+    assert!(
+        plugin.is_file(),
+        "{} is missing: run `cargo build -p soulshale -p soulshale-neoforge-layer` first",
+        plugin.display()
+    );
+    let work = target_dir().join("neoforge-e2e-official");
+    let _ = std::fs::remove_dir_all(&work);
+    std::fs::create_dir_all(&work).unwrap();
+    let runtime = ensure_runtime_in(
+        &target_dir().join("neoforge-prototype").join("runtime"),
+        &manifest().unwrap(),
+        &mut |line| eprintln!("{line}"),
+    )
+    .unwrap();
+    let host_jar = build_host(&work, &runtime).unwrap_or_else(|e| panic!("{e}"));
+    let test_mod = build_test_mod(&work, &runtime, &host_jar).unwrap_or_else(|e| panic!("{e}"));
+
+    let server = work.join("server");
+    let plugin_dir = server.join("plugins").join("neoforge");
+    let mods_dir = server.join("mods");
+    std::fs::create_dir_all(&plugin_dir).unwrap();
+    std::fs::create_dir_all(&mods_dir).unwrap();
+    std::fs::copy(&plugin, plugin_dir.join(plugin.file_name().unwrap())).unwrap();
+    std::fs::copy(
+        repo_root().join("crates/soulshale-neoforge-layer/plugin.toml"),
+        plugin_dir.join("plugin.toml"),
+    )
+    .unwrap();
+    std::fs::copy(
+        &test_mod,
+        mods_dir.join("soulshale_neoforge_test-1.0.0.jar"),
+    )
+    .unwrap();
+    let mut expected_mods = 1usize;
+    let mut wanted_display =
+        "soulshale_neoforge_test 1.0.0 (Soulshale NeoForge Test Mod)".to_owned();
+    if let Some(create) = std::env::var_os("SOULSHALE_CREATE_JAR").map(PathBuf::from) {
+        assert!(
+            create.is_file(),
+            "SOULSHALE_CREATE_JAR {} is missing",
+            create.display()
+        );
+        let name = create.file_name().unwrap().to_os_string();
+        std::fs::copy(&create, mods_dir.join(name)).unwrap();
+        expected_mods += 1;
+        // Jars are scanned in sorted file-name order: create-... comes before soulshale_....
+        wanted_display = format!("create 6.0.10 (Create), {wanted_display}");
+    }
+    std::fs::write(server.join("eula.txt"), "eula=true\n").unwrap();
+    std::fs::write(
+        server.join("server.properties"),
+        format!(
+            "online-mode=false\nserver-port={}\nlevel-name=world\nview-distance=4\nsimulation-distance=4\nmotd=NeoForge official E2E\n",
+            free_port()
+        ),
+    )
+    .unwrap();
+
+    let mut srv = Server::start(&server, &[]);
+    let started = srv.wait_for(0, "Done (", Duration::from_secs(360));
+    if !started {
+        let recent = srv.recent(0);
+        let _ = srv.child.kill();
+        panic!("Soulshale server did not start:\n{recent}");
+    }
+    assert!(
+        srv.all_contains("NeoForge official: real NeoForge 21.1.268 server ready on port"),
+        "{}",
+        srv.recent(0)
+    );
+    assert!(
+        srv.all_contains(
+            "@@ FML_TEST_MOD_CONSTRUCTED id=soulshale_neoforge_test bus=net.neoforged.bus.EventBus"
+        ),
+        "{}",
+        srv.recent(0)
+    );
+    assert!(
+        srv.all_contains(&format!(
+            "NeoForge official: loaded {expected_mods} mod(s): {wanted_display}"
+        )),
+        "{}",
+        srv.recent(0)
+    );
+    if std::env::var_os("SOULSHALE_CREATE_JAR").is_some() {
+        for needle in [
+            "Create 6.0.10 (create)",
+            "Flywheel 1.0.6 (flywheel)",
+            "Ponder 1.0.82+mc1.21.1 (ponder)",
+            "Create 6.0.10 initializing!",
+        ] {
+            assert!(
+                srv.all_contains(needle),
+                "missing `{needle}` in:\n{}",
+                srv.recent(0)
+            );
+        }
+    }
+    srv.command(
+        "neoforge",
+        &format!("NeoForge official: {wanted_display} (real NeoForge 21.1.268 server on port"),
+        Duration::from_secs(20),
+    );
+    let from = srv.count();
+    eprintln!(">>> stop");
+    writeln!(srv.child.stdin.as_mut().unwrap(), "stop").unwrap();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let status = loop {
+        if let Some(status) = srv.child.try_wait().unwrap() {
+            break status;
+        }
+        if Instant::now() >= deadline {
+            let _ = srv.child.kill();
+            panic!("server did not stop:\n{}", srv.recent(from));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert!(
+        status.success(),
+        "server exited with {status}:\n{}",
+        srv.recent(from)
+    );
+    assert!(
+        srv.all_contains(&format!(
+            "NeoForge: stopping the official server with {expected_mods} mod(s) loaded"
+        )),
+        "{}",
+        srv.recent(from)
+    );
+}

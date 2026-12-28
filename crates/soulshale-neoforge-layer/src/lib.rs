@@ -1,12 +1,19 @@
-//! The Soulshale NeoForge layer plugin (`plugins/neoforge/`), prototype.
+//! The Soulshale NeoForge layer plugin (`plugins/neoforge/`).
 //!
-//! On `load` it resolves the NeoForge jars in `mods/` (`META-INF/neoforge.mods.toml`), downloads
-//! the pinned NeoForge annotation/event-bus runtime if needed, starts the sidecar
-//! `NeoForgeHost` JVM and exposes the loaded `@Mod` classes through `/neoforge`. `/neoforge post
-//! <eventClass> <arg>` posts an event on the real NeoForge `EventBus`.
+//! On `load` it resolves the NeoForge jars in `mods/` (`META-INF/neoforge.mods.toml`) and runs
+//! one of two backends:
+//! - `host` (default): downloads the pinned NeoForge annotation/event-bus runtime, starts the
+//!   sidecar `NeoForgeHost` JVM (real FML discovery, real `EventBus`) and exposes the loaded
+//!   `@Mod` classes through `/neoforge`. `/neoforge post <eventClass> <arg>` posts an event on
+//!   the real NeoForge `EventBus`. There are no transformed Minecraft classes in this mode.
+//! - `official` (`SOULSHALE_NEOFORGE_MODE=official`): downloads the SHA-256-pinned official
+//!   NeoForge 21.1.268 installer, installs the patched Minecraft 1.21.1 server into a cache
+//!   folder and launches it with genuine ModLauncher/FML and the NeoForge jars from `mods/`.
+//!   Unmodified published mods run in that official server process (verified with Create
+//!   6.0.10 on 1.21.1); it is a separate server process on its own port, not bridged into the
+//!   Rust server's world.
 //!
-//! This is a prototype: there is no ModLauncher/FML, no transformed Minecraft classes and no
-//! block/item/registry bridge yet. Without NeoForge mods in `mods/` no JVM is started.
+//! Without NeoForge mods in `mods/` no JVM is started.
 
 #![forbid(unsafe_code)]
 #![allow(
@@ -17,89 +24,120 @@
 mod host;
 mod settings;
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use soulshale_neoforge::build::build_host;
-use soulshale_neoforge::resolve::resolve_in;
+use soulshale_neoforge::official::{
+    LogSink, OfficialServer, OfficialServerConfig, configure_properties, ensure_installer_in,
+    install_server_in, mods_dir as official_mods_dir, write_eula,
+};
+use soulshale_neoforge::resolve::{NeoForgeResolution, discover_in, resolve_in};
 use soulshale_neoforge::runtime::{ensure_runtime_in, manifest};
+use soulshale_platform::fs;
 use soulshale_plugin::prelude::*;
-use soulshale_plugin::{error, info, warn, Invocation};
+use soulshale_plugin::{Invocation, error, info, warn};
 
 use host::{HostConfig, NeoForgeHostProcess};
-use settings::Settings;
+use settings::{Mode, Settings};
 
 const READY_TIMEOUT: Duration = Duration::from_secs(120);
+const OFFICIAL_READY_TIMEOUT: Duration = Duration::from_secs(240);
+const STOP_TIMEOUT: Duration = Duration::from_secs(30);
 const HEAP_MB: u32 = 256;
+
+enum Backend {
+    Host(NeoForgeHostProcess),
+    Official { server: OfficialServer, port: u16 },
+}
 
 /// The NeoForge layer plugin state.
 pub struct NeoForgeLayer {
-    host: Option<NeoForgeHostProcess>,
+    backend: Option<Backend>,
+    mode: Mode,
     mods: Vec<String>,
+}
+
+/// Whether the server folder's `eula.txt` accepts the Minecraft EULA.
+fn eula_accepted(server_root: &Path) -> bool {
+    let Ok(text) = fs::read_to_string(server_root.join("eula.txt")) else {
+        return false;
+    };
+    text.lines().any(|line| {
+        line.split_once('=').is_some_and(|(key, value)| {
+            key.trim() == "eula" && value.trim().eq_ignore_ascii_case("true")
+        })
+    })
+}
+
+fn mode_label(mode: Mode) -> &'static str {
+    match mode {
+        Mode::Host => "NeoForge prototype",
+        Mode::Official => "NeoForge official",
+    }
 }
 
 impl Plugin for NeoForgeLayer {
     fn load(load: &mut Load<Self>) -> Result<Self> {
         let settings = Settings::from_env().map_err(Error::msg)?;
-        let resolution = match resolve_in(&settings.mods_dir) {
-            Ok(resolution) => resolution,
-            Err(errors) => {
-                for error in &errors {
-                    error!("NeoForge: {error}");
+        let resolution = match settings.mode {
+            Mode::Host => match resolve_in(&settings.mods_dir) {
+                Ok(resolution) => resolution,
+                Err(errors) => {
+                    for error in &errors {
+                        error!("NeoForge: {error}");
+                    }
+                    return Err(Error::msg(format!(
+                        "NeoForge mods in {} could not be resolved ({} problem(s)): {}",
+                        settings.mods_dir.display(),
+                        errors.len(),
+                        errors.join("; ")
+                    )));
                 }
-                return Err(Error::msg(format!(
-                    "NeoForge mods in {} could not be resolved ({} problem(s)): {}",
-                    settings.mods_dir.display(),
-                    errors.len(),
-                    errors.join("; ")
-                )));
-            }
+            },
+            Mode::Official => match discover_in(&settings.mods_dir) {
+                Ok(resolution) => resolution,
+                Err(errors) => {
+                    for error in &errors {
+                        error!("NeoForge: {error}");
+                    }
+                    return Err(Error::msg(format!(
+                        "NeoForge mods in {} could not be read ({} problem(s)): {}",
+                        settings.mods_dir.display(),
+                        errors.len(),
+                        errors.join("; ")
+                    )));
+                }
+            },
         };
         for skipped in &resolution.skipped {
             info!("NeoForge: {skipped}");
         }
         if resolution.mods.is_empty() {
             info!(
-                "NeoForge: no NeoForge mods in {}; the JVM is not started",
-                settings.mods_dir.display()
+                "NeoForge: no NeoForge mods in {}; the {} backend is not started",
+                settings.mods_dir.display(),
+                settings.mode.as_str()
             );
             return Ok(Self {
-                host: None,
+                backend: None,
+                mode: settings.mode,
                 mods: Vec::new(),
             });
         }
-        let manifest = manifest().map_err(Error::msg)?;
-        let runtime_jars = ensure_runtime_in(&settings.runtime_dir, &manifest, &mut |line| {
-            info!("NeoForge: {line}");
-        })
-        .map_err(|e| Error::msg(format!("NeoForge runtime: {e}")))?;
-        let host_jar = if settings.host_jar.is_file() {
-            settings.host_jar.clone()
-        } else {
-            let cache = settings.mods_dir.join(".cache").join("neoforge");
-            build_host(&cache, &runtime_jars)
-                .map_err(|e| Error::msg(format!("NeoForge host jar: {e}")))?
-        };
-        let logs = Arc::new(|line: &str| info!("NeoForge JVM: {line}"));
-        let config = HostConfig {
-            java: settings.java.clone(),
-            server_root: settings.server_root.clone(),
-            mods_dir: settings.mods_dir.clone(),
-            runtime_jars,
-            host_jar,
-            mod_args: resolution.host_args(),
-            heap_mb: HEAP_MB,
-            logs,
-        };
-        let host = NeoForgeHostProcess::start(&config, READY_TIMEOUT)
-            .map_err(|e| Error::msg(format!("NeoForge JVM: {e}")))?;
         let mods: Vec<String> = resolution
             .mods
             .iter()
             .map(|m| format!("{} {} ({})", m.mod_id, m.version, m.display_name))
             .collect();
+        let backend = match settings.mode {
+            Mode::Host => start_host(&settings, &resolution)?,
+            Mode::Official => start_official(&settings, &resolution, &mods)?,
+        };
         info!(
-            "NeoForge prototype: loaded {} mod(s): {}",
+            "{}: loaded {} mod(s): {}",
+            mode_label(settings.mode),
             mods.len(),
             mods.join(", ")
         );
@@ -119,31 +157,179 @@ impl Plugin for NeoForgeLayer {
                 )),
         )?;
         Ok(Self {
-            host: Some(host),
+            backend: Some(backend),
+            mode: settings.mode,
             mods,
         })
     }
 
     fn disable(&mut self, _ctx: &Ctx<'_>) -> Result<()> {
-        if let Some(host) = self.host.take() {
-            info!(
-                "NeoForge: stopping the JVM with {} mod(s) loaded",
-                self.mods.len()
-            );
-            if let Err(e) = host.shutdown(Duration::from_secs(5)) {
-                warn!("NeoForge: {e}");
+        match self.backend.take() {
+            Some(Backend::Host(host)) => {
+                info!(
+                    "NeoForge: stopping the JVM with {} mod(s) loaded",
+                    self.mods.len()
+                );
+                if let Err(e) = host.shutdown(Duration::from_secs(5)) {
+                    warn!("NeoForge: {e}");
+                }
             }
+            Some(Backend::Official { mut server, .. }) => {
+                info!(
+                    "NeoForge: stopping the official server with {} mod(s) loaded",
+                    self.mods.len()
+                );
+                if let Err(e) = server.stop(STOP_TIMEOUT) {
+                    warn!("NeoForge: {e}");
+                }
+            }
+            None => {}
         }
         Ok(())
     }
 }
 
+/// Starts the lightweight sidecar host (real FML discovery and `EventBus`, no Minecraft
+/// classes).
+fn start_host(settings: &Settings, resolution: &NeoForgeResolution) -> Result<Backend> {
+    let manifest = manifest().map_err(Error::msg)?;
+    let runtime_jars = ensure_runtime_in(&settings.runtime_dir, &manifest, &mut |line| {
+        info!("NeoForge: {line}");
+    })
+    .map_err(|e| Error::msg(format!("NeoForge runtime: {e}")))?;
+    let host_jar = if settings.host_jar.is_file() {
+        settings.host_jar.clone()
+    } else {
+        let cache = settings.mods_dir.join(".cache").join("neoforge");
+        build_host(&cache, &runtime_jars)
+            .map_err(|e| Error::msg(format!("NeoForge host jar: {e}")))?
+    };
+    let logs = Arc::new(|line: &str| info!("NeoForge JVM: {line}"));
+    let config = HostConfig {
+        java: settings.java.clone(),
+        server_root: settings.server_root.clone(),
+        mods_dir: settings.mods_dir.clone(),
+        runtime_jars,
+        host_jar,
+        mod_args: resolution.host_args(),
+        heap_mb: HEAP_MB,
+        logs,
+    };
+    Ok(Backend::Host(
+        NeoForgeHostProcess::start(&config, READY_TIMEOUT)
+            .map_err(|e| Error::msg(format!("NeoForge JVM: {e}")))?,
+    ))
+}
+
+/// Copies `jars` into the official install's `mods/` folder, removing stale cached jars.
+fn sync_official_mods(official_mods: &Path, jars: &[PathBuf]) -> Result<(), String> {
+    fs::create_dir_all(official_mods).map_err(|e| format!("{}: {e}", official_mods.display()))?;
+    let mut wanted = std::collections::HashSet::new();
+    for jar in jars {
+        let name = jar
+            .file_name()
+            .ok_or_else(|| format!("{} has no file name", jar.display()))?
+            .to_string_lossy()
+            .into_owned();
+        wanted.insert(name);
+    }
+    let entries =
+        fs::read_dir(official_mods).map_err(|e| format!("{}: {e}", official_mods.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("{}: {e}", official_mods.display()))?;
+        let path = entry.path();
+        let is_jar = path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("jar"));
+        if is_jar {
+            let name = path
+                .file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+            if !wanted.contains(&name) {
+                fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            }
+        }
+    }
+    for jar in jars {
+        let name = jar
+            .file_name()
+            .ok_or_else(|| format!("{} has no file name", jar.display()))?;
+        let dest = official_mods.join(name);
+        fs::copy(jar, &dest)
+            .map_err(|e| format!("{} -> {}: {e}", jar.display(), dest.display()))?;
+    }
+    Ok(())
+}
+
+/// Starts the official NeoForge 21.1.268 server (patched Minecraft 1.21.1 + ModLauncher/FML)
+/// with the discovered NeoForge mod jars.
+fn start_official(
+    settings: &Settings,
+    resolution: &NeoForgeResolution,
+    mods: &[String],
+) -> Result<Backend> {
+    if !eula_accepted(&settings.server_root) {
+        return Err(Error::msg(format!(
+            "the official NeoForge runtime requires accepting the Minecraft EULA in {} (eula.txt with eula=true)",
+            settings.server_root.join("eula.txt").display()
+        )));
+    }
+    let mut progress = |line: &str| info!("NeoForge: {line}");
+    let installer = ensure_installer_in(&settings.installer_dir, &mut progress)
+        .map_err(|e| Error::msg(format!("NeoForge installer: {e}")))?;
+    install_server_in(
+        &settings.official_dir,
+        &installer,
+        &settings.java,
+        &mut progress,
+    )
+    .map_err(|e| Error::msg(format!("NeoForge installer: {e}")))?;
+    let mut jars: Vec<PathBuf> = resolution.mods.iter().map(|m| m.jar.clone()).collect();
+    jars.sort();
+    jars.dedup();
+    sync_official_mods(&official_mods_dir(&settings.official_dir), &jars)
+        .map_err(|e| Error::msg(format!("NeoForge official mods: {e}")))?;
+    write_eula(&settings.official_dir)
+        .map_err(|e| Error::msg(format!("NeoForge official EULA: {e}")))?;
+    configure_properties(&settings.official_dir, settings.official_port)
+        .map_err(|e| Error::msg(format!("NeoForge official server.properties: {e}")))?;
+    let logs: LogSink = Arc::new(|line: &str| info!("NeoForge server: {line}"));
+    let config = OfficialServerConfig {
+        java: settings.java.clone(),
+        install_dir: settings.official_dir.clone(),
+        heap_mb: settings.official_heap_mb,
+        logs,
+    };
+    let mut server = OfficialServer::start(&config)
+        .map_err(|e| Error::msg(format!("NeoForge official server: {e}")))?;
+    let ready = server
+        .wait_ready(OFFICIAL_READY_TIMEOUT)
+        .map_err(|e| Error::msg(format!("NeoForge official server: {e}")))?;
+    info!(
+        "NeoForge official: real NeoForge 21.1.268 server ready on port {}: {} ({} mod(s): {})",
+        settings.official_port,
+        ready.trim(),
+        mods.len(),
+        mods.join(", ")
+    );
+    Ok(Backend::Official {
+        server,
+        port: settings.official_port,
+    })
+}
+
 impl NeoForgeLayer {
     fn list_text(&self) -> String {
+        let label = mode_label(self.mode);
         if self.mods.is_empty() {
-            "NeoForge prototype: no mods loaded".to_owned()
+            format!("{label}: no mods loaded")
+        } else if let Some(Backend::Official { port, .. }) = &self.backend {
+            format!(
+                "{label}: {} (real NeoForge 21.1.268 server on port {port})",
+                self.mods.join(", ")
+            )
         } else {
-            format!("NeoForge prototype: {}", self.mods.join(", "))
+            format!("{label}: {}", self.mods.join(", "))
         }
     }
 
@@ -153,8 +339,13 @@ impl NeoForgeLayer {
         if event_class.is_empty() {
             return Err(Error::msg("usage: /neoforge post <eventClass> [arg]"));
         }
-        let Some(host) = self.host.as_mut() else {
-            return Err(Error::msg("the NeoForge layer has no running JVM"));
+        let Some(backend) = self.backend.as_mut() else {
+            return Err(Error::msg("the NeoForge layer has no running backend"));
+        };
+        let Backend::Host(host) = backend else {
+            return Err(Error::msg(
+                "the official NeoForge server runs its own event buses; /neoforge post is only available in host mode",
+            ));
         };
         let value = host
             .post(event_class, arg)

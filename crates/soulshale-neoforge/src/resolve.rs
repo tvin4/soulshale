@@ -62,27 +62,8 @@ pub fn resolve_server(server_root: &Path) -> Result<NeoForgeResolution, Vec<Stri
 pub fn resolve_in(mods_dir: &Path) -> Result<NeoForgeResolution, Vec<String>> {
     let mut errors = Vec::new();
     let mut skipped = Vec::new();
-    let jars: Vec<PathBuf> = match fs::read_dir(mods_dir) {
-        Ok(entries) => {
-            let mut paths = Vec::new();
-            for entry in entries {
-                match entry {
-                    Ok(entry) => {
-                        let path = entry.path();
-                        if path.is_file()
-                            && path
-                                .extension()
-                                .is_some_and(|ext| ext.eq_ignore_ascii_case("jar"))
-                        {
-                            paths.push(path);
-                        }
-                    }
-                    Err(e) => return Err(vec![format!("{}: {e}", mods_dir.display())]),
-                }
-            }
-            paths.sort();
-            paths
-        }
+    let jars = match list_jars(mods_dir) {
+        Ok(jars) => jars,
         Err(e) => return Err(vec![format!("{}: {e}", mods_dir.display())]),
     };
 
@@ -205,6 +186,85 @@ pub fn resolve_in(mods_dir: &Path) -> Result<NeoForgeResolution, Vec<String>> {
         }
     }
 
+    if errors.is_empty() {
+        Ok(NeoForgeResolution { mods, skipped })
+    } else {
+        Err(errors)
+    }
+}
+
+fn list_jars(mods_dir: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let mut paths = Vec::new();
+    for entry in fs::read_dir(mods_dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.is_file()
+            && path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("jar"))
+        {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    Ok(paths)
+}
+
+/// Discovers the NeoForge jars in `mods_dir` without validating their dependencies.
+///
+/// The official NeoForge runtime runs FML's own discovery and dependency resolution (including
+/// jar-in-jar libraries and dependency `side` handling), so the server only needs the top-level
+/// jars and their declared mod ids before handing the folder to the official install.
+pub fn discover_in(mods_dir: &Path) -> Result<NeoForgeResolution, Vec<String>> {
+    let mut errors = Vec::new();
+    let mut skipped = Vec::new();
+    let jars = match list_jars(mods_dir) {
+        Ok(jars) => jars,
+        Err(e) => return Err(vec![format!("{}: {e}", mods_dir.display())]),
+    };
+    let mut mods = Vec::new();
+    for jar_path in jars {
+        let name = jar_path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let read = match jar::read_file(&jar_path) {
+            Ok(read) => read,
+            Err(e) => {
+                errors.push(format!("{name}: {e}"));
+                continue;
+            }
+        };
+        if read.parsed.kind != JarKind::NeoForge {
+            skipped.push(format!(
+                "{name}: {} jar skipped (not a NeoForge mod)",
+                read.parsed.kind.describe()
+            ));
+            continue;
+        }
+        let text = match jar::read_text_entry(&jar_path, DESCRIPTOR, MAX_METADATA_BYTES) {
+            Ok(text) => text,
+            Err(e) => {
+                errors.push(format!("{name}: {e}"));
+                continue;
+            }
+        };
+        let metadata = match soulshale_mods::neoforge::parse(&text) {
+            Ok(metadata) => metadata,
+            Err(e) => {
+                errors.push(format!("{name}: {DESCRIPTOR}: {e}"));
+                continue;
+            }
+        };
+        for m in &metadata.mods {
+            mods.push(ResolvedNeoForgeMod {
+                mod_id: m.mod_id.clone(),
+                version: m.version.clone(),
+                display_name: m.display_name.clone(),
+                jar: jar_path.clone(),
+                metadata: metadata.clone(),
+            });
+        }
+    }
     if errors.is_empty() {
         Ok(NeoForgeResolution { mods, skipped })
     } else {

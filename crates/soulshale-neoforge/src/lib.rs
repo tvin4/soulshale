@@ -7,9 +7,15 @@
 //! class files for `@Mod` and `@EventBusSubscriber`, injects the real `IEventBus` into mod
 //! constructors and posts events on it.
 //!
-//! It is **not** a full NeoForge loader: there is no ModLauncher, no FML mod discovery, no
-//! access transformers and no transformed Minecraft classes, so real published mods that touch
-//! Minecraft or FML internals do not run yet.
+//! The crate has two execution paths:
+//! - the prototype sidecar host (`build`, `runtime`): pinned NeoForge/FML/bus jars, FML's
+//!   `ModDiscoverer`, and a JVM that constructs `@Mod` classes and posts events on the real
+//!   `EventBus`; it has no transformed Minecraft classes;
+//! - the official server runtime (`official`): downloads the SHA-256-pinned official NeoForge
+//!   21.1.268 installer, installs the patched Minecraft 1.21.1 server into a cache folder and
+//!   launches it with genuine ModLauncher/FML and real mods from `mods/` (verified with
+//!   unmodified Create 6.0.10 on 1.21.1). This runs a separate official NeoForge server process;
+//!   it is not yet bridged into the Rust server's world.
 
 #![forbid(unsafe_code)]
 #![allow(
@@ -18,5 +24,6 @@
 )]
 
 pub mod build;
+pub mod official;
 pub mod resolve;
 pub mod runtime;
