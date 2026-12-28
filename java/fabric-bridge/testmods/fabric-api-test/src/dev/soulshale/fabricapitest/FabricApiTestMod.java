@@ -110,7 +110,15 @@ public final class FabricApiTestMod implements ModInitializer {
         "fabric-api-networking-send",
         "Sends a ProbePayload through ServerPlayNetworking.send to the bridge",
         ctx -> {
-          class_3222 player = new class_3222();
+          String uuid =
+              ctx.getArgs().isEmpty()
+                  ? (ctx.isPlayer() && !ctx.getSenderUuid().isEmpty()
+                      ? ctx.getSenderUuid()
+                      : "00000000-0000-0000-0000-000000000001")
+                  : ctx.getArgs().get(0);
+          String name =
+              ctx.getArgs().size() > 1 ? ctx.getArgs().get(1) : "Tester";
+          class_3222 player = new class_3222(name, uuid);
           ServerPlayNetworking.send(player, new ProbePayload("from-mod"));
           return CommandResult.reply("sent");
         });

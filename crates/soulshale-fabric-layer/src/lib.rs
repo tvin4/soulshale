@@ -422,6 +422,10 @@ fn handle_host_call(method: &str, params: &Value) -> Result<Value, String> {
             Player::new(uuid)
                 .plugin_message(channel, &data)
                 .map_err(|e| e.to_string())?;
+            info!(
+                "Fabric: sent payload on {channel} to {uuid_text} ({} bytes)",
+                data.len()
+            );
             Ok(json!({"ok": true}))
         }
         other => Err(format!("unsupported host call `{other}`")),
