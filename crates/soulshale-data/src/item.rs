@@ -254,7 +254,12 @@ pub struct ToolInfo {
 impl ItemId {
     #[inline]
     pub fn info(self) -> &'static ItemInfo {
-        &ITEMS[usize::from(self.0)]
+        let index = usize::from(self.0);
+        if index < ITEMS.len() {
+            &ITEMS[index]
+        } else {
+            crate::dynamic::item_info(self.0).unwrap_or(&ITEMS[0])
+        }
     }
 
     #[inline]

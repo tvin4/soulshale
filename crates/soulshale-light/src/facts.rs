@@ -8,7 +8,7 @@ use soulshale_base::jcast;
 use std::sync::OnceLock;
 
 use soulshale_base::Direction;
-use soulshale_data::block::{BlockState, STATE_COUNT, STATE_LIGHT, flags};
+use soulshale_data::block::{BlockState, STATE_CAPACITY, flags};
 
 /// A face shape: 16 rows of 16 bits.
 type Face = [u16; 16];
@@ -40,7 +40,7 @@ impl LightFacts {
     fn build() -> LightFacts {
         let mut faces: Vec<[Face; 6]> = vec![[[0; 16]; 6]];
         let mut index = soulshale_base::hash::FxHashMap::default();
-        let shape = (0..STATE_COUNT)
+        let shape = (0..STATE_CAPACITY)
             .map(|id| {
                 let state = BlockState(u16::try_from(id).unwrap_or(0));
                 if !state.has(flags::CAN_OCCLUDE)
@@ -75,8 +75,8 @@ impl LightFacts {
     /// `(emission, dampening)` of a state.
     #[inline]
     pub(crate) fn light(state: u16) -> (u8, u8) {
-        let packed = STATE_LIGHT.get(usize::from(state)).copied().unwrap_or(0);
-        (packed >> 4, packed & 15)
+        let state = BlockState(state);
+        (state.light_emission(), state.light_dampening())
     }
 
     /// Whether a state of `states` emits light.

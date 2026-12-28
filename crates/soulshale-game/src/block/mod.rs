@@ -127,10 +127,10 @@ pub use tree::{TreeFeatures, place_feature};
 pub use trial_spawner::{TrialConfig, TrialConfigs, tick_item_spawner};
 pub use weather::Climate;
 
+use crate::compat::block_ids as ids;
 use soulshale_base::BlockPos;
 use soulshale_block::{Class, class_of_block};
-use soulshale_data::block::{BLOCK_COUNT, BlockId, BlockState};
-use crate::compat::block_ids as ids;
+use soulshale_data::block::{BLOCK_CAPACITY, BLOCK_COUNT, BlockId, BlockState};
 use soulshale_world::entity::EntityId;
 
 use crate::state::Level;
@@ -161,8 +161,14 @@ impl Behaviours {
         reason = "registry, table and node indices stay far below the id type's range"
     )]
     pub fn vanilla() -> Behaviours {
-        let blocks = (0..BLOCK_COUNT)
-            .map(|id| vanilla_behaviour(BlockId(id as u16)))
+        let blocks = (0..BLOCK_CAPACITY)
+            .map(|id| {
+                if id < BLOCK_COUNT {
+                    vanilla_behaviour(BlockId(id as u16))
+                } else {
+                    BlockBehaviour::default()
+                }
+            })
             .collect();
         Behaviours {
             blocks,

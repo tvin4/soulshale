@@ -359,6 +359,51 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         "world snapshot missing {probe_block}:\n{}",
         srv.recent(from_bridge)
     );
+    if std::env::var_os("SOULSHALE_CREATE_JAR").is_some() {
+        // The plugin wrote the bridge registry manifest; the server registered the foreign
+        // blocks/items from it into Soulshale's own dynamic registry before the world started.
+        assert!(
+            srv.all_contains("Dynamic registry: registered 643 block(s) and 699 item(s)"),
+            "{}",
+            srv.recent(0)
+        );
+        srv.command(
+            "neoforge native item create:andesite_alloy",
+            "NeoForge native item: create:andesite_alloy x1 created",
+            Duration::from_secs(20),
+        );
+        // Place a dynamic Create block in Soulshale's Rust world and read it back natively.
+        let from_native = srv.count();
+        srv.command(
+            "neoforge native place create:cogwheel",
+            "NeoForge native: scheduled place `create:cogwheel` at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        assert!(
+            srv.wait_for(
+                from_native,
+                "NeoForge native: placed create:cogwheel at (5, 100, 7)",
+                Duration::from_secs(30)
+            ),
+            "{}",
+            srv.recent(from_native)
+        );
+        let from_get = srv.count();
+        srv.command(
+            "neoforge native get",
+            "NeoForge native: scheduled get at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        assert!(
+            srv.wait_for(
+                from_get,
+                "NeoForge native: (5, 100, 7) is create:cogwheel",
+                Duration::from_secs(15)
+            ),
+            "{}",
+            srv.recent(from_get)
+        );
+    }
 
     // A client connecting to Soulshale's own port gets a configuration-phase transfer packet to
     // the official NeoForge server (`127.0.0.1:<official_port>` by default in official mode)
@@ -488,6 +533,30 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         "{}",
         srv.recent(0)
     );
+    if std::env::var_os("SOULSHALE_CREATE_JAR").is_some() {
+        // Dynamic registry entries come back from the manifest after the restart, and the
+        // Create block placed in Soulshale's own world persisted in the Rust world save.
+        assert!(
+            srv.all_contains("Dynamic registry: registered 643 block(s) and 699 item(s)"),
+            "{}",
+            srv.recent(0)
+        );
+        let from_get2 = srv.count();
+        srv.command(
+            "neoforge native get",
+            "NeoForge native: scheduled get at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        assert!(
+            srv.wait_for(
+                from_get2,
+                "NeoForge native: (5, 100, 7) is create:cogwheel",
+                Duration::from_secs(15)
+            ),
+            "dynamic block did not persist across restart:\n{}",
+            srv.recent(from_get2)
+        );
+    }
     {
         use soulshale_protocol::client::TestClient;
         use soulshale_protocol::packets::handshake::Intent;

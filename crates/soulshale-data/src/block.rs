@@ -16,6 +16,11 @@ mod typed;
 
 use crate::fluid::FluidState;
 
+/// Largest block id a dynamic registration can reach (`BLOCK_COUNT + MAX_DYNAMIC_BLOCKS`).
+pub const BLOCK_CAPACITY: usize = BLOCK_COUNT + crate::dynamic::MAX_DYNAMIC_BLOCKS;
+/// Largest block state id a dynamic registration can reach (`STATE_COUNT + MAX_DYNAMIC_BLOCKS`).
+pub const STATE_CAPACITY: usize = STATE_COUNT + crate::dynamic::MAX_DYNAMIC_BLOCKS;
+
 /// A block (registry id of `minecraft:block`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub struct BlockId(pub u16);
@@ -137,7 +142,7 @@ impl BlockId {
     /// Static facts of this block.
     #[inline]
     pub fn info(self) -> &'static BlockInfo {
-        &BLOCKS[usize::from(self.0)]
+        crate::dynamic::info_of(self).unwrap_or(&BLOCKS[0])
     }
 
     /// Registry name, e.g. `minecraft:stone`.
@@ -174,18 +179,28 @@ impl BlockState {
     /// Whether the id is a valid state id.
     #[inline]
     pub fn is_valid(self) -> bool {
-        self.index() < STATE_COUNT
+        self.index() < STATE_COUNT || crate::dynamic::is_registered_state(self.0)
     }
 
     #[inline]
     pub fn block(self) -> BlockId {
-        BlockId(STATE_BLOCK[self.index()])
+        if self.index() < STATE_COUNT {
+            BlockId(STATE_BLOCK[self.index()])
+        } else {
+            BlockId(crate::dynamic::state_block(self.0).unwrap_or(0))
+        }
     }
 
     /// All `flags` bits of this state.
     #[inline]
     pub fn flags(self) -> u32 {
-        STATE_FLAGS[self.index()]
+        if self.index() < STATE_COUNT {
+            STATE_FLAGS[self.index()]
+        } else if crate::dynamic::is_registered_state(self.0) {
+            crate::dynamic::placeholder_flags()
+        } else {
+            flags::AIR
+        }
     }
 
     /// Whether all bits of `flag` (from [`flags`]) are set.
@@ -206,23 +221,43 @@ impl BlockState {
 
     #[inline]
     pub fn light_emission(self) -> u8 {
-        STATE_LIGHT[self.index()] >> 4
+        if self.index() < STATE_COUNT {
+            STATE_LIGHT[self.index()] >> 4
+        } else {
+            0
+        }
     }
 
     #[inline]
     pub fn light_dampening(self) -> u8 {
-        STATE_LIGHT[self.index()] & 15
+        if self.index() < STATE_COUNT {
+            STATE_LIGHT[self.index()] & 15
+        } else if crate::dynamic::is_registered_state(self.0) {
+            15
+        } else {
+            0
+        }
     }
 
     #[inline]
     pub fn fluid_state(self) -> FluidState {
-        FluidState(STATE_FLUID[self.index()])
+        if self.index() < STATE_COUNT {
+            FluidState(STATE_FLUID[self.index()])
+        } else {
+            crate::dynamic::empty_fluid()
+        }
     }
 
     #[inline]
     fn shape(self, kind: usize) -> Shape {
-        let set = &SHAPE_SETS[usize::from(STATE_SHAPES[self.index()])];
-        SHAPES[usize::from(set[kind])]
+        if self.index() < STATE_COUNT {
+            let set = &SHAPE_SETS[usize::from(STATE_SHAPES[self.index()])];
+            SHAPES[usize::from(set[kind])]
+        } else if crate::dynamic::is_registered_state(self.0) {
+            crate::dynamic::placeholder_shape()
+        } else {
+            SHAPES[0]
+        }
     }
 
     /// Collision shape in an empty level, without the random offset (see `flags::COLLISION_OFFSET`).
@@ -235,6 +270,9 @@ impl BlockState {
     /// cell; `None` when it collides like its single box (or is empty).
     #[inline]
     pub fn collision_grid(self) -> Option<&'static CollisionGrid> {
+        if self.index() >= STATE_COUNT {
+            return None;
+        }
         let set = &SHAPE_SETS[usize::from(STATE_SHAPES[self.index()])];
         (set[6] != 0).then(|| &COLLISION_GRIDS[usize::from(set[6])])
     }
@@ -268,7 +306,11 @@ impl BlockState {
     /// Rarely used facts (destroy speed, map colour, push reaction, sturdy faces, …).
     #[inline]
     pub fn misc(self) -> &'static StateMisc {
-        &MISC[usize::from(STATE_MISC[self.index()])]
+        if self.index() < STATE_COUNT {
+            &MISC[usize::from(STATE_MISC[self.index()])]
+        } else {
+            crate::dynamic::placeholder_misc()
+        }
     }
 
     /// Position of `property` in this state's block and the stride of its values.

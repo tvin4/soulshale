@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction, Vec3};
-use soulshale_data::block::{Axis, BLOCK_COUNT, BlockId, BlockState};
+use soulshale_data::block::{Axis, BLOCK_CAPACITY, BlockId, BlockState};
 
 use soulshale_block::{direction_property, wall_side_property, wire_side_property};
 
@@ -303,7 +303,7 @@ enum StateKind {
 fn kinds() -> &'static [StateKind] {
     static KINDS: OnceLock<Vec<StateKind>> = OnceLock::new();
     KINDS.get_or_init(|| {
-        (0..BLOCK_COUNT)
+        (0..BLOCK_CAPACITY)
             .map(|id| kind_of(BlockId(id as u16)))
             .collect()
     })

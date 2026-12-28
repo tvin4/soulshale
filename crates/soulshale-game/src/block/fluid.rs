@@ -10,12 +10,12 @@ use crate::compat::property::{LEVEL, LIT, SLAB_TYPE, WATERLOGGED};
 use crate::compat::values::SlabType;
 use std::sync::OnceLock;
 
+use crate::compat::block_ids as ids;
 use soulshale_base::hash::FxHashMap;
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{Class, PosExt, StateExt, class_of};
 use soulshale_block::{is_full_block, merged_face_occludes};
-use soulshale_data::block::{BLOCK_COUNT, BLOCKS, BlockId, BlockKind, BlockState, PROPERTIES};
-use crate::compat::block_ids as ids;
+use soulshale_data::block::{BLOCK_CAPACITY, BLOCKS, BlockId, BlockKind, BlockState, PROPERTIES};
 use soulshale_data::fluid::{FLUID_STATES, FluidState};
 
 use super::{block_tags, drops, is_liquid, is_solid};
@@ -207,7 +207,7 @@ enum Container {
 fn container(block: BlockId) -> Container {
     static TABLE: OnceLock<Box<[Container]>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        (0..BLOCK_COUNT)
+        (0..BLOCK_CAPACITY)
             .map(|id| {
                 let block = BlockId(id as u16);
                 if [
@@ -219,11 +219,13 @@ fn container(block: BlockId) -> Container {
                 .contains(&block)
                 {
                     Container::Closed
-                } else if BLOCKS[id]
-                    .properties
-                    .iter()
-                    .any(|&p| PROPERTIES[usize::from(p)].name == "waterlogged")
-                {
+                } else if BLOCKS.get(id).is_none_or(|_| {
+                    block
+                        .info()
+                        .properties
+                        .iter()
+                        .any(|&p| PROPERTIES[usize::from(p)].name == "waterlogged")
+                }) {
                     Container::Waterlogged
                 } else {
                     Container::None

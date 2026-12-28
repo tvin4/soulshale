@@ -2,19 +2,19 @@
 //! biomes (`ServerLevel.tickPrecipitation`), lit redstone ore going dark and copper weathering
 //! (`ChangeOverTimeBlock`).
 
-use soulshale_base::jcast;
 use crate::compat::property::{AGE, CHEST_TYPE, DOUBLE_BLOCK_HALF, LAYERS, LEVEL, LIT};
 use crate::compat::values::{ChestType, DoubleBlockHalf};
+use soulshale_base::jcast;
 use soulshale_data::names;
 use std::sync::OnceLock;
 
+use crate::compat::block_ids as ids;
 use crate::hooks::EventKind;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{PosExt, StateExt, with_properties_of};
 use soulshale_chunk::HeightmapKind;
-use soulshale_data::block::{BLOCK_COUNT, BlockId, BlockState};
-use crate::compat::block_ids as ids;
+use soulshale_data::block::{BLOCK_CAPACITY, BlockId, BlockState};
 
 use super::hook_events as he;
 use super::{drops, fluid, is_liquid};
@@ -332,8 +332,7 @@ pub fn brittle_ice_step_on(
         crate::compat::tags::entity_type::DOES_NOT_BREAK_BRITTLE_ICE,
     )
     .unwrap_or(
-        kind == crate::compat::entity_ids::STRAY
-            || kind == crate::compat::entity_ids::FROSTBITE,
+        kind == crate::compat::entity_ids::STRAY || kind == crate::compat::entity_ids::FROSTBITE,
     );
     if immune {
         return;
@@ -476,7 +475,7 @@ struct Weathering {
 fn weathering(block: BlockId) -> Option<Weathering> {
     static TABLE: OnceLock<Box<[Option<Weathering>]>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        (0..BLOCK_COUNT)
+        (0..BLOCK_CAPACITY)
             .map(|id| weathering_of(BlockId(id as u16).name()))
             .collect()
     })[usize::from(block.0)]
@@ -537,7 +536,7 @@ pub fn is_weathering_copper(block: BlockId) -> bool {
 pub fn is_waxed_copper(block: BlockId) -> bool {
     static TABLE: OnceLock<Box<[bool]>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        (0..BLOCK_COUNT)
+        (0..BLOCK_CAPACITY)
             .map(|id| {
                 BlockId(id as u16)
                     .name()

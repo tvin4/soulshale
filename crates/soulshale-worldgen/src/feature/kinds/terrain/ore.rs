@@ -5,7 +5,7 @@ use soulshale_base::math::{ceil, ceil_f, floor, length, lerp, sin, square};
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction};
 use soulshale_chunk::HeightmapKind;
-use soulshale_data::block::{BLOCK_COUNT, BlockId, BlockState};
+use soulshale_data::block::{BLOCK_CAPACITY, BlockId, BlockState};
 
 use super::rule_test::BlockReplacement;
 use crate::Error;
@@ -63,7 +63,7 @@ impl OreConfig {
             .map(|y| {
                 (targets.len() <= 8)
                     .then(|| {
-                        (0..BLOCK_COUNT)
+                        (0..BLOCK_CAPACITY)
                             .map(|block| {
                                 let block = BlockId(block as u16);
                                 targets.iter().enumerate().try_fold(0, |mask, (i, target)| {

@@ -49,7 +49,7 @@ use soulshale_platform::fs;
 use soulshale_plugin::abi::network::packet_state;
 use soulshale_plugin::nbt::{Compound, Nbt};
 use soulshale_plugin::prelude::*;
-use soulshale_plugin::{Invocation, error, info, network, raw, warn};
+use soulshale_plugin::{BlockState, Invocation, error, info, network, raw, warn};
 
 use host::{HostConfig, NeoForgeHostProcess};
 use settings::{Mode, Settings};
@@ -58,6 +58,10 @@ const READY_TIMEOUT: Duration = Duration::from_secs(120);
 const OFFICIAL_READY_TIMEOUT: Duration = Duration::from_secs(240);
 const STOP_TIMEOUT: Duration = Duration::from_secs(30);
 const HEAP_MB: u32 = 256;
+/// Where `/neoforge native place`/`get` exercise the native Rust world.
+const NATIVE_X: i32 = 5;
+const NATIVE_Y: i32 = 100;
+const NATIVE_Z: i32 = 7;
 
 enum Backend {
     Host(NeoForgeHostProcess),
@@ -97,6 +101,11 @@ fn mode_label(mode: Mode) -> &'static str {
 impl Plugin for NeoForgeLayer {
     fn load(load: &mut Load<Self>) -> Result<Self> {
         let settings = Settings::from_env().map_err(Error::msg)?;
+        let manifest_path = settings.server_root.join("dynamic-registry.json");
+        if settings.mode == Mode::Host {
+            // The manifest is generated cache from an official-mode run; host mode has none.
+            let _ = fs::remove_file(&manifest_path);
+        }
         let resolution = match settings.mode {
             Mode::Host => match resolve_in(&settings.mods_dir) {
                 Ok(resolution) => resolution,
@@ -131,6 +140,7 @@ impl Plugin for NeoForgeLayer {
             info!("NeoForge: {skipped}");
         }
         if resolution.mods.is_empty() {
+            let _ = fs::remove_file(&manifest_path);
             info!(
                 "NeoForge: no NeoForge mods in {}; the {} backend is not started",
                 settings.mods_dir.display(),
@@ -299,6 +309,33 @@ impl Plugin for NeoForgeLayer {
                 .then(
                     Command::<NeoForgeLayer>::literal("world")
                         .executes(|layer, _ctx, inv| layer.world_command(inv)),
+                )
+                .then(
+                    Command::<NeoForgeLayer>::literal("native")
+                        .then(
+                            Command::<NeoForgeLayer>::literal("place").then(
+                                Command::<NeoForgeLayer>::argument("block", ArgType::GreedyString)
+                                    .executes(|layer, _ctx, inv| {
+                                        let block =
+                                            inv.string("block").unwrap_or_default().to_owned();
+                                        layer.native_place_command(&block, inv)
+                                    }),
+                            ),
+                        )
+                        .then(
+                            Command::<NeoForgeLayer>::literal("get")
+                                .executes(|layer, _ctx, inv| layer.native_get_command(inv)),
+                        )
+                        .then(
+                            Command::<NeoForgeLayer>::literal("item").then(
+                                Command::<NeoForgeLayer>::argument("item", ArgType::GreedyString)
+                                    .executes(|layer, _ctx, inv| {
+                                        let item =
+                                            inv.string("item").unwrap_or_default().to_owned();
+                                        layer.native_item_command(&item, inv)
+                                    }),
+                            ),
+                        ),
                 ),
         )?;
         Ok(Self {
@@ -408,6 +445,35 @@ fn sync_official_mods(official_mods: &Path, jars: &[PathBuf]) -> Result<(), Stri
     Ok(())
 }
 
+/// Writes the non-Vanilla names of the bridge registry snapshot to `<server>/dynamic-registry.json`;
+/// the server builder registers them into Soulshale's dynamic block/item registry after plugin
+/// load, before chunk facts/worlds exist.
+fn write_dynamic_registry_manifest(
+    settings: &Settings,
+    registry: &RegistrySnapshot,
+) -> Result<(), String> {
+    let modded = |names: &[String]| -> Vec<String> {
+        names
+            .iter()
+            .filter(|name| !name.starts_with("minecraft:"))
+            .cloned()
+            .collect()
+    };
+    let blocks = modded(&registry.blocks);
+    let items = modded(&registry.items);
+    let manifest = serde_json::json!({"blocks": blocks, "items": items});
+    let path = settings.server_root.join("dynamic-registry.json");
+    let text = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;
+    fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    info!(
+        "NeoForge official: wrote dynamic registry manifest {} ({} block(s), {} item(s))",
+        path.display(),
+        blocks.len(),
+        items.len()
+    );
+    Ok(())
+}
+
 /// Starts the official NeoForge 21.1.268 server (patched Minecraft 1.21.1 + ModLauncher/FML)
 /// with the discovered NeoForge mod jars.
 fn start_official(
@@ -499,6 +565,8 @@ fn start_official(
             Err(_) => std::thread::sleep(Duration::from_millis(100)),
         }
     };
+    write_dynamic_registry_manifest(settings, &registry)
+        .map_err(|e| Error::msg(format!("NeoForge dynamic registry manifest: {e}")))?;
     Ok((
         Backend::Official {
             server,
@@ -618,6 +686,96 @@ impl NeoForgeLayer {
         inv.reply(&Text::plain(format!(
             "NeoForge world: {}",
             snapshot.summary(16)
+        )))?;
+        Ok(1)
+    }
+
+    /// Schedules placing a (possibly dynamic/modded) block in Soulshale's own Rust world at the
+    /// fixed probe position, after loading chunk (0, 0).
+    fn native_place_command(&self, block_text: &str, inv: &Invocation<'_>) -> Result<i32> {
+        let block_text = block_text.trim();
+        if block_text.is_empty() {
+            return Err(Error::msg("usage: /neoforge native place <blockId>"));
+        }
+        let state = BlockState::parse(block_text)
+            .map_err(|e| Error::msg(format!("unknown block state `{block_text}`: {e}")))?;
+        let world = World::find("world").map_err(|e| Error::msg(format!("world `world`: {e}")))?;
+        let handle = world.0;
+        let label = block_text.to_owned();
+        world
+            .request_chunk(0, 0, true, move |ctx| {
+                let mut w = ctx.world(handle);
+                let pos = BlockPos {
+                    x: NATIVE_X,
+                    y: NATIVE_Y,
+                    z: NATIVE_Z,
+                };
+                match w.set_block(pos, state) {
+                    Ok(changed) => info!(
+                        "NeoForge native: placed {label} at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z}) changed={changed}"
+                    ),
+                    Err(e) => warn!(
+                        "NeoForge native: cannot place {label} at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z}): {e}"
+                    ),
+                }
+                Ok(())
+            })
+            .map_err(|e| Error::msg(format!("native place schedule: {e}")))?;
+        inv.reply(&Text::plain(format!(
+            "NeoForge native: scheduled place `{block_text}` at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z})"
+        )))?;
+        Ok(1)
+    }
+
+    /// Schedules reading the native probe position and logs the block state text.
+    fn native_get_command(&self, inv: &Invocation<'_>) -> Result<i32> {
+        let world = World::find("world").map_err(|e| Error::msg(format!("world `world`: {e}")))?;
+        let handle = world.0;
+        world
+            .request_chunk(0, 0, true, move |ctx| {
+                let w = ctx.world(handle);
+                let pos = BlockPos {
+                    x: NATIVE_X,
+                    y: NATIVE_Y,
+                    z: NATIVE_Z,
+                };
+                match w.block(pos) {
+                    Ok(state) => {
+                        let text = state
+                            .text()
+                            .unwrap_or_else(|e| format!("<state text error: {e}>"));
+                        let kind = state
+                            .kind()
+                            .map(|k| format!("{k:?}"))
+                            .unwrap_or_else(|e| format!("<type error: {e}>"));
+                        info!(
+                            "NeoForge native: ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z}) is {text} ({kind})"
+                        );
+                    }
+                    Err(e) => warn!(
+                        "NeoForge native: cannot read ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z}): {e}"
+                    ),
+                }
+                Ok(())
+            })
+            .map_err(|e| Error::msg(format!("native get schedule: {e}")))?;
+        inv.reply(&Text::plain(format!(
+            "NeoForge native: scheduled get at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z})"
+        )))?;
+        Ok(1)
+    }
+
+    /// Creates an item stack of a (possibly dynamic/modded) item in the native server.
+    fn native_item_command(&self, item_text: &str, inv: &Invocation<'_>) -> Result<i32> {
+        let item_text = item_text.trim();
+        if item_text.is_empty() {
+            return Err(Error::msg("usage: /neoforge native item <itemId>"));
+        }
+        let stack = ItemStack::of(item_text, 1)
+            .map_err(|e| Error::msg(format!("unknown item `{item_text}`: {e}")))?;
+        let count = stack.count().unwrap_or(0);
+        inv.reply(&Text::plain(format!(
+            "NeoForge native item: {item_text} x{count} created"
         )))?;
         Ok(1)
     }

@@ -3,18 +3,18 @@
 //! Placement, survival and shape updates of fire are shared block behaviour
 //! (`soulshale_block`); the portal check of `onPlace` is in [`super::portal`].
 
-use soulshale_base::jcast;
 use crate::compat::property::{AGE, WATERLOGGED};
+use soulshale_base::jcast;
 use std::sync::OnceLock;
 
+use crate::compat::block_ids as ids;
 use crate::hooks::EventKind;
 use crate::hooks::codes::ignite_cause;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_block::{PosExt, StateExt, fire_state_with_age, tags};
 use soulshale_config::GameMode;
-use soulshale_data::block::{BLOCK_COUNT, BlockId, BlockState, flags};
-use crate::compat::block_ids as ids;
+use soulshale_data::block::{BLOCK_CAPACITY, BlockId, BlockState, flags};
 use soulshale_data::fluid::FluidState;
 
 use super::hook_events as he;
@@ -26,8 +26,8 @@ pub use crate::state::block::fire::Infiniburn;
 impl Infiniburn {
     /// The dimension type's `infiniburn` tag (`#minecraft:infiniburn_overworld`, ...).
     pub fn from_tag(tag: &str) -> Infiniburn {
+        use crate::compat::tags::block;
         use soulshale_data::tags::BlockTag;
-use crate::compat::tags::block;
         let name = soulshale_data::registry::HolderSetRef::parse(tag);
         let name = name.name();
         match BlockTag::by_name(name) {
@@ -267,7 +267,7 @@ const COLORS: [&str; 16] = [
 fn odds_table() -> &'static [(u8, u8)] {
     static TABLE: OnceLock<Box<[(u8, u8)]>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        let mut table = vec![(0, 0); BLOCK_COUNT].into_boxed_slice();
+        let mut table = vec![(0, 0); BLOCK_CAPACITY].into_boxed_slice();
         for &(name, ignite, burn) in ODDS {
             if let Some(block) = BlockId::by_name(name) {
                 table[usize::from(block.0)] = (ignite, burn);

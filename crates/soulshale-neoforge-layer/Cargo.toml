@@ -15,9 +15,11 @@ name = "soulshale_neoforge_layer"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+soulshale-data.workspace = true
 soulshale-neoforge.workspace = true
 soulshale-platform.workspace = true
 soulshale-plugin.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 soulshale-protocol.workspace = true

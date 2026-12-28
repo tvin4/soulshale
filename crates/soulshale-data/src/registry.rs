@@ -45,6 +45,12 @@ impl Registry {
     /// Protocol id of `name`, read as a Vanilla identifier (`Identifier.parse`): without a
     /// namespace (`stone`, `:stone`) it is `minecraft:stone`.
     pub fn id(&self, name: &str) -> Option<u16> {
+        self.static_id(name)
+            .or_else(|| crate::dynamic::registry_id(self.name, name))
+    }
+
+    /// Built-in lookup only (without the dynamic block/item overlay).
+    pub fn static_id(&self, name: &str) -> Option<u16> {
         let (namespace, path) = split_identifier(name);
         let i = if namespace.len() + 1 + path.len() == name.len() {
             // Written with its namespace: compare the name as it is.
@@ -62,7 +68,10 @@ impl Registry {
     /// Name of the entry with protocol id `id`.
     #[inline]
     pub fn name(&self, id: u16) -> Option<&'static str> {
-        self.entries.get(usize::from(id)).copied()
+        self.entries
+            .get(usize::from(id))
+            .copied()
+            .or_else(|| crate::dynamic::registry_name(self.name, id))
     }
 
     #[inline]

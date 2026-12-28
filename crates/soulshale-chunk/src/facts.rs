@@ -149,9 +149,9 @@ pub fn install_vanilla(
     biome_count: u32,
 ) -> bool {
     use soulshale_data::block::BlockState;
-    use soulshale_data::block::{BLOCKS, STATE_COUNT, flags};
+    use soulshale_data::block::{BLOCK_CAPACITY, BLOCKS, STATE_CAPACITY, flags};
 
-    let mut in_tag = vec![0u8; BLOCKS.len()];
+    let mut in_tag = vec![0u8; BLOCK_CAPACITY];
     for (ids, flag) in [
         (motion_blocking, BLOCKS_MOTION),
         (motion_blocking_no_leaves, BLOCKS_MOTION_NO_LEAVES),
@@ -162,10 +162,13 @@ pub fn install_vanilla(
             }
         }
     }
-    let table: Vec<u8> = (0..STATE_COUNT)
+    let table: Vec<u8> = (0..STATE_CAPACITY)
         .map(|index| {
             let state = BlockState(u16::try_from(index).unwrap_or(u16::MAX));
-            let mut value = in_tag[usize::from(state.block().0)];
+            let mut value = in_tag
+                .get(usize::from(state.block().0))
+                .copied()
+                .unwrap_or(0);
             if state.is_air() {
                 value |= AIR;
             }

@@ -7,6 +7,63 @@ use soulshale_datapack::LoadedPacks;
 mod setup;
 use setup::{MemoryHooks, load_config, log_slot, start_compute};
 
+/// Registers the foreign blocks and items listed in the dynamic registry manifest (default
+/// `<server>/dynamic-registry.json`, or the file named by `SOULSHALE_DYNAMIC_REGISTRY`) into
+/// Soulshale's dynamic registry. Runs after plugins loaded (a plugin such as the NeoForge layer
+/// writes the manifest during `load`) and before worlds, commands and chunk facts are created.
+fn register_dynamic_registry(dir: &std::path::Path) -> Result<(), StartError> {
+    let name = soulshale_platform::env::var("SOULSHALE_DYNAMIC_REGISTRY")
+        .unwrap_or_else(|_| "dynamic-registry.json".to_owned());
+    let path = PathBuf::from(&name);
+    let path = if path.is_absolute() {
+        path
+    } else {
+        dir.join(path)
+    };
+    if !path.is_file() {
+        return Ok(());
+    }
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| StartError::Io(format!("{}: {e}", path.display())))?;
+    let root: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|e| StartError::Io(format!("{}: {e}", path.display())))?;
+    let names = |key: &str| -> Result<Vec<String>, StartError> {
+        root.get(key)
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| {
+                StartError::Io(format!(
+                    "{}: `{key}` is missing or not an array",
+                    path.display()
+                ))
+            })?
+            .iter()
+            .map(|value| {
+                value.as_str().map(str::to_owned).ok_or_else(|| {
+                    StartError::Io(format!(
+                        "{}: `{key}` contains a non-string entry",
+                        path.display()
+                    ))
+                })
+            })
+            .collect()
+    };
+    let mut blocks = 0usize;
+    for name in names("blocks")? {
+        soulshale_data::dynamic::register_block(&name).map_err(StartError::Io)?;
+        blocks += 1;
+    }
+    let mut items = 0usize;
+    for name in names("items")? {
+        soulshale_data::dynamic::register_item(&name).map_err(StartError::Io)?;
+        items += 1;
+    }
+    log::info!(
+        "Dynamic registry: registered {blocks} block(s) and {items} item(s) from {}",
+        path.display()
+    );
+    Ok(())
+}
+
 /// Configures and starts a server. Slots are filled here before startup; whatever is not
 /// filled gets the built-in implementation.
 #[derive(Debug)]
@@ -294,6 +351,7 @@ impl ServerBuilder {
                 crate::net::VanillaRoot::start(&self.vanilla_pack, &dir)
             });
         phases.lap("plugins");
+        register_dynamic_registry(&dir)?;
         let (compute, workers) = start_compute(self.scheduler, memory, &config, &budget, &dir)?;
         let mut starting = setup::Starting(Some(compute.clone()));
         phases.lap("pools");

@@ -1,10 +1,10 @@
 //! What survival needs to know about blocks: tags, fluids, suffocation and the blocks an entity
 //! touches (Vanilla's `EntityFluidInteraction`, `Entity.isInWall`, `checkInsideBlocks`).
 
-pub(crate) use crate::contact_inside::fluid_height;
-use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
 use crate::compat::property::{AGE, EXTENDED, LIT, THICKNESS, VERTICAL_DIRECTION};
 use crate::compat::values::DripstoneThickness;
+pub(crate) use crate::contact_inside::fluid_height;
+use soulshale_base::{Aabb, BlockPos, Direction, Vec3};
 use soulshale_data::block::{BlockId, BlockState, flags};
 
 use soulshale_data::fluid::FluidState;
@@ -16,8 +16,8 @@ pub use crate::state::survival::blocks::{
 
 /// Blocks with own behaviour.
 mod special {
-    use soulshale_data::block::{BlockId};
-use crate::compat::block_ids as ids;
+    use crate::compat::block_ids as ids;
+    use soulshale_data::block::BlockId;
 
     pub const FIRE: BlockId = ids::FIRE;
     pub const SOUL_FIRE: BlockId = ids::SOUL_FIRE;
@@ -98,7 +98,7 @@ impl BlockFacts {
         lava: u16,
     ) -> BlockFacts {
         let set = |ids: &[u32]| {
-            let mut v = vec![false; soulshale_data::block::BLOCK_COUNT];
+            let mut v = vec![false; soulshale_data::block::BLOCK_CAPACITY];
             for &id in ids {
                 if let Some(slot) = usize::try_from(id).ok().and_then(|i| v.get_mut(i)) {
                     *slot = true;
@@ -189,8 +189,7 @@ impl BlockFacts {
             Landing::Slime
         } else if block == special::HONEY_BLOCK {
             Landing::Honey
-        } else if (block == special::POINTED_DRIPSTONE
-            || block == crate::compat::block_ids::ICICLE)
+        } else if (block == special::POINTED_DRIPSTONE || block == crate::compat::block_ids::ICICLE)
             && state.get(VERTICAL_DIRECTION) == Some(Direction::Up)
             && state.get(THICKNESS) == Some(DripstoneThickness::Tip)
         {
@@ -817,8 +816,8 @@ fn portal_touched(
     pos: BlockPos,
     b: &Aabb,
 ) -> Option<crate::state::portal::PortalKind> {
-    use crate::state::portal::PortalKind;
     use crate::compat::block_ids as ids;
+    use crate::state::portal::PortalKind;
     let block = state.block();
     if block == ids::NETHER_PORTAL {
         Some(PortalKind::Nether)

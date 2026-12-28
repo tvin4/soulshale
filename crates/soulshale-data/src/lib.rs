@@ -33,6 +33,7 @@ pub mod raw {
 
 pub mod block;
 pub mod datafix;
+pub mod dynamic;
 pub mod entity;
 pub mod fluid;
 pub mod ident;
