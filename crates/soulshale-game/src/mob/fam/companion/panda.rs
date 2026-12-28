@@ -598,12 +598,12 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
 /// The panda's synched data.
 pub fn encode(w: &mut DataWriter<'_>, m: &MobData) {
     let s = st(m);
-    w.int(18, s.unhappy, 0);
-    w.int(19, s.sneeze, 0);
-    w.int(20, s.eat, 0);
-    w.byte(21, s.main_gene, 0);
-    w.byte(22, s.hidden_gene, 0);
-    w.byte(23, s.panda_flags, 0);
+    w.int(17, s.unhappy, 0);
+    w.int(18, s.sneeze, 0);
+    w.int(19, s.eat, 0);
+    w.byte(20, s.main_gene, 0);
+    w.byte(21, s.hidden_gene, 0);
+    w.byte(22, s.panda_flags, 0);
 }
 
 /// `Panda.addAdditionalSaveData`.

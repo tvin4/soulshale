@@ -506,17 +506,12 @@ pub fn ocelot_spawn_rules(
 pub fn cat_encode(w: &mut DataWriter<'_>, m: &MobData) {
     super::encode_tamable(w, m);
     let s = st(m);
-    super::encode_holder(w, 20, serializer::CAT_VARIANT, m.variant, CAT_DEFAULT);
-    w.boolean(21, s.lying, false);
-    w.boolean(22, s.relax_one, false);
-    w.int(23, i32::from(s.collar), 14);
-    super::encode_holder(
-        w,
-        24,
-        serializer::CAT_SOUND_VARIANT,
-        i32::from(s.sound_variant),
-        0,
-    );
+    // 1.21.1 tamable data: flags (17), owner (18), variant (19), lying (20), relax (21),
+    // collar (22). Cat sound variants are a later release.
+    super::encode_holder(w, 19, serializer::CAT_VARIANT, m.variant, CAT_DEFAULT);
+    w.boolean(20, s.lying, false);
+    w.boolean(21, s.relax_one, false);
+    w.int(22, i32::from(s.collar), 14);
 }
 
 /// `Cat.addAdditionalSaveData`.

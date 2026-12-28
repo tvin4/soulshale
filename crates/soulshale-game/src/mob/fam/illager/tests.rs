@@ -364,9 +364,9 @@ fn kind_properties() {
     assert_eq!(xp, 10);
 }
 
-/// The ominous banner of a patrol leader decodes like Vanilla's: `tooltip_display` starts with
-/// the `split_lines` flag of 26.4 (without it the client reads the hidden list's count from the
-/// wrong byte and drops the connection on `set_equipment`).
+/// The ominous banner of a patrol leader decodes like Vanilla 1.21.1's: the unit
+/// `hide_additional_tooltip` component hides its pattern lines and the equipment packet
+/// passes the item component check.
 #[test]
 fn ominous_banner_goes_out_decodable() {
     use soulshale_protocol::codec::Encode;
@@ -374,14 +374,11 @@ fn ominous_banner_goes_out_decodable() {
     let data: Option<&soulshale_gamedata::GameData> = None;
     let banner = super::raider::ominous_banner(data);
     let reg = &soulshale_data::registry::DATA_COMPONENT_TYPE;
-    let display = reg
-        .id("minecraft:tooltip_display")
-        .expect("tooltip_display");
     let hidden = reg
-        .id("minecraft:banner_patterns")
-        .expect("banner_patterns");
-    let hidden = u8::try_from(hidden).expect("one-byte id");
-    assert_eq!(banner.component(display), Some(&[1, 0, 1, hidden][..]));
+        .id("minecraft:hide_additional_tooltip")
+        .expect("hide_additional_tooltip");
+    assert_eq!(banner.component(hidden), Some(&[][..]));
+    assert!(reg.id("minecraft:tooltip_display").is_none());
     let packet = SetEquipment {
         entity_id: 7,
         slots: vec![(EquipmentSlot::Head.ordinal(), banner)],

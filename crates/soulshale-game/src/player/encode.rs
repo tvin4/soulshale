@@ -6,9 +6,9 @@
 use soulshale_data::names;
 use std::sync::Arc;
 
+use crate::compat::entity_ids as ids;
 use soulshale_base::Vec3;
 use soulshale_base::math::pack_degrees;
-use crate::compat::entity_ids as ids;
 use soulshale_protocol::SharedPacket;
 use soulshale_protocol::codec::write_varint;
 use soulshale_protocol::packets::play::clientbound::{
@@ -96,8 +96,10 @@ fn minecart_data(out: &mut Vec<u8>, m: &crate::minecart::MinecartData, all: bool
             o.extend_from_slice(&m.damage.to_be_bytes());
         });
     }
+    // 1.21.1 `AbstractMinecart.DATA_ID_DISPLAY_BLOCK` is the block state id (-1/custom
+    // display separately), not an optional block state.
     if all || m.display_state.is_some() {
-        item(out, 11, serializer::OPTIONAL_BLOCK_STATE, |o| {
+        item(out, 11, serializer::INT, |o| {
             write_varint(o, m.display_state.map_or(0, |s| i32::from(s.0)));
         });
     }
@@ -106,10 +108,15 @@ fn minecart_data(out: &mut Vec<u8>, m: &crate::minecart::MinecartData, all: bool
             write_varint(o, m.display_offset);
         });
     }
+    if all || m.display_state.is_some() {
+        item(out, 13, serializer::BOOLEAN, |o| {
+            o.push(u8::from(m.display_state.is_some()));
+        });
+    }
     match m.kind {
         MinecartKind::Furnace => {
             if all || m.has_fuel {
-                item(out, 13, serializer::BOOLEAN, |o| {
+                item(out, 14, serializer::BOOLEAN, |o| {
                     o.push(u8::from(m.has_fuel));
                 });
             }
@@ -117,7 +124,7 @@ fn minecart_data(out: &mut Vec<u8>, m: &crate::minecart::MinecartData, all: bool
         MinecartKind::CommandBlock => {
             let command = &m.command.command;
             if all || !command.is_empty() {
-                item(out, 13, serializer::STRING, |o| {
+                item(out, 14, serializer::STRING, |o| {
                     write_varint(o, i32::try_from(command.len()).unwrap_or(0));
                     o.extend_from_slice(command.as_bytes());
                 });
@@ -128,7 +135,7 @@ fn minecart_data(out: &mut Vec<u8>, m: &crate::minecart::MinecartData, all: bool
                 .as_ref()
                 .and_then(|c| crate::mob::nbt::tag_component(&c.to_nbt()));
             if all || output.is_some() {
-                item(out, 14, serializer::COMPONENT, |o| {
+                item(out, 15, serializer::COMPONENT, |o| {
                     if let Some(c) = &output {
                         o.extend_from_slice(c);
                     } else {
@@ -250,13 +257,7 @@ pub(crate) fn entity_data(
     if let Some(m) = entities.minecart(entity.id()) {
         minecart_data(&mut out, m, all);
     }
-    if let Some(orb) = entities.experience_orb(entity.id())
-        && (all || orb.value != 0)
-    {
-        item(&mut out, data_id::ORB_VALUE, serializer::INT, |o| {
-            write_varint(o, orb.value);
-        });
-    }
+    // 1.21.1 `ExperienceOrb` has no synched data fields (only its saved value).
     if let Some(d) = entities.missile(entity.id()) {
         crate::mob::fam::missile_encode(&mut DataWriter::new(&mut out, all), d);
     }
@@ -404,18 +405,16 @@ fn player_entity_data(
     ] {
         if all || variant.is_some() {
             // 1.21.1 stores the shoulder entity as a compound tag (an empty compound for none).
-            item(out, id, serializer::COMPOUND_TAG, |o| {
-                match variant {
-                    Some(variant) => {
-                        let mut c = soulshale_nbt::Compound::new();
-                        c.insert("id", "minecraft:parrot");
-                        c.insert("Variant", soulshale_nbt::Tag::Int(i32::from(variant)));
-                        let _ = soulshale_nbt::write::write_network_compound(&c, o);
-                    }
-                    None => {
-                        o.push(10);
-                        o.push(0);
-                    }
+            item(out, id, serializer::COMPOUND_TAG, |o| match variant {
+                Some(variant) => {
+                    let mut c = soulshale_nbt::Compound::new();
+                    c.insert("id", "minecraft:parrot");
+                    c.insert("Variant", soulshale_nbt::Tag::Int(i32::from(variant)));
+                    let _ = soulshale_nbt::write::write_network_compound(&c, o);
+                }
+                None => {
+                    o.push(10);
+                    o.push(0);
                 }
             });
         }
@@ -440,18 +439,38 @@ fn boat_data(out: &mut Vec<u8>, b: &crate::vehicle::BoatData, all: bool) {
             o.extend_from_slice(&b.damage.to_be_bytes());
         });
     }
+    // 1.21.1 Boat fields start with DATA_ID_TYPE (the wood/raft ordinal, 0 oak).
+    let name = b.kind.kind.info().name.strip_prefix("minecraft:").unwrap_or("");
+    let wood = ["_chest_raft", "_chest_boat", "_raft", "_boat"]
+        .iter()
+        .find_map(|suffix| name.strip_suffix(suffix))
+        .unwrap_or("oak");
+    let kind = match wood {
+        "spruce" => 1,
+        "birch" => 2,
+        "jungle" => 3,
+        "acacia" => 4,
+        "cherry" => 5,
+        "dark_oak" => 6,
+        "mangrove" => 7,
+        "bamboo" => 8,
+        _ => 0,
+    };
+    if all || kind != 0 {
+        item(out, 11, serializer::INT, |o| write_varint(o, kind));
+    }
     if all || b.paddles.0 {
-        item(out, 11, serializer::BOOLEAN, |o| {
+        item(out, 12, serializer::BOOLEAN, |o| {
             o.push(u8::from(b.paddles.0));
         });
     }
     if all || b.paddles.1 {
-        item(out, 12, serializer::BOOLEAN, |o| {
+        item(out, 13, serializer::BOOLEAN, |o| {
             o.push(u8::from(b.paddles.1));
         });
     }
     if all || b.bubble_time != 0 {
-        item(out, 13, serializer::INT, |o| {
+        item(out, 14, serializer::INT, |o| {
             write_varint(o, b.bubble_time);
         });
     }
@@ -465,9 +484,11 @@ fn arrow_data(
     entity: &EntityRef<'_>,
     all: bool,
 ) {
-    if all || arrow.crit {
+    // 1.21.1 `AbstractArrow.ID_FLAGS` carries the crit (and in-ground) state as one byte.
+    let flags = u8::from(arrow.crit) | if arrow.in_ground { 2 } else { 0 };
+    if all || flags != 0 {
         item(out, data_id::ARROW_FLAGS, serializer::BYTE, |o| {
-            o.push(u8::from(arrow.crit));
+            o.push(flags);
         });
     }
     if all || arrow.pierce_level != 0 {
@@ -475,16 +496,11 @@ fn arrow_data(
             o.push(arrow.pierce_level);
         });
     }
-    if all || arrow.in_ground {
-        item(out, data_id::ARROW_IN_GROUND, serializer::BOOLEAN, |o| {
-            o.push(u8::from(arrow.in_ground));
-        });
-    }
-    // `Arrow.ID_EFFECT_COLOR` (11); after 600 ticks in the ground it goes back to -1.
+    // `Arrow.ID_EFFECT_COLOR` (10); after 600 ticks in the ground it goes back to -1.
     if entity.kind() == ids::ARROW {
         let color = arrow.color();
         if all || color != -1 || arrow.in_ground_time >= 600 {
-            item(out, 11, serializer::INT, |o| write_varint(o, color));
+            item(out, 10, serializer::INT, |o| write_varint(o, color));
         }
     }
 }
@@ -618,19 +634,6 @@ fn mob_data(
             item(out, id, serializer::BOOLEAN, |o| o.push(u8::from(v)));
         }
     };
-    let variant = |out: &mut Vec<u8>, id: u8, serializer: i32, v: i32| {
-        // The default variant is `temperate` (id 1 of `cold`, `temperate`, `warm`).
-        if all || v != 1 {
-            item(out, id, serializer, |o| write_varint(o, v));
-        }
-    };
-    // `DATA_SOUND_VARIANT_ID` of pigs, cows and chickens; the default is `classic`.
-    let sound = |out: &mut Vec<u8>, id: u8, serializer: i32| {
-        let v = mob.sound_variant;
-        if all || v != crate::mob::kinds::classic_sound_variant(mob.kind) {
-            item(out, id, serializer, |o| write_varint(o, i32::from(v)));
-        }
-    };
     if mob.kind.family() != crate::mob::Family::Classic {
         crate::mob::fam::encode_data(
             &mut DataWriter {
@@ -645,16 +648,18 @@ fn mob_data(
     match mob.kind {
         Kind::Zombie => {
             boolean(out, data_id::KIND_16, mob.baby);
+            // 1.21.1 Zombie: DATA_SPECIAL_TYPE_ID (17, int, 0 normal) and
+            // DATA_DROWNED_CONVERSION_ID (18); the freezing conversion is not synched.
+            if all {
+                item(out, data_id::KIND_17, serializer::INT, |o| {
+                    write_varint(o, 0);
+                });
+            }
             let z = crate::mob::fam::undead::zombies::zs(mob);
             boolean(
                 out,
                 data_id::KIND_18,
                 z.is_some_and(|z| z.drowning.converting),
-            );
-            boolean(
-                out,
-                data_id::KIND_19,
-                z.is_some_and(|z| z.freezing.converting),
             );
         }
         Kind::Creeper => {
@@ -700,7 +705,7 @@ fn mob_data(
                     let color = crate::mob::fam::classic::sheep(mob).color;
                     let wool = (color & 0x0F) | if *mob.sheared { 0x10 } else { 0 };
                     if all || wool != 0 {
-                        item(out, data_id::KIND_18, serializer::BYTE, |o| o.push(wool));
+                        item(out, data_id::KIND_17, serializer::BYTE, |o| o.push(wool));
                     }
                 }
                 Kind::Pig => {
@@ -709,22 +714,11 @@ fn mob_data(
                             write_varint(o, mob.boost_total);
                         });
                     }
-                    variant(out, data_id::KIND_19, serializer::PIG_VARIANT, mob.variant);
-                    sound(out, data_id::KIND_20, serializer::PIG_SOUND_VARIANT);
                 }
-                Kind::Cow => {
-                    variant(out, data_id::KIND_18, serializer::COW_VARIANT, mob.variant);
-                    sound(out, data_id::KIND_19, serializer::COW_SOUND_VARIANT);
-                }
-                _ => {
-                    variant(
-                        out,
-                        data_id::KIND_18,
-                        serializer::CHICKEN_VARIANT,
-                        mob.variant,
-                    );
-                    sound(out, data_id::KIND_19, serializer::CHICKEN_SOUND_VARIANT);
-                }
+                // 1.21.1 cows and chickens have only the baby flag: the variant and sound
+                // variant serializers are later releases.
+                Kind::Cow | Kind::Chicken => {}
+                _ => {}
             }
         }
         _ => {}
@@ -1088,7 +1082,10 @@ pub(crate) mod layout_tests {
         let mut wrong = Vec::new();
         for &kind in crate::mob::Kind::ALL {
             let name = kind.type_id().info().name;
-            let fields = layout["types"][name].as_array().expect(name);
+            // Kinds added after 1.21.1 have no 1.21.1 entity layout (their type is unknown).
+            let Some(fields) = layout["types"][name].as_array() else {
+                continue;
+            };
             WRITTEN.with_borrow_mut(Vec::clear);
             super::mob_data(
                 &mut Vec::new(),

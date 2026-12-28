@@ -282,7 +282,8 @@ fn mob_interaction_events(data: Option<&soulshale_gamedata::GameData>, run: &mut
         leashed,
         ["minecraft:husbandry/leash_all_frog_variants#minecraft:cold"]
     );
-    let mut boat = entity("minecraft:oak_boat", at);
+    // 1.21.1 has the generic `minecraft:boat` entity type (the wood is DATA_ID_TYPE).
+    let mut boat = entity("minecraft:boat", at);
     boat.passengers = vec![
         EntityView::new("minecraft:player", at),
         EntityView::new("minecraft:goat", at),
@@ -433,13 +434,8 @@ fn village_events(data: Option<&soulshale_gamedata::GameData>, run: &mut Run, at
         struck,
         ["minecraft:adventure/very_very_frightening#struck_villager"]
     );
-    let got = &run.fire(data, at, None, Event::SpearMobs(4));
-    assert!(got.is_empty(), "{got:?}");
-    let speared = run.fire(data, at, None, Event::SpearMobs(5));
-    assert_eq!(
-        speared,
-        ["minecraft:adventure/spear_many_mobs#spear_many_mobs"]
-    );
+    // Spears and their advancement are a later release: 1.21.1 listens to no `spear_mobs`.
+    assert!(!run.progress.listens(TriggerKind::SPEAR_MOBS));
     let nest = BlockId::by_name("minecraft:bee_nest")
         .unwrap()
         .default_state();

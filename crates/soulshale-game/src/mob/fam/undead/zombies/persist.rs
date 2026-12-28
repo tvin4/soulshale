@@ -12,20 +12,20 @@ pub fn encode_data(w: &mut DataWriter<'_>, m: &MobData) {
     if m.kind == Kind::Giant {
         return;
     }
+    // 1.21.1: baby (16), special type (17, always 0 for these kinds), drowned conversion (18);
+    // zombie villagers add converting (19) and villager data (20).
     let z = zs(m);
     w.boolean(16, m.baby, false);
     w.int(17, 0, 0);
     w.boolean(18, z.is_some_and(|z| z.drowning.converting), false);
-    w.boolean(19, z.is_some_and(|z| z.freezing.converting), false);
     if m.kind == Kind::ZombieVillager {
         let z = z.cloned().unwrap_or_default();
-        w.boolean(20, z.curing, false);
-        w.raw(21, serializer::VILLAGER_DATA, false, |o| {
+        w.boolean(19, z.curing, false);
+        w.raw(20, serializer::VILLAGER_DATA, false, |o| {
             soulshale_protocol::codec::write_varint(o, i32::from(z.villager_type));
             soulshale_protocol::codec::write_varint(o, i32::from(z.profession));
             soulshale_protocol::codec::write_varint(o, z.villager_level.max(1));
         });
-        w.boolean(22, z.data_finalized, false);
     }
 }
 

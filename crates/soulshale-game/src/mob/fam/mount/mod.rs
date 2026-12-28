@@ -61,10 +61,9 @@ pub fn state_mut(m: &mut MobData) -> &mut State {
 
 // --- Shared parts -------------------------------------------------------------------------
 
-/// The `AgeableMob` synched data: 16 baby, 17 age locked.
+/// The `AgeableMob` synched data: 16 baby in 1.21.1 (age locked is a later field).
 fn encode_ageable(w: &mut DataWriter<'_>, m: &MobData) {
     w.boolean(16, m.baby, false);
-    w.boolean(17, m.age_locked, false);
 }
 
 fn int(tag: &Compound, key: &str) -> Option<i32> {

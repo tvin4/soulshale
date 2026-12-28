@@ -452,12 +452,12 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
 pub fn encode(w: &mut DataWriter<'_>, m: &MobData) {
     crate::mob::fam::companion::encode_ageable(w, m);
     w.varint(
-        18,
+        17,
         crate::entity_data::serializer::SNIFFER_STATE,
         i32::from(sniffer_state(m)),
         0,
     );
-    w.int(19, state(m).drop_seed_at_tick, 0);
+    w.int(18, state(m).drop_seed_at_tick, 0);
 }
 
 // --- Behaviours -----------------------------------------------------------------------------

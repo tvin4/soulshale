@@ -267,15 +267,10 @@ impl FamilyHooks for Hooks {
     type Goal = Goal;
 
     fn ageable(kind: Kind) -> bool {
+        // 1.21.1: squid, glow squid and dolphins are `WaterAnimal`, not `AgeableMob`.
         matches!(
             kind,
-            Kind::Bee
-                | Kind::Turtle
-                | Kind::Mooshroom
-                | Kind::Strider
-                | Kind::Squid
-                | Kind::GlowSquid
-                | Kind::Dolphin
+            Kind::Bee | Kind::Turtle | Kind::Mooshroom | Kind::Strider
         )
     }
 
@@ -893,38 +888,51 @@ impl FamilyHooks for Hooks {
         use crate::entity_data::serializer;
         let s = st(m);
         if Self::ageable(m.kind) {
+            // 1.21.1 `AgeableMob`: only DATA_BABY_ID at 16.
             w.boolean(16, m.baby, false);
-            w.boolean(17, m.age_locked, false);
         }
         match m.kind {
             k if is_fish(k) => {
                 w.boolean(16, s.from_bucket, false);
                 match k {
-                    Kind::Salmon => w.int(17, s.variant, 1),
+                    // 1.21.1 salmon has no synched variant.
                     Kind::Pufferfish => w.int(17, s.puff_state, 0),
                     Kind::TropicalFish => w.int(17, s.variant, fish::DEFAULT_TROPICAL_VARIANT),
                     _ => {}
                 }
             }
-            Kind::GlowSquid => w.int(18, s.dark_ticks, 0),
+            Kind::GlowSquid => w.int(16, s.dark_ticks, 0),
             Kind::Dolphin => {
-                w.boolean(18, s.got_fish, false);
-                w.int(19, s.moistness, 2400);
+                w.boolean(17, s.got_fish, false);
+                w.int(18, s.moistness, 2400);
             }
             Kind::Bee => {
-                w.byte(18, s.bee_flags, 0);
-                w.raw(18 + 1, serializer::LONG, m.anger_end == -1, |o| {
-                    write_varlong(o, m.anger_end);
-                });
+                w.byte(17, s.bee_flags, 0);
+                // 1.21.1 `DATA_REMAINING_ANGER_TIME` is an int (long in later releases).
+                w.int(
+                    18,
+                    i32::try_from(m.anger_end.clamp(i64::from(i32::MIN), i64::from(i32::MAX)))
+                        .unwrap_or(-1),
+                    -1,
+                );
             }
             Kind::Turtle => {
                 w.boolean(18, s.has_egg, false);
                 w.boolean(19, s.laying_egg, false);
             }
-            Kind::Mooshroom => w.int(18, s.variant, 0),
+            Kind::Mooshroom => {
+                let kind = if s.variant == 0 { "red" } else { "brown" };
+                w.raw(17, serializer::STRING, s.variant == 0, |o| {
+                    soulshale_protocol::codec::write_varint(
+                        o,
+                        i32::try_from(kind.len()).unwrap_or(0),
+                    );
+                    o.extend_from_slice(kind.as_bytes());
+                });
+            }
             Kind::Strider => {
-                w.int(18, if m.boosting { m.boost_total } else { 0 }, 0);
-                w.boolean(19, s.suffocating, false);
+                w.int(17, if m.boosting { m.boost_total } else { 0 }, 0);
+                w.boolean(18, s.suffocating, false);
             }
             Kind::SnowGolem => w.byte(16, if *s.pumpkin { 16 } else { 0 }, 16),
             Kind::IronGolem => w.byte(16, u8::from(s.player_created), 0),

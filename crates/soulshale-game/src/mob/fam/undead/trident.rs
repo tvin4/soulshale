@@ -706,12 +706,13 @@ pub fn encode(w: &mut DataWriter<'_>, d: &MissileData) {
     if d.kind != MissileKind::Trident {
         return;
     }
-    // `ID_FLAGS`: bit 2 no physics (returning).
-    w.byte(8, if d.ints[2] & RETURNING != 0 { 2 } else { 0 }, 0);
+    // `ID_FLAGS`: bit 0 in ground, bit 2 no physics (returning).
+    let flags = u8::from(d.in_ground) | if d.ints[2] & RETURNING != 0 { 2 } else { 0 };
+    w.byte(8, flags, 0);
     w.byte(9, 0, 0);
-    w.boolean(10, d.in_ground, false);
-    w.byte(11, u8::try_from(d.ints[3].clamp(0, 127)).unwrap_or(0), 0);
-    w.boolean(12, d.foil, false);
+    // 1.21.1 layout: loyalty (10, byte), foil (11, boolean).
+    w.byte(10, u8::try_from(d.ints[3].clamp(0, 127)).unwrap_or(0), 0);
+    w.boolean(11, d.foil, false);
 }
 
 #[cfg(test)]

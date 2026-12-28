@@ -107,7 +107,9 @@ fn the_world_round_keeps_its_spawns() {
 /// ticking and a spawn candidate; #316: without data packs the variant registries are
 /// empty, so farm animals draw no variant; #355: spawning only in entity ticking chunks,
 /// starts up to the first free y, constant counts and spawn rules on the level random.)
-const EXPECTED_WORLD_ROUND: (usize, u64, i32) = (82, 3_054_607_125_613_649_423, 412_310_588);
+// 1.21.1 spawn data (entity types/dimensions, biome spawn lists, 1.21.1 spawn rules) gives
+// the same 82 mobs and level random state; the positions digest is 1.21.1's.
+const EXPECTED_WORLD_ROUND: (usize, u64, i32) = (82, 18_253_883_924_112_733_096, 412_310_588);
 
 /// Packs wander up to 20 blocks from their start, across the 32-block tiles of this test:
 /// the mobs land in several tiles, only in ticking chunks, and the tiles together respect

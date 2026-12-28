@@ -62,7 +62,10 @@ pub fn block_tags() -> impl std::ops::Deref<Target = shared::BlockTags> {
 
 /// `Bee.attractsBees(state)`.
 pub(crate) fn attracts_bees(state: soulshale_data::block::BlockState) -> bool {
-    if !block_tags().bee_attractive.contains(state) {
+    // 1.21.1 `BeePollinateGoal.VALID_POLLINATION_BLOCKS`: not waterlogged, in
+    // `#minecraft:flowers`, and a sunflower only at its upper half. (The separate
+    // `#minecraft:bee_attractive` tag is a later release and does not exist in 1.21.1.)
+    if !block_tags().flowers.contains(state) {
         return false;
     }
     if state.get(WATERLOGGED) == Some(true) {

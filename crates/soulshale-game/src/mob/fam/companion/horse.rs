@@ -1083,16 +1083,16 @@ fn flags_byte(m: &MobData) -> u8 {
     (st(m).horse_flags & !TAMED) | if m.tame { TAMED } else { 0 }
 }
 
-/// The synched data of the horses and llamas.
+/// The synched data of the horses and llamas (1.21.1: flags 17, then 18..).
 pub fn encode(w: &mut DataWriter<'_>, m: &MobData) {
-    w.byte(18, flags_byte(m), 0);
+    w.byte(17, flags_byte(m), 0);
     match m.kind {
-        Kind::Horse => w.int(19, m.variant, 0),
-        Kind::Donkey | Kind::Mule => w.boolean(19, st(m).chest, false),
+        Kind::Horse => w.int(18, m.variant, 0),
+        Kind::Donkey | Kind::Mule => w.boolean(18, st(m).chest, false),
         Kind::Llama | Kind::TraderLlama => {
-            w.boolean(19, st(m).chest, false);
-            w.int(20, st(m).strength, 0);
-            w.int(21, m.variant, 0);
+            w.boolean(18, st(m).chest, false);
+            w.int(19, st(m).strength, 0);
+            w.int(20, m.variant, 0);
         }
         _ => {}
     }

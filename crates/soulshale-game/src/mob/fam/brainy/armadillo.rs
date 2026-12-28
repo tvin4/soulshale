@@ -210,7 +210,10 @@ pub fn roll_out(t: &mut Tick<'_, '_>) {
         return;
     }
     own_game_event(t, crate::game_events::events().entity_action);
-    make_sound(t, crate::compat::sound_event::ENTITY_ARMADILLO_UNROLL_FINISH);
+    make_sound(
+        t,
+        crate::compat::sound_event::ENTITY_ARMADILLO_UNROLL_FINISH,
+    );
     switch_to(t, IDLE);
 }
 
@@ -325,7 +328,12 @@ pub fn brush_off_scute(
     for i in items {
         crate::mob::equipment::spawn_at_location(t, i, 0.0);
     }
-    crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_ARMADILLO_BRUSH, 1.0, 1.0);
+    crate::mob::kinds::play_sound(
+        t,
+        crate::compat::sound_event::ENTITY_ARMADILLO_BRUSH,
+        1.0,
+        1.0,
+    );
     own_game_event(t, crate::game_events::events().entity_interact);
 }
 
@@ -397,11 +405,11 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
     r
 }
 
-/// Synched data: baby (16), age locked (17), state (18).
+/// Synched data: baby (16), state (17) in the 1.21.1 layout.
 pub fn encode(w: &mut DataWriter<'_>, m: &MobData) {
     crate::mob::fam::companion::encode_ageable(w, m);
     w.varint(
-        18,
+        17,
         crate::entity_data::serializer::ARMADILLO_STATE,
         i32::from(armadillo_state(m)),
         0,
@@ -496,7 +504,12 @@ pub fn tick(b: &mut Behavior, t: &mut Tick<'_, '_>, _now: i64) {
     if s.armadillo_state == ROLLING && s.in_state_ticks > 10 {
         switch_to(t, SCARED);
         if t.on_ground() {
-            crate::mob::kinds::play_sound(t, crate::compat::sound_event::ENTITY_ARMADILLO_LAND, 1.0, 1.0);
+            crate::mob::kinds::play_sound(
+                t,
+                crate::compat::sound_event::ENTITY_ARMADILLO_LAND,
+                1.0,
+                1.0,
+            );
         }
         return;
     }

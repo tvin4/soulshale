@@ -251,16 +251,15 @@ impl FamilyHooks for Hooks {
         let s = state(m);
         let v = &s.villager;
         w.boolean(16, m.baby, false);
-        w.boolean(17, m.age_locked, false);
-        w.int(18, s.merchant.unhappy_counter, 0);
+        w.int(17, s.merchant.unhappy_counter, 0);
         let default =
             v.villager_type == plains() && v.profession == profession::NONE && v.level == 1;
-        w.raw(19, serializer::VILLAGER_DATA, default, |o| {
+        w.raw(18, serializer::VILLAGER_DATA, default, |o| {
             soulshale_protocol::codec::write_varint(o, i32::from(v.villager_type));
             soulshale_protocol::codec::write_varint(o, i32::from(v.profession));
             soulshale_protocol::codec::write_varint(o, v.level);
         });
-        w.boolean(20, v.data_finalized, false);
+        // 1.21.1 `Villager` has no DATA_FINALIZED synched field.
         w.optional_block_pos(14, v.sleeping_pos);
     }
 

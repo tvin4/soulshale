@@ -227,7 +227,7 @@ impl TradeData {
         trade_id: &dyn Fn(&str) -> Option<u32>,
         tables: Option<&LootTables>,
     ) -> TradeData {
-        let trades = trades
+        let trades: Vec<Option<VillagerTrade>> = trades
             .iter()
             .map(|(id, json)| match VillagerTrade::parse(id, json, tables) {
                 Ok(t) => Some(t),
@@ -245,6 +245,10 @@ impl TradeData {
                 }
                 Err(e) => log::warn!("trade set {id}: {e}; skipped"),
             }
+        }
+        if trades.is_empty() && by_id.is_empty() {
+            // 1.21.1 has no data-driven trade registries: use the built-in `VillagerTrades`.
+            return super::trades_1_21_1::builtin();
         }
         TradeData {
             trades,

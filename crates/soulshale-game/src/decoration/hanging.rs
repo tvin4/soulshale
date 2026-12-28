@@ -969,31 +969,21 @@ pub fn tick_framed_map(level: &Level, ents: &mut Entities, env: &Env<'_>, id: En
     }
 }
 
-/// The synched data of a frame (`DATA_DIRECTION`, `DATA_ITEM`, `DATA_ROTATION`).
+/// The synched data of a frame (`DATA_ITEM` 8, `DATA_ROTATION` 9 in 1.21.1; the facing
+/// direction is not synched data).
 pub fn frame_data(w: &mut DataWriter<'_>, f: &Frame) {
-    direction_data(w, f.attached.direction);
-    w.stack(9, &f.item);
-    w.int(10, f.rotation, 0);
+    w.stack(8, &f.item);
+    w.int(9, f.rotation, 0);
 }
 
-/// The synched data of a painting (`DATA_DIRECTION`, `DATA_PAINTING_VARIANT_ID`).
+/// The synched data of a painting (`DATA_PAINTING_VARIANT_ID` 8 in 1.21.1).
 pub fn painting_data(w: &mut DataWriter<'_>, p: &Painting) {
-    direction_data(w, p.attached.direction);
     // `VariantUtils.getAny` is the first entry: id 0, sent as holder id + 1.
     w.varint(
-        9,
+        8,
         serializer::PAINTING_VARIANT,
         i32::try_from(p.variant).unwrap_or(0) + 1,
         1,
-    );
-}
-
-fn direction_data(w: &mut DataWriter<'_>, d: Direction) {
-    w.varint(
-        8,
-        serializer::DIRECTION,
-        i32::from(d as u8),
-        i32::from(Direction::South as u8),
     );
 }
 

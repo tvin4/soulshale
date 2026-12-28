@@ -95,13 +95,14 @@ Automated checks (all passing in this fork's runs):
   generates the 51 fixed potion-to-potion mixes of 1.21.1 (including the 1.21 trial-chamber
   potions) plus the two container mixes (`potion + gunpowder -> splash_potion`,
   `splash_potion + dragon's breath -> lingering_potion`, preserving the bottle's
-  `potion_contents`). `soulshale-game --lib`: 640 passed / 12 failed / 16 ignored (668 tests;
-  was 618 passed / 42 failed). Tests of features that do not exist in Minecraft 1.21.1 are
-  `#[ignore]`d or use 1.21.1 fixtures (Creaking Heart 1.21.4, Copper Chests,
-  `sign_text_front`/`sign_text_back` item components, Test Blocks/Test Instances 1.21.2+,
-  colored bundles `red_bundle`, the Nautilus mount, the villager food component, Pale Moss
-  Carpet 1.21.4). 1.21.1 `PistonBaseBlock.isPushable` also rejects obsidian, crying obsidian,
-  respawn anchor and reinforced deepslate by block check (not only `PushReaction`).
+  `potion_contents`). `soulshale-game --lib`: **653 passed / 0 failed / 16 ignored**
+  (668 tests; was 618 passed / 42 failed before the 1.21.1 gameplay fixes). Tests of features
+  that do not exist in Minecraft 1.21.1 are `#[ignore]`d or use 1.21.1 fixtures (Creaking
+  Heart 1.21.4, Copper Chests, `sign_text_front`/`sign_text_back` item components, Test
+  Blocks/Test Instances 1.21.2+, colored bundles `red_bundle`, the Nautilus mount, the
+  villager food component, Pale Moss Carpet 1.21.4). 1.21.1 `PistonBaseBlock.isPushable` also
+  rejects obsidian, crying obsidian, respawn anchor and reinforced deepslate by block check
+  (not only `PushReaction`).
   1.21.1 anvil repair materials are hardcoded in `Tiers`/`ArmorMaterials` (the
   `*_tool_materials`/`repairs_*_armor` item tags are later): `soulshale-gamedata` now falls back
   to the 1.21.1 materials (planks, stone tag, iron/diamond/gold/netherite ingots, leather,
@@ -109,7 +110,33 @@ Automated checks (all passing in this fork's runs):
   the 1.21.1 `minecraft:generic.<name>` attributes. The `RangedAttribute` min/max table is back in
   1.21.1 registry order (max health 1..1024, not clamped to 1.0), fixing effect/health-boost,
   mob attribute round-trip and water movement efficiency tests; milk buckets clear effects by
-  the 1.21.1 item class rule.
+  the 1.21.1 item class rule. 1.21.1 has no `friction_modifier`/`air_drag_modifier`
+  attributes: their built-in identity (1.0) now gives mobs Vanilla's 0.6 block friction and
+  0.91 air drag, fixing bee pollination and all mob air movement. Bee-pollinated blocks use
+  `#minecraft:flowers` (1.21.1 `VALID_POLLINATION_BLOCKS`), not the later
+  `#minecraft:bee_attractive` tag.
+- 1.21.1 hardcoded villager trades: 1.21.1 has no `minecraft:villager_trade` or
+  `minecraft:trade_set` registries. `soulshale-gamedata` now falls back to a built-in table of
+  the 361 `VillagerTrades` listings (13 professions x 5 levels + 64/6 wandering-trader
+  listings) exposed as 68 synthetic trade sets, including the random-sequences
+  `minecraft:trade_set/<profession>/level_<n>`. Enchanting, dyeing, suspicious stew, tipped
+  arrows, exploration maps and villager-type boats run through the existing loot-modifier /
+  predicate path; exact vanilla random price scaling for enchanted items and books is
+  approximated. The full `menu::merchant_tests` suite (7 tests, including generating offers
+  from every built-in set) passes.
+- 1.21.1 synched entity data layouts: removed the later age-locked field, cow/pig/chicken
+  variant and sound-variant fields, zombie freezing, villager data-finalized and similar
+  post-1.21.1 fields; restored 1.21.1 indices for horses, cats, wolves, pandas, axolotls,
+  frogs, hoglins, camels, villagers, wolves' int anger, bees' int anger, slimes, item frames,
+  paintings, minecarts (integer display block + custom display), boats (`DATA_ID_TYPE`),
+  arrows (flags/pierce/effect-colour) and experience orbs (no synched fields). Both
+  `player::encode::layout_tests` now pass against the 1.21.1 `entity_data.json`.
+- 1.21.1 advancement predicates: the entity `type` key, `type_specific` objects (variant
+  holders, player, lightning) and `type_specific`/wolf/frog/cat variants is accepted; the
+  vanilla advancement scripted-event test passes. 1.21.1 wolf variants load from their
+  `biomes` field; built-in cat/frog spawn selection and data-pack overrides are covered by
+  `mob::variants::tests`. Ominous banners use the 1.21.1 unit `hide_additional_tooltip`
+  component.
   `recipes_load_every_type`, `brewing_stand_brews_awkward_potions_with_blaze_powder`,
   `brewing_stand_makes_splash_and_lingering_potions`, `fuel_and_cooking_times`,
   `furnace_smelts_in_200_ticks_and_burns_coal`, `flower_beds_stack_and_face_the_player`,

@@ -145,17 +145,9 @@ mod tests {
             );
             assert!(c.is_some_and(|c| (1..=10).contains(&c)), "{c:?}");
         }
-        // Sound variants: big wolves step like classic ones.
-        let big = 1;
-        assert_eq!(
-            v.sound(SoundVariant::Wolf, big, false, "step"),
-            Some("minecraft:entity.wolf.step")
-        );
-        assert_eq!(
-            v.sound(SoundVariant::Wolf, big, false, "growl"),
-            Some("minecraft:entity.wolf_big.growl")
-        );
-        assert_eq!(v.sound_count(SoundVariant::Pig), Some(3));
+        // 1.21.1 has no sound variant registries (they are a later release).
+        assert_eq!(v.sound_count(SoundVariant::Wolf), None);
+        assert_eq!(v.sound_count(SoundVariant::Pig), None);
     }
 
     #[test]
@@ -165,18 +157,10 @@ mod tests {
             std::env::temp_dir().join(format!("soulshale-variants-{}", std::process::id()));
         let dir = custom.join("data/minecraft/wolf_variant");
         soulshale_platform::fs::create_dir_all(&dir).unwrap();
+        // 1.21.1 wolf variant files name their biomes directly.
         soulshale_platform::fs::write(
             dir.join("black.json"),
-            r#"{"assets":{"angry":"a","tame":"t","wild":"w"},"baby_assets":{"angry":"a","tame":"t","wild":"w"},
-               "spawn_conditions":[{"condition":{"type":"minecraft:biome","biomes":["minecraft:plains"]},"priority":5}]}"#,
-        )
-        .unwrap();
-        let sounds = custom.join("data/minecraft/pig_sound_variant");
-        soulshale_platform::fs::create_dir_all(&sounds).unwrap();
-        soulshale_platform::fs::write(
-            sounds.join("zz_custom.json"),
-            r#"{"adult_sounds":{"ambient_sound":"minecraft:entity.cat.ambient","death_sound":"d","eat_sound":"e","hurt_sound":"h","step_sound":{"sound_id":"minecraft:block.stone.step"}},
-               "baby_sounds":{"ambient_sound":"a","death_sound":"d","eat_sound":"e","hurt_sound":"h","step_sound":"s"}}"#,
+            r#"{"angry_texture":"a","tame_texture":"t","wild_texture":"w","biomes":"minecraft:plains"}"#,
         )
         .unwrap();
         let (v, wolves) = compile(&[pack.as_path(), custom.as_path()]);
@@ -191,15 +175,7 @@ mod tests {
             pick_in(&v, Variant::Wolf, Some(&forest)),
             id(&wolves, "minecraft:woods")
         );
-        // The new pig sound variant is drawn and plays its own events.
-        assert_eq!(v.sound_count(SoundVariant::Pig), Some(4));
-        assert_eq!(
-            v.sound(SoundVariant::Pig, 3, false, "ambient"),
-            Some("minecraft:entity.cat.ambient")
-        );
-        assert_eq!(
-            v.sound(SoundVariant::Pig, 3, false, "step"),
-            Some("minecraft:block.stone.step")
-        );
+        // 1.21.1 has no sound variant registries; the custom wolf variant still wins in plains.
+        assert_eq!(v.sound_count(SoundVariant::Pig), None);
     }
 }

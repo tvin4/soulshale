@@ -741,14 +741,19 @@ pub fn look_control(t: &mut Tick<'_, '_>) -> bool {
 }
 
 pub fn encode_data(w: &mut DataWriter<'_>, m: &MobData) {
-    let c = cs(m).cloned().unwrap_or_default();
-    w.boolean(16, m.baby, false);
-    w.boolean(17, m.age_locked, false);
-    w.int(18, c.size, 1);
+    // 1.21.1 cube mobs have only `Slime.ID_SIZE` at 16 (no baby flag).
     if m.kind == Kind::SulfurCube {
+        // Newer cube kind: no 1.21.1 layout; keep its full synched data for newer data packs.
+        let c = cs(m).cloned().unwrap_or_default();
+        w.boolean(16, m.baby, false);
+        w.boolean(17, m.age_locked, false);
+        w.int(18, c.size, 1);
         w.int(19, c.max_fuse, -1);
         w.boolean(20, c.from_bucket, false);
+        return;
     }
+    let c = cs(m).cloned().unwrap_or_default();
+    w.int(16, c.size, 1);
 }
 
 pub fn save(_data: Option<&soulshale_gamedata::GameData>, m: &MobData, out: &mut Compound) {

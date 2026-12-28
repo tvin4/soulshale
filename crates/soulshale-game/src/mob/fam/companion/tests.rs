@@ -181,15 +181,16 @@ fn nbt_round_trips() {
 
 #[test]
 fn encode_starts_with_the_baby_flag_and_writes_the_kind_ids() {
+    // 1.21.1 last synched data ids (no age-locked, sound variant or data-finalized fields).
     for (kind, last) in [
-        (Kind::Horse, 19u8),
-        (Kind::Llama, 21),
-        (Kind::Wolf, 24),
-        (Kind::Cat, 24),
-        (Kind::Fox, 21),
-        (Kind::Panda, 23),
-        (Kind::Rabbit, 18),
-        (Kind::Parrot, 20),
+        (Kind::Horse, 18u8),
+        (Kind::Llama, 20),
+        (Kind::Wolf, 22),
+        (Kind::Cat, 22),
+        (Kind::Fox, 20),
+        (Kind::Panda, 22),
+        (Kind::Rabbit, 17),
+        (Kind::Parrot, 19),
     ] {
         let m = MobData::new(kind, 5);
         let mut out = Vec::new();

@@ -103,7 +103,8 @@ fn babies_are_faster_and_small() {
     let speed = m.attrs.movement_speed;
     super::super::set_baby(&mut m, true);
     assert!((m.attrs.movement_speed - speed * 1.5).abs() < 1e-9);
-    assert_eq!(crate::mob::kinds::mob_dimensions(&m).height, 0.98);
+    // 1.21.1 husk height is 1.95, baby scale 0.5.
+    assert!((crate::mob::kinds::mob_dimensions(&m).height - 0.975).abs() < 1e-6);
 }
 
 #[test]
@@ -142,9 +143,11 @@ fn data_ids(m: &MobData) -> Vec<u8> {
 #[test]
 fn synched_data_ids() {
     let husk = MobData::new(Kind::Husk, 1);
-    assert_eq!(data_ids(&husk), vec![16, 17, 18, 19]);
+    // 1.21.1: baby (16), special type (17), drowned conversion (18); no freezing field.
+    assert_eq!(data_ids(&husk), vec![16, 17, 18]);
     let zv = MobData::new(Kind::ZombieVillager, 1);
-    assert_eq!(data_ids(&zv), vec![16, 17, 18, 19, 20, 21, 22]);
+    // + converting (19) and villager data (20); no data-finalized field.
+    assert_eq!(data_ids(&zv), vec![16, 17, 18, 19, 20]);
 }
 
 #[test]

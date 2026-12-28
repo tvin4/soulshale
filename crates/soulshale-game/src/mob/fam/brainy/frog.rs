@@ -516,18 +516,17 @@ pub fn feed_tadpole(ix: &mut Interact<'_, '_>) -> Interaction {
     Interaction::Success
 }
 
-/// Synched data: frogs baby (16), age locked (17), variant (18), tongue target (19); tadpoles
-/// from bucket (16), age locked (17).
+/// Synched data: frogs baby (16), variant (17), tongue target (18); tadpoles from bucket
+/// (16) in 1.21.1.
 pub fn encode(w: &mut DataWriter<'_>, m: &MobData) {
     let s = state(m);
     if m.kind == Kind::Tadpole {
         w.boolean(16, s.from_bucket, false);
-        w.boolean(17, m.age_locked, false);
         return;
     }
     crate::mob::fam::companion::encode_ageable(w, m);
     w.varint(
-        18,
+        17,
         crate::entity_data::serializer::FROG_VARIANT,
         s.variant,
         1,
@@ -535,7 +534,7 @@ pub fn encode(w: &mut DataWriter<'_>, m: &MobData) {
     // `OPTIONAL_UNSIGNED_INT`: 0 for empty, else the network id + 1.
     let tongue = s.tongue_target.map_or(0, |_| 1);
     w.raw(
-        19,
+        18,
         crate::entity_data::serializer::OPTIONAL_UNSIGNED_INT,
         tongue == 0,
         |o| {

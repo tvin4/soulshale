@@ -284,7 +284,10 @@ pub fn save_attributes(m: &MobData, out: &mut Compound) {
     };
     let base = m.base_attrs.as_deref().unwrap_or(&m.attrs);
     push(crate::compat::attribute::MAX_HEALTH, base.max_health);
-    push(crate::compat::attribute::MOVEMENT_SPEED, base.movement_speed);
+    push(
+        crate::compat::attribute::MOVEMENT_SPEED,
+        base.movement_speed,
+    );
     push(crate::compat::attribute::JUMP_STRENGTH, base.jump_strength);
     out.insert("attributes", soulshale_nbt::List(list));
 }
@@ -299,17 +302,17 @@ pub fn string<'a>(tag: &'a Compound, key: &str) -> Option<&'a str> {
     tag.get(key).and_then(Tag::as_str)
 }
 
-/// The `AgeableMob` data (baby, age locked) every companion writes first.
+/// The `AgeableMob` data every companion writes first.
 pub fn encode_ageable(w: &mut DataWriter<'_>, m: &MobData) {
+    // 1.21.1 AgeableMob: only DATA_BABY_ID at index 16.
     w.boolean(16, m.baby, false);
-    w.boolean(17, m.age_locked, false);
 }
 
 /// The `TamableAnimal` data (flags, owner).
 pub fn encode_tamable(w: &mut DataWriter<'_>, m: &MobData) {
     let flags = u8::from(m.in_sitting_pose) | if m.tame { 4 } else { 0 };
-    w.byte(18, flags, 0);
-    w.optional_uuid(19, m.owner);
+    w.byte(17, flags, 0);
+    w.optional_uuid(18, m.owner);
 }
 
 /// A registry holder value (variants), sent when it is not the entity's default holder
@@ -876,15 +879,15 @@ impl FamilyHooks for Hooks {
             k if is_horse(k) => horse::encode(w, m),
             Kind::Wolf => wolf::encode(w, m),
             Kind::Cat => feline::cat_encode(w, m),
-            Kind::Ocelot => w.boolean(18, st(m).trusting, false),
+            Kind::Ocelot => w.boolean(17, st(m).trusting, false),
             Kind::Parrot => {
                 encode_tamable(w, m);
-                w.int(20, m.variant, 0);
+                w.int(19, m.variant, 0);
             }
             Kind::Fox => fox::encode(w, m),
             Kind::Panda => panda::encode(w, m),
-            Kind::PolarBear => w.boolean(18, st(m).standing, false),
-            Kind::Rabbit => w.int(18, m.variant, 0),
+            Kind::PolarBear => w.boolean(17, st(m).standing, false),
+            Kind::Rabbit => w.int(17, m.variant, 0),
             _ => {}
         }
     }

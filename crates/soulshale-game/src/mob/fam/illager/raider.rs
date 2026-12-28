@@ -126,12 +126,15 @@ pub fn ominous_banner(game_data: Option<&soulshale_gamedata::GameData>) -> ItemS
             }
         }
     }
-    if let (Some(display), Some(hidden)) = (
+    // 1.21.1 hides the pattern lines with the unit `hide_additional_tooltip` component
+    // (`tooltip_display` with a hidden-component list is a later release).
+    if let Some(hidden) = reg.id(names::data_component_type::HIDE_ADDITIONAL_TOOLTIP) {
+        s.set_component(hidden, Box::new([]));
+    } else if let (Some(display), Some(hidden)) = (
         reg.id(crate::compat::data_component_type::TOOLTIP_DISPLAY),
         reg.id(crate::compat::data_component_type::BANNER_PATTERNS),
     ) {
-        // `TooltipDisplay.DEFAULT.withHidden(BANNER_PATTERNS, true)`: split lines, shown
-        // tooltip, one hidden component.
+        // Newer data packs: `TooltipDisplay.DEFAULT.withHidden(BANNER_PATTERNS, true)`.
         let mut value = vec![1u8, 0];
         soulshale_protocol::codec::write_varint(&mut value, 1);
         soulshale_protocol::codec::write_varint(&mut value, i32::from(hidden));

@@ -149,28 +149,100 @@ impl Variants {
         let mut out = Variants::default();
         for (slot, v) in out.selectors.iter_mut().zip(Variant::ALL) {
             let mut selectors = Vec::new();
-            for (i, (_, json)) in entries(v.registry()).iter().enumerate() {
+            let registry = entries(v.registry());
+            for (i, (_, json)) in registry.iter().enumerate() {
                 let entry = i32::try_from(i).unwrap_or(i32::MAX);
-                for s in json
-                    .get("spawn_conditions")
-                    .and_then(Value::as_array)
-                    .into_iter()
-                    .flatten()
-                {
-                    let priority = s
-                        .get("priority")
-                        .and_then(Value::as_i64)
-                        .and_then(|p| i32::try_from(p).ok())
-                        .unwrap_or(0);
-                    let condition = s
-                        .get("condition")
-                        .and_then(|c| parse_condition(c, structure_tag));
+                let spawns = json.get("spawn_conditions").and_then(Value::as_array);
+                if let Some(spawns) = spawns {
+                    for s in spawns {
+                        let priority = s
+                            .get("priority")
+                            .and_then(Value::as_i64)
+                            .and_then(|p| i32::try_from(p).ok())
+                            .unwrap_or(0);
+                        let condition = s
+                            .get("condition")
+                            .and_then(|c| parse_condition(c, structure_tag));
+                        selectors.push(Selector {
+                            entry,
+                            priority,
+                            condition,
+                        });
+                    }
+                } else if let Some(biomes) = json.get("biomes") {
+                    // 1.21.1 wolf variants: a single `biomes` holder set, no spawn_conditions.
+                    let (ids, tags) = holder_set(biomes);
                     selectors.push(Selector {
                         entry,
-                        priority,
-                        condition,
+                        priority: 1,
+                        condition: Some(Condition::Biome {
+                            ids: ids.into(),
+                            tags: tags.into(),
+                        }),
                     });
                 }
+            }
+            match v {
+                Variant::Wolf => {
+                    // `Wolf`: pale is the default when no biome matches.
+                    if let Some(entry) = registry
+                        .iter()
+                        .position(|(id, _)| id == "minecraft:pale")
+                        .and_then(|i| i32::try_from(i).ok())
+                    {
+                        selectors.push(Selector {
+                            entry,
+                            priority: 0,
+                            condition: None,
+                        });
+                    }
+                }
+                Variant::Cat if registry.is_empty() => {
+                    // 1.21.1 cat variants are built in (alphabetical registry order).
+                    // `Cat.finalizeSpawn`: a full moon draws from `#full_moon_spawns`
+                    // (`#default_spawns` plus all_black), otherwise from `#default_spawns`.
+                    let full_moon = Condition::MoonBrightness {
+                        min: 0.9,
+                        max: f64::INFINITY,
+                    };
+                    for entry in 0..=10 {
+                        selectors.push(Selector {
+                            entry,
+                            priority: 1,
+                            condition: Some(full_moon.clone()),
+                        });
+                        if entry != 0 {
+                            selectors.push(Selector {
+                                entry,
+                                priority: 0,
+                                condition: None,
+                            });
+                        }
+                    }
+                }
+                Variant::Frog if registry.is_empty() => {
+                    // 1.21.1 `Frog.finalizeSpawn`: cold/warm biome tags, else temperate.
+                    let biome_tag = |tag: &str| Condition::Biome {
+                        ids: Box::new([]),
+                        tags: vec![tag.into()].into_boxed_slice(),
+                    };
+                    selectors.push(Selector {
+                        entry: 0,
+                        priority: 1,
+                        condition: Some(biome_tag("minecraft:spawns_cold_variant_frogs")),
+                    });
+                    selectors.push(Selector {
+                        entry: 2,
+                        priority: 1,
+                        condition: Some(biome_tag("minecraft:spawns_warm_variant_frogs")),
+                    });
+                    selectors.push(Selector {
+                        entry: 1,
+                        priority: 0,
+                        condition: None,
+                    });
+                }
+                _ => {}
             }
             selectors.sort_by_key(|s| std::cmp::Reverse(s.priority));
             *slot = selectors.into_boxed_slice();

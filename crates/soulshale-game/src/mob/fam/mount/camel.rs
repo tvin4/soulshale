@@ -502,14 +502,14 @@ fn fed_food(ix: &mut Interact<'_, '_>) -> Interaction {
     Interaction::Success
 }
 
-/// The synched data: `AgeableMob`, horse flags 18, dash 19, last pose change tick 20.
+/// The synched data: `AgeableMob`, horse flags 17, dash 18, last pose change tick 19.
 pub fn encode(w: &mut DataWriter<'_>, m: &MobData) {
     encode_ageable(w, m);
     let c = camel(m).cloned().unwrap_or_default();
-    w.byte(18, c.horse_flags, 0);
-    w.boolean(19, c.dash, false);
+    w.byte(17, c.horse_flags, 0);
+    w.boolean(18, c.dash, false);
     let tick = c.last_pose_change_tick;
-    w.raw(20, serializer::LONG, tick == 0, |o| {
+    w.raw(19, serializer::LONG, tick == 0, |o| {
         soulshale_protocol::codec::write_varlong(o, tick);
     });
 }

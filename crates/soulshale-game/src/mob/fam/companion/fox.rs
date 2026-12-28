@@ -574,10 +574,10 @@ pub fn add_trusted(m: &mut MobData, uuid: u128) {
 /// The fox's synched data.
 pub fn encode(w: &mut DataWriter<'_>, m: &MobData) {
     let s = st(m);
-    w.int(18, m.variant, 0);
-    w.byte(19, s.fox_flags, 0);
-    w.optional_uuid(20, s.trusted[0]);
-    w.optional_uuid(21, s.trusted[1]);
+    w.int(17, m.variant, 0);
+    w.byte(18, s.fox_flags, 0);
+    w.optional_uuid(19, s.trusted[0]);
+    w.optional_uuid(20, s.trusted[1]);
 }
 
 /// `Fox.addAdditionalSaveData`.

@@ -607,7 +607,8 @@ fn bed_entry_syncs_the_head_immediately_for_both_players() {
     let packet = sync
         .changes(&world.entities, player, entity.network_id().0)
         .expect("pose and bed");
-    let mut items = vec![6, 20, 2, 14, 11, 1];
+    // 1.21.1: POSE (id 6) uses serializer 21; SLEEPING_POS (id 14) is optional block pos (11).
+    let mut items = vec![6, 21, 2, 14, 11, 1];
     items.extend_from_slice(&head.as_long().to_be_bytes());
     items.push(0xff);
     assert!(packet.body().ends_with(&items));

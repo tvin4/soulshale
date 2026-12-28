@@ -39,7 +39,9 @@ fn villager(level: &mut Level, profession: &str, lvl: i32) -> EntityId {
 fn vanilla_trades_load() {
     let data = install_data();
     let t = &data.trades;
-    assert!(t.trades.len() > 380, "{}", t.trades.len());
+    // 1.21.1 `VillagerTrades`: 361 built-in listings across 13 professions (5 levels each)
+    // and the wandering trader's two lists; the 68 sets include the three wandering ones.
+    assert!(t.trades.len() > 360, "{}", t.trades.len());
     assert!(t.trades.iter().all(Option::is_some));
     assert!(t.sets.len() >= 68, "{}", t.sets.len());
     let set = &t.sets["minecraft:librarian/level_1"];
@@ -59,8 +61,8 @@ fn offers_generate_from_the_trade_sets_and_round_trip() {
     let offers = merchant::offers_in_level(&mut level, id)
         .expect("offers")
         .clone();
-    // `farmer/level_1`: two offers.
-    assert_eq!(offers.0.len(), 2);
+    // 1.21.1 `farmer/level_1`: five offers (wheat, potato, carrot, beetroot and bread).
+    assert_eq!(offers.0.len(), 5);
     for o in &offers.0 {
         assert!(o.max_uses >= 1);
         assert!(o.base_cost_a.count >= 1);
@@ -100,6 +102,57 @@ fn nitwits_have_no_offers() {
     let id = villager(&mut level, "minecraft:nitwit", 1);
     let offers = &merchant::offers_in_level(&mut level, id).expect("offers").0;
     assert!(offers.is_empty(), "{offers:?}");
+}
+
+#[test]
+fn every_builtin_trade_set_generates_offers() {
+    let data = install_data();
+    let mut level = crate::level::tests::flat_level();
+    level.set_game_data(Some(install_data()));
+    for profession in [
+        "armorer",
+        "butcher",
+        "cartographer",
+        "cleric",
+        "farmer",
+        "fisherman",
+        "fletcher",
+        "leatherworker",
+        "librarian",
+        "mason",
+        "shepherd",
+        "toolsmith",
+        "weaponsmith",
+    ] {
+        for lvl in 1..=5 {
+            let id = villager(&mut level, &format!("minecraft:{profession}"), lvl);
+            let offers = &merchant::offers_in_level(&mut level, id)
+                .expect("offers")
+                .0;
+            assert!(
+                !offers.is_empty(),
+                "{profession} level {lvl} has no offers"
+            );
+            for o in offers {
+                assert!(o.max_uses >= 1);
+                assert!(o.base_cost_a.count >= 1);
+                assert!(!o.result.is_empty());
+            }
+        }
+    }
+    // Every built-in trade parsed, including the modifier-backed ones.
+    assert_eq!(
+        data.trades.trades.iter().filter(|t| t.is_some()).count(),
+        data.trades.trades.len()
+    );
+    // The three wandering trader sets are present.
+    for key in [
+        "minecraft:wandering_trader_buying",
+        "minecraft:wandering_trader_uncommon",
+        "minecraft:wandering_trader_common",
+    ] {
+        assert!(data.trades.sets.contains_key(key), "{key}");
+    }
 }
 
 #[test]

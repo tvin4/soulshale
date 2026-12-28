@@ -352,8 +352,7 @@ impl FamilyHooks for Hooks {
     }
     fn encode_data(w: &mut DataWriter<'_>, m: &MobData) {
         w.boolean(16, m.baby, false);
-        w.boolean(17, m.age_locked, false);
-        w.int(18, state(m).merchant.unhappy_counter, 0);
+        w.int(17, state(m).merchant.unhappy_counter, 0);
     }
     fn save(_data: Option<&soulshale_gamedata::GameData>, m: &MobData, out: &mut Compound) {
         out.insert("Age", m.age);

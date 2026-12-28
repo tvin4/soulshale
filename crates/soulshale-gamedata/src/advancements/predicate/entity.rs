@@ -184,7 +184,11 @@ impl EntityPredicate {
         let mut parts = Vec::new();
         for (key, value) in object(v)? {
             parts.push(match &*qualify(key) {
-                crate::compat::entity_sub_predicate_type::ENTITY_TYPE => {
+                // 1.21.1 entity predicates spell the type key `type`; newer component-form
+                // predicates use `entity_type`. Accept both.
+                k if k == crate::compat::entity_sub_predicate_type::ENTITY_TYPE
+                    || k == "minecraft:type" =>
+                {
                     EntityPart::Type(IdSet::parse(value)?)
                 }
                 crate::compat::entity_sub_predicate_type::LOCATION => {
@@ -308,6 +312,38 @@ impl EntityPredicate {
                             .map(|p| EntityPredicate::parse(p).map(Box::new))
                             .transpose()?,
                     )
+                }
+                // 1.21.1 nests type-specific predicates under `type_specific: {"type": ...}`.
+                "minecraft:type_specific" => {
+                    let o = object(value)?;
+                    let kind = qualify(string(
+                        o.get("type").ok_or("type_specific without type")?,
+                    )?)
+                    .into_owned();
+                    match &*kind {
+                        // Variant holders are the entity's `<type>/variant` component in
+                        // the newer component form this predicate tree uses.
+                        "minecraft:cat" | "minecraft:frog" | "minecraft:wolf" => {
+                            let variant = string(
+                                o.get("variant").ok_or("type_specific without variant")?,
+                            )?;
+                            EntityPart::Components(vec![(
+                                format!("{kind}/variant"),
+                                Some(soulshale_nbt::Tag::String(qualify(variant).into_owned())),
+                            )])
+                        }
+                        "minecraft:player" => Self::player(o)?,
+                        "minecraft:sheep" => {
+                            EntityPart::Sheep(o.get("sheared").and_then(Value::as_bool))
+                        }
+                        "minecraft:lightning" => EntityPart::Lightning(
+                            Bounds::field(o, "blocks_set_on_fire")?,
+                            o.get("entity_struck")
+                                .map(|p| EntityPredicate::parse(p).map(Box::new))
+                                .transpose()?,
+                        ),
+                        _ => EntityPart::Unsupported,
+                    }
                 }
                 _ => EntityPart::Unsupported,
             });

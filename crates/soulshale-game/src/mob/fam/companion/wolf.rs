@@ -515,17 +515,17 @@ pub fn interact(ix: &mut Interact<'_, '_>) -> Interaction {
 pub fn encode(w: &mut DataWriter<'_>, m: &MobData) {
     super::encode_tamable(w, m);
     let s = st(m);
-    w.boolean(20, s.interested, false);
-    w.int(21, i32::from(s.collar), 14);
-    super::encode_long(w, 22, m.anger_end, -1);
-    super::encode_holder(w, 23, serializer::WOLF_VARIANT, m.variant, VARIANT_PALE);
-    super::encode_holder(
-        w,
-        24,
-        serializer::WOLF_SOUND_VARIANT,
-        i32::from(s.sound_variant),
-        i32::from(SOUND_CLASSIC),
+    // 1.21.1: tamable flags (17), owner (18), interested (19), collar (20), anger (21),
+    // variant (22). Wolf sound variants are a later release.
+    w.boolean(19, s.interested, false);
+    w.int(20, i32::from(s.collar), 14);
+    // 1.21.1 `DATA_REMAINING_ANGER_TIME` is an int (a later release widened it to long).
+    w.int(
+        21,
+        i32::try_from(m.anger_end.clamp(i64::from(i32::MIN), i64::from(i32::MAX))).unwrap_or(-1),
+        -1,
     );
+    super::encode_holder(w, 22, serializer::WOLF_VARIANT, m.variant, VARIANT_PALE);
 }
 
 /// `Wolf.addAdditionalSaveData`.

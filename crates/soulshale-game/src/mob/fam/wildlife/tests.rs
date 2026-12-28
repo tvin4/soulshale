@@ -227,7 +227,9 @@ fn mooshroom_offspring_keep_a_parent_colour() {
 
 #[test]
 fn kind_properties() {
-    assert!(Hooks::ageable(Kind::Dolphin));
+    // 1.21.1 dolphins are `WaterAnimal`, not `AgeableMob`; bees are `Animal`.
+    assert!(!Hooks::ageable(Kind::Dolphin));
+    assert!(Hooks::ageable(Kind::Bee));
     assert!(!Hooks::ageable(Kind::Cod));
     assert!(Hooks::breathes_underwater(Kind::Cod));
     assert!(!Hooks::breathes_underwater(Kind::Dolphin));

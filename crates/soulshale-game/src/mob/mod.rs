@@ -207,6 +207,15 @@ impl Attrs {
     /// The default attribute values of an entity type.
     pub fn of(kind: EntityTypeId) -> Attrs {
         let value = |name: &str| type_attribute(kind, name);
+        // 1.21.1 has no `friction_modifier` or `air_drag_modifier` attributes: Vanilla uses
+        // the unmodified 0.6 block friction and 0.91 air drag (the modifiers' identity is 1).
+        let modifier = |name: &str| {
+            if ATTRIBUTES.iter().any(|a| a.name == name) {
+                value(name)
+            } else {
+                1.0
+            }
+        };
         Attrs {
             max_health: value(crate::compat::attribute::MAX_HEALTH),
             movement_speed: value(crate::compat::attribute::MOVEMENT_SPEED),
@@ -224,8 +233,8 @@ impl Attrs {
             fall_damage_multiplier: value(crate::compat::attribute::FALL_DAMAGE_MULTIPLIER),
             water_movement_efficiency: value(crate::compat::attribute::WATER_MOVEMENT_EFFICIENCY),
             movement_efficiency: value(crate::compat::attribute::MOVEMENT_EFFICIENCY),
-            friction_modifier: value(crate::compat::attribute::FRICTION_MODIFIER),
-            air_drag_modifier: value(crate::compat::attribute::AIR_DRAG_MODIFIER),
+            friction_modifier: modifier(crate::compat::attribute::FRICTION_MODIFIER),
+            air_drag_modifier: modifier(crate::compat::attribute::AIR_DRAG_MODIFIER),
             explosion_knockback_resistance: value(crate::compat::attribute::EXPLOSION_KNOCKBACK_RESISTANCE),
         }
     }

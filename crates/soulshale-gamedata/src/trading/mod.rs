@@ -3,6 +3,7 @@
 
 pub mod data;
 pub mod nbt;
+mod trades_1_21_1;
 
 use soulshale_item::item::ItemStack;
 
