@@ -52,8 +52,8 @@ fn recipes_load_every_type() {
     assert_eq!(r.stonecutting.len(), 250);
     assert_eq!(r.smithing.len(), 27);
     // 1.21.1 has no data-driven brewing recipes; its hardcoded BrewingRecipeRegistry mixes are
-    // generated as 51 fixed potion-to-potion recipes (container mixes are not generated yet).
-    assert_eq!(r.brewing.len(), 51);
+    // generated as 51 fixed potion-to-potion recipes plus the 2 container recipes.
+    assert_eq!(r.brewing.len(), 53);
 }
 
 #[test]
@@ -1070,6 +1070,43 @@ fn brewing_stand_brews_awkward_potions_with_blaze_powder() {
     assert!(b.items[4].is_empty());
     assert_eq!(b.fuel, 19);
     assert_eq!(level.block(pos).get(HAS_BOTTLE_0), Some(true));
+}
+
+#[test]
+fn brewing_stand_makes_splash_and_lingering_potions() {
+    install_data();
+    let data = install_data();
+    let water_id = soulshale_data::registry::POTION
+        .id("minecraft:water")
+        .expect("water");
+    let brew_one = |input_item: &str, reagent: &str| {
+        let pos = BlockPos::new(0, 0, 0);
+        let mut level = level_with(pos, blocks::BREWING_STAND.default_state());
+        let mut bottle = stack(input_item, 1);
+        bottle.set_component(
+            soulshale_protocol::components::ids::POTION_CONTENTS,
+            crate::recipe::potion_contents(water_id),
+        );
+        if let Some(BlockEntity::BrewingStand(b)) = level.block_entity_mut(pos) {
+            b.items[0] = bottle;
+            b.items[3] = stack(reagent, 1);
+            b.items[4] = stack("blaze_powder", 1);
+        }
+        for _ in 0..401 {
+            level.tick_block_entities();
+        }
+        let Some(BlockEntity::BrewingStand(b)) = level.block_entity(pos) else {
+            panic!("brewing stand gone");
+        };
+        b.items[0].clone()
+    };
+    let splash = brew_one("potion", "gunpowder");
+    assert_eq!(splash.item, item("splash_potion"));
+    assert_eq!(crate::recipe::potion_of(&splash), Some(water_id));
+    let lingering = brew_one("splash_potion", "dragon_breath");
+    assert_eq!(lingering.item, item("lingering_potion"));
+    assert_eq!(crate::recipe::potion_of(&lingering), Some(water_id));
+    let _ = data;
 }
 
 #[test]

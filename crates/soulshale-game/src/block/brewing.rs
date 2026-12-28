@@ -7,10 +7,10 @@
     reason = "Vanilla's numeric casts: `as` truncates, saturates and rounds like Java's primitive conversions"
 )]
 
+use crate::compat::property::{HAS_BOTTLE_0, HAS_BOTTLE_1, HAS_BOTTLE_2};
 use crate::hooks::EventKind;
 use soulshale_base::BlockPos;
 use soulshale_data::block::BlockState;
-use crate::compat::property::{HAS_BOTTLE_0, HAS_BOTTLE_1, HAS_BOTTLE_2};
 use soulshale_data::names;
 use soulshale_nbt::{Compound, Tag};
 
@@ -56,10 +56,8 @@ impl Default for BrewingStand {
 pub fn is_potion_input(data: Option<&soulshale_gamedata::GameData>, stack: &ItemStack) -> bool {
     data.is_some_and(|d| {
         d.recipes.brewing.iter().any(|r| r.input.test(stack))
-            || d.tags.item(
-                stack.item,
-                crate::compat::tags::item::BREWING_POTION_INPUTS,
-            )
+            || d.tags
+                .item(stack.item, crate::compat::tags::item::BREWING_POTION_INPUTS)
     })
 }
 
@@ -72,7 +70,11 @@ pub fn is_fuel(stack: &ItemStack) -> bool {
 /// default): numbers, or `context_int_provider` and `context_float_provider` ids
 /// (`brewing/uses_default`: 20, `brewing/speed_default`: 1).
 fn fuel_values(_level: &mut Level, _pos: BlockPos, stack: &ItemStack) -> (i32, f32) {
-    if is_fuel(stack) { (FUEL_USES, 1.0) } else { (0, 1.0) }
+    if is_fuel(stack) {
+        (FUEL_USES, 1.0)
+    } else {
+        (0, 1.0)
+    }
 }
 
 /// Whether the stack is a reagent of some brewing recipe.
@@ -292,7 +294,21 @@ pub fn server_tick(level: &mut Level, pos: BlockPos, state: BlockState) {
             // `doBrew`.
             for slot in 0..3 {
                 if let Some(r) = recipes.brewing_for(Some(data), &stand.items[slot], &reagent) {
-                    stand.items[slot] = r.output.clone();
+                    let old_contents = if r.preserve_potion {
+                        stand.items[slot]
+                            .component(soulshale_protocol::components::ids::POTION_CONTENTS)
+                            .map(|contents| contents.to_vec().into_boxed_slice())
+                    } else {
+                        None
+                    };
+                    let mut out = r.output.clone();
+                    if let Some(contents) = old_contents {
+                        out.patch_mut().set(
+                            soulshale_protocol::components::ids::POTION_CONTENTS,
+                            contents,
+                        );
+                    }
+                    stand.items[slot] = out;
                 }
             }
             if let Some(results) = plugin_results {

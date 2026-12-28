@@ -49,6 +49,34 @@ fn mix(input: &str, reagent: &str, output: &str) -> Brewing {
         reagent: single(item_id(reagent)),
         reagent_potion: PotionMatch::Any,
         output: output_stack,
+        preserve_potion: false,
+    }
+}
+
+/// A 1.21.1 container mix (`PotionBrewing.addContainerRecipe`): the bottle item changes and the
+/// potion of the input bottle is kept.
+fn container(input_item: &str, reagent: &str, output_item: &str) -> Brewing {
+    let short = |name: &str| name.rsplit(':').next().unwrap_or(name).to_owned();
+    let output_stack = {
+        let mut stack = ItemStack::new(item_id(output_item), 1);
+        stack.patch_mut().set(
+            ids::POTION_CONTENTS,
+            potion_contents(potion_id("minecraft:water")),
+        );
+        stack
+    };
+    Brewing {
+        id: format!(
+            "minecraft:brewing/container_{}_{}",
+            short(input_item),
+            short(reagent)
+        ),
+        input: single(item_id(input_item)),
+        input_potion: PotionMatch::Any,
+        reagent: single(item_id(reagent)),
+        reagent_potion: PotionMatch::Any,
+        output: output_stack,
+        preserve_potion: true,
     }
 }
 
@@ -299,8 +327,20 @@ pub(super) fn builtin() -> Vec<Brewing> {
         ("minecraft:awkward", "minecraft:stone", "minecraft:infested"),
         ("minecraft:awkward", "minecraft:cobweb", "minecraft:weaving"),
     ];
-    MIXES
+    let mut recipes: Vec<Brewing> = MIXES
         .iter()
         .map(|(input, reagent, output)| mix(input, reagent, output))
-        .collect()
+        .collect();
+    // `PotionBrewing.addContainerRecipe` of 1.21.1.
+    recipes.push(container(
+        "minecraft:potion",
+        "minecraft:gunpowder",
+        "minecraft:splash_potion",
+    ));
+    recipes.push(container(
+        "minecraft:splash_potion",
+        "minecraft:dragon_breath",
+        "minecraft:lingering_potion",
+    ));
+    recipes
 }

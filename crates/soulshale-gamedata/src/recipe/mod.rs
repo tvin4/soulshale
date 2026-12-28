@@ -327,6 +327,9 @@ pub struct Brewing {
     pub reagent_potion: PotionMatch,
     /// The result (with its `potion_contents`).
     pub output: ItemStack,
+    /// Keep the bottle's `potion_contents` on the result (1.21.1 container mixes: potion +
+    /// gunpowder -> splash potion, splash potion + dragon's breath -> lingering potion).
+    pub preserve_potion: bool,
 }
 
 /// `PotionIngredient.potions`: an optional `PotionsPredicate` on the stack's `potion_contents`.
@@ -930,6 +933,7 @@ impl Recipes {
                     reagent_potion: PotionMatch::parse(reagent.get("potion_contents"))?,
                     // `ItemStackTemplate.create()`.
                     output: result(json.get("output").ok_or("no output")?)?,
+                    preserve_potion: false,
                 });
             }
             _ => return self.add_crafting(id, kind, json, tag),

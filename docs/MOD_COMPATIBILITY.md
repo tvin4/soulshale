@@ -93,9 +93,11 @@ Automated checks (all passing in this fork's runs):
 - Minecraft 1.21.1 has no data-driven `brewing` recipes: its `BrewingRecipeRegistry` is
   hardcoded. When a 1.21.1 data pack defines no `brewing` recipes, `soulshale-gamedata` now
   generates the 51 fixed potion-to-potion mixes of 1.21.1 (including the 1.21 trial-chamber
-  potions); container mixes (gunpowder / dragon's breath) are not generated yet.
-  `soulshale-game --lib`: 623 passed / 37 failed (was 618 / 42); `recipes_load_every_type`,
-  `brewing_stand_brews_awkward_potions_with_blaze_powder`, `fuel_and_cooking_times` and
+  potions) plus the two container mixes (`potion + gunpowder -> splash_potion`,
+  `splash_potion + dragon's breath -> lingering_potion`, preserving the bottle's
+  `potion_contents`). `soulshale-game --lib`: 624 passed / 37 failed / 7 ignored (was 618 / 42);
+  `recipes_load_every_type`, `brewing_stand_brews_awkward_potions_with_blaze_powder`,
+  `brewing_stand_makes_splash_and_lingering_potions`, `fuel_and_cooking_times` and
   `furnace_smelts_in_200_ticks_and_burns_coal` now pass.
 - `server_e2e` (`#[ignore]`, run explicitly): real `soulshale` server, plugin in
   `plugins/fabric/`, mod in `mods/`, five console commands through the bridge, clean stop.
