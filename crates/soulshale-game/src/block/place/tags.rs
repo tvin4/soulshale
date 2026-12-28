@@ -167,11 +167,11 @@ pub static CAUSES_PERIODIC_GEYSER_ERUPTIONS: Tag = Tag::new(
     "minecraft:causes_periodic_geyser_eruptions",
     &[739],
 );
-/// `#minecraft:convertible_to_mud`.
+/// `#minecraft:convertable_to_mud` (1.21.1 spelling).
 pub static CONVERTIBLE_TO_MUD: Tag = Tag::new(
     block::CONVERTIBLE_TO_MUD,
-    "minecraft:convertible_to_mud",
-    &[9, 10, 1264],
+    "minecraft:convertable_to_mud",
+    &[9, 10, 1021],
 );
 /// `#minecraft:copper`.
 pub static COPPER: Tag = Tag::new(
@@ -428,14 +428,13 @@ pub static PREVENT_MOB_SPAWNING_INSIDE: Tag = Tag::new(
     "minecraft:prevent_mob_spawning_inside",
     &[119, 120, 197, 423],
 );
-/// `#minecraft:prevents_nearby_leaf_decay`.
+/// `#minecraft:logs` (the 1.21.1 `prevents_nearby_leaf_decay` predecessor).
 pub static PREVENTS_NEARBY_LEAF_DECAY: Tag = Tag::new(
     block::PREVENTS_NEARBY_LEAF_DECAY,
-    "minecraft:prevents_nearby_leaf_decay",
+    "minecraft:logs",
     &[
-        20, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 75, 76,
-        77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 962, 963, 964, 965,
-        971, 972, 973, 974,
+        46, 47, 48, 49, 50, 51, 52, 53, 57, 58, 59, 60, 61, 62, 63, 64, 66, 67, 68, 69, 70, 71, 72,
+        73, 74, 75, 76, 77, 78, 79, 80, 81, 789, 790, 791, 792, 798, 799, 800, 801,
     ],
 );
 /// `#minecraft:rabbits_spawnable_on`.

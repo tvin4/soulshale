@@ -341,7 +341,7 @@ pub(super) fn potion(
         return default_execute(level, source, stack);
     }
     if !block_tags()
-        .convertible_to_mud
+        .convertable_to_mud
         .contains(level.block(target))
     {
         return default_execute(level, source, stack);

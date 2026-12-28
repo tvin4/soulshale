@@ -616,7 +616,7 @@ fn water_bottle_on_mud(ctx: &mut PlayContext<'_>, click: Click) -> Used {
         return Used::Pass;
     };
     if !crate::block::block_tags()
-        .convertible_to_mud
+        .convertable_to_mud
         .contains(level.block(pos))
     {
         return Used::Pass;

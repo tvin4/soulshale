@@ -976,7 +976,7 @@ fn leaves_distance(
     let mut distance = 7;
     for direction in Direction::ALL {
         let neighbour = level.state(pos.relative(direction));
-        let at = if tags::PREVENTS_NEARBY_LEAF_DECAY.has(data, neighbour) {
+        let at = if tags::LOGS.has(data, neighbour) {
             0
         } else if is_leaves(neighbour) {
             neighbour.get(DISTANCE).unwrap_or(0)

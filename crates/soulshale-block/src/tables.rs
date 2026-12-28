@@ -48,7 +48,7 @@ block_tags!(
     cannot_support_snow_layer,
     causes_continuous_geyser_eruptions,
     causes_periodic_geyser_eruptions,
-    convertible_to_mud,
+    convertable_to_mud,
     copper,
     copper_chests,
     copper_golem_statues,

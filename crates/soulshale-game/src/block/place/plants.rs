@@ -493,14 +493,16 @@ fn sugar_cane_survives(
     if below_state.is(state.block()) {
         return true;
     }
-    if tags::SUPPORTS_SUGAR_CANE.has(data, below_state) {
-        for direction in util::HORIZONTAL {
-            let neighbour = level.state(below_pos.relative(direction));
-            if util::fluid_is_water(neighbour)
-                || tags::SUPPORTS_SUGAR_CANE_ADJACENTLY.has(data, neighbour)
-            {
-                return true;
-            }
+    // 1.21.1 `SugarCaneBlock.canSurvive`: dirt or sand below, and still water or frosted ice
+    // next to that block (the `supports_sugar_cane` block tag is a later generalisation).
+    if !(tags::DIRT.has(data, below_state) || tags::SAND.has(data, below_state)) {
+        return false;
+    }
+    for direction in util::HORIZONTAL {
+        let neighbour_pos = below_pos.relative(direction);
+        let neighbour = level.state(neighbour_pos);
+        if util::fluid_is_water(neighbour) || neighbour.is(ids::FROSTED_ICE) {
+            return true;
         }
     }
     false

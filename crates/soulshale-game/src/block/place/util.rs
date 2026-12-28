@@ -65,10 +65,11 @@ pub fn is_exception_for_connection(
         || tags::SHULKER_BOXES.contains(data, block)
 }
 
-/// Fluid registry ids (`minecraft:fluid`).
+/// Fluid registry ids (`minecraft:fluid`), shared with the fluid simulation: 1.21.1 keeps
+/// separate `flowing_*`/`*` registry entries and the generated fluid table canonicalises them to
+/// the source ids (`water` = 2, `lava` = 4).
 pub mod fluid {
-    pub const WATER: u16 = 1;
-    pub const LAVA: u16 = 2;
+    pub use crate::block::fluid::{LAVA, WATER};
 }
 
 /// `getFluidState(pos).isSourceOfType(Fluids.WATER)` (also in waterlogged blocks).
