@@ -252,9 +252,8 @@ pub fn equippable(stack: &ItemStack) -> Option<Equippable> {
     }
     let info = item_id(stack).info();
     let slot = EquipmentSlot::from_ordinal(info.equip_slot)?;
-    let equip_sound = (!info.equip_sound.is_empty()).then(|| {
-        std::borrow::Cow::Borrowed(info.equip_sound)
-    });
+    let equip_sound =
+        (!info.equip_sound.is_empty()).then(|| std::borrow::Cow::Borrowed(info.equip_sound));
     Some(Equippable {
         slot,
         equip_sound,
@@ -334,9 +333,7 @@ pub fn patched_enchantable(_stack: &ItemStack) -> Option<Option<i32>> {
 }
 
 /// The stack's patched `repairable` item set: 1.21.1 has no such component.
-pub fn patched_repairable(
-    _stack: &ItemStack,
-) -> Option<Option<crate::consumable::HolderSet>> {
+pub fn patched_repairable(_stack: &ItemStack) -> Option<Option<crate::consumable::HolderSet>> {
     None
 }
 
@@ -594,10 +591,18 @@ pub fn matches(a: &ItemStack, b: &ItemStack) -> bool {
 /// The attribute id of `name` (index into `ATTRIBUTES`).
 #[inline]
 pub fn attribute_id(name: &str) -> Option<u16> {
-    soulshale_data::entity::ATTRIBUTES
-        .iter()
-        .position(|a| a.name == name)
-        .and_then(|i| u16::try_from(i).ok())
+    let table = &soulshale_data::entity::ATTRIBUTES;
+    let found = table.iter().position(|a| a.name == name).or_else(|| {
+        // 1.21.1 names the attributes `minecraft:generic.<name>`; accept the shorter
+        // `minecraft:<name>` spelling used by newer data and commands as an alias.
+        let rest = name.strip_prefix("minecraft:")?;
+        if rest.starts_with("generic.") {
+            return None;
+        }
+        let generic = format!("minecraft:generic.{rest}");
+        table.iter().position(|a| a.name == generic)
+    });
+    found.and_then(|i| u16::try_from(i).ok())
 }
 
 /// One entry of a patched `attribute_modifiers` component.

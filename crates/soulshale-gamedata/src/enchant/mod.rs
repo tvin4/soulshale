@@ -429,7 +429,34 @@ impl Enchanting {
         let repairable = items::REPAIRABLE
             .iter()
             .filter_map(|(n, v)| {
-                let set = holder_set(Some(&Value::String((*v).to_owned())), item_tag, &item);
+                let mut set = holder_set(Some(&Value::String((*v).to_owned())), item_tag, &item);
+                if set.is_empty() {
+                    // 1.21.1 repair materials are hardcoded in `Tiers` / `ArmorMaterials`; the
+                    // `*_tool_materials` and `repairs_*_armor` item tags are later additions.
+                    let one = |name: &str| item(name).into_iter().collect::<Vec<u16>>();
+                    set = match *v {
+                        "#minecraft:wooden_tool_materials" => item_tag("minecraft:planks"),
+                        "#minecraft:stone_tool_materials" => {
+                            item_tag("minecraft:stone_tool_materials")
+                        }
+                        "#minecraft:iron_tool_materials"
+                        | "#minecraft:repairs_iron_armor"
+                        | "#minecraft:repairs_chain_armor" => one("minecraft:iron_ingot"),
+                        "#minecraft:diamond_tool_materials"
+                        | "#minecraft:repairs_diamond_armor" => one("minecraft:diamond"),
+                        "#minecraft:gold_tool_materials" | "#minecraft:repairs_gold_armor" => {
+                            one("minecraft:gold_ingot")
+                        }
+                        "#minecraft:netherite_tool_materials"
+                        | "#minecraft:repairs_netherite_armor" => one("minecraft:netherite_ingot"),
+                        "#minecraft:repairs_leather_armor" => one("minecraft:leather"),
+                        "#minecraft:repairs_turtle_helmet" => one("minecraft:turtle_scute"),
+                        "#minecraft:repairs_wolf_armor" => one("minecraft:armadillo_scute"),
+                        _ => set,
+                    };
+                    set.sort_unstable();
+                    set.dedup();
+                }
                 Some((named(n)?, set))
             })
             .collect();
