@@ -267,10 +267,17 @@ impl ItemStack {
             return Err(Error::Invalid("item count"));
         }
         let item = r.varint()?;
-        let item = u16::try_from(item)
+        let wire = u16::try_from(item)
             .ok()
-            .filter(|&i| i != 0 && usize::from(i) < soulshale_data::item::ITEMS.len())
+            .filter(|&i| i != 0)
             .ok_or(Error::Invalid("item id"))?;
+        // Clients send their own registry ids: map the id to the internal registry first.
+        let item = soulshale_data::dynamic::internal_item(wire);
+        let known = usize::from(item) < soulshale_data::item::ITEMS.len()
+            || soulshale_data::dynamic::item_info(item).is_some();
+        if item == 0 || !known {
+            return Err(Error::Invalid("item id"));
+        }
         let added = r.len_prefix("added components", MAX_COMPONENTS, 2)?;
         let removed = r.len_prefix("removed components", MAX_COMPONENTS, 1)?;
         if added.saturating_add(removed) > MAX_COMPONENTS {
@@ -318,22 +325,33 @@ impl ItemStack {
         Ok(stack)
     }
 
-    /// Encodes the untrusted (delimited) codec, as clients send it.
+    /// Encodes the untrusted (delimited) codec, as clients send it (wire item ids).
     pub fn encode_untrusted(&self, out: &mut Vec<u8>) {
-        self.encode_with(out, true);
+        self.encode_fields(out, true, true);
     }
 
-    fn encode_with(&self, out: &mut Vec<u8>, delimited: bool) {
+    fn encode_fields(&self, out: &mut Vec<u8>, delimited: bool, wire: bool) {
         if self.is_empty() {
             write_varint(out, 0);
             return;
         }
         write_varint(out, self.count);
-        write_varint(out, i32::from(self.item));
+        let item = if wire {
+            soulshale_data::dynamic::wire_item(self.item)
+        } else {
+            self.item
+        };
+        write_varint(out, i32::from(item));
         match self.patch.as_deref() {
             Some(p) => p.encode_with(out, delimited),
             None => out.extend_from_slice(&[0, 0]),
         }
+    }
+
+    /// Encodes the trusted (non-delimited) codec with the stored (internal) item id; used for
+    /// item templates stored inside component values.
+    fn encode_stored(&self, out: &mut Vec<u8>) {
+        self.encode_fields(out, false, false);
     }
 
     /// Decodes the trusted codec (test clients, test vectors): component values are not
@@ -344,6 +362,7 @@ impl ItemStack {
             return Ok(ItemStack::EMPTY);
         }
         let item = u16::try_from(r.varint()?).map_err(|_| Error::Invalid("item id"))?;
+        let item = soulshale_data::dynamic::internal_item(item);
         let added = r.len_prefix("added components", MAX_COMPONENTS, 2)?;
         let removed = r.len_prefix("removed components", MAX_COMPONENTS, 1)?;
         let mut patch = ComponentPatch::default();
@@ -372,13 +391,13 @@ impl ItemStack {
     /// hold stacks (`container`, `pot_decorations`, `bundle_contents`, …).
     pub fn encode_template_optional(&self, out: &mut Vec<u8>) {
         // 1.21.1 `ItemStack.OPTIONAL_STREAM_CODEC`: count 0 is the empty stack.
-        self.encode(out);
+        self.encode_stored(out);
     }
 
     /// Encodes `ItemStackTemplate.STREAM_CODEC` of a non-empty stack: item, count, trusted
     /// patch (`charged_projectiles`).
     pub fn encode_template(&self, out: &mut Vec<u8>) {
-        self.encode(out);
+        self.encode_stored(out);
     }
 
     /// Decodes what [`Self::encode_template_optional`] writes (values from the server's own
@@ -416,10 +435,11 @@ pub fn decode_container_contents(value: &[u8]) -> Result<Vec<ItemStack>> {
     Ok(items)
 }
 
-/// The trusted codec (`OPTIONAL_STREAM_CODEC`), which the server sends.
+/// The trusted codec (`OPTIONAL_STREAM_CODEC`), which the server sends, with internal item ids
+/// remapped to the client registry ids (identity when no dynamic mapping is installed).
 impl Encode for ItemStack {
     fn encode(&self, out: &mut Vec<u8>) {
-        self.encode_with(out, false);
+        self.encode_fields(out, false, true);
     }
 }
 

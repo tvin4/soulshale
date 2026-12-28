@@ -23,6 +23,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -245,6 +247,63 @@ public final class OfficialBridgeMod {
     root.add("block_entities_of_blocks", blockEntitiesOfBlocks);
     root.add("block_stress_impacts", blockStressImpacts);
     root.add("block_stress_capacities", blockStressCapacities);
+    JsonObject officialBlockStates = new JsonObject();
+    for (ResourceLocation id : BuiltInRegistries.BLOCK.keySet()) {
+      if ("minecraft".equals(id.getNamespace())) {
+        continue;
+      }
+      Block block = BuiltInRegistries.BLOCK.get(id);
+      if (block == null) {
+        continue;
+      }
+      JsonArray states = new JsonArray();
+      for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+        JsonObject entry = new JsonObject();
+        entry.addProperty("id", Block.BLOCK_STATE_REGISTRY.getId(state));
+        entry.add("properties", stateProperties(state));
+        states.add(entry);
+      }
+      JsonObject info = new JsonObject();
+      info.add("default", stateProperties(block.defaultBlockState()));
+      info.add("states", states);
+      officialBlockStates.add(id.toString(), info);
+    }
+    root.add("official_block_states", officialBlockStates);
+    JsonObject officialItemIds = new JsonObject();
+    for (ResourceLocation id : BuiltInRegistries.ITEM.keySet()) {
+      if ("minecraft".equals(id.getNamespace())) {
+        continue;
+      }
+      Item item = BuiltInRegistries.ITEM.get(id);
+      if (item != null) {
+        officialItemIds.addProperty(
+            id.toString(), BuiltInRegistries.ITEM.getId(item));
+      }
+    }
+    root.add("official_item_ids", officialItemIds);
+    JsonObject officialBlockEntityTypeIds = new JsonObject();
+    for (ResourceLocation id : BuiltInRegistries.BLOCK_ENTITY_TYPE.keySet()) {
+      if ("minecraft".equals(id.getNamespace())) {
+        continue;
+      }
+      BlockEntityType<?> type = BuiltInRegistries.BLOCK_ENTITY_TYPE.get(id);
+      if (type != null) {
+        officialBlockEntityTypeIds.addProperty(
+            id.toString(), BuiltInRegistries.BLOCK_ENTITY_TYPE.getId(type));
+      }
+    }
+    root.add("official_block_entity_type_ids", officialBlockEntityTypeIds);
+    JsonObject officialMenuIds = new JsonObject();
+    for (ResourceLocation id : BuiltInRegistries.MENU.keySet()) {
+      if ("minecraft".equals(id.getNamespace())) {
+        continue;
+      }
+      MenuType<?> menu = BuiltInRegistries.MENU.get(id);
+      if (menu != null) {
+        officialMenuIds.addProperty(id.toString(), BuiltInRegistries.MENU.getId(menu));
+      }
+    }
+    root.add("official_menu_ids", officialMenuIds);
     Files.writeString(
         BRIDGE_DIR.resolve("registry.json"),
         GSON.toJson(root),
@@ -274,6 +333,20 @@ public final class OfficialBridgeMod {
     } catch (ReflectiveOperationException | RuntimeException ignored) {
       // Stress values are optional metadata: a failing lookup leaves the block out.
     }
+  }
+
+  private static JsonObject stateProperties(BlockState state) {
+    JsonObject props = new JsonObject();
+    for (Map.Entry<Property<?>, Comparable<?>> entry : state.getValues().entrySet()) {
+      addPropertyValue(entry.getKey(), entry.getValue(), props);
+    }
+    return props;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <T extends Comparable<T>> void addPropertyValue(
+      Property<T> property, Comparable<?> value, JsonObject out) {
+    out.addProperty(property.getName(), property.getName((T) value));
   }
 
   private static <T extends Comparable<T>> void addDefaultValue(

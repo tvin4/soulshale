@@ -23,6 +23,9 @@ struct FieldAttr {
     finite: bool,
     range: Option<syn::ExprRange>,
     registry: Option<syn::Expr>,
+    /// Client registry remapping applied by the wire codec: `"block_state"` maps internal state
+    /// ids to the official client registry ids on encode and back on decode.
+    remap: Option<LitStr>,
     form: Option<syn::Path>,
     alias: Option<LitStr>,
 }
@@ -118,6 +121,15 @@ fn parse_field_attr(field: &syn::Field) -> syn::Result<FieldAttr> {
                 fa.form = Some(lit.parse()?);
             } else if meta.path.is_ident("registry") {
                 fa.registry = Some(meta.value()?.parse()?);
+            } else if meta.path.is_ident("remap") {
+                let lit: LitStr = meta.value()?.parse()?;
+                if lit.value() != "block_state" {
+                    return Err(syn::Error::new_spanned(
+                        &lit,
+                        "unsupported remap: only \"block_state\" is known",
+                    ));
+                }
+                fa.remap = Some(lit);
             } else if meta.path.is_ident("range") {
                 let lit: LitStr = meta.value()?.parse()?;
                 fa.range = Some(lit.parse()?);
@@ -303,10 +315,17 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
             ));
         }
         let (enc, dec) = if fa.varint {
-            (
-                quote!(#krate::codec::write_varint(out, #access);),
-                quote!(r.varint()?),
-            )
+            if fa.remap.is_some() {
+                (
+                    quote!(#krate::codec::write_varint(out, #krate::value::wire_block_state(#access));),
+                    quote!(#krate::value::internal_block_state(r.varint()?)),
+                )
+            } else {
+                (
+                    quote!(#krate::codec::write_varint(out, #access);),
+                    quote!(r.varint()?),
+                )
+            }
         } else if fa.varlong {
             (
                 quote!(#krate::codec::write_varlong(out, #access);),

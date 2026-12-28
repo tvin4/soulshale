@@ -45,6 +45,14 @@ struct Dynamic {
     block_entities: Vec<&'static str>,
     block_entity_names: HashMap<String, u16>,
     stress: HashMap<String, (f32, f32)>,
+    wire_state: HashMap<u16, u16>,
+    state_from_wire: HashMap<u16, u16>,
+    wire_item: HashMap<u16, u16>,
+    item_from_wire: HashMap<u16, u16>,
+    wire_block_entity: HashMap<u16, u16>,
+    block_entity_from_wire: HashMap<u16, u16>,
+    wire_menu: HashMap<u16, u16>,
+    menu_from_wire: HashMap<u16, u16>,
 }
 
 impl std::fmt::Debug for Dynamic {
@@ -58,16 +66,12 @@ impl std::fmt::Debug for Dynamic {
     }
 }
 
-/// Facts of a dynamic block state: an opaque solid full cube.
+/// Facts of a dynamic block state: a solid full collision cube that is transparent to light
+/// (modded blocks such as shafts, cogwheels and machines are not full opaque cubes; treating
+/// them as opaque would zero the light at their cell and render their models dark).
 #[inline]
 pub fn placeholder_flags() -> u32 {
-    flags::SOLID
-        | flags::CAN_OCCLUDE
-        | flags::SOLID_RENDER
-        | flags::PROPAGATES_SKYLIGHT_DOWN
-        | flags::USE_SHAPE_FOR_LIGHT_OCCLUSION
-        | flags::REDSTONE_CONDUCTOR
-        | flags::COLLISION_FULL_BLOCK
+    flags::SOLID | flags::SOLID_RENDER | flags::REDSTONE_CONDUCTOR | flags::COLLISION_FULL_BLOCK
 }
 
 /// Full-block shape (`SHAPES[1]`).
@@ -110,8 +114,10 @@ fn register_be_locked(state: &mut Dynamic, name: &str) -> Result<u16, String> {
             "dynamic block entity registry is full ({MAX_DYNAMIC_BLOCK_ENTITIES} types)"
         ));
     }
-    let id = u16::try_from(crate::registry::BLOCK_ENTITY_TYPE.entries.len() + state.block_entities.len())
-        .map_err(|_| "block entity ids exceed u16".to_owned())?;
+    let id = u16::try_from(
+        crate::registry::BLOCK_ENTITY_TYPE.entries.len() + state.block_entities.len(),
+    )
+    .map_err(|_| "block entity ids exceed u16".to_owned())?;
     let leaked: &'static str = Box::leak(full.clone().into_boxed_str());
     state.block_entities.push(leaked);
     state.block_entity_names.insert(full, id);
@@ -215,7 +221,10 @@ pub fn register_block_def(
         default_offset += chosen * stride;
     }
     let default_state = first_state
-        .checked_add(u16::try_from(default_offset).map_err(|_| "default state offset exceeds u16".to_owned())?)
+        .checked_add(
+            u16::try_from(default_offset)
+                .map_err(|_| "default state offset exceeds u16".to_owned())?,
+        )
         .ok_or_else(|| "default state id exceeds u16".to_owned())?;
     let block_entity_id = match block_entity {
         Some(be) => register_be_locked(&mut state, be)?,
@@ -226,7 +235,8 @@ pub fn register_block_def(
     let info = Box::leak(Box::new(BlockInfo {
         name: leaked,
         first_state,
-        state_count: u16::try_from(state_count).map_err(|_| "state count exceeds u16".to_owned())?,
+        state_count: u16::try_from(state_count)
+            .map_err(|_| "state count exceeds u16".to_owned())?,
         default_state,
         properties: leaked_props,
         slots: &[],
@@ -462,6 +472,123 @@ pub fn stress_of(block: BlockId) -> (f32, f32) {
         .unwrap_or((0.0, 0.0))
 }
 
+/// Stores the official NeoForge client registry id (from the bridge snapshot) for an internal
+/// block state id; `wire_state` translates internal → client and `internal_state` the reverse.
+pub fn set_wire_state(internal: u16, wire: u16) {
+    let mut state = dynamic().lock().unwrap_or_else(PoisonError::into_inner);
+    state.wire_state.insert(internal, wire);
+    state.state_from_wire.insert(wire, internal);
+}
+
+/// The id sent to clients for an internal block state id (identity when no remap is known).
+pub fn wire_state(internal: u16) -> u16 {
+    dynamic()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .wire_state
+        .get(&internal)
+        .copied()
+        .unwrap_or(internal)
+}
+
+/// The internal block state id for an id received from clients (identity when unknown).
+pub fn internal_state(wire: u16) -> u16 {
+    dynamic()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .state_from_wire
+        .get(&wire)
+        .copied()
+        .unwrap_or(wire)
+}
+
+/// Stores the official NeoForge client item id for an internal item id.
+pub fn set_wire_item(internal: u16, wire: u16) {
+    let mut state = dynamic().lock().unwrap_or_else(PoisonError::into_inner);
+    state.wire_item.insert(internal, wire);
+    state.item_from_wire.insert(wire, internal);
+}
+
+/// The id sent to clients for an internal item id (identity when no remap is known).
+pub fn wire_item(internal: u16) -> u16 {
+    dynamic()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .wire_item
+        .get(&internal)
+        .copied()
+        .unwrap_or(internal)
+}
+
+/// The internal item id for an id received from clients (identity when unknown).
+pub fn internal_item(wire: u16) -> u16 {
+    dynamic()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .item_from_wire
+        .get(&wire)
+        .copied()
+        .unwrap_or(wire)
+}
+
+/// Stores the official NeoForge client block entity type id for an internal type id.
+pub fn set_wire_block_entity(internal: u16, wire: u16) {
+    let mut state = dynamic().lock().unwrap_or_else(PoisonError::into_inner);
+    state.wire_block_entity.insert(internal, wire);
+    state.block_entity_from_wire.insert(wire, internal);
+}
+
+/// The id sent to clients for an internal block entity type id (identity when no remap).
+pub fn wire_block_entity(internal: u16) -> u16 {
+    dynamic()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .wire_block_entity
+        .get(&internal)
+        .copied()
+        .unwrap_or(internal)
+}
+
+/// The internal block entity type id for an id received from clients (identity when unknown).
+pub fn internal_block_entity(wire: u16) -> u16 {
+    dynamic()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .block_entity_from_wire
+        .get(&wire)
+        .copied()
+        .unwrap_or(wire)
+}
+
+/// Stores the official NeoForge client menu type id for an internal menu type id.
+pub fn set_wire_menu(internal: u16, wire: u16) {
+    let mut state = dynamic().lock().unwrap_or_else(PoisonError::into_inner);
+    state.wire_menu.insert(internal, wire);
+    state.menu_from_wire.insert(wire, internal);
+}
+
+/// The id sent to clients for an internal menu type id (identity when no remap is known).
+pub fn wire_menu(internal: u16) -> u16 {
+    dynamic()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .wire_menu
+        .get(&internal)
+        .copied()
+        .unwrap_or(internal)
+}
+
+/// The internal menu type id for an id received from clients (identity when unknown).
+pub fn internal_menu(wire: u16) -> u16 {
+    dynamic()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .menu_from_wire
+        .get(&wire)
+        .copied()
+        .unwrap_or(wire)
+}
+
 /// Static facts of a block id with dynamic fallback; `None` only for unregistered ids.
 pub fn info_of(block: BlockId) -> Option<&'static BlockInfo> {
     let index = usize::from(block.0);
@@ -510,7 +637,8 @@ mod tests {
         assert!(state.is_valid());
         assert!(!state.is_air());
         assert_eq!(state.flags(), placeholder_flags());
-        assert_eq!(state.light_dampening(), 15);
+        assert_eq!(state.light_dampening(), 0);
+        assert!(!state.has(flags::CAN_OCCLUDE));
         assert_eq!(state.collision_shape(), placeholder_shape());
         assert_eq!(state.properties().count(), 0);
 
@@ -537,6 +665,22 @@ mod tests {
         assert_eq!(stress_of(first), (0.0, 0.0));
         assert_eq!(stress_of(BlockId(1)), (0.0, 0.0));
 
+        // Official client registry remapping (identity without a mapping).
+        assert_eq!(wire_state(40000), 40000);
+        set_wire_state(40000, 27000);
+        assert_eq!(wire_state(40000), 27000);
+        assert_eq!(internal_state(27000), 40000);
+        assert_eq!(internal_state(9999), 9999);
+        set_wire_item(2000, 1500);
+        assert_eq!(wire_item(2000), 1500);
+        assert_eq!(internal_item(1500), 2000);
+        set_wire_block_entity(200, 50);
+        assert_eq!(wire_block_entity(200), 50);
+        assert_eq!(internal_block_entity(50), 200);
+        set_wire_menu(100, 30);
+        assert_eq!(wire_menu(100), 30);
+        assert_eq!(internal_menu(30), 100);
+
         // Built-in lookups stay untouched.
         assert_eq!(BlockId::by_name("minecraft:stone"), Some(BlockId(1)));
         assert_eq!(ItemId::by_name("minecraft:diamond").is_some(), true);
@@ -548,8 +692,14 @@ mod tests {
         let _guard = lock();
         clear_for_tests();
         let props = vec![
-            ("waterlogged".to_owned(), vec!["true".to_owned(), "false".to_owned()]),
-            ("axis".to_owned(), vec!["x".to_owned(), "y".to_owned(), "z".to_owned()]),
+            (
+                "waterlogged".to_owned(),
+                vec!["true".to_owned(), "false".to_owned()],
+            ),
+            (
+                "axis".to_owned(),
+                vec!["x".to_owned(), "y".to_owned(), "z".to_owned()],
+            ),
             ("unknown_custom".to_owned(), vec!["a".to_owned()]),
         ];
         let defaults = vec![
@@ -579,13 +729,8 @@ mod tests {
         let text: Vec<(&str, &str)> = with_axis.properties().collect();
         assert_eq!(text, vec![("axis", "x"), ("waterlogged", "false")]);
         // A block without defaults starts at the first value of every property.
-        let no_defaults = register_block_def(
-            "modtest:nodefault_block",
-            &props,
-            &[],
-            None,
-        )
-        .unwrap_or_else(|e| panic!("{e}"));
+        let no_defaults = register_block_def("modtest:nodefault_block", &props, &[], None)
+            .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(no_defaults.default_state().value_by_name("axis"), Some("x"));
         assert_eq!(
             no_defaults.default_state().value_by_name("waterlogged"),

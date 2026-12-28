@@ -9,29 +9,60 @@ an empty payload setup, loads the default server configs and installs NeoForge's
 filters, so the client continues on the vanilla 1.21.1 protocol.
 
 This bridge is generic: it contains no Create-specific code. It is provisional until the
-native server emulates NeoForge's configuration negotiation itself, and it does not yet make
-dynamic block/item ids known to the client (that needs the official NeoForge registry id
-remapping on the server side; vanilla ids in chunks already render normally).
+native server emulates NeoForge's configuration negotiation itself. With a client that has the
+same mods loaded as the server's bridge exports, Soulshale remaps its dynamic block states,
+items and block entity types to the official NeoForge registry ids on the wire, so unmodified
+modded clients decode chunks, block updates and inventories normally.
 
 ## Building
 
 Sources only (no compiled jars or Minecraft/NeoForge libraries are committed). Compile
 against the libraries of a NeoForge 21.1.268 client installation
-(`libraries/**/*.jar`, including the NeoForge universal jar and the Minecraft client jar):
+(`libraries/**/*.jar`, including the NeoForge universal jar, the Minecraft client jar and
+`com.mojang.datafixerupper`):
 
 ```text
-javac -proc:none --release 21 -encoding UTF-8 -d classes -cp "<all client library jars joined by ;>" \
-    src/dev/soulshale/client/mixin/NetworkRegistryMixin.java
+javac -proc:none --release 21 -encoding UTF-8 -d classes -cp "<all client library jars joined by ;>" ^
+    src/dev/soulshale/client/mixin/NetworkRegistryMixin.java ^
+    src/dev/soulshale/client/SoulshaleClientMod.java
 jar --create --file soulshale_client-1.0.0.jar -C classes . -C resources .
 ```
 
 Put the jar into the client's `mods/` folder (or pass it as an extra client mod) and connect to
 the native Soulshale server.
 
+## Optional manual-test hooks
+
+`SoulshaleClientMod` has no effect unless one of these settings is present (environment variable
+or JVM property of the same name in lower case with dots):
+
+- `SOULSHALE_CLIENT_BOOTSTRAP`: `;`-separated chat commands sent once after joining.
+- `SOULSHALE_CLIENT_BOOTSTRAP_LATE`: same, sent 80 ticks after joining.
+- `SOULSHALE_CLIENT_CLICK`: `x,y,z,face[,dx,dy,dz]` right click sent through
+  `MultiPlayerGameMode.useItemOn` 50 ticks after joining.
+- `SOULSHALE_CLIENT_CREATIVE`: `slot,itemId[,count]` sends `ServerboundSetCreativeModeSlot`
+  45 ticks after joining.
+- `SOULSHALE_CLIENT_DEBUG`: non-empty toggles the F3 debug screen 40 ticks after joining.
+- `SOULSHALE_CLIENT_SCREENSHOT`: saves a screenshot (relative to the game directory) 100 ticks
+  after joining.
+
 ## Verified
 
 With NeoForge 21.1.268, unmodified Create 6.0.10 and this jar in the client's `mods/`, a real
-client connected to the native Soulshale server on port 25575 and remained in the world:
+client connected to the native Soulshale server on port 25576 and:
+
+- the server placed `create:cogwheel[axis=x,waterlogged=false]` and `create:fluid_pipe`; the
+  client decoded the official remapped state ids from chunks and block updates and rendered the
+  Create models, lit by the surrounding light (targeted block in F3: `create:cogwheel`,
+  `axis: x`, `waterlogged: false`; `create:fluid_pipe`);
+- right-clicking a `create:cogwheel` with empty hand / Create items in hand left the block as
+  `create:cogwheel` (previously the raw internal state id in the click's `block_update` was
+  decoded by the official client as `create:encased_fluid_pipe`);
+- `/give @s create:andesite_alloy` showed the Create item; sending a creative-mode
+  `set_creative_mode_slot` with the client's official item id for `create:fluid_pipe` placed
+  `create:fluid_pipe` in the world and it rendered correctly on the client.
+
+Earlier run on port 25575 (before the state remap): connected and stayed in the world:
 
 ```text
 [Render thread/INFO] [net.minecraft.client.gui.screens.ConnectScreen/]: Connecting to 127.0.0.1, 25575

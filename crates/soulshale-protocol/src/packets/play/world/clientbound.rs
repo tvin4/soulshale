@@ -164,7 +164,7 @@ pub struct BlockChangedAck {
 #[packet(state = Play, dir = Clientbound, name = "block_update")]
 pub struct BlockUpdate {
     pub pos: BlockPos,
-    #[field(varint, registry = crate::value::BLOCK_STATE)]
+    #[field(varint, registry = crate::value::BLOCK_STATE, remap = "block_state")]
     pub state: i32,
 }
 
@@ -607,7 +607,10 @@ impl Encode for SectionBlocksUpdate {
         self.section.encode(out);
         write_len(out, self.changes.len());
         for c in &self.changes {
-            crate::codec::write_varlong(out, *c);
+            // The state id is in the client's registry: remap the internal id, keep the
+            // section-relative position bits.
+            let state = crate::value::wire_block_state(i32::try_from(*c >> 12).unwrap_or(0));
+            crate::codec::write_varlong(out, (i64::from(state) << 12) | (*c & 0xFFF));
         }
     }
 }
@@ -618,7 +621,9 @@ impl Decode for SectionBlocksUpdate {
         let n = r.len_prefix("section block changes", 4096, 1)?;
         let mut changes = Vec::with_capacity(n);
         for _ in 0..n {
-            changes.push(r.varlong()?);
+            let c = r.varlong()?;
+            let state = crate::value::internal_block_state(i32::try_from(c >> 12).unwrap_or(0));
+            changes.push((i64::from(state) << 12) | (c & 0xFFF));
         }
         Ok(SectionBlocksUpdate { section, changes })
     }

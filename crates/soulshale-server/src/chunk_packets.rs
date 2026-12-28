@@ -673,7 +673,9 @@ fn encode_packet(
             Some(BlockEntityWire {
                 packed_xz: (((bpos.x & 15) << 4) | (bpos.z & 15)) as u8,
                 y: i16::try_from(bpos.y).ok()?,
-                type_id: *kind,
+                type_id: u32::from(soulshale_data::dynamic::wire_block_entity(
+                    u16::try_from(*kind).unwrap_or(u16::MAX),
+                )),
                 nbt,
             })
         })

@@ -415,6 +415,39 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
             "dynamic registry summary missing properties/block entities:\n{}",
             srv.recent(0)
         );
+        // Every dynamic state/item/block entity type got its official client registry id from
+        // the bridge (Create 6.0.10 on NeoForge 21.1.268).
+        assert!(
+            srv.all_contains(
+                "28891 client state id(s), 699 item id(s), 114 block entity type id(s) mapped"
+            ),
+            "dynamic registry summary missing official client id remap:\n{}",
+            srv.recent(0)
+        );
+        let manifest: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(server.join("dynamic-registry.json")).unwrap(),
+        )
+        .unwrap();
+        let official_states = manifest["official_block_states"].as_object().unwrap();
+        let official_items = manifest["official_item_ids"].as_object().unwrap();
+        let official_bes = manifest["official_block_entity_type_ids"]
+            .as_object()
+            .unwrap();
+        assert_eq!(official_states.len(), 643);
+        assert_eq!(official_items.len(), 699);
+        assert_eq!(official_bes.len(), 114);
+        let cogwheel_states = official_states["create:cogwheel"]["states"]
+            .as_array()
+            .unwrap();
+        assert_eq!(cogwheel_states.len(), 6);
+        assert!(
+            cogwheel_states
+                .iter()
+                .all(|s| s["id"].as_u64().is_some_and(|id| id > 0))
+        );
+        assert_eq!(official_items["create:andesite_alloy"].as_u64(), Some(1538));
+        assert_eq!(official_bes["create:simple_kinetic"].as_u64(), Some(46));
+        assert!(manifest["official_menu_ids"].is_object());
         srv.command(
             "neoforge native item create:andesite_alloy",
             "NeoForge native item: create:andesite_alloy x1 created",
@@ -500,15 +533,19 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 "NeoForge native: block entity at (5, 100, 7) is {",
                 Duration::from_secs(15),
             )
-            .unwrap_or_else(|| panic!("no native block entity after merge:\n{}", srv.recent(from_be_merged)));
+            .unwrap_or_else(|| {
+                panic!(
+                    "no native block entity after merge:\n{}",
+                    srv.recent(from_be_merged)
+                )
+            });
         assert!(
             merged.contains("Source:42") && merged.contains("id:\"create:"),
             "merged block entity: {merged}"
         );
         // The generic ticker runs in block ticking chunks (forced chunk (0, 0)): once its
         // neighbours finish loading the counter keeps moving while the merged data stays.
-        let ticks_after_merge =
-            ticks_in(&merged).unwrap_or_else(|| panic!("no ticks in {merged}"));
+        let ticks_after_merge = ticks_in(&merged).unwrap_or_else(|| panic!("no ticks in {merged}"));
         let deadline = Instant::now() + Duration::from_secs(120);
         let mut ticks_after = ticks_after_merge;
         while Instant::now() < deadline && ticks_after <= ticks_after_merge {
@@ -667,9 +704,7 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
             let from = srv.count();
             srv.command(
                 &format!("neoforge native place at {x} {y} {z} {block}"),
-                &format!(
-                    "NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"
-                ),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
                 Duration::from_secs(20),
             );
             assert!(
@@ -929,7 +964,12 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 "NeoForge native: block entity at (5, 100, 7) is {",
                 Duration::from_secs(15),
             )
-            .unwrap_or_else(|| panic!("no dynamic block entity after restart:\n{}", srv.recent(from_be2)));
+            .unwrap_or_else(|| {
+                panic!(
+                    "no dynamic block entity after restart:\n{}",
+                    srv.recent(from_be2)
+                )
+            });
         assert!(
             reloaded.contains("Source:42")
                 && reloaded.contains("id:\"create:")
@@ -949,7 +989,12 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 "NeoForge native: block entity at (6, 100, 7) is {",
                 Duration::from_secs(15),
             )
-            .unwrap_or_else(|| panic!("no shaft block entity after restart:\n{}", srv.recent(from_shaft2)));
+            .unwrap_or_else(|| {
+                panic!(
+                    "no shaft block entity after restart:\n{}",
+                    srv.recent(from_shaft2)
+                )
+            });
         assert!(
             shaft2.contains("Speed:16.0f")
                 && shaft2.contains("Source:[I;5,100,7]")
@@ -969,7 +1014,12 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 "NeoForge native: block entity at (10, 99, 9) is {",
                 Duration::from_secs(15),
             )
-            .unwrap_or_else(|| panic!("no large cogwheel block entity after restart:\n{}", srv.recent(from_large2)));
+            .unwrap_or_else(|| {
+                panic!(
+                    "no large cogwheel block entity after restart:\n{}",
+                    srv.recent(from_large2)
+                )
+            });
         assert!(
             large2.contains("Speed:-8.0f")
                 && large2.contains("Source:[I;12,100,7]")

@@ -86,6 +86,33 @@ pub struct RegistrySnapshot {
     pub block_stress_impacts: BTreeMap<String, f64>,
     /// Create stress capacity of non-Vanilla blocks, by block id (empty without Create).
     pub block_stress_capacities: BTreeMap<String, f64>,
+    /// Official NeoForge client block state ids (block state registry) of non-Vanilla blocks.
+    pub official_block_states: BTreeMap<String, OfficialBlockStates>,
+    /// Official NeoForge client item ids of non-Vanilla items.
+    pub official_item_ids: BTreeMap<String, u16>,
+    /// Official NeoForge client block entity type ids of non-Vanilla types.
+    pub official_block_entity_type_ids: BTreeMap<String, u16>,
+    /// Official NeoForge client menu type ids of non-Vanilla menus.
+    pub official_menu_ids: BTreeMap<String, u16>,
+}
+
+/// Official block state ids of one modded block: its default state's property values and every
+/// state with the client registry id.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OfficialBlockStates {
+    /// Property values of the block's default state.
+    pub default: BTreeMap<String, String>,
+    /// Every state with its official client registry id.
+    pub states: Vec<OfficialBlockState>,
+}
+
+/// One block state of the official client registry.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OfficialBlockState {
+    /// Official NeoForge block state id.
+    pub id: u16,
+    /// Property values of the state.
+    pub properties: BTreeMap<String, String>,
 }
 
 impl RegistrySnapshot {
@@ -109,6 +136,10 @@ impl RegistrySnapshot {
             block_entities_of_blocks: string_map(&root, "block_entities_of_blocks")?,
             block_stress_impacts: number_map(&root, "block_stress_impacts")?,
             block_stress_capacities: number_map(&root, "block_stress_capacities")?,
+            official_block_states: official_block_states(&root)?,
+            official_item_ids: id_map(&root, "official_item_ids")?,
+            official_block_entity_type_ids: id_map(&root, "official_block_entity_type_ids")?,
+            official_menu_ids: id_map(&root, "official_menu_ids")?,
         })
     }
 
@@ -230,6 +261,90 @@ impl RegistrySnapshot {
     }
 }
 
+/// Optional id → registry id map (absent: empty map).
+fn id_map(root: &serde_json::Value, key: &str) -> Result<BTreeMap<String, u16>, String> {
+    let Some(value) = root.get(key) else {
+        return Ok(BTreeMap::new());
+    };
+    let object = value
+        .as_object()
+        .ok_or_else(|| format!("bridge registry JSON: `{key}` is not an object"))?;
+    object
+        .iter()
+        .map(|(name, value)| {
+            let id = value
+                .as_u64()
+                .and_then(|id| u16::try_from(id).ok())
+                .ok_or_else(|| format!("bridge registry JSON: `{key}.{name}` is not a u16 id"))?;
+            Ok((name.clone(), id))
+        })
+        .collect()
+}
+
+/// Optional block id → `{default, states}` official state table (absent: empty map).
+fn official_block_states(
+    root: &serde_json::Value,
+) -> Result<BTreeMap<String, OfficialBlockStates>, String> {
+    let Some(value) = root.get("official_block_states") else {
+        return Ok(BTreeMap::new());
+    };
+    let object = value
+        .as_object()
+        .ok_or("bridge registry JSON: `official_block_states` is not an object")?;
+    let strings = |value: &serde_json::Value,
+                   what: &str|
+     -> Result<BTreeMap<String, String>, String> {
+        let object = value
+            .as_object()
+            .ok_or_else(|| format!("bridge registry JSON: {what} is not an object"))?;
+        object
+            .iter()
+            .map(|(name, value)| {
+                value
+                    .as_str()
+                    .map(|text| (name.clone(), text.to_owned()))
+                    .ok_or_else(|| format!("bridge registry JSON: {what}.{name} is not a string"))
+            })
+            .collect()
+    };
+    let mut out = BTreeMap::new();
+    for (block, info) in object {
+        let info = info.as_object().ok_or_else(|| {
+            format!("bridge registry JSON: official_block_states.{block} is not an object")
+        })?;
+        let default = info
+            .get("default")
+            .map(|value| strings(value, &format!("official_block_states.{block}.default")))
+            .transpose()?
+            .unwrap_or_default();
+        let entries = info
+            .get("states")
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| {
+                format!(
+                    "bridge registry JSON: official_block_states.{block}.states is not an array"
+                )
+            })?;
+        let mut states = Vec::with_capacity(entries.len());
+        for entry in entries {
+            let id = entry
+                .get("id")
+                .and_then(serde_json::Value::as_u64)
+                .and_then(|id| u16::try_from(id).ok())
+                .ok_or_else(|| format!("bridge registry JSON: official_block_states.{block}.states[].id is not a u16"))?;
+            let properties = strings(
+                entry.get("properties").ok_or_else(|| {
+                    format!("bridge registry JSON: official_block_states.{block}.states[].properties is missing")
+                })?,
+                &format!("official_block_states.{block}.states[].properties"),
+            )?;
+            states.push(OfficialBlockState { id, properties });
+        }
+        out.insert(block.clone(), OfficialBlockStates { default, states });
+    }
+    Ok(out)
+}
+
 /// Optional block id → number map (absent: empty map).
 fn number_map(root: &serde_json::Value, key: &str) -> Result<BTreeMap<String, f64>, String> {
     let Some(value) = root.get(key) else {
@@ -313,9 +428,9 @@ fn block_properties(
         .ok_or("bridge registry JSON: `block_properties` is not an object")?;
     let mut out = BTreeMap::new();
     for (block, props) in blocks {
-        let props = props
-            .as_object()
-            .ok_or_else(|| format!("bridge registry JSON: block_properties.{block} is not an object"))?;
+        let props = props.as_object().ok_or_else(|| {
+            format!("bridge registry JSON: block_properties.{block} is not an object")
+        })?;
         let mut map = BTreeMap::new();
         for (name, values) in props {
             let list = values.as_array().ok_or_else(|| {

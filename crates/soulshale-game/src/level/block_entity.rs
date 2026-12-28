@@ -9,12 +9,12 @@
 use crate::actions::{ExperienceOrbActions, Game};
 use soulshale_data::names;
 
+use crate::compat::property::TRIGGERED;
 use soulshale_base::hash::FxHashMap;
 use soulshale_base::{BlockPos, ChunkPos};
 use soulshale_block::StateExt;
 use soulshale_chunk::slots::BlockEntityData;
 use soulshale_data::block::BlockState;
-use crate::compat::property::TRIGGERED;
 use soulshale_nbt::{Compound, Tag};
 
 use super::Level;
@@ -493,11 +493,13 @@ fn ticker_of(entity: &BlockEntity) -> Option<TickerFn> {
         BlockEntity::SculkShrieker(_) => Some(crate::block::sculk_shrieker::tick_block_entity),
         BlockEntity::SculkCatalyst(_) => Some(crate::block::sculk_catalyst::tick_block_entity),
         BlockEntity::CreakingHeart(_) => Some(crate::block::creaking_heart::server_tick),
-        BlockEntity::Dynamic(entity) => Some(if crate::block::kinetic::is_kinetic_kind(entity.kind) {
-            crate::block::kinetic::tick
-        } else {
-            crate::block::dynamic::tick
-        }),
+        BlockEntity::Dynamic(entity) => {
+            Some(if crate::block::kinetic::is_kinetic_kind(entity.kind) {
+                crate::block::kinetic::tick
+            } else {
+                crate::block::dynamic::tick
+            })
+        }
     }
 }
 
@@ -1330,7 +1332,7 @@ pub fn update_packet(
     Some(
         soulshale_protocol::packets::play::clientbound::BlockEntityData {
             pos,
-            kind: i32::from(kind),
+            kind: i32::from(soulshale_data::dynamic::wire_block_entity(kind)),
             nbt,
         },
     )
@@ -1410,6 +1412,18 @@ fn update_tag_entries(entity: &BlockEntity, state: BlockState) -> Option<Compoun
         BlockEntity::Jigsaw(j) => j.update_tag(),
         BlockEntity::TestBlock(t) => t.update_tag(),
         BlockEntity::TestInstance(t) => t.update_tag(),
+        // Generic dynamic block entity: Create's own kinetic fields (`Speed`, `Source`,
+        // `ScrollValue`, `FlowScore`, ...) go to the client; the runtime-only `soulshale:*`
+        // fields stay server-side.
+        BlockEntity::Dynamic(entity) => {
+            let mut nbt = Compound::new();
+            for (key, value) in entity.data.iter() {
+                if !key.starts_with("soulshale:") {
+                    nbt.insert(key, value.clone());
+                }
+            }
+            Some(nbt)
+        }
         _ => None,
     }
 }

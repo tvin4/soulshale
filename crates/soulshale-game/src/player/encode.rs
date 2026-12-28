@@ -440,7 +440,13 @@ fn boat_data(out: &mut Vec<u8>, b: &crate::vehicle::BoatData, all: bool) {
         });
     }
     // 1.21.1 Boat fields start with DATA_ID_TYPE (the wood/raft ordinal, 0 oak).
-    let name = b.kind.kind.info().name.strip_prefix("minecraft:").unwrap_or("");
+    let name = b
+        .kind
+        .kind
+        .info()
+        .name
+        .strip_prefix("minecraft:")
+        .unwrap_or("");
     let wood = ["_chest_raft", "_chest_boat", "_raft", "_boat"]
         .iter()
         .find_map(|suffix| name.strip_suffix(suffix))
@@ -554,7 +560,10 @@ fn tnt_data(out: &mut Vec<u8>, tnt: &crate::state::entities::PrimedTntData, all:
             data_id::TNT_BLOCK_STATE,
             serializer::BLOCK_STATE,
             |o| {
-                write_varint(o, i32::from(tnt.state.0));
+                write_varint(
+                    o,
+                    soulshale_protocol::value::wire_block_state(i32::from(tnt.state.0)),
+                );
             },
         );
     }
@@ -686,7 +695,12 @@ fn mob_data(
                     data_id::KIND_16,
                     serializer::OPTIONAL_BLOCK_STATE,
                     |o| {
-                        write_varint(o, e.carried.map_or(0, |s| i32::from(s.0)));
+                        write_varint(
+                            o,
+                            e.carried.map_or(0, |s| {
+                                soulshale_protocol::value::wire_block_state(i32::from(s.0))
+                            }),
+                        );
                     },
                 );
             }

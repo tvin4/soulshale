@@ -149,9 +149,15 @@ impl<'a> DataWriter<'a> {
         self.varint(id, serializer::INT, v, default);
     }
 
-    /// A var int item of any serializer (registry holders, enums, `INT`).
+    /// A var int item of any serializer (registry holders, enums, `INT`). Block state ids are
+    /// sent as their client registry ids.
     pub fn varint(&mut self, id: u8, serializer: i32, v: i32, default: i32) {
-        self.raw(id, serializer, v == default, |o| write_varint(o, v));
+        let wire = if serializer == serializer::BLOCK_STATE {
+            soulshale_protocol::value::wire_block_state(v)
+        } else {
+            v
+        };
+        self.raw(id, serializer, v == default, |o| write_varint(o, wire));
     }
 
     pub fn float(&mut self, id: u8, v: f32, default: f32) {

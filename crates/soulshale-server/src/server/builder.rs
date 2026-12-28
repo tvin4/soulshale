@@ -58,9 +58,15 @@ fn register_dynamic_registry(dir: &std::path::Path) -> Result<(), StartError> {
     let block_entity_map = object_map("block_entities_of_blocks");
     let stress_impact_map = object_map("block_stress_impacts");
     let stress_capacity_map = object_map("block_stress_capacities");
+    let official_state_map = object_map("official_block_states");
+    let official_item_map = object_map("official_item_ids");
+    let official_block_entity_map = object_map("official_block_entity_type_ids");
     let mut blocks = 0usize;
     let mut with_properties = 0usize;
     let mut states = 0usize;
+    let mut wire_states = 0usize;
+    let mut wire_items = 0usize;
+    let mut wire_block_entities = 0usize;
     for name in names("blocks")? {
         // Property name → allowed values; values are validated by the data registry.
         let properties: Vec<(String, Vec<String>)> = property_map
@@ -120,17 +126,104 @@ fn register_dynamic_registry(dir: &std::path::Path) -> Result<(), StartError> {
             stress(&stress_impact_map),
             stress(&stress_capacity_map),
         );
+        // Official NeoForge client state ids: map each internal state to the official state
+        // with the same supported property values (and the official default for dropped ones).
+        if let Some(official) = official_state_map
+            .get(&name)
+            .and_then(serde_json::Value::as_object)
+        {
+            let mut defaults: Vec<(String, String)> = official
+                .get("default")
+                .and_then(serde_json::Value::as_object)
+                .map(|object| {
+                    object
+                        .iter()
+                        .filter_map(|(property, value)| {
+                            value.as_str().map(|v| (property.clone(), v.to_owned()))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            defaults.sort_by(|a, b| a.0.cmp(&b.0));
+            let mut lookup = std::collections::HashMap::new();
+            for state in official
+                .get("states")
+                .and_then(serde_json::Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                let Some(wire) = state
+                    .get("id")
+                    .and_then(serde_json::Value::as_u64)
+                    .and_then(|id| u16::try_from(id).ok())
+                else {
+                    continue;
+                };
+                let Some(props) = state
+                    .get("properties")
+                    .and_then(serde_json::Value::as_object)
+                else {
+                    continue;
+                };
+                let mut pairs: Vec<(String, String)> = props
+                    .iter()
+                    .filter_map(|(property, value)| {
+                        value.as_str().map(|v| (property.clone(), v.to_owned()))
+                    })
+                    .collect();
+                pairs.sort_by(|a, b| a.0.cmp(&b.0));
+                let key = pairs
+                    .iter()
+                    .map(|(property, value)| format!("{property}={value}"))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                lookup.insert(key, wire);
+            }
+            for offset in 0..usize::from(info.state_count) {
+                let internal = info.first_state + u16::try_from(offset).unwrap_or(0);
+                let state = soulshale_data::block::BlockState(internal);
+                let key = defaults
+                    .iter()
+                    .map(|(property, default)| {
+                        let value = state.value_by_name(property).unwrap_or(default.as_str());
+                        format!("{property}={value}")
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",");
+                if let Some(&wire) = lookup.get(&key) {
+                    soulshale_data::dynamic::set_wire_state(internal, wire);
+                    wire_states += 1;
+                }
+            }
+        }
         states += usize::from(info.state_count);
         blocks += 1;
     }
     let mut items = 0usize;
     for name in names("items")? {
         soulshale_data::dynamic::register_item(&name).map_err(StartError::Io)?;
+        if let Some(wire) = official_item_map
+            .get(&name)
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|id| u16::try_from(id).ok())
+            && let Some(internal) = soulshale_data::item::ItemId::by_name(&name)
+        {
+            soulshale_data::dynamic::set_wire_item(internal.0, wire);
+            wire_items += 1;
+        }
         items += 1;
+    }
+    for (name, value) in &official_block_entity_map {
+        if let Some(wire) = value.as_u64().and_then(|id| u16::try_from(id).ok())
+            && let Some(internal) = soulshale_data::registry::BLOCK_ENTITY_TYPE.id(name)
+        {
+            soulshale_data::dynamic::set_wire_block_entity(internal, wire);
+            wire_block_entities += 1;
+        }
     }
     let block_entities = soulshale_data::dynamic::dynamic_block_entity_count();
     log::info!(
-        "Dynamic registry: registered {blocks} block(s) and {items} item(s) from {} ({states} state(s), {with_properties} block(s) with properties, {block_entities} block entity type(s))",
+        "Dynamic registry: registered {blocks} block(s) and {items} item(s) from {} ({states} state(s), {with_properties} block(s) with properties, {block_entities} block entity type(s); {wire_states} client state id(s), {wire_items} item id(s), {wire_block_entities} block entity type id(s) mapped)",
         path.display()
     );
     Ok(())

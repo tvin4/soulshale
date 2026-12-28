@@ -319,11 +319,13 @@ impl Plugin for NeoForgeLayer {
                                         "block",
                                         ArgType::GreedyString,
                                     )
-                                    .executes(|layer, _ctx, inv| {
-                                        let block =
-                                            inv.string("block").unwrap_or_default().to_owned();
-                                        layer.native_place_command(&block, inv)
-                                    }),
+                                    .executes(
+                                        |layer, _ctx, inv| {
+                                            let block =
+                                                inv.string("block").unwrap_or_default().to_owned();
+                                            layer.native_place_command(&block, inv)
+                                        },
+                                    ),
                                 )
                                 .then(
                                     Command::<NeoForgeLayer>::literal("at").then(
@@ -425,18 +427,15 @@ impl Plugin for NeoForgeLayer {
                                                     },
                                                 )
                                                 .executes(|layer, _ctx, inv| {
-                                                    let x = i32::try_from(
-                                                        inv.int("x").unwrap_or(0),
-                                                    )
-                                                    .unwrap_or(0);
-                                                    let y = i32::try_from(
-                                                        inv.int("y").unwrap_or(0),
-                                                    )
-                                                    .unwrap_or(0);
-                                                    let z = i32::try_from(
-                                                        inv.int("z").unwrap_or(0),
-                                                    )
-                                                    .unwrap_or(0);
+                                                    let x =
+                                                        i32::try_from(inv.int("x").unwrap_or(0))
+                                                            .unwrap_or(0);
+                                                    let y =
+                                                        i32::try_from(inv.int("y").unwrap_or(0))
+                                                            .unwrap_or(0);
+                                                    let z =
+                                                        i32::try_from(inv.int("z").unwrap_or(0))
+                                                            .unwrap_or(0);
                                                     layer.native_be_at_command(x, y, z, inv)
                                                 }),
                                             ),
@@ -449,11 +448,15 @@ impl Plugin for NeoForgeLayer {
                                             "snbt",
                                             ArgType::GreedyString,
                                         )
-                                        .executes(|layer, _ctx, inv| {
-                                            let snbt =
-                                                inv.string("snbt").unwrap_or_default().to_owned();
-                                            layer.native_be_merge_command(&snbt, inv)
-                                        }),
+                                        .executes(
+                                            |layer, _ctx, inv| {
+                                                let snbt = inv
+                                                    .string("snbt")
+                                                    .unwrap_or_default()
+                                                    .to_owned();
+                                                layer.native_be_merge_command(&snbt, inv)
+                                            },
+                                        ),
                                     ),
                                 ),
                         ),
@@ -625,6 +628,46 @@ fn write_dynamic_registry_manifest(
             capacities_json.insert(name.clone(), serde_json::Value::Number(number));
         }
     }
+    // Official NeoForge client registry ids (state/item/block entity/menu) for remapping the
+    // ids of dynamic entries in packets sent to matching modded clients.
+    let mut official_states_json = serde_json::Map::new();
+    let string_map = |map: &std::collections::BTreeMap<String, String>| -> serde_json::Value {
+        serde_json::Value::Object(
+            map.iter()
+                .map(|(key, value)| (key.clone(), serde_json::Value::String(value.clone())))
+                .collect(),
+        )
+    };
+    for (name, info) in &registry.official_block_states {
+        if name.starts_with("minecraft:") {
+            continue;
+        }
+        let states: Vec<serde_json::Value> = info
+            .states
+            .iter()
+            .map(|state| {
+                serde_json::json!({
+                    "id": state.id,
+                    "properties": string_map(&state.properties),
+                })
+            })
+            .collect();
+        official_states_json.insert(
+            name.clone(),
+            serde_json::json!({
+                "default": string_map(&info.default),
+                "states": states,
+            }),
+        );
+    }
+    let id_map = |map: &std::collections::BTreeMap<String, u16>| -> serde_json::Value {
+        serde_json::Value::Object(
+            map.iter()
+                .filter(|(name, _)| !name.starts_with("minecraft:"))
+                .map(|(name, id)| (name.clone(), serde_json::Value::from(*id)))
+                .collect(),
+        )
+    };
     let manifest = serde_json::json!({
         "blocks": blocks,
         "items": items,
@@ -633,6 +676,10 @@ fn write_dynamic_registry_manifest(
         "block_entities_of_blocks": block_entities_json,
         "block_stress_impacts": impacts_json,
         "block_stress_capacities": capacities_json,
+        "official_block_states": official_states_json,
+        "official_item_ids": id_map(&registry.official_item_ids),
+        "official_block_entity_type_ids": id_map(&registry.official_block_entity_type_ids),
+        "official_menu_ids": id_map(&registry.official_menu_ids),
     });
     let path = settings.server_root.join("dynamic-registry.json");
     let text = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;
@@ -867,14 +914,7 @@ impl NeoForgeLayer {
     /// Schedules placing a (possibly dynamic/modded) block in Soulshale's own Rust world at the
     /// fixed probe position, after loading and force-loading chunk (0, 0).
     fn native_place_command(&self, block_text: &str, inv: &Invocation<'_>) -> Result<i32> {
-        self.native_place_at(
-            NATIVE_X,
-            NATIVE_Y,
-            NATIVE_Z,
-            block_text,
-            true,
-            inv,
-        )
+        self.native_place_at(NATIVE_X, NATIVE_Y, NATIVE_Z, block_text, true, inv)
     }
 
     /// Schedules placing a block at explicit coordinates (`native place at <x> <y> <z> <block>`).
@@ -915,21 +955,17 @@ impl NeoForgeLayer {
                 let mut w = ctx.world(handle);
                 // Forced chunks tick like entity-ticking chunks (Vanilla level 31), so the
                 // generic block entity of the placed dynamic block ticks without a player near.
-                if force_chunk
-                    && let Err(e) = w.set_force_loaded(chunk_x, chunk_z, true)
-                {
-                    warn!(
-                        "NeoForge native: cannot force-load chunk ({chunk_x}, {chunk_z}): {e}"
-                    );
+                if force_chunk && let Err(e) = w.set_force_loaded(chunk_x, chunk_z, true) {
+                    warn!("NeoForge native: cannot force-load chunk ({chunk_x}, {chunk_z}): {e}");
                 }
                 let pos = BlockPos { x, y, z };
                 match w.set_block(pos, state) {
                     Ok(changed) => info!(
                         "NeoForge native: placed {label} at ({x}, {y}, {z}) changed={changed}"
                     ),
-                    Err(e) => warn!(
-                        "NeoForge native: cannot place {label} at ({x}, {y}, {z}): {e}"
-                    ),
+                    Err(e) => {
+                        warn!("NeoForge native: cannot place {label} at ({x}, {y}, {z}): {e}")
+                    }
                 }
                 Ok(())
             })
@@ -999,13 +1035,7 @@ impl NeoForgeLayer {
     }
 
     /// Schedules reading the block entity data at explicit coordinates (`native be at x y z`).
-    fn native_be_at_command(
-        &self,
-        x: i32,
-        y: i32,
-        z: i32,
-        inv: &Invocation<'_>,
-    ) -> Result<i32> {
+    fn native_be_at_command(&self, x: i32, y: i32, z: i32, inv: &Invocation<'_>) -> Result<i32> {
         self.native_be_at(x, y, z, inv)
     }
 
@@ -1017,12 +1047,8 @@ impl NeoForgeLayer {
                 let w = ctx.world(handle);
                 let pos = BlockPos { x, y, z };
                 match w.block_entity(pos) {
-                    Ok(snbt) => info!(
-                        "NeoForge native: block entity at ({x}, {y}, {z}) is {snbt}"
-                    ),
-                    Err(e) => warn!(
-                        "NeoForge native: no block entity at ({x}, {y}, {z}): {e}"
-                    ),
+                    Ok(snbt) => info!("NeoForge native: block entity at ({x}, {y}, {z}) is {snbt}"),
+                    Err(e) => warn!("NeoForge native: no block entity at ({x}, {y}, {z}): {e}"),
                 }
                 Ok(())
             })
@@ -1037,9 +1063,7 @@ impl NeoForgeLayer {
     fn native_be_merge_command(&self, snbt: &str, inv: &Invocation<'_>) -> Result<i32> {
         let snbt = snbt.trim().to_owned();
         if snbt.is_empty() {
-            return Err(Error::msg(
-                "usage: /neoforge native be merge <snbt>",
-            ));
+            return Err(Error::msg("usage: /neoforge native be merge <snbt>"));
         }
         let world = World::find("world").map_err(|e| Error::msg(format!("world `world`: {e}")))?;
         let handle = world.0;

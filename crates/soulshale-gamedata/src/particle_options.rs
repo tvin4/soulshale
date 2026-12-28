@@ -134,11 +134,7 @@ fn vector3f(tag: &Tag) -> Result<[f32; 3], OptionsError> {
     if let Tag::List(List(items)) = tag
         && items.len() == 3
     {
-        return Ok([
-            float(&items[0])?,
-            float(&items[1])?,
-            float(&items[2])?,
-        ]);
+        return Ok([float(&items[0])?, float(&items[1])?, float(&items[2])?]);
     }
     if let Ok(v) = int(tag) {
         let channel = |shift: u32| ((v >> shift) & 0xFF) as f32 / 255.0;
@@ -301,7 +297,11 @@ pub fn from_options(id: &str, given: Option<&Compound>) -> Result<Particle, Opti
     // `flash`, `dragon_breath` and the other simple types carry no options.
     match path {
         "block" | "block_marker" | "falling_dust" | "dust_pillar" => {
-            write_varint(&mut out, i32::from(block_state(o.get("block_state")?)?));
+            let state = block_state(o.get("block_state")?)?;
+            write_varint(
+                &mut out,
+                i32::from(soulshale_data::dynamic::wire_state(state)),
+            );
         }
         "entity_effect" => argb(o.get("color")?)?.encode(&mut out),
         "dust" => {

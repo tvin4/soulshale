@@ -519,9 +519,38 @@ classes and Fabric API modules incrementally.
       `CreateProbe joined the game` and stayed in the native world for over 90 seconds (the
       server logged `CreateProbe ... logged in` / `logged in with entity id ... at (0.5, 63,
       0.5)`); no crash report was produced after loading default server configs. The bridge is
-      mod-agnostic; the server-side official state/item/block-entity id remapping that would
-      make modded blocks/items render in that client is still to do (vanilla content renders
-      normally through this bridge).
+      mod-agnostic.
+    - **official client registry id remapping (native server ↔ real modded clients).** The
+      official bridge mod (`OfficialBridgeMod`) also exports the official NeoForge registry ids
+      of the loaded mods: `official_block_states` (for every non-vanilla block: the official
+      default property values and every official state's id from
+      `Block.BLOCK_STATE_REGISTRY.getId` with its properties), `official_item_ids`
+      (`BuiltInRegistries.ITEM.getId`), `official_block_entity_type_ids` and
+      `official_menu_ids`. `register_dynamic_registry` maps every internal dynamic state, item
+      and block entity type to its official client id (matching states by the supported property
+      values and the official defaults for dropped properties) and logs the mapped counts. On
+      the wire, chunks (`PalettedContainer` `Strategy::encode_wire`/`decode_wire`), block updates
+      (`block_update`, `section_blocks_update`), entity metadata block states and block
+      particles carry official state ids; `ItemStack` (trusted, untrusted/creative and plain
+      codecs) carries official item ids; block entity update packets carry official block entity
+      type ids. With Create 6.0.10 on NeoForge 21.1.268 the server logs `28891 client state
+      id(s), 699 item id(s), 114 block entity type id(s) mapped`; `official_server_e2e` asserts
+      that line and checks the manifest's official tables (643 blocks, 699 items, 114 block
+      entity types, `create:cogwheel` 6 states, `create:andesite_alloy` item id 1538,
+      `create:simple_kinetic` block entity id 46). Manually verified with the real NeoForge
+      21.1.268 + unmodified Create 6.0.10 client and the client bridge on a native server:
+      placed `create:cogwheel[axis=x,waterlogged=false]` and `create:fluid_pipe` render with
+      their Create models in daylight (F3 targeted block shows `create:cogwheel` `axis: x`
+      `waterlogged: false` and `create:fluid_pipe` with its connection properties);
+      right-clicking a cogwheel with andesite alloy in hand keeps it a `create:cogwheel`
+      (previously the click's `block_update` sent the raw internal state id, which the official
+      client decoded as `create:encased_fluid_pipe`; `BlockUpdate` now remaps through
+      `#[field(remap = "block_state")]`); `/give @s create:andesite_alloy` shows the Create
+      item; a client-sent creative `set_creative_mode_slot` with the official id of
+      `create:fluid_pipe` is decoded to the internal item, placed and rendered as
+      `create:fluid_pipe`. Dynamic placeholder states are non-occluding with zero light
+      dampening, so their models receive light instead of being blacked out by an opaque
+      full-cube placeholder.
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -540,8 +569,9 @@ classes and Fabric API modules incrementally.
       blocks, the creative motor and small/large water wheels (Create's shaft/cogwheel meshing
       ratios and `Speed`/`Source` fields, motor `ScrollValue`/`facing`, water wheel flow-score
       offsets and speed formula, stress/capacity/overstress from Create's exported values,
-      `convertToAngular` rotation angle and stale-network clearing), but dynamic blocks are
-      still generic opaque solid cubes without Create shapes, gearboxes, clutches, gearshifts,
+      `convertToAngular` rotation angle and stale-network clearing), but on the server dynamic
+      blocks are still generic full-collision placeholder cubes (non-occluding and without light
+      dampening so light passes through and models are lit) without native Create shapes, gearboxes, clutches, gearshifts,
       speed controllers, chain drives, other Create block entity types, menus, recipes or mod
       behaviour, and dynamic items have no mod components. The large water wheel's two-block
       `extension` structure is not specially handled (both halves get their own dynamic block
@@ -549,12 +579,16 @@ classes and Fabric API modules incrementally.
       (the flow-score helpers are unit-tested, real flowing-water wheels are not). Properties outside
       the vanilla `PROPERTIES` table are skipped (22 Create blocks whose properties are all
       outside it lose them), so the dynamic state space is a subset of the official registry.
-      Vanilla clients do not know the dynamic block state ids or item ids (no client
-      registry/asset sync yet; untrusted client item ids are still limited to built-in items).
-      A NeoForge client with the client bridge can join the native server, but without the
-      official registry id remapping on the wire dynamic block states/items still map to
-      whatever the client has at Soulshale's internal ids instead of the intended modded
-      blocks.
+      Vanilla clients (without the mods) cannot know dynamic block state ids or item ids; only a
+      client with the matching mods (e.g. Create 6.0.10) and the client bridge decodes the
+      official remapped ids into modded blocks/items, and dynamic states whose properties are
+      not in the vanilla `PROPERTIES` table cannot be matched to their official state (they are
+      only a subset of the official registry). Item templates embedded inside item component
+      values (container contents, bundles, recipe displays) still store internal item ids, and
+      the exported official menu ids are not wired to any internal dynamic menu yet. Light,
+      collision and shape on the native server still use the generic placeholder (non-occluding,
+      zero light dampening, full collision cube); clients with matching mods render the official
+      models and shapes themselves.
       The registry/world bridge also exports data and lets Soulshale read/drive the official
       backend, without making the Rust world load Create behaviour; the official NeoForge
       server remains a separate process on its own port and world folder in the cache. With
@@ -581,10 +615,14 @@ classes and Fabric API modules incrementally.
     items, fluids, menus, entities, recipes, capabilities and client renderers through NeoForge
     registries/events and Mixin. Unmodified Create 6.0.10 now loads and boots in the **official
     runtime mode** described above (verified by tests/logs), but it does not yet run inside the
-    stub sidecar host or inside Soulshale's own Rust world/network; bridging the official
-    NeoForge server (or recreating the required Minecraft class/registry layer) is the remaining
-    long-term work. No claim is made that Create blocks/items are playable through Soulshale's
-    native server yet.
+    stub sidecar host. On Soulshale's native server, unmodified Create 6.0.10 blocks/items from
+    the bridge's registry snapshot are registered dynamically and, for a real Create client
+    with the client bridge, remapped to the official registry ids so basic Create blocks and
+    items can be placed, sent and rendered (cogwheel, shaft, fluid pipe, andesite alloy,
+    creative motor/water wheels with kinetic/stress semantics are verified; see above), while
+    Create's full behaviour (gearboxes, recipes, menus, GUIs and rendering of most other
+    block entities) is not implemented natively; forwarding to the official NeoForge server
+    remains the path for full unmodified Create gameplay.
 - A future loader integration should add one module per loader behind a small internal interface
   (metadata scanner + dependency rules + Java host launcher + capability list) rather than
   branching inside the resolver. The resolver's version predicates and load-order logic are

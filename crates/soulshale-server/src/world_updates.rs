@@ -519,7 +519,10 @@ fn block_update(pos: BlockPos, state: u16) -> Arc<SharedPacket> {
     let mut body = Vec::with_capacity(16);
     write_varint(&mut body, ids::BLOCK_UPDATE);
     body.extend_from_slice(&pos.as_long().to_be_bytes());
-    write_varint(&mut body, i32::from(state));
+    write_varint(
+        &mut body,
+        i32::from(soulshale_data::dynamic::wire_state(state)),
+    );
     Arc::new(SharedPacket::new(body))
 }
 

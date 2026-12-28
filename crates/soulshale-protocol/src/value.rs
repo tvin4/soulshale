@@ -892,6 +892,24 @@ pub fn components_from_nbt(
 
 // ---- registries and block states ------------------------------------------------------------
 
+/// The client registry id of an internal block state id (identity when no remap is installed).
+/// Packets carry client registry ids, so every block state field on the wire passes through
+/// this and [`internal_block_state`].
+#[inline]
+pub fn wire_block_state(id: i32) -> i32 {
+    u16::try_from(id).map_or(id, |state| {
+        i32::from(soulshale_data::dynamic::wire_state(state))
+    })
+}
+
+/// The internal block state id of a block state id read from the wire (identity when unknown).
+#[inline]
+pub fn internal_block_state(id: i32) -> i32 {
+    u16::try_from(id).map_or(id, |state| {
+        i32::from(soulshale_data::dynamic::internal_state(state))
+    })
+}
+
 /// The form of id `id` of registry `registry`: the entry's name, or the id itself when the
 /// registry has no such entry.
 pub fn registry_to_tag(registry: &str, id: i64, names: Names<'_>) -> Tag {

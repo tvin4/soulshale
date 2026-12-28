@@ -31,6 +31,17 @@ pub trait Strategy: 'static {
     fn global_bits() -> u8;
     /// Size of the global palette.
     fn global_count() -> u32;
+    /// Maps a stored value to the id on the network (identity except block states, whose
+    /// dynamic ids are remapped to the official client registry ids).
+    #[inline]
+    fn encode_wire(value: u16) -> u16 {
+        value
+    }
+    /// Maps an id read from the network back to the stored value.
+    #[inline]
+    fn decode_wire(value: u16) -> u16 {
+        value
+    }
 
     /// Index of local coordinates.
     #[inline]
@@ -65,6 +76,16 @@ impl Strategy for BlockStates {
     #[inline]
     fn global_count() -> u32 {
         facts::block_state_count()
+    }
+
+    #[inline]
+    fn encode_wire(value: u16) -> u16 {
+        soulshale_data::dynamic::wire_state(value)
+    }
+
+    #[inline]
+    fn decode_wire(value: u16) -> u16 {
+        soulshale_data::dynamic::internal_state(value)
     }
 }
 
@@ -757,12 +778,14 @@ impl<S: Strategy> PalettedContainer<S> {
     /// Bytes [`write`](Self::write) appends.
     pub fn serialized_size(&self) -> usize {
         match &self.data {
-            ContainerData::Single(value) => 1 + wire::varint_len(u32::from(*value)) + 1,
+            ContainerData::Single(value) => {
+                1 + wire::varint_len(u32::from(S::encode_wire(*value))) + 1
+            }
             ContainerData::Indirect { palette, data, .. } => {
                 1 + wire::varint_len(palette.len() as u32)
                     + palette
                         .iter()
-                        .map(|&v| wire::varint_len(u32::from(v)))
+                        .map(|&v| wire::varint_len(u32::from(S::encode_wire(v))))
                         .sum::<usize>()
                     + wire::varint_len(data.len() as u32)
                     + data.len() * 8
@@ -774,12 +797,13 @@ impl<S: Strategy> PalettedContainer<S> {
     }
 
     /// Appends the wire form (`PalettedContainer.write`): bits, palette, packed long array
-    /// (1.21.1 prefixes the longs with their count, also for the single-value form).
+    /// (1.21.1 prefixes the longs with their count, also for the single-value form). Stored
+    /// values pass through [`Strategy::encode_wire`] (dynamic block state id remapping).
     pub fn write(&self, out: &mut Vec<u8>) {
         match &self.data {
             ContainerData::Single(value) => {
                 out.push(0);
-                wire::write_varint(out, u32::from(*value));
+                wire::write_varint(out, u32::from(S::encode_wire(*value)));
                 wire::write_varint(out, 0);
             }
             ContainerData::Indirect {
@@ -790,7 +814,7 @@ impl<S: Strategy> PalettedContainer<S> {
                 out.push(*bits);
                 wire::write_varint(out, palette.len() as u32);
                 for &value in palette {
-                    wire::write_varint(out, u32::from(value));
+                    wire::write_varint(out, u32::from(S::encode_wire(value)));
                 }
                 wire::write_varint(out, data.len() as u32);
                 out.extend_from_slice(data.as_flattened());
@@ -798,16 +822,20 @@ impl<S: Strategy> PalettedContainer<S> {
             ContainerData::Direct { bits, data } => {
                 out.push(*bits);
                 wire::write_varint(out, data.len() as u32);
-                out.extend_from_slice(data.as_flattened());
+                let remapped = bits::pack(S::ENTRIES, *bits, |index| {
+                    u32::from(S::encode_wire(bits::get(data, *bits, index) as u16))
+                });
+                out.extend_from_slice(remapped.as_flattened());
             }
         }
     }
 
-    /// Reads the wire form like the client does (`PalettedContainer.read`), validated.
+    /// Reads the wire form like the client does (`PalettedContainer.read`), validated, with
+    /// [`Strategy::decode_wire`] turning client ids back into stored values.
     pub fn read(input: &mut &[u8]) -> Result<Self, DecodeError> {
         let wire_bits = wire::read_u8(input)?;
         let (bits, palette) = if wire_bits == 0 {
-            (0, vec![read_u16_varint(input)?])
+            (0, vec![S::decode_wire(read_u16_varint(input)?)])
         } else {
             match S::indirect_bits(wire_bits) {
                 Some(bits) => {
@@ -816,7 +844,7 @@ impl<S: Strategy> PalettedContainer<S> {
                         return Err(DecodeError::InvalidPaletteLength(len));
                     }
                     let palette = (0..len)
-                        .map(|_| read_u16_varint(input))
+                        .map(|_| read_u16_varint(input).map(S::decode_wire))
                         .collect::<Result<Vec<_>, _>>()?;
                     (bits, palette)
                 }
@@ -841,7 +869,14 @@ impl<S: Strategy> PalettedContainer<S> {
         let (head, rest) = input.split_at(bytes);
         *input = rest;
         let (data, _) = head.as_chunks::<8>();
-        Self::from_parts(bits, &palette, data)
+        if palette.is_empty() && bits > 0 {
+            let decoded = bits::pack(S::ENTRIES, bits, |index| {
+                u32::from(S::decode_wire(bits::get(data, bits, index) as u16))
+            });
+            Self::from_parts(bits, &palette, &decoded)
+        } else {
+            Self::from_parts(bits, &palette, data)
+        }
     }
 
     /// Appends the container in the own world record layout (record version 3: no long-array

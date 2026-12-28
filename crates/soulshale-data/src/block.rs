@@ -233,7 +233,7 @@ impl BlockState {
         if self.index() < STATE_COUNT {
             STATE_LIGHT[self.index()] & 15
         } else if crate::dynamic::is_registered_state(self.0) {
-            15
+            0
         } else {
             0
         }
