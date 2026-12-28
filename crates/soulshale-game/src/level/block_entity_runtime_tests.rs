@@ -187,14 +187,14 @@ fn simple_kinetic_entity_drives_axial_neighbours_and_rotates() {
     )];
     let defaults = vec![("axis".to_owned(), "x".to_owned())];
     let cogwheel = soulshale_data::dynamic::register_block_def(
-        "kinetictest:cogwheel",
+        "create:cogwheel",
         &properties,
         &defaults,
         Some("create:simple_kinetic"),
     )
     .unwrap_or_else(|e| panic!("{e}"));
     let shaft = soulshale_data::dynamic::register_block_def(
-        "kinetictest:shaft",
+        "create:shaft",
         &properties,
         &defaults,
         Some("create:simple_kinetic"),
@@ -228,11 +228,42 @@ fn simple_kinetic_entity_drives_axial_neighbours_and_rotates() {
     }
 
     if let Some(E::Dynamic(entity)) = level.block_entity_mut(driver) {
-        entity.data.insert(SPEED_KEY, Tag::Float(16.0));
+        // A non-position `Source` value is not a kinetic source link (Create's block entity
+        // loader would ignore it too), so the block stays a driver and the value is kept.
+        entity.data.insert("Source", Tag::Int(42));
     }
     for _ in 0..3 {
         super::tests::tick(&mut level);
     }
+    match level.block_entity(driver) {
+        Some(E::Dynamic(entity)) => {
+            assert_eq!(entity.data.get("Source"), Some(&Tag::Int(42)));
+            assert_eq!(speed_of(&entity.data), 0.0);
+        }
+        other => panic!("driver dynamic block entity: {other:?}"),
+    }
+    let merged = {
+        let mut nbt = level.block_entity_nbt(driver).expect("saved driver");
+        nbt.insert(SPEED_KEY, Tag::Float(8.0));
+        nbt
+    };
+    assert!(level.load_block_entity_nbt(driver, &merged));
+    super::tests::tick(&mut level);
+    match level.block_entity(driver) {
+        Some(E::Dynamic(entity)) => {
+            assert_eq!(entity.data.get("Source"), Some(&Tag::Int(42)));
+            assert_eq!(speed_of(&entity.data), 8.0);
+        }
+        other => panic!("driver dynamic block entity after merge: {other:?}"),
+    }
+    let saved_after = level.block_entity_nbt(driver).expect("saved driver after merge");
+    assert_eq!(saved_after.get("Source"), Some(&Tag::Int(42)));
+    assert_eq!(saved_after.get(SPEED_KEY), Some(&Tag::Float(8.0)));
+    if let Some(E::Dynamic(entity)) = level.block_entity_mut(driver) {
+        entity.data.insert(SPEED_KEY, Tag::Float(16.0));
+        entity.data.remove("Source");
+    }
+    super::tests::tick(&mut level);
     let source_tag = Tag::IntArray(vec![driver.x, driver.y, driver.z]);
     let angle = |level: &crate::state::level::Level, pos| match level.block_entity(pos) {
         Some(E::Dynamic(entity)) => match entity.data.get(ANGLE_KEY) {
@@ -250,8 +281,8 @@ fn simple_kinetic_entity_drives_axial_neighbours_and_rotates() {
     }
     let driver_angle = angle(&level, driver).unwrap_or_else(|| panic!("driver angle"));
     let driven_angle = angle(&level, driven).unwrap_or_else(|| panic!("driven angle"));
-    assert!((driver_angle - 3.0 * 4.8).abs() < 0.01, "driver angle {driver_angle}");
-    assert!((driven_angle - 3.0 * 4.8).abs() < 0.01, "driven angle {driven_angle}");
+    assert!((driver_angle - 7.2).abs() < 0.01, "driver angle {driver_angle}");
+    assert!((driven_angle - 7.2).abs() < 0.01, "driven angle {driven_angle}");
     // A perpendicular block with another axis is not driven.
     match level.block_entity(side) {
         Some(E::Dynamic(entity)) => {
@@ -289,5 +320,139 @@ fn simple_kinetic_entity_drives_axial_neighbours_and_rotates() {
             assert_eq!(entity.data.get(SOURCE_KEY), None);
         }
         other => panic!("driven dynamic block entity: {other:?}"),
+    }
+}
+
+/// Create's cogwheel meshing ratios and the creative motor as a source in the native world:
+/// motor -> shaft -> cogwheel (16), meshing side cogwheel (-16), meshing large cogwheel (+8);
+/// changing the motor's ScrollValue propagates, and turning the motor away clears the old
+/// network once its blocks stop receiving propagations.
+#[test]
+fn kinetic_network_meshes_cogwheels_and_runs_motors() {
+    use crate::block::kinetic::{ANGLE_KEY, SOURCE_KEY, SPEED_KEY, speed_of};
+    use soulshale_base::ChunkPos;
+    use soulshale_nbt::Tag;
+
+    let axis_properties = vec![(
+        "axis".to_owned(),
+        vec!["x".to_owned(), "y".to_owned(), "z".to_owned()],
+    )];
+    let axis_defaults = vec![("axis".to_owned(), "x".to_owned())];
+    for name in ["create:cogwheel", "create:shaft", "create:large_cogwheel"] {
+        soulshale_data::dynamic::register_block_def(
+            name,
+            &axis_properties,
+            &axis_defaults,
+            Some("create:simple_kinetic"),
+        )
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
+    }
+    let shaft = soulshale_data::block::BlockId::by_name("create:shaft")
+        .unwrap_or_else(|| panic!("create:shaft registered"));
+    let small_cog = soulshale_data::block::BlockId::by_name("create:cogwheel")
+        .unwrap_or_else(|| panic!("create:cogwheel registered"));
+    let large_cog = soulshale_data::block::BlockId::by_name("create:large_cogwheel")
+        .unwrap_or_else(|| panic!("create:large_cogwheel registered"));
+    let facing_values: Vec<String> = ["north", "east", "south", "west", "up", "down"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let facing_properties = vec![("facing".to_owned(), facing_values)];
+    let facing_defaults = vec![("facing".to_owned(), "north".to_owned())];
+    let motor = soulshale_data::dynamic::register_block_def(
+        "create:creative_motor",
+        &facing_properties,
+        &facing_defaults,
+        Some("create:motor"),
+    )
+    .unwrap_or_else(|e| panic!("create:creative_motor: {e}"));
+
+    let motor_state = motor
+        .default_state()
+        .with_by_name("facing", "east")
+        .unwrap_or_else(|| panic!("facing=east"));
+    let mut level = flat_level();
+    let chunk = ChunkPos::new(10, 10);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let base_x = 10 * 16;
+    let base_z = 10 * 16;
+    let motor_pos = BlockPos::new(base_x + 1, -60, base_z + 3);
+    let shaft_pos = BlockPos::new(base_x + 2, -60, base_z + 3);
+    let cog_pos = BlockPos::new(base_x + 3, -60, base_z + 3);
+    let side_cog_pos = BlockPos::new(base_x + 3, -60, base_z + 4);
+    let large_pos = BlockPos::new(base_x + 3, -61, base_z + 5);
+    assert!(level.set_block(motor_pos, motor_state, update::ALL));
+    assert!(level.set_block(shaft_pos, shaft.default_state(), update::ALL));
+    assert!(level.set_block(cog_pos, small_cog.default_state(), update::ALL));
+    assert!(level.set_block(side_cog_pos, small_cog.default_state(), update::ALL));
+    assert!(level.set_block(large_pos, large_cog.default_state(), update::ALL));
+
+    let speed_at = |level: &crate::state::level::Level, pos| match level.block_entity(pos) {
+        Some(E::Dynamic(entity)) => speed_of(&entity.data),
+        other => panic!("kinetic block entity at {pos:?}: {other:?}"),
+    };
+    let angle_at = |level: &crate::state::level::Level, pos| match level.block_entity(pos) {
+        Some(E::Dynamic(entity)) => match entity.data.get(ANGLE_KEY) {
+            Some(Tag::Float(v)) => *v,
+            other => panic!("angle at {pos:?}: {other:?}"),
+        },
+        other => panic!("kinetic block entity at {pos:?}: {other:?}"),
+    };
+    let source_at = |level: &crate::state::level::Level, pos| match level.block_entity(pos) {
+        Some(E::Dynamic(entity)) => entity.data.get(SOURCE_KEY).cloned(),
+        other => panic!("kinetic block entity at {pos:?}: {other:?}"),
+    };
+
+    for _ in 0..4 {
+        super::tests::tick(&mut level);
+    }
+    let source_tag = Tag::IntArray(vec![motor_pos.x, motor_pos.y, motor_pos.z]);
+    assert_eq!(speed_at(&level, motor_pos), 16.0);
+    assert_eq!(source_at(&level, motor_pos), None);
+    assert_eq!(speed_at(&level, shaft_pos), 16.0);
+    assert_eq!(source_at(&level, shaft_pos), Some(source_tag.clone()));
+    assert_eq!(speed_at(&level, cog_pos), 16.0);
+    assert_eq!(source_at(&level, cog_pos), Some(source_tag.clone()));
+    // Two small cogwheels meshing sideways rotate at -1: opposite direction, same speed.
+    assert_eq!(speed_at(&level, side_cog_pos), -16.0);
+    assert_eq!(source_at(&level, side_cog_pos), Some(source_tag.clone()));
+    // The large cogwheel meshing diagonally with the side cogwheel gets -0.5 of its speed.
+    assert_eq!(speed_at(&level, large_pos), 8.0);
+    assert_eq!(source_at(&level, large_pos), Some(source_tag.clone()));
+    let motor_angle = angle_at(&level, motor_pos);
+    let shaft_angle = angle_at(&level, shaft_pos);
+    let side_angle = angle_at(&level, side_cog_pos);
+    let large_angle = angle_at(&level, large_pos);
+    assert!((motor_angle - 4.0 * 4.8).abs() < 0.05, "motor angle {motor_angle}");
+    assert!((shaft_angle - 4.0 * 4.8).abs() < 0.05, "shaft angle {shaft_angle}");
+    assert!((side_angle - (-4.0 * 4.8_f32)).rem_euclid(360.0) < 0.05, "side angle {side_angle}");
+    assert!((large_angle - 4.0 * 2.4).abs() < 0.05, "large angle {large_angle}");
+
+    // ScrollValue 32: every block's speed doubles (with the same signs).
+    if let Some(E::Dynamic(entity)) = level.block_entity_mut(motor_pos) {
+        entity.data.insert("ScrollValue", Tag::Int(32));
+    }
+    for _ in 0..2 {
+        super::tests::tick(&mut level);
+    }
+    assert_eq!(speed_at(&level, shaft_pos), 32.0);
+    assert_eq!(speed_at(&level, cog_pos), 32.0);
+    assert_eq!(speed_at(&level, side_cog_pos), -32.0);
+    assert_eq!(speed_at(&level, large_pos), 16.0);
+
+    // Facing the motor away leaves no connection: the old network clears after being stale.
+    let west = motor_state
+        .with_by_name("facing", "west")
+        .unwrap_or_else(|| panic!("facing=west"));
+    assert!(level.set_block(motor_pos, west, update::ALL));
+    for _ in 0..5 {
+        super::tests::tick(&mut level);
+    }
+    for pos in [shaft_pos, cog_pos, side_cog_pos, large_pos] {
+        assert_eq!(speed_at(&level, pos), 0.0, "stale network at {pos:?}");
+        assert_eq!(source_at(&level, pos), None, "stale source at {pos:?}");
     }
 }

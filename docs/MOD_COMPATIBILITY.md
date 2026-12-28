@@ -95,8 +95,8 @@ Automated checks (all passing in this fork's runs):
   generates the 51 fixed potion-to-potion mixes of 1.21.1 (including the 1.21 trial-chamber
   potions) plus the two container mixes (`potion + gunpowder -> splash_potion`,
   `splash_potion + dragon's breath -> lingering_potion`, preserving the bottle's
-  `potion_contents`). `soulshale-game --lib`: **656 passed / 0 failed / 16 ignored**
-  (672 tests; was 618 passed / 42 failed before the 1.21.1 gameplay fixes). Tests of features
+  `potion_contents`). `soulshale-game --lib`: **657 passed / 0 failed / 16 ignored**
+  (673 tests; was 618 passed / 42 failed before the 1.21.1 gameplay fixes). Tests of features
   that do not exist in Minecraft 1.21.1 are `#[ignore]`d or use 1.21.1 fixtures (Creaking
   Heart 1.21.4, Copper Chests, `sign_text_front`/`sign_text_back` item components, Test
   Blocks/Test Instances 1.21.2+, colored bundles `red_bundle`, the Nautilus mount, the
@@ -443,26 +443,40 @@ classes and Fabric API modules incrementally.
       full Soulshale restart finds the same state, `Source:42`, the block entity id and tick
       count persisted in the Rust world save while the manifest re-registers the dynamic
       entries;
-    - **Create simple kinetic block entities (`create:simple_kinetic`, `block::kinetic`).**
-      Dynamic block entities whose type is `create:simple_kinetic` (Create's shafts, cogwheels,
-      large cogwheels, ...) keep Create's saved kinetic fields verbatim (`Speed` float, `Source`
-      `[x, y, z]` int array); a freshly placed one is seeded with `Speed: 0.0f`. A block with a
-      non-zero `Speed` and no `Source` drives coaxially adjacent `create:simple_kinetic` blocks
-      with the same `axis` state property: they copy its speed and record its position as
-      `Source`; driven blocks follow later speed changes, and lose speed/`Source` when their
-      source stops, disappears or is no longer kinetic. Every tick the rotation angle advances
-      by Create's `convertToAngular(speed) = speed * 360 / 60 / 20` (`speed * 0.3` degrees) in
-      the runtime field `soulshale:angle` and the generic `soulshale:ticks` counter advances;
-      `simple_kinetic_entity_drives_axial_neighbours_and_rotates` covers driving a coaxial
-      shaft, ignoring a perpendicular block, following a speed change, saving Create's
-      `Speed`/`Source` NBT/angle and stopping. In `official_server_e2e`, placing
-      `create:shaft[axis=x,waterlogged=false]` at `(6, 100, 7)` and merging `{Speed:16.0f}` into
-      the cogwheel at `(5, 100, 7)` makes the shaft's block entity log
-      `{id:"create:simple_kinetic",x:6,y:100,z:7,Speed:16.0f,"soulshale:angle":9.6f,Source:[I;5,100,7],"soulshale:ticks":6L,components:{}}`,
-      then `Speed:16.0f` and `"soulshale:angle":211.20009f` two seconds later (angle advances by
-      4.8 degrees per tick), and after restarting Soulshale both blocks keep `Speed:16.0f` and
-      their angles/ticks (`Source:[I;5,100,7]`, `Source:42` on the cogwheel) in the Rust world
-      save;
+    - **Create kinetic block entities (`create:simple_kinetic` and `create:motor`,
+      `block::kinetic`).** Dynamic block entities whose type is `create:simple_kinetic`
+      (`create:shaft`, `create:cogwheel`, `create:large_cogwheel`) keep Create's saved kinetic
+      fields verbatim (`Speed` float, `Source` `[x, y, z]` int array); a freshly placed one is
+      seeded with `Speed: 0.0f`. `create:creative_motor` (`create:motor`) is a source block with
+      Create's `ScrollValue` int (default 16) and `facing` state property: its generated speed
+      is `convertToDirection(ScrollValue, facing)` (positive for up/south/east, negative for
+      down/north/west) and it connects only towards its facing. Every tick an active source
+      traverses its connected component and applies Create's `RotationPropagator` rules for
+      shafts and cogwheels: aligned blocks transmit speed `1.0`, two small cogwheels with the
+      same `axis` adjacent sideways mesh with `-1`, a large cogwheel with a small one gives
+      `-2` / `-0.5` (diagonal offset by one in the two axes other than the cog axis), and two
+      meshing large cogwheels with perpendicular axes use Create's large-to-large sign rule. All
+      reached blocks store `Speed = source_speed * ratio`, `Source = source position` and
+      `soulshale:net_tick` (the source's tick counter when last reached); a driverless or
+      disconnected block clears its speed/`Source` once its source's speed is zero or the marker
+      is stale for more than two ticks (an idle `Speed: 0` block never clears its neighbours).
+      The rotation angle advances by Create's `convertToAngular(speed) = speed * 360 / 60 / 20`
+      (`speed * 0.3` degrees per tick) in `soulshale:angle`, and `soulshale:ticks` advances in
+      every kinetic block entity. Unit tests: `simple_kinetic_entity_drives_axial_neighbours_and_rotates`
+      (coaxial driving, perpendicular block ignored, speed change, stop, non-position `Source`
+      value kept across merge/tick, NBT save) and `kinetic_network_meshes_cogwheels_and_runs_motors`
+      (motor `facing=east` -> shaft -> cogwheel 16, side small cogwheel -16, large cogwheel +8,
+      `ScrollValue` 32 propagation, facing away clears the old network). In
+      `official_server_e2e` with Create 6.0.10, merging `{Speed:16.0f}` into the cogwheel at
+      `(5, 100, 7)` drives the shaft at `(6, 100, 7)` with `Speed:16.0f`, `Source:[I;5,100,7]`
+      and angle `9.6 -> 211.2` degrees in two seconds (4.8 degrees/tick); a separate cluster
+      places `create:creative_motor[facing=west]` at `(12, 100, 7)`, a shaft at `(11, 100, 7)`,
+      cogwheels at `(10, 100, 7)` / `(10, 100, 8)` and a large cogwheel at `(10, 99, 9)` and
+      reads `Speed:-16.0f` on the motor and shaft, `Speed:16.0f` on the meshed small cogwheel,
+      `Speed:-8.0f` on the large cogwheel, all driven with `Source:[I;12,100,7]`, and after
+      restarting Soulshale the probe keeps `Source:42`, the shaft keeps `Speed:16.0f` and the
+      large cogwheel keeps `Speed:-8.0f` with its source, angle and tick count in the Rust
+      world save;
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -477,21 +491,23 @@ classes and Fabric API modules incrementally.
       joined the official Create world directly through Soulshale's port without a transfer;
     - **limits:** the native dynamic registry gives foreign blocks/items their identity,
       compatible vanilla state properties, placement/persistence and a generic ticking block
-      entity in Soulshale's Rust world, with a minimal kinetic subset for Create's
-      `create:simple_kinetic` blocks (coaxial same-axis speed propagation, Create `Speed`/
-      `Source` fields and `convertToAngular` rotation angle), but dynamic blocks are still
-      generic opaque solid cubes without Create shapes, cogwheel meshing ratios, stress,
-      gearboxes/clutches/other Create block entity types, menus, recipes or mod behaviour, and
-      dynamic items have no mod components. Properties outside the vanilla `PROPERTIES` table
-      are skipped (22 Create blocks whose properties are all outside it lose them), so the
-      dynamic state space is a subset of the official registry. Vanilla clients do not know the
-      dynamic block state ids or item ids (no client registry/asset sync yet; untrusted client
-      item ids are still limited to built-in items). The registry/world bridge also exports data
-      and lets Soulshale read/drive the official backend, without making the Rust world load
-      Create behaviour; the official NeoForge server remains a separate process on its own port
-      and world folder in the cache. With `SOULSHALE_FORWARD_TO` active the native Rust world is
-      not reached on that port until forwarding is removed and the server restarted. Client-only
-      setup (`--installClient`, rendering, shaders) is not covered by the automated tests.
+      entity in Soulshale's Rust world, with a kinetic subset for Create's `create:simple_kinetic`
+      blocks and the creative motor (Create's shaft/cogwheel meshing ratios and `Speed`/`Source`
+      fields, motor `ScrollValue`/`facing`, `convertToAngular` rotation angle and stale-network
+      clearing), but dynamic blocks are still generic opaque solid cubes without Create shapes,
+      water wheels and their water-flow scoring, stress/overstress, gearboxes, clutches,
+      gearshifts, speed controllers, chain drives, other Create block entity types, menus,
+      recipes or mod behaviour, and dynamic items have no mod components. Properties outside
+      the vanilla `PROPERTIES` table are skipped (22 Create blocks whose properties are all
+      outside it lose them), so the dynamic state space is a subset of the official registry.
+      Vanilla clients do not know the dynamic block state ids or item ids (no client
+      registry/asset sync yet; untrusted client item ids are still limited to built-in items).
+      The registry/world bridge also exports data and lets Soulshale read/drive the official
+      backend, without making the Rust world load Create behaviour; the official NeoForge
+      server remains a separate process on its own port and world folder in the cache. With
+      `SOULSHALE_FORWARD_TO` active the native Rust world is not reached on that port until
+      forwarding is removed and the server restarted. Client-only setup (`--installClient`,
+      rendering, shaders) is not covered by the automated tests.
   - **What the prototype host (default mode) does not do yet:** the FML launch probe uses a
     minimal stub `minecraft` module and a stub `neoforge` mod, not the real NeoForge server jar
     or a real Minecraft world; there is no real `net.minecraft` class layer in the sidecar host

@@ -493,7 +493,7 @@ fn ticker_of(entity: &BlockEntity) -> Option<TickerFn> {
         BlockEntity::SculkShrieker(_) => Some(crate::block::sculk_shrieker::tick_block_entity),
         BlockEntity::SculkCatalyst(_) => Some(crate::block::sculk_catalyst::tick_block_entity),
         BlockEntity::CreakingHeart(_) => Some(crate::block::creaking_heart::server_tick),
-        BlockEntity::Dynamic(entity) => Some(if crate::block::kinetic::is_simple_kinetic_kind(entity.kind) {
+        BlockEntity::Dynamic(entity) => Some(if crate::block::kinetic::is_kinetic_kind(entity.kind) {
             crate::block::kinetic::tick
         } else {
             crate::block::dynamic::tick

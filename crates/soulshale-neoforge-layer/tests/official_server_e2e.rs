@@ -583,6 +583,23 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
             "NeoForge native: merged {Speed:16.0f} into block entity at (5, 100, 7)",
             Duration::from_secs(20),
         );
+        let from_probe_speed = srv.count();
+        srv.command(
+            "neoforge native be",
+            "NeoForge native: scheduled block entity read at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        let probe_speed = srv
+            .wait_for_line(
+                from_probe_speed,
+                "NeoForge native: block entity at (5, 100, 7) is {",
+                Duration::from_secs(15),
+            )
+            .unwrap_or_else(|| panic!("no probe block entity:\n{}", srv.recent(from_probe_speed)));
+        assert!(
+            probe_speed.contains("Speed:16.0f") && probe_speed.contains("Source:42"),
+            "probe lost Source:42 on Speed merge: {probe_speed}"
+        );
         // Wait for the coaxial shaft to adopt Speed and Source from the cogwheel.
         let deadline = Instant::now() + Duration::from_secs(30);
         let mut shaft_line = None;
@@ -635,6 +652,87 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         assert!(
             (angle_b - angle_a).rem_euclid(360.0) > 1.0,
             "shaft did not rotate: {angle_a} -> {angle_b}"
+        );
+
+        // A creative motor drives a separate shaft/cogwheel cluster with Create's meshing
+        // ratios: motor(facing=west, ScrollValue 16) -> shaft -> small cogwheel -> side
+        // small cogwheel (-1) -> large cogwheel (-0.5).
+        for (x, y, z, block) in [
+            (12, 100, 7, "create:creative_motor[facing=west]"),
+            (11, 100, 7, "create:shaft[axis=x,waterlogged=false]"),
+            (10, 100, 7, "create:cogwheel[axis=x,waterlogged=false]"),
+            (10, 100, 8, "create:cogwheel[axis=x,waterlogged=false]"),
+            (10, 99, 9, "create:large_cogwheel[axis=x,waterlogged=false]"),
+        ] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!(
+                    "NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"
+                ),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let read_be = |srv: &mut Server, x: i32, y: i32, z: i32| -> String {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native be at {x} {y} {z}"),
+                &format!("NeoForge native: scheduled block entity read at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            srv.wait_for_line(
+                from,
+                &format!("NeoForge native: block entity at ({x}, {y}, {z}) is {{"),
+                Duration::from_secs(15),
+            )
+            .unwrap_or_else(|| panic!("no block entity at ({x}, {y}, {z}):\n{}", srv.recent(from)))
+        };
+        // Wait for the motor network to reach the shaft and the meshed cogwheels.
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut cluster = None;
+        while Instant::now() < deadline {
+            let shaft = read_be(&mut srv, 11, 100, 7);
+            let side = read_be(&mut srv, 10, 100, 8);
+            let large = read_be(&mut srv, 10, 99, 9);
+            if shaft.contains("Speed:-16.0f")
+                && shaft.contains("Source:[I;12,100,7]")
+                && side.contains("Speed:16.0f")
+                && side.contains("Source:[I;12,100,7]")
+                && large.contains("Speed:-8.0f")
+                && large.contains("Source:[I;12,100,7]")
+            {
+                cluster = Some((shaft, side, large));
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        let (motor_shaft, meshed_small, meshed_large) = cluster.unwrap_or_else(|| {
+            panic!(
+                "motor/cogwheel meshing network did not settle:\n{}",
+                srv.recent(0)
+            )
+        });
+        let motor = read_be(&mut srv, 12, 100, 7);
+        assert!(
+            motor.contains("Speed:-16.0f") && motor.contains("id:\"create:motor\""),
+            "creative motor block entity: {motor}"
+        );
+        assert!(
+            angle_in(&motor_shaft).is_some(),
+            "shaft rotation angle missing: {motor_shaft}"
+        );
+        assert!(
+            meshed_small.contains("Speed:16.0f") && meshed_large.contains("Speed:-8.0f"),
+            "meshing ratios wrong: {meshed_small} / {meshed_large}"
         );
     }
 
@@ -828,6 +926,26 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 && shaft2.contains("Source:[I;5,100,7]")
                 && angle_in(&shaft2).is_some(),
             "shaft kinetic state did not persist across restart: {shaft2}"
+        );
+        // The motor-driven meshed cogwheel keeps its persisted kinetic network state too.
+        let from_large2 = srv.count();
+        srv.command(
+            "neoforge native be at 10 99 9",
+            "NeoForge native: scheduled block entity read at (10, 99, 9)",
+            Duration::from_secs(20),
+        );
+        let large2 = srv
+            .wait_for_line(
+                from_large2,
+                "NeoForge native: block entity at (10, 99, 9) is {",
+                Duration::from_secs(15),
+            )
+            .unwrap_or_else(|| panic!("no large cogwheel block entity after restart:\n{}", srv.recent(from_large2)));
+        assert!(
+            large2.contains("Speed:-8.0f")
+                && large2.contains("Source:[I;12,100,7]")
+                && angle_in(&large2).is_some(),
+            "meshed large cogwheel state did not persist across restart: {large2}"
         );
     }
     {
