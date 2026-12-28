@@ -23,12 +23,12 @@ use soulshale_fabric::runtime::{ensure_pinned_file, ensure_runtime_in, manifest}
 
 /// Published Fabric API 0.116.19 for Minecraft 1.21.1 (umbrella jar with nested modules).
 const FABRIC_API_URL: &str = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.116.19+1.21.1/fabric-api-0.116.19+1.21.1.jar";
-const FABRIC_API_SHA256: &str =
-    "45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d";
+const FABRIC_API_SHA256: &str = "45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d";
 const FABRIC_API_BASE_ENTRY: &str = "META-INF/jars/fabric-api-base-0.116.19.jar";
 const FABRIC_API_COMMAND_ENTRY: &str = "META-INF/jars/fabric-command-api-v2-0.116.19.jar";
 const FABRIC_API_COMMAND_V1_ENTRY: &str = "META-INF/jars/fabric-command-api-v1-0.116.19.jar";
 const FABRIC_API_LIFECYCLE_ENTRY: &str = "META-INF/jars/fabric-lifecycle-events-v1-0.116.19.jar";
+const FABRIC_API_NETWORKING_ENTRY: &str = "META-INF/jars/fabric-networking-api-v1-0.116.19.jar";
 
 fn work_dir() -> PathBuf {
     repo_root().join("target").join("fabric-bridge")
@@ -176,6 +176,9 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     let api_lifecycle = out.join("fabric-lifecycle-events-v1-0.116.19.jar");
     extract_jar_entry(&api_jar, FABRIC_API_LIFECYCLE_ENTRY, &api_lifecycle)
         .unwrap_or_else(|e| panic!("{e}"));
+    let api_networking = out.join("fabric-networking-api-v1-0.116.19.jar");
+    extract_jar_entry(&api_jar, FABRIC_API_NETWORKING_ENTRY, &api_networking)
+        .unwrap_or_else(|e| panic!("{e}"));
     let api_test_mod = build_fabric_api_test_mod(
         &out,
         &runtime,
@@ -185,6 +188,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
             api_command.clone(),
             api_command_v1.clone(),
             api_lifecycle.clone(),
+            api_networking.clone(),
         ],
     )
     .unwrap_or_else(|e| panic!("{e}"));
@@ -213,6 +217,11 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     )
     .unwrap();
     std::fs::copy(
+        &api_networking,
+        mods_dir.join("fabric-networking-api-v1-0.116.19.jar"),
+    )
+    .unwrap();
+    std::fs::copy(
         &api_test_mod,
         mods_dir.join("soulshale-fabric-api-test-1.0.0.jar"),
     )
@@ -220,7 +229,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
 
     let host = start_host(&server);
     host.bridge
-        .wait_ready(Duration::from_secs(120))
+        .wait_ready(Duration::from_secs(45))
         .unwrap_or_else(|e| panic!("{e}"));
 
     // Real Fabric Loader resolved the built-in mods and both test mods.
@@ -243,6 +252,7 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
         "fabric-command-api-v1",
         "fabric-command-api-v2",
         "fabric-lifecycle-events-v1",
+        "fabric-networking-api-v1",
         "soulshale-fabric-api-test",
     ] {
         assert!(
@@ -297,6 +307,42 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     let reply = host.command("fabric-api-legacy-command", &[]);
     assert_eq!(reply["ok"], true, "{reply}");
     assert_eq!(reply["message"], "result=11", "{reply}");
+    // Real fabric-networking-api-v1: the mod registered a custom payload codec and a global
+    // receiver; encoding and decoding through the stub FriendlyByteBuf round-trips.
+    let reply = host.command("fabric-api-networking", &[]);
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(reply["message"], "payload=hello receiver=true", "{reply}");
+    // The bridge lists the registered payload types/receivers and dispatches raw channel bytes
+    // (VarInt length 5 + "hello") to the mod's global receiver via its codec.
+    let channels = host.call("networking.channels", &json!({}));
+    assert_eq!(channels["available"], true, "{channels}");
+    let names: Vec<&str> = channels["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|v| v.as_str())
+        .collect();
+    assert!(names.contains(&"soulshale:probe"), "{channels}");
+    let names: Vec<&str> = channels["receivers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|v| v.as_str())
+        .collect();
+    assert!(names.contains(&"soulshale:probe"), "{channels}");
+    let received = host.call(
+        "networking.receive",
+        &json!({
+            "channel": "soulshale:probe",
+            "hex": "0568656c6c6f",
+            "playerName": "Tester",
+            "playerUuid": "00000000-0000-0000-0000-000000000001"
+        }),
+    );
+    assert_eq!(received["handled"], true, "{received}");
+    let reply = host.command("fabric-api-networking-received", &[]);
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(reply["message"], "received=hello", "{reply}");
     // Drive the stub server through the methods the published Fabric API lifecycle mixins inject
     // into: every event must arrive through the real Mixin handlers.
     let probe = host.call("events.lifecycle_selftest", &json!({}));

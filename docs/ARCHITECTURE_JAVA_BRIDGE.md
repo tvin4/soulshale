@@ -154,6 +154,8 @@ Requests from Rust to the JVM:
 | `events.server_tick_start`, `events.server_tick_end` | `{}` | `{"available": bool}` — fires Fabric API `ServerTickEvents` start/end for the server and the stub overworld |
 | `events.world_load`, `events.world_unload` | `{}` | `{"available": bool}` — fires Fabric API `ServerWorldEvents` load/unload |
 | `events.lifecycle_selftest` | `{}` | `{"available": bool, "ran": bool}` — runs the stub `MinecraftServer`/`ServerLevel` methods through the Fabric API lifecycle mixin injections (test hook) |
+| `networking.channels` | `{}` | `{"available": bool, "types": ["ns:path", ...], "receivers": ["ns:path", ...]}` — play C2S payload types registered in `PayloadTypeRegistry` and channels with a `ServerPlayNetworking` global receiver |
+| `networking.receive` | `{"channel", "hex", "playerName", "playerUuid"}` | `{"handled": bool, "payload": "..."}` — decodes raw channel bytes with the registered payload codec and calls the global receiver |
 | `shutdown` | `{}` | `{"stopped": true}`; Rust then closes the JVM's stdin and waits for exit (kills after the timeout) |
 
 Requests from the JVM to Rust (answered by the in-server plugin on the reader thread):

@@ -36,6 +36,7 @@ public final class class_2170 {
   public class_2170(class_5364 environment, class_7157 registryAccess) {
     this.field_9832 = new CommandDispatcher<>();
     this.field_9832.setConsumer((context, success, result) -> {});
+    class_3012.method_13008(this.field_9832);
   }
 
   /** {@code Commands.literal(String)}. */

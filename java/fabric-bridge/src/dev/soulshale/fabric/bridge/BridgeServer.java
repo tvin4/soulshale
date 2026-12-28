@@ -233,6 +233,12 @@ public final class BridgeServer {
       case "events.world_load" -> FabricLifecycle.fire("world_load");
       case "events.world_unload" -> FabricLifecycle.fire("world_unload");
       case "events.lifecycle_selftest" -> FabricLifecycle.selfTest();
+      case "networking.channels" -> FabricNetworking.channels();
+      case "networking.receive" -> FabricNetworking.receive(
+          Json.string(params.get("channel"), ""),
+          Json.string(params.get("hex"), ""),
+          Json.string(params.get("playerName"), ""),
+          Json.string(params.get("playerUuid"), ""));
       case "shutdown" -> result("stopped", true);
       default -> throw new IllegalArgumentException("unknown bridge method " + method);
     };

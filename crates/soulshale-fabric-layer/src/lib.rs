@@ -38,6 +38,9 @@ const CALL_TIMEOUT: Duration = Duration::from_secs(15);
 pub struct FabricLayer {
     host: Option<Arc<FabricHost>>,
     loaded: Vec<(String, String)>,
+    /// Non-`minecraft:` payload channels registered by Fabric mods and registered with the
+    /// server's plugin channel router, so incoming player payloads reach the mod receivers.
+    channels: Vec<String>,
 }
 
 impl Plugin for FabricLayer {
@@ -51,8 +54,12 @@ impl Plugin for FabricLayer {
         };
         // When the separate NeoForge layer plugin is installed it resolves the NeoForge jars
         // in `mods/` itself; the Fabric resolver then leaves them alone instead of refusing them.
-        let neoforge_layer =
-            settings.server_root.join("plugins").join("neoforge").join("plugin.toml").is_file();
+        let neoforge_layer = settings
+            .server_root
+            .join("plugins")
+            .join("neoforge")
+            .join("plugin.toml")
+            .is_file();
         let options = ResolveOptions {
             pins: parse_pins(&settings.pins),
             include_client_only: false,
@@ -93,6 +100,7 @@ impl Plugin for FabricLayer {
             return Ok(Self {
                 host: None,
                 loaded: Vec::new(),
+                channels: Vec::new(),
             });
         }
         let loaded: Vec<(String, String)> = resolution
@@ -153,10 +161,46 @@ impl Plugin for FabricLayer {
                 registered += 1;
             }
         }
+        // Payload channels registered through the published Fabric Networking API: register the
+        // non-`minecraft:` ones with the server's plugin channel router and remember them to
+        // announce on join and to forward incoming plugin messages to the JVM receivers.
+        let mut channels = Vec::new();
+        if let Ok(listed) = host.call("networking.channels", &json!({}), CALL_TIMEOUT)
+            && listed.get("available").and_then(Value::as_bool) == Some(true)
+        {
+            let mut names = std::collections::BTreeSet::new();
+            for key in ["types", "receivers"] {
+                if let Some(items) = listed.get(key).and_then(Value::as_array) {
+                    for item in items {
+                        if let Some(name) = item.as_str()
+                            && !name.starts_with("minecraft:")
+                            && name.contains(':')
+                        {
+                            names.insert(name.to_owned());
+                        }
+                    }
+                }
+            }
+            for channel in names {
+                match load.channel(&channel) {
+                    Ok(()) => channels.push(channel),
+                    Err(error) => {
+                        warn!("Fabric: payload channel {channel} was not registered: {error}")
+                    }
+                }
+            }
+            if !channels.is_empty() {
+                info!("Fabric: payload channels: {}", channels.join(", "));
+            }
+        }
         register_events(load)?;
         // Mods listening to Fabric API's server lifecycle and world events observe the host
         // starting (the bridge fires them through the published Fabric API event invokers).
-        for method in ["events.server_starting", "events.world_load", "events.server_started"] {
+        for method in [
+            "events.server_starting",
+            "events.world_load",
+            "events.server_started",
+        ] {
             if let Err(err) = host.call(method, &json!({}), CALL_TIMEOUT) {
                 warn!("Fabric: {method} failed: {err}");
             }
@@ -174,6 +218,7 @@ impl Plugin for FabricLayer {
         Ok(Self {
             host: Some(host),
             loaded,
+            channels,
         })
     }
 
@@ -240,6 +285,12 @@ fn register_events(load: &mut Load<FabricLayer>) -> Result<()> {
         let Some(host) = layer.host.clone() else {
             return Ok(());
         };
+        if !layer.channels.is_empty() {
+            let names: Vec<&str> = layer.channels.iter().map(String::as_str).collect();
+            if let Err(err) = Player::new(e.player()).announce_channels(&names) {
+                warn!("Fabric: cannot announce payload channels: {err}");
+            }
+        }
         let response = host
             .call(
                 "events.player_join",
@@ -266,7 +317,38 @@ fn register_events(load: &mut Load<FabricLayer>) -> Result<()> {
         apply_player_event(e, &response);
         Ok(())
     })?;
+    // Custom payloads from players on a channel a Fabric mod registered: forward the raw bytes
+    // to the JVM bridge, which decodes them with the registered payload codec and calls the
+    // mod's ServerPlayNetworking global receiver.
+    load.on::<event::PlayerPluginMessage>()
+        .handle(|layer, _ctx, e| {
+            let channel = e.channel().to_owned();
+            if !layer.channels.iter().any(|known| known == &channel) {
+                return Ok(());
+            }
+            let Some(host) = layer.host.clone() else {
+                return Ok(());
+            };
+            let hex = hex_encode(e.data());
+            let uuid = uuid_string(e.player());
+            host.call(
+                "networking.receive",
+                &json!({"channel": channel, "hex": hex, "playerName": "", "playerUuid": uuid}),
+                CALL_TIMEOUT,
+            )
+            .map_err(|err| Error::msg(format!("Fabric payload on {channel}: {err}")))?;
+            Ok(())
+        })?;
     Ok(())
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
 }
 
 fn apply_player_event(e: &mut event::PlayerJoinEvent<'_>, response: &Value) {
