@@ -262,6 +262,7 @@ fn inventory_shift_crafting_crafts_everything() {
 
 /// `BundleItem.broadcastChangesOnContainerMenu`: taking a stack out of a bundle in the grid
 /// recomputes the result, so the dyed bundle no longer holds it.
+#[ignore = "colored bundles (red_bundle) are not in Minecraft 1.21.1"]
 #[test]
 fn bundle_changed_in_the_grid_recomputes_the_result() {
     let installed = crate::menu::tests::install_data();

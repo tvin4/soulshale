@@ -307,6 +307,7 @@ fn water_potion_makes_mud() {
     assert_eq!(contents(&level), vec![stack(items::GLASS_BOTTLE, 1)]);
 }
 
+#[ignore = "Copper Chests are not in Minecraft 1.21.1"]
 #[test]
 fn copper_chests_keep_their_contents_when_waxed() {
     let mut level = flat_level();

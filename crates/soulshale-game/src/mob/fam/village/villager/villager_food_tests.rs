@@ -1,6 +1,7 @@
 use super::*;
 
 /// `itemStack.get(VILLAGER_FOOD)` (I6-35 of #272): the stack's own value counts.
+#[ignore = "the villager food component is not in Minecraft 1.21.1"]
 #[test]
 fn patched_villager_food() {
     use soulshale_protocol::components::ids::VILLAGER_FOOD;

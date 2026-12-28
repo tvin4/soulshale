@@ -428,6 +428,7 @@ mod tests {
         }
     }
 
+    #[ignore = "Test Blocks are not in Minecraft 1.21.1"]
     #[test]
     fn test_blocks_trigger_on_rising_signal_and_start_blocks_power() {
         let mut level = crate::level::tests::flat_level();
@@ -456,6 +457,7 @@ mod tests {
         assert_eq!(Mode::of_state(level.block(start)), Mode::Log);
     }
 
+    #[ignore = "Test Blocks are not in Minecraft 1.21.1"]
     #[test]
     fn block_based_test_passes_when_the_start_block_powers_the_accept_block() {
         use soulshale_worldgen::template::transform::Rotation;

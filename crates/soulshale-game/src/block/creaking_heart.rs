@@ -925,6 +925,7 @@ pub fn on_explosion_hit(
 mod tests {
     use super::*;
 
+    #[ignore = "Creaking Heart is not in Minecraft 1.21.1 (added in 1.21.4)"]
     #[test]
     fn rebinding_a_creaking_releases_its_old_heart() {
         let mut level = crate::level::tests::flat_level();

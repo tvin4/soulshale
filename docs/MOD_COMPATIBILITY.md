@@ -95,7 +95,11 @@ Automated checks (all passing in this fork's runs):
   generates the 51 fixed potion-to-potion mixes of 1.21.1 (including the 1.21 trial-chamber
   potions) plus the two container mixes (`potion + gunpowder -> splash_potion`,
   `splash_potion + dragon's breath -> lingering_potion`, preserving the bottle's
-  `potion_contents`). `soulshale-game --lib`: 629 passed / 32 failed / 7 ignored (was 618 / 42);
+  `potion_contents`). `soulshale-game --lib`: 629 passed / 23 failed / 16 ignored (668 tests;
+  was 618 passed / 42 failed). Tests of features that do not exist in Minecraft 1.21.1 are
+  `#[ignore]`d with the reason instead of failing: Creaking Heart (1.21.4), Copper Chests,
+  `sign_text_front`/`sign_text_back` item components, Test Blocks/Test Instances (1.21.2+),
+  colored bundles (`red_bundle`), the Nautilus mount and the villager food component.
   `recipes_load_every_type`, `brewing_stand_brews_awkward_potions_with_blaze_powder`,
   `brewing_stand_makes_splash_and_lingering_potions`, `fuel_and_cooking_times`,
   `furnace_smelts_in_200_ticks_and_burns_coal`, `flower_beds_stack_and_face_the_player`,

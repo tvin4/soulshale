@@ -651,7 +651,9 @@ mod tests {
     use soulshale_protocol::components::ids;
 
     /// `sign_text_front`/`sign_text_back` round trip (`SignText.DIRECT_CODEC`) and
-    /// `SignText.hasEditableText` (#272, I6-32).
+    /// `SignText.hasEditableText` (#272, I6-32). Those item components are not in Minecraft
+    /// 1.21.1 (they arrived later); the sign block entity itself is covered by the other tests.
+    #[ignore = "sign_text_front/sign_text_back item components are not in Minecraft 1.21.1"]
     #[test]
     fn sign_text_components() {
         let mut text = SignText {

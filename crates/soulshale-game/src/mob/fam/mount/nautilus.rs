@@ -485,6 +485,7 @@ mod tests {
         assert_eq!(n.move_ctl.kind, m.move_ctl.kind);
     }
 
+    #[ignore = "the Nautilus mount is not in Minecraft 1.21.1"]
     #[test]
     fn sounds_by_state() {
         let mut m = MobData::new(Kind::Nautilus, 1);

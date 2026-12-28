@@ -659,6 +659,7 @@ mod tests {
         assert_eq!(t.test_box(pos, shape).min, BlockPos::new(0, 65, 1));
     }
 
+    #[ignore = "Test Instances are not in Minecraft 1.21.1"]
     #[test]
     fn test_instance_barriers_and_clearing() {
         let mut level = crate::level::tests::flat_level();
