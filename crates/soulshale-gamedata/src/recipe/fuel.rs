@@ -2,6 +2,46 @@
 //! item (generated from the default components of `items.json`).
 
 use soulshale_data::names;
+
+use super::Fuel;
+
+/// `AbstractFurnaceBlockEntity.getFuel` burn times of Minecraft 1.21.1 for the fuel groups
+/// above. 1.21.1 has no `cooking_fuel` item component: its fuel table is hardcoded, so the 26.x
+/// providers are zero on 1.21.1 data. `fast` is the blast furnace / smoker: 1.21.1 keeps the
+/// burn time and doubles the cooking speed (2.0).
+pub(super) fn one_twenty_one_fuel(provider: &str, item: &str, fast: bool) -> Option<Fuel> {
+    use crate::compat::context_int_provider as p;
+    let burn_time = match provider {
+        p::COOKING_TIME_BAMBOO => {
+            if item == "scaffolding" {
+                400
+            } else {
+                50
+            }
+        }
+        p::COOKING_TIME_BLAZE_ROD => 2400,
+        p::COOKING_TIME_BOATS => 1200,
+        p::COOKING_TIME_COAL => 1600,
+        p::COOKING_TIME_COAL_BLOCK => 16000,
+        p::COOKING_TIME_DRIED_KELP_BLOCK => 4000,
+        p::COOKING_TIME_DRY_PLANTS => 100,
+        p::COOKING_TIME_HANGING_SIGNS => 800,
+        p::COOKING_TIME_LAVA_BUCKET => 20000,
+        p::COOKING_TIME_ROOTS => 300,
+        p::COOKING_TIME_WOOD_BLOCKS => 300,
+        p::COOKING_TIME_WOOD_ITEMS_EXTRA_SMALL => 100,
+        p::COOKING_TIME_WOOD_ITEMS_LARGE => 200,
+        p::COOKING_TIME_WOOD_ITEMS_SMALL => 300,
+        p::COOKING_TIME_WOOD_SLABS => 150,
+        p::COOKING_TIME_WOOL => 100,
+        p::COOKING_TIME_WOOL_CARPETS | p::COOKING_TIME_WOOL_SLABS => 67,
+        _ => return None,
+    };
+    Some(Fuel {
+        burn_time,
+        speed: if fast { 2.0 } else { 1.0 },
+    })
+}
 /// Burn time provider id → item names (without namespace).
 pub(super) const FUELS: &[(&str, &[&str])] = &[
     (

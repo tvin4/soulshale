@@ -212,9 +212,7 @@ pub enum Crafting {
     /// 1.21.1 `crafting_special_shulkerboxcoloring`: one shulker box and one dye.
     ShulkerBoxColoring,
     /// 1.21.1 `crafting_special_suspiciousstew`: bowl, both mushrooms and a small flower.
-    SuspiciousStew {
-        flower: Ingredient,
-    },
+    SuspiciousStew { flower: Ingredient },
     /// 1.21.1 `crafting_special_mapcloning`: a filled map and empty maps.
     MapCloning,
 }
@@ -356,8 +354,7 @@ impl PotionMatch {
                 .map(PotionMatch::One)
                 .ok_or_else(|| format!("unknown potion {p}"));
         }
-        let json =
-            serde_json::json!({ "predicates": { crate::compat::data_component_type::POTION_CONTENTS: v } });
+        let json = serde_json::json!({ "predicates": { crate::compat::data_component_type::POTION_CONTENTS: v } });
         crate::advancements::predicate::ItemPredicate::parse(&json)
             .map(|p| PotionMatch::Predicate(Box::new(p)))
             .map_err(|e| format!("bad potion_contents: {e}"))
@@ -531,7 +528,11 @@ pub fn read_resolvable(
 
 /// An `ItemStackTemplate` of `count` items, for the results 1.21.1 `CustomRecipe`s create.
 fn stack_of(name: &str, count: i32) -> Result<ItemStack, String> {
-    Ok(ItemStack::new(ITEM.id(name).ok_or_else(|| format!("unknown item {name}"))?, count))
+    Ok(ItemStack::new(
+        ITEM.id(name)
+            .ok_or_else(|| format!("unknown item {name}"))?,
+        count,
+    ))
 }
 
 /// A `TransmuteResult` that keeps the input stack's item, count 1, no extra components.
@@ -810,11 +811,19 @@ impl Recipes {
                 };
                 let burn_time = ctx.int(&Value::String((*provider).to_owned()), 0);
                 let speed = ctx.float(
-                    &Value::String(crate::compat::context_float_provider::COOKING_SPEED_DEFAULT.to_owned()),
+                    &Value::String(
+                        crate::compat::context_float_provider::COOKING_SPEED_DEFAULT.to_owned(),
+                    ),
                     0,
                 );
                 for name in *items {
                     if let Some(item) = ITEM.id(name) {
+                        let (burn_time, speed) = if burn_time > 0 {
+                            (burn_time, speed)
+                        } else {
+                            fuel::one_twenty_one_fuel(provider, name, fast)
+                                .map_or((burn_time, speed), |f| (f.burn_time, f.speed))
+                        };
                         let table = if fast {
                             &mut recipes.fuel_fast
                         } else {

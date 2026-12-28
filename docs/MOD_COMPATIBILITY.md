@@ -87,6 +87,13 @@ Automated checks (all passing in this fork's runs):
   `/fabric-api-networking-send <uuid> TestClient` sent a 9-byte `soulshale:probe` payload to the
   connected player; the client stayed connected until the server stop.
 - 6 unit tests in `soulshale-fabric-layer`.
+- Minecraft 1.21.1 has no `cooking_fuel` item component: the fuel table is hardcoded in
+  `AbstractFurnaceBlockEntity.getFuel`. `soulshale-gamedata` now falls back to those 1.21.1 burn
+  times and furnace speeds when the 26.x data providers are zero (`soulshale-game` tests:
+  621 passed / 39 failed, was 618 / 42; `fuel_and_cooking_times` and
+  `furnace_smelts_in_200_ticks_and_burns_coal` now pass). Brewing recipes are still read as the
+  26.x data-driven `brewing` recipes; 1.21.1's hardcoded `BrewingRecipeRegistry` is not ported
+  yet (brewing tests still fail).
 - `server_e2e` (`#[ignore]`, run explicitly): real `soulshale` server, plugin in
   `plugins/fabric/`, mod in `mods/`, five console commands through the bridge, clean stop.
 
@@ -221,6 +228,18 @@ classes and Fabric API modules incrementally.
     internals fail at class loading), no `NeoForge.EVENT_BUS` game bus, no registries/`DeferredRegister`,
     no server events/commands from mods beyond the `/neoforge post` probe. It is a foundation for
     those pieces, not NeoForge mod compatibility.
+  - **Create (NeoForge 1.21.1) assessment:** `create-1.21.1-6.0.10.jar` (Modrinth, 19,123,767
+    bytes, SHA-256 `ef87fe5709f1ba1f5b8bb20a2925b5afb4669e178fd6d8bf10c167759eefe37a`) was inspected
+    read-only without modifying it. It has 2,692 Create classes plus nested jars
+    (`flywheel-neoforge-1.21.1-1.0.6`, `ponder-neoforge-1.0.82+mc1.21.1`,
+    `Registrate-MC1.21-1.3.0+67`), `create.mixins.json`, and requires `neoforge [21.1.219,)`,
+    `minecraft [1.21.1]`, `ponder` and (client) `flywheel`. It registers blocks, block entities,
+    items, fluids, menus, entities, recipes, capabilities and client renderers through NeoForge
+    registries/events and Mixin. Making the unmodified Create jar run therefore requires the real
+    FML/ModLauncher mod-discovery and registry stack plus a substantial Mojang-named Minecraft
+    class layer (blocks/items/registries/block entities/menus/events/network) — the current
+    stub host cannot load it. That is the long-term direction after the Fabric layer and the
+    NeoForge prototype; no claim of Create compatibility is made.
 - A future loader integration should add one module per loader behind a small internal interface
   (metadata scanner + dependency rules + Java host launcher + capability list) rather than
   branching inside the resolver. The resolver's version predicates and load-order logic are

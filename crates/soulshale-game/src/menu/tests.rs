@@ -8,10 +8,10 @@
 use crate::compat::property::{HAS_BOTTLE_0, LIT};
 use std::sync::Arc;
 
-use soulshale_base::random::{RandomSource, XoroshiroRandom};
-use soulshale_base::{BlockPos, Vec3};
 use crate::compat::block_ids as blocks;
 use crate::compat::item_ids as items;
+use soulshale_base::random::{RandomSource, XoroshiroRandom};
+use soulshale_base::{BlockPos, Vec3};
 use soulshale_data::registry::ITEM;
 use soulshale_protocol::packets::play::serverbound::ContainerInput;
 
@@ -45,10 +45,12 @@ fn recipes_load_every_type() {
     let data = install_data();
     let r = &data.recipes;
     assert!(r.broken.is_empty(), "{:?}", r.broken);
-    assert_eq!(r.crafting.len(), 1287);
-    assert!(r.cooking.len() > 100);
-    assert!(r.stonecutting.len() > 300);
-    assert!(r.smithing.len() > 25);
+    // Minecraft 1.21.1: 901 crafting recipes (the server log says so too); cooking, stonecutting,
+    // smithing and brewing counts of the 1.21.1 data pack.
+    assert_eq!(r.crafting.len(), 901);
+    assert_eq!(r.cooking.len(), 112);
+    assert_eq!(r.stonecutting.len(), 250);
+    assert_eq!(r.smithing.len(), 27);
     assert_eq!(r.brewing.len(), 292);
 }
 
@@ -155,7 +157,8 @@ fn fuel_and_cooking_times() {
     let r = &install_data().recipes;
     let coal = stack("coal", 1);
     assert_eq!(r.fuel(&coal, false).map(|f| f.burn_time), Some(1600));
-    assert_eq!(r.fuel(&coal, true).map(|f| f.burn_time), Some(800));
+    // 1.21.1 keeps the fuel burn time in all furnaces; blast furnaces and smokers cook at speed 2.
+    assert_eq!(r.fuel(&coal, true).map(|f| f.burn_time), Some(1600));
     assert_eq!(
         r.fuel(&stack("lava_bucket", 1), false).map(|f| f.burn_time),
         Some(20000)
@@ -167,11 +170,11 @@ fn fuel_and_cooking_times() {
             .map(|c| c.cooking_time),
         Some(200)
     );
-    // 26.3 blasting recipes take 200 ticks; blast furnaces run at fuel speed 2.
+    // 1.21.1 blasting recipes take 100 ticks; blast furnaces run at fuel speed 2.
     assert_eq!(
         r.cooking_for(CookingKind::Blasting, &iron)
             .map(|c| c.cooking_time),
-        Some(200)
+        Some(100)
     );
     assert_eq!(r.fuel(&coal, true).map(|f| f.speed), Some(2.0));
     assert!(r.cooking_for(CookingKind::Smoking, &iron).is_none());
