@@ -164,6 +164,7 @@ Requests from the JVM to Rust (answered by the in-server plugin on the reader th
 |---|---|---|
 | `host.broadcast` | `{"message"}` | `soulshale_plugin::server::broadcast(Text::plain(message))` |
 | `host.send_player` | `{"uuid", "message"}` | `Player::new(uuid).send(Text::plain(message))` |
+| `host.plugin_message` | `{"uuid", "name", "channel", "hex"}` | `Player::new(uuid).plugin_message(channel, &hex_decode(hex))` — S2C custom payloads from `ServerPlayNetworking.send` |
 | other | — | error response `unsupported host call` |
 
 The JVM side exposes the same host calls to mods as `Soulshale.broadcast(String)` and

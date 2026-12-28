@@ -18,6 +18,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.class_2170;
 import net.minecraft.class_2540;
 import net.minecraft.class_2960;
+import net.minecraft.class_3222;
 import net.minecraft.class_8710;
 import net.minecraft.class_9139;
 
@@ -102,8 +103,17 @@ public final class FabricApiTestMod implements ModInitializer {
     ServerTickEvents.START_WORLD_TICK.register(world -> WORLD_TICK_STARTS.incrementAndGet());
     ServerTickEvents.END_WORLD_TICK.register(world -> WORLD_TICK_ENDS.incrementAndGet());
     PayloadTypeRegistry.playC2S().register(ProbePayload.ID, ProbePayload.CODEC);
+    PayloadTypeRegistry.playS2C().register(ProbePayload.ID, ProbePayload.CODEC);
     ServerPlayNetworking.registerGlobalReceiver(
         ProbePayload.ID, (payload, context) -> RECEIVED.add(payload.message()));
+    Soulshale.registerCommand(
+        "fabric-api-networking-send",
+        "Sends a ProbePayload through ServerPlayNetworking.send to the bridge",
+        ctx -> {
+          class_3222 player = new class_3222();
+          ServerPlayNetworking.send(player, new ProbePayload("from-mod"));
+          return CommandResult.reply("sent");
+        });
     Soulshale.registerCommand(
         "fabric-api-networking-received",
         "The last payload message received through the registered Fabric networking receiver",

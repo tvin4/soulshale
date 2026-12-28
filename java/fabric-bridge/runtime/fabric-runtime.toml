@@ -66,6 +66,11 @@ url = "https://repo1.maven.org/maven2/io/netty/netty-buffer/4.1.97.Final/netty-b
 sha256 = "a4393f5b395486cc74d0325c9b41311abb9513ba0fd7ef8cf46e9345c3bffbea"
 
 [[artifact]]
+name = "netty-transport-4.1.97.Final.jar"
+url = "https://repo1.maven.org/maven2/io/netty/netty-transport/4.1.97.Final/netty-transport-4.1.97.Final.jar"
+sha256 = "197fd2d6c6b4afe677d9e95bf2e36b49a0bcabdfce0583683fb73f29a3f5a407"
+
+[[artifact]]
 name = "netty-common-4.1.97.Final.jar"
 url = "https://repo1.maven.org/maven2/io/netty/netty-common/4.1.97.Final/netty-common-4.1.97.Final.jar"
 sha256 = "a8aca0c8e9347acc75c885ecc749195d9775369aa520b9276f2d1128210a6c17"

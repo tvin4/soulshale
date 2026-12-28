@@ -9,8 +9,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.class_2540;
+import net.minecraft.class_2596;
+import net.minecraft.class_2658;
 import net.minecraft.class_2960;
 import net.minecraft.class_3222;
+import net.minecraft.class_3244;
 import net.minecraft.class_8710;
 import net.minecraft.server.MinecraftServer;
 
@@ -29,7 +32,6 @@ import net.minecraft.server.MinecraftServer;
  */
 public final class FabricNetworking {
   private static final MinecraftServer SERVER = new MinecraftServer();
-  private static final class_3222 PLAYER = new class_3222();
 
   private FabricNetworking() {}
 
@@ -104,6 +106,7 @@ public final class FabricNetworking {
       class_2540 buf = new class_2540(io.netty.buffer.Unpooled.wrappedBuffer(fromHex(hexData)));
       Object payload = codec.decode(buf);
 
+      class_3222 player = new class_3222(playerName, playerUuid);
       Class<?> contextType =
           Class.forName("net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking$Context");
       Class<?> senderType =
@@ -120,7 +123,7 @@ public final class FabricNetworking {
               (proxy, method, args) ->
                   switch (method.getName()) {
                     case "server" -> SERVER;
-                    case "player" -> PLAYER;
+                    case "player" -> player;
                     case "responseSender" -> sender;
                     default -> defaultValue(method.getReturnType());
                   });
@@ -137,6 +140,64 @@ public final class FabricNetworking {
       throw new IllegalStateException("Fabric networking receive on " + channel + " failed: " + cause, e);
     }
     return out;
+  }
+
+  /**
+   * Called from {@code class_3244.method_14364} when a mod sends a custom payload packet through
+   * {@code ServerPlayNetworking.send(player, payload)}: encodes the payload with its registered
+   * PLAY S2C codec and asks the Rust host to send it to the player on the plugin channel.
+   */
+  public static void sendPacket(class_3244 handler, class_2596<?> packet) {
+    if (!(packet instanceof class_2658 custom)) {
+      return;
+    }
+    class_8710 payload = custom.comp_1646();
+    if (payload == null || payload.method_56479() == null) {
+      return;
+    }
+    class_2960 id = payload.method_56479().comp_2242();
+    class_3222 player = handler == null ? null : handler.field_14140;
+    String uuid = player == null ? "" : player.bridgeUuid();
+    String name = player == null ? "" : player.bridgeName();
+    try {
+      Class<?> registryType =
+          Class.forName("net.fabricmc.fabric.impl.networking.PayloadTypeRegistryImpl");
+      Object s2c = registryType.getField("PLAY_S2C").get(null);
+      Object type = registryType.getMethod("get", class_2960.class).invoke(s2c, id);
+      if (type == null) {
+        BridgeServer.log(
+            "warn", "no play S2C payload type registered for " + id + "; payload not sent");
+        return;
+      }
+      class_8710.class_9155<?, ?> typeAndCodec = (class_8710.class_9155<?, ?>) type;
+      @SuppressWarnings("unchecked")
+      net.minecraft.class_9139<class_2540, Object> codec =
+          (net.minecraft.class_9139<class_2540, Object>) typeAndCodec.comp_2244();
+      io.netty.buffer.ByteBuf raw = io.netty.buffer.Unpooled.buffer();
+      class_2540 buf = new class_2540(raw);
+      codec.encode(buf, payload);
+      byte[] bytes = new byte[raw.readableBytes()];
+      raw.readBytes(bytes);
+      Map<String, Object> params = new LinkedHashMap<>();
+      params.put("uuid", uuid);
+      params.put("name", name);
+      params.put("channel", id.toString());
+      params.put("hex", toHex(bytes));
+      BridgeRuntime.hostCall("host.plugin_message", params);
+    } catch (ClassNotFoundException e) {
+      BridgeServer.log("warn", "Fabric networking API is not loaded; payload not sent");
+    } catch (ReflectiveOperationException | RuntimeException e) {
+      throw new IllegalStateException("Fabric networking send on " + id + " failed: " + e, e);
+    }
+  }
+
+  private static String toHex(byte[] bytes) {
+    StringBuilder out = new StringBuilder(bytes.length * 2);
+    for (byte b : bytes) {
+      out.append(Character.forDigit((b >> 4) & 0xF, 16));
+      out.append(Character.forDigit(b & 0xF, 16));
+    }
+    return out.toString();
   }
 
   private static Object defaultValue(Class<?> type) {

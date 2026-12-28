@@ -65,6 +65,15 @@ fn start_host(server_root: &Path) -> RunningHost {
             .push(format!("request {method} {params}"));
         match method {
             "host.broadcast" | "host.send_player" => Ok(json!({"ok": true})),
+            "host.plugin_message" => {
+                calls_for_requests.lock().unwrap().push(format!(
+                    "plugin_message:{}:{}:{}",
+                    params.get("uuid").and_then(Value::as_str).unwrap_or(""),
+                    params.get("channel").and_then(Value::as_str).unwrap_or(""),
+                    params.get("hex").and_then(Value::as_str).unwrap_or("")
+                ));
+                Ok(json!({"ok": true}))
+            }
             other => Err(format!("unsupported host method {other}")),
         }
     });
@@ -343,6 +352,18 @@ fn fabric_loader_runs_test_mods_through_the_bridge() {
     let reply = host.command("fabric-api-networking-received", &[]);
     assert_eq!(reply["ok"], true, "{reply}");
     assert_eq!(reply["message"], "received=hello", "{reply}");
+    // S2C: ServerPlayNetworking.send(player, payload) encodes through the PLAY S2C codec in the
+    // stub network handler and reaches the Rust host as a plugin message call.
+    let reply = host.command("fabric-api-networking-send", &[]);
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(reply["message"], "sent", "{reply}");
+    let expected =
+        "plugin_message:00000000-0000-0000-0000-000000000001:soulshale:probe:0866726f6d2d6d6f64";
+    assert!(
+        host.calls.lock().unwrap().iter().any(|c| c == expected),
+        "expected {expected}, got {:?}",
+        host.calls.lock().unwrap()
+    );
     // Drive the stub server through the methods the published Fabric API lifecycle mixins inject
     // into: every event must arrive through the real Mixin handlers.
     let probe = host.call("events.lifecycle_selftest", &json!({}));

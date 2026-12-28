@@ -91,6 +91,11 @@ public final class BridgeRuntime {
     return current;
   }
 
+  /** Calls a host method from bridge-side networking hooks. */
+  static Map<String, Object> hostCall(String method, Map<String, Object> params) {
+    return host().call(method, params);
+  }
+
   static List<Object> commandList() {
     List<Object> list = new ArrayList<>();
     synchronized (COMMANDS) {

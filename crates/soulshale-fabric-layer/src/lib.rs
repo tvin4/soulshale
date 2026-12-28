@@ -342,6 +342,20 @@ fn register_events(load: &mut Load<FabricLayer>) -> Result<()> {
     Ok(())
 }
 
+fn hex_decode(hex: &str) -> Option<Vec<u8>> {
+    if hex.len() % 2 != 0 || !hex.is_ascii() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(hex.len() / 2);
+    let bytes = hex.as_bytes();
+    for pair in bytes.chunks_exact(2) {
+        let high = (pair[0] as char).to_digit(16)?;
+        let low = (pair[1] as char).to_digit(16)?;
+        out.push(((high << 4) | low) as u8);
+    }
+    Some(out)
+}
+
 fn hex_encode(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     let mut out = String::with_capacity(bytes.len() * 2);
@@ -385,6 +399,28 @@ fn handle_host_call(method: &str, params: &Value) -> Result<Value, String> {
                 .ok_or_else(|| format!("host.send_player: invalid player UUID `{uuid_text}`"))?;
             Player::new(uuid)
                 .send(Text::plain(message))
+                .map_err(|e| e.to_string())?;
+            Ok(json!({"ok": true}))
+        }
+        "host.plugin_message" => {
+            let uuid_text = params
+                .get("uuid")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let uuid = parse_uuid(uuid_text)
+                .ok_or_else(|| format!("host.plugin_message: invalid player UUID `{uuid_text}`"))?;
+            let channel = params
+                .get("channel")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let hex = params
+                .get("hex")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let data = hex_decode(hex)
+                .ok_or_else(|| format!("host.plugin_message: invalid hex payload `{hex}`"))?;
+            Player::new(uuid)
+                .plugin_message(channel, &data)
                 .map_err(|e| e.to_string())?;
             Ok(json!({"ok": true}))
         }
