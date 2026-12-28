@@ -19,13 +19,13 @@ mod moving;
 pub mod resolver;
 mod shape;
 
+use crate::compat::block_ids as ids;
+use crate::compat::property::{EXTENDED, FACING, PISTON_TYPE};
+use crate::compat::values::PistonType;
 use soulshale_base::random::RandomSource;
 use soulshale_base::{BlockPos, Direction};
 use soulshale_block::{PosExt, StateExt};
-use crate::compat::property::{EXTENDED, FACING, PISTON_TYPE};
-use crate::compat::values::PistonType;
 use soulshale_data::block::{BlockId, BlockState, PushReaction, flags};
-use crate::compat::block_ids as ids;
 
 use super::{BlockBehaviour, Interaction, UseContext, sound_id};
 use crate::game_events::events;
@@ -101,6 +101,15 @@ pub fn is_pushable(
     }
     if state.is_air() {
         return true;
+    }
+    // 1.21.1 `PistonBaseBlock.isPushable`: these four blocks are unpushable by class check,
+    // before the `PushReaction` of their properties.
+    if state.is(ids::OBSIDIAN)
+        || state.is(ids::CRYING_OBSIDIAN)
+        || state.is(ids::RESPAWN_ANCHOR)
+        || state.is(ids::REINFORCED_DEEPSLATE)
+    {
+        return false;
     }
     if (direction == Direction::Down && pos.y == level.min_y())
         || (direction == Direction::Up && pos.y == level.max_y())
@@ -282,8 +291,7 @@ fn base_trigger_event(
                 if b0 != TRIGGER_CONTRACT
                     || moving.is_air()
                     || !is_pushable(moving, level, two, direction.opposite(), false, direction)
-                    || (push_reaction_of(moving) != PushReaction::Normal
-                        && !is_piston_base(moving))
+                    || (push_reaction_of(moving) != PushReaction::Normal && !is_piston_base(moving))
                 {
                     remove_arm(level, arm);
                 } else {

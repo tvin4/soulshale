@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use crate::compat::block_ids as ids;
 use soulshale_base::{BlockPos, ChunkPos, Direction};
 use soulshale_block::StateExt;
 use soulshale_chunk::ProtoChunk;
@@ -22,8 +23,7 @@ use soulshale_chunk::slots::{
     ChunkGenerator, ChunkStatus, FlatGenerator, LightEngine, Neighbours, NullCodec, NullStore,
     WorldInfo,
 };
-use soulshale_data::block::{BlockState};
-use crate::compat::block_ids as ids;
+use soulshale_data::block::BlockState;
 use soulshale_world::chunks::{
     ChunkSettings, ChunkSlots, Chunks, Executor, InlineExecutor, Visibility,
 };
@@ -407,11 +407,11 @@ fn sand_falls_as_entity_and_lands_on_the_ground() {
 }
 
 mod pistons {
+    use crate::compat::block_ids as ids;
+    use crate::compat::property::{EXTENDED, FACING};
     use soulshale_base::{BlockPos, Direction};
     use soulshale_block::StateExt;
-    use crate::compat::property::{EXTENDED, FACING};
-    use soulshale_data::block::{BlockState};
-use crate::compat::block_ids as ids;
+    use soulshale_data::block::BlockState;
 
     use super::{flat_level_with, tick};
     use crate::block::{Behaviours, BlockBehaviour};
@@ -566,7 +566,6 @@ use crate::compat::block_ids as ids;
         let cases = [
             ids::TNT.default_state(),
             ids::WHITE_CARPET.default_state(),
-            ids::PALE_MOSS_CARPET.default_state(),
             ids::RAIL.default_state(),
             ids::POWERED_RAIL.default_state(),
             ids::DETECTOR_RAIL.default_state(),
@@ -929,7 +928,6 @@ fn villager_checks_a_stored_bed_only_when_the_search_is_due() {
     use crate::mob::brain::behavior::{Behavior, FamBehavior};
     use crate::mob::fam::village::ai::{Acquire, Behavior as Village};
     use soulshale_data::block::{property::PART, values::BedPart};
-
 
     let mut level = flat_level();
     let bed = BlockPos::new(96, -60, 4);

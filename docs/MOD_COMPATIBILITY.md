@@ -95,11 +95,13 @@ Automated checks (all passing in this fork's runs):
   generates the 51 fixed potion-to-potion mixes of 1.21.1 (including the 1.21 trial-chamber
   potions) plus the two container mixes (`potion + gunpowder -> splash_potion`,
   `splash_potion + dragon's breath -> lingering_potion`, preserving the bottle's
-  `potion_contents`). `soulshale-game --lib`: 637 passed / 15 failed / 16 ignored (668 tests;
+  `potion_contents`). `soulshale-game --lib`: 640 passed / 12 failed / 16 ignored (668 tests;
   was 618 passed / 42 failed). Tests of features that do not exist in Minecraft 1.21.1 are
-  `#[ignore]`d with the reason instead of failing: Creaking Heart (1.21.4), Copper Chests,
-  `sign_text_front`/`sign_text_back` item components, Test Blocks/Test Instances (1.21.2+),
-  colored bundles (`red_bundle`), the Nautilus mount and the villager food component.
+  `#[ignore]`d or use 1.21.1 fixtures (Creaking Heart 1.21.4, Copper Chests,
+  `sign_text_front`/`sign_text_back` item components, Test Blocks/Test Instances 1.21.2+,
+  colored bundles `red_bundle`, the Nautilus mount, the villager food component, Pale Moss
+  Carpet 1.21.4). 1.21.1 `PistonBaseBlock.isPushable` also rejects obsidian, crying obsidian,
+  respawn anchor and reinforced deepslate by block check (not only `PushReaction`).
   1.21.1 anvil repair materials are hardcoded in `Tiers`/`ArmorMaterials` (the
   `*_tool_materials`/`repairs_*_armor` item tags are later): `soulshale-gamedata` now falls back
   to the 1.21.1 materials (planks, stone tag, iron/diamond/gold/netherite ingots, leather,
