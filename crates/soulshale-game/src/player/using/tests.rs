@@ -8,7 +8,8 @@ fn bow_power_curve() {
     assert!((bow_power(100) - 1.0).abs() < 1e-6);
 }
 
-/// Fish buckets carry `food` without `consumable`: they are not eaten (#119).
+/// 1.21.1 fish buckets have no `food` component (it arrived in a later version): they cannot be
+/// eaten (#119); cod, dried kelp, honey and the shield still have their use durations.
 #[test]
 fn fish_buckets_are_not_eaten() {
     use crate::compat::item_ids as ids;
@@ -19,7 +20,7 @@ fn fish_buckets_are_not_eaten() {
         ids::PUFFERFISH_BUCKET,
         ids::TROPICAL_FISH_BUCKET,
     ] {
-        assert!(bucket.info().food.is_some(), "{}", bucket.name());
+        assert!(bucket.info().food.is_none(), "{}", bucket.name());
         assert_eq!(
             use_duration(data, &ItemStack::new(bucket.0, 1)),
             0,
@@ -68,9 +69,9 @@ fn living_flags_of_hands() {
 
 #[test]
 fn cancelled_crossbow_keeps_only_an_unfired_charge() {
+    use crate::compat::item_ids as ids;
     use crate::hooks::{Event, GameHooks, HookWorld};
     use crate::stats::{Stat, StatType};
-    use crate::compat::item_ids as ids;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     struct CancelAt(AtomicUsize);

@@ -4,14 +4,14 @@
 //! `MushroomBlock.canSurvive` (raw brightness below 13), `CropBlock.canSurvive` and
 //! `PitcherCropBlock.canSurvive` (raw brightness at least 8) are taken as met.
 
-use soulshale_base::{BlockPos, Direction};
+use crate::compat::block_ids as ids;
 use crate::compat::property::{
     AGE, DOUBLE_BLOCK_HALF, EGGS, FACING, FLOWER_AMOUNT, HANGING, POTENT_SULFUR_STATE,
     SEGMENT_AMOUNT, WATERLOGGED,
 };
 use crate::compat::values::{DoubleBlockHalf, PotentSulfurState};
+use soulshale_base::{BlockPos, Direction};
 use soulshale_data::block::{BlockId, BlockKind, BlockState, Property, flags};
-use crate::compat::block_ids as ids;
 
 use super::tags;
 use super::util::{self, DirExt, StateExt, Support, above, below};
@@ -83,7 +83,9 @@ pub(super) fn state_for_placement(
             }
             None
         }
-        K::FlowerBedBlock => Some(segment_placement(block, ctx, level, FLOWER_AMOUNT)),
+        K::FlowerBedBlock | K::PinkPetalsBlock => {
+            Some(segment_placement(block, ctx, level, FLOWER_AMOUNT))
+        }
         K::LeafLitterBlock => Some(segment_placement(block, ctx, level, SEGMENT_AMOUNT)),
         K::TurtleEggBlock => {
             let existing = level.state(pos);
@@ -133,7 +135,8 @@ pub(super) fn can_survive(
         | K::SeagrassBlock
         | K::CactusFlowerBlock
         | K::LilyPadBlock
-        | K::FlowerBedBlock => vegetation_survives(data, state, pos, level),
+        | K::FlowerBedBlock
+        | K::PinkPetalsBlock => vegetation_survives(data, state, pos, level),
         // `CropBlock.canSurvive`: sufficient light (taken as met) and `VegetationBlock`'s rule.
         K::CropBlock
         | K::CarrotBlock
@@ -223,7 +226,7 @@ pub(super) fn can_be_replaced(state: BlockState, ctx: &PlaceContext) -> bool {
     use BlockKind as K;
     match state.kind() {
         // `SegmentableBlock.canBeReplaced`.
-        K::FlowerBedBlock => {
+        K::FlowerBedBlock | K::PinkPetalsBlock => {
             segment_can_be_replaced(state, ctx, FLOWER_AMOUNT)
                 || util::default_can_be_replaced(state, ctx)
         }

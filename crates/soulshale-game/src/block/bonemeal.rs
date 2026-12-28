@@ -14,16 +14,16 @@
     reason = "Vanilla's numeric casts: `as` truncates, saturates and rounds like Java's primitive conversions"
 )]
 
-use soulshale_base::random::RandomSource;
-use soulshale_base::{BlockPos, Direction};
-use soulshale_block::{HORIZONTAL, PosExt, StateExt, direction_property, tags};
+use crate::compat::block_ids as ids;
 use crate::compat::property::{
     AGE, BERRIES, BOTTOM, DOUBLE_BLOCK_HALF, FACING, FLOWER_AMOUNT, HANGING, LEAVES, PICKLES,
     STAGE, TIP, WATERLOGGED,
 };
 use crate::compat::values::{BambooLeaves, DoubleBlockHalf};
+use soulshale_base::random::RandomSource;
+use soulshale_base::{BlockPos, Direction};
+use soulshale_block::{HORIZONTAL, PosExt, StateExt, direction_property, tags};
 use soulshale_data::block::{BlockId, BlockKind, BlockState, flags};
-use crate::compat::block_ids as ids;
 use soulshale_data::names;
 
 use super::{block_tags, growth};
@@ -281,9 +281,11 @@ pub fn is_valid_target(level: &mut Level, pos: BlockPos, state: BlockState) -> b
                 && in_height(level, pos.above())
         }
         K::SeagrassBlock => level.block(pos.above()).is(ids::WATER),
-        K::TallFlowerBlock | K::FlowerBedBlock | K::SmallDripleafBlock | K::ShortDryGrassBlock => {
-            true
-        }
+        K::TallFlowerBlock
+        | K::FlowerBedBlock
+        | K::PinkPetalsBlock
+        | K::SmallDripleafBlock
+        | K::ShortDryGrassBlock => true,
         K::BigDripleafBlock => dripleaf_can_grow_into(level, pos.above()),
         K::BigDripleafStemBlock => {
             top_connected(level, pos, state.block(), Direction::Up, ids::BIG_DRIPLEAF)
@@ -579,7 +581,7 @@ fn perform(level: &mut Level, pos: BlockPos, state: BlockState, player: u128) {
         K::TallFlowerBlock => {
             super::drops::pop_resource(level, pos, item_of(block));
         }
-        K::FlowerBedBlock => {
+        K::FlowerBedBlock | K::PinkPetalsBlock => {
             let amount = state.get(FLOWER_AMOUNT).unwrap_or(4);
             if amount < 4 {
                 level.set_block(pos, state.set(FLOWER_AMOUNT, amount + 1), update::CLIENTS);

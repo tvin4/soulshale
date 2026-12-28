@@ -59,7 +59,9 @@ fn random<R>(
 /// other item, whose use is `Item.use` with the stack's components.
 fn class_use_duration(data: Option<&GameData>, stack: &ItemStack) -> i32 {
     let name = item::item_id(stack).name();
-    if name == crate::compat::item::BOW || name == crate::crossbow::CROSSBOW || name == crate::compat::item::TRIDENT
+    if name == crate::compat::item::BOW
+        || name == crate::crossbow::CROSSBOW
+        || name == crate::compat::item::TRIDENT
     {
         return 72000;
     }
@@ -68,6 +70,14 @@ fn class_use_duration(data: Option<&GameData>, stack: &ItemStack) -> i32 {
     }
     if name == crate::compat::item::SPYGLASS {
         return 1200;
+    }
+    // 1.21.1 `HoneyBottleItem.getUseDuration` overrides the default 32 ticks with 40;
+    // `ShieldItem.getUseDuration` returns 72000 (the `blocks_attacks` component is later).
+    if name == "minecraft:honey_bottle" {
+        return 40;
+    }
+    if name == "minecraft:shield" {
+        return 72000;
     }
     if super::items::instrument(data, stack).is_some() {
         return super::items::instrument_use_ticks(data, stack);
@@ -950,7 +960,9 @@ fn find_arrow(data: Option<&GameData>, ents: &Entities, player: EntityId) -> Opt
             && crate::tags::item_known(data, s.item, crate::compat::tags::item::ARROWS).unwrap_or(
                 matches!(
                     item::item_id(s).name(),
-                    crate::compat::item::ARROW | crate::compat::item::TIPPED_ARROW | crate::compat::item::SPECTRAL_ARROW
+                    crate::compat::item::ARROW
+                        | crate::compat::item::TIPPED_ARROW
+                        | crate::compat::item::SPECTRAL_ARROW
                 ),
             )
     };

@@ -159,9 +159,10 @@ mod tests {
         nbt.insert("Pose", Tag::String("sleeping".to_owned()));
         let view = entity_view(&nbt).unwrap_or_default();
         assert_eq!((view.set, view.clear), (0x40, 0x20));
+        // 1.21.1 EntityDataSerializers: POSE is serializer id 21.
         assert_eq!(
             view.items,
-            vec![SILENT, 8, 1, POSE, 20, 2],
+            vec![SILENT, 8, 1, POSE, 21, 2],
             "Silent, then the sleeping pose"
         );
         nbt.insert("Health", Tag::Float(1.0));
