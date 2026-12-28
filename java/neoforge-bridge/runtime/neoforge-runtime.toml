@@ -1,0 +1,45 @@
+# Pinned NeoForge 21.1.268 prototype runtime for Minecraft 1.21.1.
+#
+# The real NeoForge/FML annotation and event bus jars (LGPL-2.1) from maven.neoforged.net, the
+# Dist enum from mergetool, log4j-api (used by the NeoForge EventBus) from Maven Central and ASM
+# (class annotation scanning) from maven.fabricmc.net, downloaded on first use into the cache and
+# verified against these SHA-256 hashes. No jar is committed to the repository.
+
+game = "1.21.1"
+loader = "21.1.268"
+protocol = 767
+
+[[artifact]]
+name = "loader-4.0.45.jar"
+url = "https://maven.neoforged.net/releases/net/neoforged/fancymodloader/loader/4.0.45/loader-4.0.45.jar"
+sha256 = "8390398e67df23e72d85ed809685be2752c8ec545b7cbb6ad4b70fdc81e4dcd4"
+
+[[artifact]]
+name = "bus-8.0.5.jar"
+url = "https://maven.neoforged.net/releases/net/neoforged/bus/8.0.5/bus-8.0.5.jar"
+sha256 = "705e24f37752809499a5cd0c7dd31eaabf3d933c5d3b2060168e94e9ef62593a"
+
+[[artifact]]
+name = "mergetool-2.0.0-api.jar"
+url = "https://maven.neoforged.net/releases/net/neoforged/mergetool/2.0.0/mergetool-2.0.0-api.jar"
+sha256 = "0260881294d8b218afe3d673f084d3745a55c28b35205d07d5e62d7f22202a00"
+
+[[artifact]]
+name = "typetools-0.6.3.jar"
+url = "https://repo1.maven.org/maven2/net/jodah/typetools/0.6.3/typetools-0.6.3.jar"
+sha256 = "408300867804be05d1083cc0287dd3a21295a9e76090e288013ba5a4182dc96d"
+
+[[artifact]]
+name = "log4j-api-2.22.1.jar"
+url = "https://repo1.maven.org/maven2/org/apache/logging/log4j/log4j-api/2.22.1/log4j-api-2.22.1.jar"
+sha256 = "5d7beae7ff15d8516d6517121d7f12a79a6ac180df64b5fcec55d5be21056e53"
+
+[[artifact]]
+name = "asm-9.10.1.jar"
+url = "https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar"
+sha256 = "ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb"
+
+[[artifact]]
+name = "asm-tree-9.10.1.jar"
+url = "https://maven.fabricmc.net/org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.jar"
+sha256 = "3dfb0d5b6a106cd40b5b250e39935fbf2f927f4477546a5369a3ac609cf0506b"
