@@ -57,6 +57,15 @@ fn free_port() -> u16 {
     listener.local_addr().unwrap().port()
 }
 
+/// The `soulshale:ticks` counter (`"soulshale:ticks":<n>L` in SNBT) of a logged block entity.
+fn ticks_in(line: &str) -> Option<u64> {
+    const KEY: &str = "soulshale:ticks";
+    let start = line.find(KEY)? + KEY.len();
+    let rest = line[start..].trim_start_matches('"').strip_prefix(':')?;
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    digits.parse().ok()
+}
+
 struct Server {
     child: Child,
     lines: Arc<Mutex<Vec<String>>>,
@@ -148,6 +157,26 @@ impl Server {
             "expected `{expect}` after `/{command}`; recent output:\n{}",
             self.recent(from)
         );
+    }
+
+    /// The first line at or after `from` containing `needle`, once it appears.
+    fn wait_for_line(&self, from: usize, needle: &str, timeout: Duration) -> Option<String> {
+        let deadline = Instant::now() + timeout;
+        while Instant::now() < deadline {
+            if let Some(line) = self
+                .lines
+                .lock()
+                .unwrap()
+                .iter()
+                .skip(from)
+                .find(|line| line.contains(needle))
+                .cloned()
+            {
+                return Some(line);
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        None
     }
 
     fn recent(&self, from: usize) -> String {
@@ -361,10 +390,17 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
     );
     if std::env::var_os("SOULSHALE_CREATE_JAR").is_some() {
         // The plugin wrote the bridge registry manifest; the server registered the foreign
-        // blocks/items from it into Soulshale's own dynamic registry before the world started.
+        // blocks/items from it into Soulshale's own dynamic registry before the world started,
+        // including Create's block state properties and block entity types.
         assert!(
             srv.all_contains("Dynamic registry: registered 643 block(s) and 699 item(s)"),
             "{}",
+            srv.recent(0)
+        );
+        assert!(
+            srv.all_contains("block(s) with properties")
+                && srv.all_contains("block entity type(s)"),
+            "dynamic registry summary missing properties/block entities:\n{}",
             srv.recent(0)
         );
         srv.command(
@@ -372,17 +408,18 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
             "NeoForge native item: create:andesite_alloy x1 created",
             Duration::from_secs(20),
         );
-        // Place a dynamic Create block in Soulshale's Rust world and read it back natively.
+        // Place a dynamic Create block with non-default state properties in Soulshale's Rust
+        // world, read it back, then exercise its generic block entity (NBT merge, ticking).
         let from_native = srv.count();
         srv.command(
-            "neoforge native place create:cogwheel",
-            "NeoForge native: scheduled place `create:cogwheel` at (5, 100, 7)",
+            "neoforge native place create:cogwheel[axis=x,waterlogged=false]",
+            "NeoForge native: scheduled place `create:cogwheel[axis=x,waterlogged=false]` at (5, 100, 7)",
             Duration::from_secs(20),
         );
         assert!(
             srv.wait_for(
                 from_native,
-                "NeoForge native: placed create:cogwheel at (5, 100, 7)",
+                "NeoForge native: placed create:cogwheel[axis=x,waterlogged=false] at (5, 100, 7)",
                 Duration::from_secs(30)
             ),
             "{}",
@@ -397,11 +434,100 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         assert!(
             srv.wait_for(
                 from_get,
-                "NeoForge native: (5, 100, 7) is create:cogwheel",
+                "NeoForge native: (5, 100, 7) is create:cogwheel[axis=x,waterlogged=false]",
                 Duration::from_secs(15)
             ),
             "{}",
             srv.recent(from_get)
+        );
+        // The bridge declared a block entity type for create:cogwheel; placing it creates the
+        // generic ticking block entity with that registry id.
+        let from_be = srv.count();
+        srv.command(
+            "neoforge native be",
+            "NeoForge native: scheduled block entity read at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        let first = srv
+            .wait_for_line(
+                from_be,
+                "NeoForge native: block entity at (5, 100, 7) is {",
+                Duration::from_secs(15),
+            )
+            .unwrap_or_else(|| panic!("no native block entity:\n{}", srv.recent(from_be)));
+        assert!(
+            first.contains("id:\"create:") && first.contains("soulshale:ticks"),
+            "unexpected block entity: {first}"
+        );
+        let ticks_before = ticks_in(&first).unwrap_or_else(|| panic!("no ticks in {first}"));
+        // Merge custom NBT into the block entity and read it back.
+        let from_merge = srv.count();
+        srv.command(
+            "neoforge native be merge {Source:42}",
+            "NeoForge native: scheduled block entity merge at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        assert!(
+            srv.wait_for(
+                from_merge,
+                "NeoForge native: merged {Source:42} into block entity at (5, 100, 7)",
+                Duration::from_secs(15)
+            ),
+            "{}",
+            srv.recent(from_merge)
+        );
+        let from_be_merged = srv.count();
+        srv.command(
+            "neoforge native be",
+            "NeoForge native: scheduled block entity read at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        let merged = srv
+            .wait_for_line(
+                from_be_merged,
+                "NeoForge native: block entity at (5, 100, 7) is {",
+                Duration::from_secs(15),
+            )
+            .unwrap_or_else(|| panic!("no native block entity after merge:\n{}", srv.recent(from_be_merged)));
+        assert!(
+            merged.contains("Source:42") && merged.contains("id:\"create:"),
+            "merged block entity: {merged}"
+        );
+        // The generic ticker runs in block ticking chunks (forced chunk (0, 0)): once its
+        // neighbours finish loading the counter keeps moving while the merged data stays.
+        let ticks_after_merge =
+            ticks_in(&merged).unwrap_or_else(|| panic!("no ticks in {merged}"));
+        let deadline = Instant::now() + Duration::from_secs(120);
+        let mut ticks_after = ticks_after_merge;
+        while Instant::now() < deadline && ticks_after <= ticks_after_merge {
+            std::thread::sleep(Duration::from_secs(2));
+            let from_be_ticked = srv.count();
+            srv.command(
+                "neoforge native be",
+                "NeoForge native: scheduled block entity read at (5, 100, 7)",
+                Duration::from_secs(20),
+            );
+            let ticked = srv
+                .wait_for_line(
+                    from_be_ticked,
+                    "NeoForge native: block entity at (5, 100, 7) is {",
+                    Duration::from_secs(15),
+                )
+                .unwrap_or_else(|| {
+                    panic!(
+                        "no native block entity while waiting for ticks:\n{}",
+                        srv.recent(from_be_ticked)
+                    )
+                });
+            assert!(
+                ticked.contains("Source:42") && ticked.contains("id:\"create:"),
+                "generic block entity lost data while ticking: {ticked}"
+            );
+            ticks_after = ticks_in(&ticked).unwrap_or_else(|| panic!("no ticks in {ticked}"));
+        }
+        assert!(
+            ticks_after > ticks_after_merge,
+            "generic block entity did not tick: before={ticks_after_merge}, after={ticks_after}"
         );
     }
 
@@ -534,8 +660,9 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         srv.recent(0)
     );
     if std::env::var_os("SOULSHALE_CREATE_JAR").is_some() {
-        // Dynamic registry entries come back from the manifest after the restart, and the
-        // Create block placed in Soulshale's own world persisted in the Rust world save.
+        // Dynamic registry entries (with their state properties and block entity types) come
+        // back from the manifest after the restart; the Create block placed in Soulshale's own
+        // world, its state properties and its block entity NBT persisted in the Rust world save.
         assert!(
             srv.all_contains("Dynamic registry: registered 643 block(s) and 699 item(s)"),
             "{}",
@@ -550,11 +677,30 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         assert!(
             srv.wait_for(
                 from_get2,
-                "NeoForge native: (5, 100, 7) is create:cogwheel",
+                "NeoForge native: (5, 100, 7) is create:cogwheel[axis=x,waterlogged=false]",
                 Duration::from_secs(15)
             ),
-            "dynamic block did not persist across restart:\n{}",
+            "dynamic block state did not persist across restart:\n{}",
             srv.recent(from_get2)
+        );
+        let from_be2 = srv.count();
+        srv.command(
+            "neoforge native be",
+            "NeoForge native: scheduled block entity read at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        let reloaded = srv
+            .wait_for_line(
+                from_be2,
+                "NeoForge native: block entity at (5, 100, 7) is {",
+                Duration::from_secs(15),
+            )
+            .unwrap_or_else(|| panic!("no dynamic block entity after restart:\n{}", srv.recent(from_be2)));
+        assert!(
+            reloaded.contains("Source:42")
+                && reloaded.contains("id:\"create:")
+                && ticks_in(&reloaded).is_some_and(|ticks| ticks > 0),
+            "dynamic block entity NBT did not persist across restart: {reloaded}"
         );
     }
     {

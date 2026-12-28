@@ -1,27 +1,34 @@
-//! Runtime registration of blocks and items exported by mods (the NeoForge bridge).
+//! Runtime registration of blocks, block entities and items exported by mods (the NeoForge
+//! bridge).
 //!
 //! Built-in blocks and items keep their generated tables; registered foreign entries get ids
 //! after them (`BLOCK_COUNT..BLOCK_CAPACITY`, `ITEMS.len()..`) and states after [`STATE_COUNT`]
-//! (`STATE_COUNT..STATE_CAPACITY`). Every dynamic block is currently a plain full solid cube
-//! with one state; mod-specific behaviour (Create kinetics, block entities, properties) is not
-//! implemented yet. Registering happens at plugin load, before the world and the chunk facts
-//! are installed.
+//! (`STATE_COUNT..STATE_CAPACITY`). Dynamic blocks support the vanilla state properties whose
+//! names and value sets exist in [`PROPERTIES`] (sorted by name, last property varies fastest);
+//! a dynamic block can have a dynamic block entity type and ticks a generic block entity
+//! (see `soulshale-game`). Mod-specific behaviour (Create kinetics, menus, recipes) is not
+//! implemented yet. Registering happens at plugin load, before worlds and chunk facts exist.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use crate::block::{
-    BLOCK_CAPACITY, BLOCK_COUNT, BLOCKS, BlockId, BlockInfo, BlockKind, BlockState, SHAPES,
-    STATE_COUNT, StateMisc, flags,
+    BLOCK_CAPACITY, BLOCK_COUNT, BLOCKS, BlockId, BlockInfo, BlockKind, BlockState, PROPERTIES,
+    SHAPES, STATE_CAPACITY, STATE_COUNT, StateMisc, flags,
 };
 use crate::fluid::FluidState;
 use crate::ident::qualify;
 use crate::item::{ITEMS, ItemId, ItemInfo, Rarity};
 
-/// Most dynamic blocks (and states) one server run can register.
+/// Most dynamic blocks one server run can register.
 pub const MAX_DYNAMIC_BLOCKS: usize = 2048;
+/// Most dynamic block states one server run can allocate: every remaining `u16` state id
+/// (`STATE_COUNT + this == 65_536`). Create 6.0.10 alone registers about 31,400 states.
+pub const MAX_DYNAMIC_STATES: usize = 65_536 - STATE_COUNT;
 /// Most dynamic items one server run can register.
 pub const MAX_DYNAMIC_ITEMS: usize = 2048;
+/// Most dynamic block entity types one server run can register.
+pub const MAX_DYNAMIC_BLOCK_ENTITIES: usize = 1024;
 
 fn dynamic() -> &'static Mutex<Dynamic> {
     static DYNAMIC: OnceLock<Mutex<Dynamic>> = OnceLock::new();
@@ -35,13 +42,17 @@ struct Dynamic {
     states: Vec<u16>,
     items: Vec<&'static ItemInfo>,
     item_names: HashMap<String, u16>,
+    block_entities: Vec<&'static str>,
+    block_entity_names: HashMap<String, u16>,
 }
 
 impl std::fmt::Debug for Dynamic {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Dynamic")
             .field("blocks", &self.blocks.len())
+            .field("states", &self.states.len())
             .field("items", &self.items.len())
+            .field("block_entities", &self.block_entities.len())
             .finish()
     }
 }
@@ -78,9 +89,73 @@ pub fn placeholder_misc() -> &'static StateMisc {
     &MISC
 }
 
-/// Registers a block by registry name (`create:cogwheel`); an existing block (built-in or
-/// already registered) returns its id.
+fn static_block_entity_id(name: &str) -> Option<u16> {
+    crate::registry::BLOCK_ENTITY_TYPE.static_id(name)
+}
+
+fn register_be_locked(state: &mut Dynamic, name: &str) -> Result<u16, String> {
+    let full = qualify(name).into_owned();
+    if full.is_empty() || !full.contains(':') || full.ends_with(':') {
+        return Err(format!("invalid block entity id `{name}`"));
+    }
+    if let Some(id) = static_block_entity_id(&full) {
+        return Ok(id);
+    }
+    if let Some(&id) = state.block_entity_names.get(&full) {
+        return Ok(id);
+    }
+    if state.block_entities.len() >= MAX_DYNAMIC_BLOCK_ENTITIES {
+        return Err(format!(
+            "dynamic block entity registry is full ({MAX_DYNAMIC_BLOCK_ENTITIES} types)"
+        ));
+    }
+    let id = u16::try_from(crate::registry::BLOCK_ENTITY_TYPE.entries.len() + state.block_entities.len())
+        .map_err(|_| "block entity ids exceed u16".to_owned())?;
+    let leaked: &'static str = Box::leak(full.clone().into_boxed_str());
+    state.block_entities.push(leaked);
+    state.block_entity_names.insert(full, id);
+    Ok(id)
+}
+
+/// Registers a dynamic block entity type by registry name; built-in or already registered types
+/// return their id.
+pub fn register_block_entity_type(name: &str) -> Result<u16, String> {
+    let mut state = dynamic().lock().unwrap_or_else(PoisonError::into_inner);
+    register_be_locked(&mut state, name)
+}
+
+/// The property index of a vanilla property with this name and value set, if any.
+fn property_index(name: &str, values: &[String]) -> Option<u16> {
+    let count = values.len();
+    for (i, property) in PROPERTIES.iter().enumerate() {
+        if property.name != name || property.values.len() != count {
+            continue;
+        }
+        if values
+            .iter()
+            .all(|value| property.values.contains(&value.as_str()))
+        {
+            return u16::try_from(i).ok();
+        }
+    }
+    None
+}
+
+/// Registers a block by registry name with no properties and no block entity type.
 pub fn register_block(name: &str) -> Result<BlockId, String> {
+    register_block_def(name, &[], &[], None)
+}
+
+/// Registers a block with vanilla state properties (by name and allowed values), the default
+/// state's property values and an optional block entity type name. Unknown property names or
+/// value sets are skipped (the block gets fewer states) instead of failing the whole
+/// registration; a property without a usable default value starts at its first value.
+pub fn register_block_def(
+    name: &str,
+    properties: &[(String, Vec<String>)],
+    default_values: &[(String, String)],
+    block_entity: Option<&str>,
+) -> Result<BlockId, String> {
     let full = qualify(name).into_owned();
     if full.is_empty() || !full.contains(':') || full.ends_with(':') {
         return Err(format!("invalid block id `{name}`"));
@@ -99,20 +174,60 @@ pub fn register_block(name: &str) -> Result<BlockId, String> {
     }
     let block_id = u16::try_from(BLOCK_COUNT + state.blocks.len())
         .map_err(|_| "block ids exceed u16".to_owned())?;
-    let state_id = u16::try_from(STATE_COUNT + state.states.len())
-        .map_err(|_| "block state ids exceed u16".to_owned())?;
-    if usize::from(state_id) >= crate::block::STATE_CAPACITY {
+
+    let mut sorted: Vec<&(String, Vec<String>)> = properties.iter().collect();
+    sorted.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut property_indices: Vec<u16> = Vec::new();
+    let mut counts: Vec<usize> = Vec::new();
+    let mut state_count: usize = 1;
+    for (prop_name, values) in sorted {
+        let Some(index) = property_index(prop_name, values) else {
+            continue;
+        };
+        let count = PROPERTIES[usize::from(index)].values.len().max(1);
+        let Some(next) = state_count.checked_mul(count) else {
+            return Err(format!("block `{full}` has too many states"));
+        };
+        state_count = next;
+        property_indices.push(index);
+        counts.push(count);
+    }
+    let state_offset = state.states.len();
+    if state_offset + state_count > MAX_DYNAMIC_STATES {
         return Err(format!(
-            "dynamic block state registry is full ({MAX_DYNAMIC_BLOCKS} states)"
+            "dynamic block state registry is full ({MAX_DYNAMIC_STATES} states; `{full}` needs {state_count})"
         ));
     }
+    let first_state = u16::try_from(STATE_COUNT + state_offset)
+        .map_err(|_| "block state ids exceed u16".to_owned())?;
+    // Same stride layout as `BlockState::value_by_name`: the last property varies fastest.
+    let mut default_offset: usize = 0;
+    let mut stride = state_count;
+    for (&index, &count) in property_indices.iter().zip(&counts) {
+        stride /= count;
+        let property = &PROPERTIES[usize::from(index)];
+        let chosen = default_values
+            .iter()
+            .find(|(prop_name, _)| prop_name == property.name)
+            .and_then(|(_, value)| property.values.iter().position(|v| *v == value.as_str()))
+            .unwrap_or(0);
+        default_offset += chosen * stride;
+    }
+    let default_state = first_state
+        .checked_add(u16::try_from(default_offset).map_err(|_| "default state offset exceeds u16".to_owned())?)
+        .ok_or_else(|| "default state id exceeds u16".to_owned())?;
+    let block_entity_id = match block_entity {
+        Some(be) => register_be_locked(&mut state, be)?,
+        None => u16::MAX,
+    };
     let leaked: &'static str = Box::leak(full.clone().into_boxed_str());
+    let leaked_props: &'static [u16] = Box::leak(property_indices.into_boxed_slice());
     let info = Box::leak(Box::new(BlockInfo {
         name: leaked,
-        first_state: state_id,
-        state_count: 1,
-        default_state: state_id,
-        properties: &[],
+        first_state,
+        state_count: u16::try_from(state_count).map_err(|_| "state count exceeds u16".to_owned())?,
+        default_state,
+        properties: leaked_props,
         slots: &[],
         hardness: 1.0,
         blast_resistance: 6.0,
@@ -124,12 +239,14 @@ pub fn register_block(name: &str) -> Result<BlockId, String> {
         dynamic_shape: false,
         interactable: false,
         item: u16::MAX,
-        block_entity: u16::MAX,
+        block_entity: block_entity_id,
         kind: BlockKind::Block,
         sound: 0,
     }));
     state.blocks.push(info);
-    state.states.push(block_id);
+    for _ in 0..state_count {
+        state.states.push(block_id);
+    }
     state.block_names.insert(full, block_id);
     Ok(BlockId(block_id))
 }
@@ -233,13 +350,26 @@ pub fn is_registered_state(state: u16) -> bool {
     state_block(state).is_some()
 }
 
-/// Dynamic lookup for a registry name (`minecraft:block`, `minecraft:item`).
+/// The name of a dynamic block entity type id, if it is a dynamic id.
+pub fn block_entity_name(id: u16) -> Option<&'static str> {
+    let index = usize::from(id).checked_sub(crate::registry::BLOCK_ENTITY_TYPE.entries.len())?;
+    dynamic()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .block_entities
+        .get(index)
+        .copied()
+}
+
+/// Dynamic lookup for a registry name (`minecraft:block`, `minecraft:item`,
+/// `minecraft:block_entity_type`).
 pub fn registry_id(registry: &str, name: &str) -> Option<u16> {
     let full = qualify(name);
     let state = dynamic().lock().unwrap_or_else(PoisonError::into_inner);
     match registry {
         "minecraft:block" => state.block_names.get(full.as_ref()).copied(),
         "minecraft:item" => state.item_names.get(full.as_ref()).copied(),
+        "minecraft:block_entity_type" => state.block_entity_names.get(full.as_ref()).copied(),
         _ => None,
     }
 }
@@ -249,6 +379,7 @@ pub fn registry_name(registry: &str, id: u16) -> Option<&'static str> {
     match registry {
         "minecraft:block" => block_info(id).map(|info| info.name),
         "minecraft:item" => item_info(id).map(|info| info.name),
+        "minecraft:block_entity_type" => block_entity_name(id),
         _ => None,
     }
 }
@@ -262,12 +393,30 @@ pub fn dynamic_block_count() -> usize {
         .len()
 }
 
+/// Number of allocated dynamic block states.
+pub fn dynamic_state_count() -> usize {
+    dynamic()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .states
+        .len()
+}
+
 /// Number of registered dynamic items.
 pub fn dynamic_item_count() -> usize {
     dynamic()
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .items
+        .len()
+}
+
+/// Number of registered dynamic block entity types.
+pub fn dynamic_block_entity_count() -> usize {
+    dynamic()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .block_entities
         .len()
 }
 
@@ -298,8 +447,18 @@ pub fn empty_fluid() -> FluidState {
 mod tests {
     use super::*;
 
+    /// Serializes tests that reset and fill the process-wide dynamic registry.
+    static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn lock() -> std::sync::MutexGuard<'static, ()> {
+        TEST_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     #[test]
     fn registers_blocks_and_items_in_dynamic_namespaces() {
+        let _guard = lock();
         clear_for_tests();
         let first = register_block("modtest:first_block").unwrap_or_else(|e| panic!("{e}"));
         let second = register_block("modtest:second_block").unwrap_or_else(|e| panic!("{e}"));
@@ -338,6 +497,70 @@ mod tests {
         // Built-in lookups stay untouched.
         assert_eq!(BlockId::by_name("minecraft:stone"), Some(BlockId(1)));
         assert_eq!(ItemId::by_name("minecraft:diamond").is_some(), true);
+        clear_for_tests();
+    }
+
+    #[test]
+    fn registers_properties_states_and_block_entity_types() {
+        let _guard = lock();
+        clear_for_tests();
+        let props = vec![
+            ("waterlogged".to_owned(), vec!["true".to_owned(), "false".to_owned()]),
+            ("axis".to_owned(), vec!["x".to_owned(), "y".to_owned(), "z".to_owned()]),
+            ("unknown_custom".to_owned(), vec!["a".to_owned()]),
+        ];
+        let defaults = vec![
+            ("axis".to_owned(), "y".to_owned()),
+            ("waterlogged".to_owned(), "false".to_owned()),
+        ];
+        let block = register_block_def(
+            "modtest:prop_block",
+            &props,
+            &defaults,
+            Some("modtest:kinetic"),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        let info = block.info();
+        assert_eq!(info.state_count, 6, "axis (3) x waterlogged (2)");
+        assert_eq!(info.properties.len(), 2);
+        let default = block.default_state();
+        assert_eq!(default.value_by_name("axis"), Some("y"));
+        assert_eq!(default.value_by_name("waterlogged"), Some("false"));
+        let with_axis = default
+            .with_by_name("axis", "x")
+            .unwrap_or_else(|| panic!("axis=x"));
+        assert_eq!(with_axis.value_by_name("axis"), Some("x"));
+        assert_eq!(with_axis.value_by_name("waterlogged"), Some("false"));
+        assert_ne!(with_axis, default);
+        assert_eq!(with_axis.block(), block);
+        let text: Vec<(&str, &str)> = with_axis.properties().collect();
+        assert_eq!(text, vec![("axis", "x"), ("waterlogged", "false")]);
+        // A block without defaults starts at the first value of every property.
+        let no_defaults = register_block_def(
+            "modtest:nodefault_block",
+            &props,
+            &[],
+            None,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(no_defaults.default_state().value_by_name("axis"), Some("x"));
+        assert_eq!(
+            no_defaults.default_state().value_by_name("waterlogged"),
+            Some("true")
+        );
+
+        let be_id = info.block_entity;
+        assert_ne!(be_id, u16::MAX);
+        assert_eq!(
+            crate::registry::BLOCK_ENTITY_TYPE.name(be_id),
+            Some("modtest:kinetic")
+        );
+        assert_eq!(
+            crate::registry::BLOCK_ENTITY_TYPE.id("modtest:kinetic"),
+            Some(be_id)
+        );
+        assert_eq!(block_entity_name(be_id), Some("modtest:kinetic"));
+        assert_eq!(dynamic_block_entity_count(), 1);
         clear_for_tests();
     }
 }

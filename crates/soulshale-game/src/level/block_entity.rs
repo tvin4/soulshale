@@ -35,7 +35,7 @@ pub use item_components::*;
 pub use nbt::*;
 
 pub use crate::state::level::block_entity::{BlockEntities, BlockEntity, Shelf};
-use crate::state::level::block_entity::{Entry, Kept};
+use crate::state::level::block_entity::{DynamicBlockEntity, Entry, Kept};
 
 impl Shelf {
     fn load(&mut self, nbt: &Compound) {
@@ -80,6 +80,11 @@ pub fn foreign_key(key: &str) -> bool {
 fn foreign_of(nbt: &Compound) -> Compound {
     let mut out = Compound::new();
     for (key, value) in nbt.iter() {
+        // The generic dynamic block entity manages its own tick counter: it must not be
+        // shadowed by a stale copy kept as foreign data on save.
+        if key == crate::state::level::block_entity::DYNAMIC_TICKS_KEY {
+            continue;
+        }
         if foreign_key(key) && !matches!(value, Tag::Compound(c) if c.is_empty()) {
             out.insert(key, value.clone());
         }
@@ -487,6 +492,7 @@ fn ticker_of(entity: &BlockEntity) -> Option<TickerFn> {
         BlockEntity::SculkShrieker(_) => Some(crate::block::sculk_shrieker::tick_block_entity),
         BlockEntity::SculkCatalyst(_) => Some(crate::block::sculk_catalyst::tick_block_entity),
         BlockEntity::CreakingHeart(_) => Some(crate::block::creaking_heart::server_tick),
+        BlockEntity::Dynamic(_) => Some(crate::block::dynamic::tick),
     }
 }
 
@@ -584,6 +590,11 @@ pub fn new_block_entity(state: BlockState) -> Option<BlockEntity> {
         Some(BlockEntity::Banner(Box::default()))
     } else if block == ids::CREAKING_HEART {
         Some(BlockEntity::CreakingHeart(Box::default()))
+    } else if soulshale_data::dynamic::block_info(block.0).is_some() {
+        // A dynamic (modded) block gets a generic block entity when the bridge declared a
+        // block entity type for it (Create's `create:simple_kinetic`, ...).
+        let kind = block.info().block_entity;
+        (kind != u16::MAX).then(|| BlockEntity::Dynamic(Box::new(DynamicBlockEntity::new(kind))))
     } else {
         crate::block::container::new_block_entity(block)
     }
@@ -669,6 +680,10 @@ fn is_valid(entity: &BlockEntity, state: BlockState) -> bool {
         }
         BlockEntity::CopperGolemStatue(_) => is_golem_statue(state.block()),
         BlockEntity::CreakingHeart(_) => state.block() == ids::CREAKING_HEART,
+        BlockEntity::Dynamic(entity) => {
+            state.block().info().block_entity == entity.kind
+                && soulshale_data::dynamic::block_info(state.block().0).is_some()
+        }
     }
 }
 

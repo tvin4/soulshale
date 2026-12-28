@@ -335,6 +335,23 @@ impl Plugin for NeoForgeLayer {
                                         layer.native_item_command(&item, inv)
                                     }),
                             ),
+                        )
+                        .then(
+                            Command::<NeoForgeLayer>::literal("be")
+                                .executes(|layer, _ctx, inv| layer.native_be_get_command(inv))
+                                .then(
+                                    Command::<NeoForgeLayer>::literal("merge").then(
+                                        Command::<NeoForgeLayer>::argument(
+                                            "snbt",
+                                            ArgType::GreedyString,
+                                        )
+                                        .executes(|layer, _ctx, inv| {
+                                            let snbt =
+                                                inv.string("snbt").unwrap_or_default().to_owned();
+                                            layer.native_be_merge_command(&snbt, inv)
+                                        }),
+                                    ),
+                                ),
                         ),
                 ),
         )?;
@@ -461,15 +478,49 @@ fn write_dynamic_registry_manifest(
     };
     let blocks = modded(&registry.blocks);
     let items = modded(&registry.items);
-    let manifest = serde_json::json!({"blocks": blocks, "items": items});
+    // State properties, their default values and block entity types of the modded blocks, so
+    // the Rust registry gives them the same state space and a generic ticking block entity.
+    let mut properties_json = serde_json::Map::new();
+    for (name, properties) in &registry.block_properties {
+        if !name.starts_with("minecraft:") {
+            properties_json.insert(
+                name.clone(),
+                serde_json::to_value(properties).map_err(|e| e.to_string())?,
+            );
+        }
+    }
+    let mut defaults_json = serde_json::Map::new();
+    for (name, defaults) in &registry.block_default_states {
+        if !name.starts_with("minecraft:") {
+            defaults_json.insert(
+                name.clone(),
+                serde_json::to_value(defaults).map_err(|e| e.to_string())?,
+            );
+        }
+    }
+    let mut block_entities_json = serde_json::Map::new();
+    for (name, kind) in &registry.block_entities_of_blocks {
+        if !name.starts_with("minecraft:") {
+            block_entities_json.insert(name.clone(), serde_json::Value::String(kind.clone()));
+        }
+    }
+    let manifest = serde_json::json!({
+        "blocks": blocks,
+        "items": items,
+        "block_properties": properties_json,
+        "block_default_states": defaults_json,
+        "block_entities_of_blocks": block_entities_json,
+    });
     let path = settings.server_root.join("dynamic-registry.json");
     let text = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;
     fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
     info!(
-        "NeoForge official: wrote dynamic registry manifest {} ({} block(s), {} item(s))",
+        "NeoForge official: wrote dynamic registry manifest {} ({} block(s), {} item(s), {} block(s) with properties, {} with a block entity type)",
         path.display(),
         blocks.len(),
-        items.len()
+        items.len(),
+        properties_json.len(),
+        block_entities_json.len()
     );
     Ok(())
 }
@@ -705,6 +756,11 @@ impl NeoForgeLayer {
         world
             .request_chunk(0, 0, true, move |ctx| {
                 let mut w = ctx.world(handle);
+                // Forced chunks tick like entity-ticking chunks (Vanilla level 31), so the
+                // generic block entity of the placed dynamic block ticks without a player near.
+                if let Err(e) = w.set_force_loaded(0, 0, true) {
+                    warn!("NeoForge native: cannot force-load chunk (0, 0): {e}");
+                }
                 let pos = BlockPos {
                     x: NATIVE_X,
                     y: NATIVE_Y,
@@ -776,6 +832,71 @@ impl NeoForgeLayer {
         let count = stack.count().unwrap_or(0);
         inv.reply(&Text::plain(format!(
             "NeoForge native item: {item_text} x{count} created"
+        )))?;
+        Ok(1)
+    }
+
+    /// Schedules reading the block entity data at the probe position as SNBT.
+    fn native_be_get_command(&self, inv: &Invocation<'_>) -> Result<i32> {
+        let world = World::find("world").map_err(|e| Error::msg(format!("world `world`: {e}")))?;
+        let handle = world.0;
+        world
+            .request_chunk(0, 0, true, move |ctx| {
+                let w = ctx.world(handle);
+                let pos = BlockPos {
+                    x: NATIVE_X,
+                    y: NATIVE_Y,
+                    z: NATIVE_Z,
+                };
+                match w.block_entity(pos) {
+                    Ok(snbt) => info!(
+                        "NeoForge native: block entity at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z}) is {snbt}"
+                    ),
+                    Err(e) => warn!(
+                        "NeoForge native: no block entity at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z}): {e}"
+                    ),
+                }
+                Ok(())
+            })
+            .map_err(|e| Error::msg(format!("native be schedule: {e}")))?;
+        inv.reply(&Text::plain(format!(
+            "NeoForge native: scheduled block entity read at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z})"
+        )))?;
+        Ok(1)
+    }
+
+    /// Schedules merging SNBT into the block entity data at the probe position.
+    fn native_be_merge_command(&self, snbt: &str, inv: &Invocation<'_>) -> Result<i32> {
+        let snbt = snbt.trim().to_owned();
+        if snbt.is_empty() {
+            return Err(Error::msg(
+                "usage: /neoforge native be merge <snbt>",
+            ));
+        }
+        let world = World::find("world").map_err(|e| Error::msg(format!("world `world`: {e}")))?;
+        let handle = world.0;
+        let label = snbt.clone();
+        world
+            .request_chunk(0, 0, true, move |ctx| {
+                let w = ctx.world(handle);
+                let pos = BlockPos {
+                    x: NATIVE_X,
+                    y: NATIVE_Y,
+                    z: NATIVE_Z,
+                };
+                match w.merge_block_entity(pos, &label) {
+                    Ok(()) => info!(
+                        "NeoForge native: merged {label} into block entity at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z})"
+                    ),
+                    Err(e) => warn!(
+                        "NeoForge native: cannot merge into block entity at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z}): {e}"
+                    ),
+                }
+                Ok(())
+            })
+            .map_err(|e| Error::msg(format!("native be merge schedule: {e}")))?;
+        inv.reply(&Text::plain(format!(
+            "NeoForge native: scheduled block entity merge at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z})"
         )))?;
         Ok(1)
     }

@@ -110,6 +110,7 @@ pub(super) fn load(
             }
         }
         BlockEntity::CreakingHeart(h) => h.load(nbt),
+        BlockEntity::Dynamic(entity) => entity.load(nbt),
         _ => {}
     }
     Some(entity)
@@ -218,6 +219,7 @@ pub(super) fn save(entity: &BlockEntity, state: BlockState, pos: BlockPos) -> Co
         }
         BlockEntity::PotentSulfur { countdown } => nbt.insert("countdown", Tag::Int(*countdown)),
         BlockEntity::CreakingHeart(h) => h.save(&mut nbt),
+        BlockEntity::Dynamic(entity) => entity.save(&mut nbt),
         _ => {}
     }
     // `saveWithoutMetadata` always stores the components, empty or not.

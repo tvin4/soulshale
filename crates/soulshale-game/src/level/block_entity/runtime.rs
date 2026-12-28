@@ -89,6 +89,13 @@ pub(super) fn keep(old: &BlockEntity, new: &mut BlockEntity, nbt: &Compound) {
         {
             *n = *o;
         }
+        (E::Dynamic(o), E::Dynamic(n))
+            if nbt
+                .get(crate::state::level::block_entity::DYNAMIC_TICKS_KEY)
+                .is_none() =>
+        {
+            n.ticks = o.ticks;
+        }
         _ => {}
     }
 }

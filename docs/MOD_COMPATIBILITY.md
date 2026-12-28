@@ -95,8 +95,8 @@ Automated checks (all passing in this fork's runs):
   generates the 51 fixed potion-to-potion mixes of 1.21.1 (including the 1.21 trial-chamber
   potions) plus the two container mixes (`potion + gunpowder -> splash_potion`,
   `splash_potion + dragon's breath -> lingering_potion`, preserving the bottle's
-  `potion_contents`). `soulshale-game --lib`: **653 passed / 0 failed / 16 ignored**
-  (668 tests; was 618 passed / 42 failed before the 1.21.1 gameplay fixes). Tests of features
+  `potion_contents`). `soulshale-game --lib`: **654 passed / 0 failed / 16 ignored**
+  (669 tests; was 618 passed / 42 failed before the 1.21.1 gameplay fixes). Tests of features
   that do not exist in Minecraft 1.21.1 are `#[ignore]`d or use 1.21.1 fixtures (Creaking
   Heart 1.21.4, Copper Chests, `sign_text_front`/`sign_text_back` item components, Test
   Blocks/Test Instances 1.21.2+, colored bundles `red_bundle`, the Nautilus mount, the
@@ -400,26 +400,48 @@ classes and Fabric API modules incrementally.
       `/neoforge cmd soulshale-bridge place-spawn create:cogwheel` and `/neoforge world` and gets
       `NeoForge world: minecraft:overworld ... create:cogwheel[...] [block_entity=create:simple_kinetic]`;
     - **native dynamic registry in Soulshale's Rust server (`soulshale-data::dynamic`,
-      `/neoforge native ...`).** The plugin writes the bridge snapshot's non-Vanilla names to
-      `<server>/dynamic-registry.json`; after plugin load and before chunk facts/worlds are
-      created, the server builder registers them through `Dynamic` (up to 2048 dynamic blocks /
-      states and 2048 dynamic items; block ids `BLOCK_COUNT..`, state ids `STATE_COUNT..`,
-      `STATE_CAPACITY = STATE_COUNT + 2048 = 28732`, which keeps the chunk global palette at 15
-      bits). `BlockId::by_name`/`info`/`name`, `ItemId::by_name`/`info`/`name` and
-      `registry::BLOCK`/`ITEM` now consult the dynamic overlay; chunk facts and light facts cover
-      the whole capacity; every dynamic block is currently a plain opaque solid full cube with
-      one state and every dynamic item a plain 64-stack item (no properties, block entities or
-      mod behaviour yet). With unmodified Create 6.0.10 the server logs
-      `Dynamic registry: registered 643 block(s) and 699 item(s) from .\dynamic-registry.json`;
-      `soulshale-data` unit test `dynamic::tests::registers_blocks_and_items_in_dynamic_namespaces`
-      covers lookup/state/item/block links. New commands `/neoforge native place <blockId>`,
-      `/neoforge native get` (probe at `(5, 100, 7)`, chunk (0,0)) and
-      `/neoforge native item <itemId>` exercise the native Rust world:
-      `NeoForge native item: create:andesite_alloy x1 created`,
-      `NeoForge native: placed create:cogwheel at (5, 100, 7) changed=true`,
-      `NeoForge native: (5, 100, 7) is create:cogwheel (Key(create:cogwheel))`. The
-      `official_server_e2e` test checks these and restarts Soulshale, confirming the dynamic
-      block persisted in the Rust world save and was registered again from the manifest;
+      `/neoforge native ...`).** The bridge snapshot also exports non-Vanilla block state
+      properties (`block_properties`), their default state values (`block_default_states`) and
+      block entity types (`block_entities_of_blocks`); with Create 6.0.10 that is 506 blocks
+      with properties and 214 with a block entity type (158 registered block entity types in
+      total). The plugin writes these non-Vanilla entries to `<server>/dynamic-registry.json`;
+      after plugin load and before chunk facts/worlds are created, the server builder registers
+      each block through `dynamic::register_block_def` with its vanilla-compatible properties,
+      default state and block entity type (up to 2048 dynamic blocks, all remaining `u16` state
+      ids: `MAX_DYNAMIC_STATES = 65_536 - STATE_COUNT`, 2048 items, 1024 block entity types;
+      `STATE_CAPACITY = 65536`, so the chunk global palette uses 16 bits). Property names or
+      value sets not present in the generated vanilla `PROPERTIES` table are skipped, so Create
+      6.0.10 registers `28891 state(s), 484 block(s) with properties, 114 block entity type(s)`.
+      `BlockId::by_name`/`info`/`name`, `BlockState::with_by_name`/`properties`/`value_by_name`,
+      `ItemId::by_name`/`info`/`name` and `registry::BLOCK`/`ITEM`/`BLOCK_ENTITY_TYPE` consult
+      the dynamic overlay; chunk facts and light facts cover the whole capacity. Dynamic blocks
+      are still plain opaque solid full cubes geometrically, but they now carry real state
+      properties and a generic block entity. The server logs
+      `Dynamic registry: registered 643 block(s) and 699 item(s) from .\dynamic-registry.json
+      (28891 state(s), 484 block(s) with properties, 114 block entity type(s))`; `soulshale-data`
+      unit tests cover blocks/items and properties/defaults/block entity types.
+    - **generic dynamic block entity (`BlockEntity::Dynamic`, `soulshale-game`).** A dynamic
+      block whose block entity type was declared gets a `DynamicBlockEntity { kind, data, ticks }`:
+      `data` keeps every saved NBT field verbatim (metadata `id`/`x`/`y`/`z` excluded), `ticks`
+      is the `soulshale:ticks` counter advanced every game tick by the generic ticker
+      `block::dynamic::tick` in block-ticking chunks. NBT load/save, `/data merge`-like
+      `load_block_entity_nbt`, runtime state keeping and `is_valid` are wired; `soulshale:ticks`
+      is excluded from the "foreign key" preservation so a stale copy cannot shadow the live
+      counter on save (regression covered by `dynamic_block_entity_ticks_and_keeps_nbt`, which
+      also exercises a forced chunk without player tickets). New commands
+      `/neoforge native place <blockState>` (e.g.
+      `create:cogwheel[axis=x,waterlogged=false]`), `/neoforge native get`,
+      `/neoforge native be`, `/neoforge native be merge <snbt>` and
+      `/neoforge native item <itemId>` exercise the native Rust world; `native place` also
+      force-loads chunk (0,0) so its generic block entity keeps ticking without a player nearby.
+      The `official_server_e2e` test with unmodified Create 6.0.10 places the stateful block,
+      reads `NeoForge native: (5, 100, 7) is create:cogwheel[axis=x,waterlogged=false]
+      (Key(create:cogwheel))`, reads the generic block entity
+      `{id:"create:simple_kinetic", ... "soulshale:ticks":4L,components:{}}`, merges `{Source:42}`,
+      then observes the live tick counter advance `8 -> 50` over two seconds, and after a
+      full Soulshale restart finds the same state, `Source:42`, the block entity id and tick
+      count persisted in the Rust world save while the manifest re-registers the dynamic
+      entries;
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -432,18 +454,20 @@ classes and Fabric API modules incrementally.
       JarJar jars) connected to the Soulshale gateway port, transferred to the official server
       and joined the Create-loaded world; with `SOULSHALE_FORWARD_TO` the same NeoForge client
       joined the official Create world directly through Soulshale's port without a transfer;
-    - **limits:** the native dynamic registry gives foreign blocks/items their identity and
-      placement/persistence in Soulshale's Rust world, but dynamic blocks are generic opaque
-      solid cubes: no Create properties, block entities, kinetics, menus, recipes or ticking are
-      simulated yet, and dynamic items have no mod components. Vanilla clients do not know the
-      dynamic block state ids or item ids (no client registry/asset sync yet; untrusted client
-      item ids are still limited to built-in items). The registry/world bridge also exports
-      data and lets Soulshale read/drive the official backend, without making the Rust world
-      load Create behaviour; the official NeoForge server remains a separate process on its own
-      port and world folder in the cache. With `SOULSHALE_FORWARD_TO` active the native Rust
-      world is not reached on that port until forwarding is removed and the server restarted.
-      Client-only setup (`--installClient`, rendering, shaders) is not covered by the automated
-      tests.
+    - **limits:** the native dynamic registry gives foreign blocks/items their identity,
+      compatible vanilla state properties, placement/persistence and a generic ticking block
+      entity in Soulshale's Rust world, but dynamic blocks are still generic opaque solid cubes
+      without Create shapes, kinetics, menus, recipes or mod behaviour, and dynamic items have
+      no mod components. Properties outside the vanilla `PROPERTIES` table are skipped (22
+      Create blocks with only custom properties lose them), so the dynamic state space is a
+      subset of the official registry. Vanilla clients do not know the dynamic block state ids
+      or item ids (no client registry/asset sync yet; untrusted client item ids are still
+      limited to built-in items). The registry/world bridge also exports data and lets Soulshale
+      read/drive the official backend, without making the Rust world load Create behaviour; the
+      official NeoForge server remains a separate process on its own port and world folder in
+      the cache. With `SOULSHALE_FORWARD_TO` active the native Rust world is not reached on that
+      port until forwarding is removed and the server restarted. Client-only setup
+      (`--installClient`, rendering, shaders) is not covered by the automated tests.
   - **What the prototype host (default mode) does not do yet:** the FML launch probe uses a
     minimal stub `minecraft` module and a stub `neoforge` mod, not the real NeoForge server jar
     or a real Minecraft world; there is no real `net.minecraft` class layer in the sidecar host

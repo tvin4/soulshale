@@ -6,7 +6,7 @@ use crate::state::block::sculk::SculkSensor;
 use crate::state::game_event::GameEventListeners;
 use soulshale_base::hash::{FxHashMap, FxHashSet};
 use soulshale_base::{BlockPos, ChunkPos};
-use soulshale_nbt::Compound;
+use soulshale_nbt::{Compound, Tag};
 use soulshale_protocol::text::Component;
 
 /// The data of one block entity, by kind. Kinds whose behaviour does not exist yet have no
@@ -104,6 +104,67 @@ pub enum BlockEntity {
         /// `countdown` (`waitingCountdown`).
         countdown: i32,
     },
+    /// Generic block entity of a modded (dynamic) block registered at runtime.
+    Dynamic(Box<DynamicBlockEntity>),
+}
+
+/// NBT key of the tick counter of a generic dynamic block entity.
+pub const DYNAMIC_TICKS_KEY: &str = "soulshale:ticks";
+
+/// Generic block entity of a dynamic (modded) block: the block entity type id, the saved NBT
+/// fields it keeps verbatim and a tick counter the generic ticker advances every game tick.
+/// Mod-specific behaviour (Create kinetics, menus, recipes) is not implemented yet; this keeps
+/// the state and data of modded blocks alive in the Rust world and saves them with the chunk.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DynamicBlockEntity {
+    /// The block entity type id (`BlockInfo::block_entity`, built-in or dynamic).
+    pub kind: u16,
+    /// Saved fields of the block entity, without metadata (`id`, `x`, `y`, `z`) and the tick
+    /// counter ([`DYNAMIC_TICKS_KEY`]).
+    pub data: Compound,
+    /// Game ticks the block entity has ticked (`soulshale:ticks`).
+    pub ticks: u64,
+}
+
+impl DynamicBlockEntity {
+    /// A new block entity of type `kind` with no data and no ticks yet.
+    pub fn new(kind: u16) -> Self {
+        Self {
+            kind,
+            data: Compound::new(),
+            ticks: 0,
+        }
+    }
+
+    /// `BlockEntity.loadAdditional`: keeps every field except metadata and the tick counter.
+    pub fn load(&mut self, nbt: &Compound) {
+        self.data = Compound::new();
+        for (key, value) in nbt.iter() {
+            match key {
+                "id" | "x" | "y" | "z" => {}
+                DYNAMIC_TICKS_KEY => {
+                    self.ticks = value
+                        .as_i64()
+                        .and_then(|v| u64::try_from(v).ok())
+                        .unwrap_or(0);
+                }
+                _ => {
+                    self.data.insert(key, value.clone());
+                }
+            }
+        }
+    }
+
+    /// `BlockEntity.saveAdditional`: writes the stored fields verbatim and the tick counter.
+    pub fn save(&self, nbt: &mut Compound) {
+        for (key, value) in self.data.iter() {
+            nbt.insert(key, value.clone());
+        }
+        nbt.insert(
+            DYNAMIC_TICKS_KEY,
+            Tag::Long(i64::try_from(self.ticks).unwrap_or(i64::MAX)),
+        );
+    }
 }
 
 /// `ShelfBlockEntity`: three stacks.

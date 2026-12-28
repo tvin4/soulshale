@@ -6,6 +6,7 @@
 //! - `soulshale-bridge/world.json`: the block states and block entity data of a loaded box,
 //!   written by the backend console command `soulshale-bridge dump <from> <to>`.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use soulshale_platform::fs;
@@ -75,6 +76,12 @@ pub struct RegistrySnapshot {
     pub recipe_types: Vec<String>,
     /// Registered recipe serializer ids.
     pub recipe_serializers: Vec<String>,
+    /// Block state properties of non-Vanilla blocks, by block id and property name.
+    pub block_properties: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    /// Default state property values of non-Vanilla blocks, by block id and property name.
+    pub block_default_states: BTreeMap<String, BTreeMap<String, String>>,
+    /// Block entity type of non-Vanilla blocks that have one, by block id.
+    pub block_entities_of_blocks: BTreeMap<String, String>,
 }
 
 impl RegistrySnapshot {
@@ -93,6 +100,9 @@ impl RegistrySnapshot {
             mob_effects: strings(&root, "mob_effects")?,
             recipe_types: strings(&root, "recipe_types")?,
             recipe_serializers: strings(&root, "recipe_serializers")?,
+            block_properties: block_properties(&root)?,
+            block_default_states: string_map_map(&root, "block_default_states")?,
+            block_entities_of_blocks: string_map(&root, "block_entities_of_blocks")?,
         })
     }
 
@@ -212,6 +222,98 @@ impl RegistrySnapshot {
     pub fn contains(&self, name: &str) -> bool {
         !self.find(name).is_empty()
     }
+}
+
+/// Optional block id → string map (absent or empty: empty map).
+fn string_map(root: &serde_json::Value, key: &str) -> Result<BTreeMap<String, String>, String> {
+    let Some(value) = root.get(key) else {
+        return Ok(BTreeMap::new());
+    };
+    let object = value
+        .as_object()
+        .ok_or_else(|| format!("bridge registry JSON: `{key}` is not an object"))?;
+    object
+        .iter()
+        .map(|(name, value)| {
+            value
+                .as_str()
+                .map(|text| (name.clone(), text.to_owned()))
+                .ok_or_else(|| format!("bridge registry JSON: `{key}.{name}` is not a string"))
+        })
+        .collect()
+}
+
+/// Optional outer → inner string map (absent: empty map).
+fn string_map_map(
+    root: &serde_json::Value,
+    key: &str,
+) -> Result<BTreeMap<String, BTreeMap<String, String>>, String> {
+    let Some(value) = root.get(key) else {
+        return Ok(BTreeMap::new());
+    };
+    let object = value
+        .as_object()
+        .ok_or_else(|| format!("bridge registry JSON: `{key}` is not an object"))?;
+    let mut out = BTreeMap::new();
+    for (name, inner) in object {
+        let inner = inner
+            .as_object()
+            .ok_or_else(|| format!("bridge registry JSON: {key}.{name} is not an object"))?;
+        let mut map = BTreeMap::new();
+        for (field, value) in inner {
+            map.insert(
+                field.clone(),
+                value
+                    .as_str()
+                    .ok_or_else(|| {
+                        format!("bridge registry JSON: {key}.{name}.{field} is not a string")
+                    })?
+                    .to_owned(),
+            );
+        }
+        out.insert(name.clone(), map);
+    }
+    Ok(out)
+}
+
+/// Optional block id → properties map (absent: empty map).
+fn block_properties(
+    root: &serde_json::Value,
+) -> Result<BTreeMap<String, BTreeMap<String, Vec<String>>>, String> {
+    let Some(value) = root.get("block_properties") else {
+        return Ok(BTreeMap::new());
+    };
+    let blocks = value
+        .as_object()
+        .ok_or("bridge registry JSON: `block_properties` is not an object")?;
+    let mut out = BTreeMap::new();
+    for (block, props) in blocks {
+        let props = props
+            .as_object()
+            .ok_or_else(|| format!("bridge registry JSON: block_properties.{block} is not an object"))?;
+        let mut map = BTreeMap::new();
+        for (name, values) in props {
+            let list = values.as_array().ok_or_else(|| {
+                format!("bridge registry JSON: block_properties.{block}.{name} is not an array")
+            })?;
+            let mut strings = Vec::with_capacity(list.len());
+            for value in list {
+                strings.push(
+                    value
+                        .as_str()
+                        .ok_or_else(|| {
+                            format!(
+                                "bridge registry JSON: block_properties.{block}.{name} has a non-string value"
+                            )
+                        })?
+                        .to_owned(),
+                );
+            }
+            map.insert(name.clone(), strings);
+        }
+        out.insert(block.clone(), map);
+    }
+    Ok(out)
 }
 
 fn strings(root: &serde_json::Value, key: &str) -> Result<Vec<String>, String> {

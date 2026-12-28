@@ -22,7 +22,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.neoforged.bus.api.IEventBus;
@@ -186,10 +188,59 @@ public final class OfficialBridgeMod {
     root.add("mob_effects", names(BuiltInRegistries.MOB_EFFECT));
     root.add("recipe_types", names(BuiltInRegistries.RECIPE_TYPE));
     root.add("recipe_serializers", names(BuiltInRegistries.RECIPE_SERIALIZER));
+    JsonObject blockProperties = new JsonObject();
+    JsonObject blockDefaultStates = new JsonObject();
+    JsonObject blockEntitiesOfBlocks = new JsonObject();
+    for (ResourceLocation id : BuiltInRegistries.BLOCK.keySet()) {
+      if ("minecraft".equals(id.getNamespace())) {
+        continue;
+      }
+      Block block = BuiltInRegistries.BLOCK.get(id);
+      if (block == null) {
+        continue;
+      }
+      BlockState defaultState = block.defaultBlockState();
+      JsonObject properties = new JsonObject();
+      JsonObject defaults = new JsonObject();
+      for (Property<?> property : block.getStateDefinition().getProperties()) {
+        addPropertyValues(property, properties);
+        addDefaultValue(property, defaultState, defaults);
+      }
+      if (properties.size() > 0) {
+        blockProperties.add(id.toString(), properties);
+        blockDefaultStates.add(id.toString(), defaults);
+      }
+      for (BlockEntityType<?> type : BuiltInRegistries.BLOCK_ENTITY_TYPE) {
+        if (type.isValid(defaultState)) {
+          ResourceLocation typeId = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type);
+          if (typeId != null) {
+            blockEntitiesOfBlocks.addProperty(id.toString(), typeId.toString());
+          }
+          break;
+        }
+      }
+    }
+    root.add("block_properties", blockProperties);
+    root.add("block_default_states", blockDefaultStates);
+    root.add("block_entities_of_blocks", blockEntitiesOfBlocks);
     Files.writeString(
         BRIDGE_DIR.resolve("registry.json"),
         GSON.toJson(root),
         StandardCharsets.UTF_8);
+  }
+
+  private static <T extends Comparable<T>> void addPropertyValues(
+      Property<T> property, JsonObject out) {
+    JsonArray values = new JsonArray();
+    for (T value : property.getPossibleValues()) {
+      values.add(property.getName(value));
+    }
+    out.add(property.getName(), values);
+  }
+
+  private static <T extends Comparable<T>> void addDefaultValue(
+      Property<T> property, BlockState state, JsonObject out) {
+    out.addProperty(property.getName(), property.getName(state.getValue(property)));
   }
 
   private static JsonArray names(Registry<?> registry) {

@@ -18,8 +18,8 @@ use crate::fluid::FluidState;
 
 /// Largest block id a dynamic registration can reach (`BLOCK_COUNT + MAX_DYNAMIC_BLOCKS`).
 pub const BLOCK_CAPACITY: usize = BLOCK_COUNT + crate::dynamic::MAX_DYNAMIC_BLOCKS;
-/// Largest block state id a dynamic registration can reach (`STATE_COUNT + MAX_DYNAMIC_BLOCKS`).
-pub const STATE_CAPACITY: usize = STATE_COUNT + crate::dynamic::MAX_DYNAMIC_BLOCKS;
+/// Largest block state id a dynamic registration can reach (`STATE_COUNT + MAX_DYNAMIC_STATES`).
+pub const STATE_CAPACITY: usize = STATE_COUNT + crate::dynamic::MAX_DYNAMIC_STATES;
 
 /// A block (registry id of `minecraft:block`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]

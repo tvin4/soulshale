@@ -30,6 +30,7 @@ pub(crate) mod container;
 pub(crate) mod crafter;
 pub(crate) mod creaking_heart;
 pub(crate) mod decor;
+pub(crate) mod dynamic;
 pub(crate) mod dispenser;
 mod dripleaf;
 mod dripstone;

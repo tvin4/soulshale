@@ -47,9 +47,67 @@ fn register_dynamic_registry(dir: &std::path::Path) -> Result<(), StartError> {
             })
             .collect()
     };
+    let object_map = |key: &str| {
+        root.get(key)
+            .and_then(serde_json::Value::as_object)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let property_map = object_map("block_properties");
+    let default_map = object_map("block_default_states");
+    let block_entity_map = object_map("block_entities_of_blocks");
     let mut blocks = 0usize;
+    let mut with_properties = 0usize;
+    let mut states = 0usize;
     for name in names("blocks")? {
-        soulshale_data::dynamic::register_block(&name).map_err(StartError::Io)?;
+        // Property name → allowed values; values are validated by the data registry.
+        let properties: Vec<(String, Vec<String>)> = property_map
+            .get(&name)
+            .and_then(serde_json::Value::as_object)
+            .map(|object| {
+                object
+                    .iter()
+                    .map(|(property, values)| {
+                        let values = values
+                            .as_array()
+                            .map(|list| {
+                                list.iter()
+                                    .filter_map(|v| v.as_str().map(str::to_owned))
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        (property.clone(), values)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let defaults: Vec<(String, String)> = default_map
+            .get(&name)
+            .and_then(serde_json::Value::as_object)
+            .map(|object| {
+                object
+                    .iter()
+                    .filter_map(|(property, value)| {
+                        value.as_str().map(|v| (property.clone(), v.to_owned()))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let block_entity = block_entity_map
+            .get(&name)
+            .and_then(serde_json::Value::as_str);
+        let id = soulshale_data::dynamic::register_block_def(
+            &name,
+            &properties,
+            &defaults,
+            block_entity,
+        )
+        .map_err(StartError::Io)?;
+        let info = id.info();
+        if !info.properties.is_empty() {
+            with_properties += 1;
+        }
+        states += usize::from(info.state_count);
         blocks += 1;
     }
     let mut items = 0usize;
@@ -57,8 +115,9 @@ fn register_dynamic_registry(dir: &std::path::Path) -> Result<(), StartError> {
         soulshale_data::dynamic::register_item(&name).map_err(StartError::Io)?;
         items += 1;
     }
+    let block_entities = soulshale_data::dynamic::dynamic_block_entity_count();
     log::info!(
-        "Dynamic registry: registered {blocks} block(s) and {items} item(s) from {}",
+        "Dynamic registry: registered {blocks} block(s) and {items} item(s) from {} ({states} state(s), {with_properties} block(s) with properties, {block_entities} block entity type(s))",
         path.display()
     );
     Ok(())
