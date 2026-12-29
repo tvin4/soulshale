@@ -1745,6 +1745,74 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 && !item_app_deployer.contains("andesite_alloy"),
             "deployer block entity after item application: {item_app_deployer}"
         );
+        // Create's mechanical mixer shapeless crafting fallback (`allowShapelessInMixer`):
+        // the mixer at (5, 102, 7) over the basin at (5, 100, 7), driven by the cogwheel at
+        // (6, 102, 7) and the creative motor at (6, 103, 7) facing down with ScrollValue 32
+        // (mixer speed 32), crafts the vanilla shapeless `minecraft:book` recipe (3 paper +
+        // 1 leather -> book) with Create's default duration 100.
+        for (x, y, z, block) in [
+            (5, 100, 7, "create:basin"),
+            (5, 102, 7, "create:mechanical_mixer"),
+            (6, 102, 7, "create:cogwheel[axis=y,waterlogged=false]"),
+            (6, 103, 7, "create:creative_motor[facing=down]"),
+        ] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z})"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        srv.command(
+            "neoforge native be merge at 6 103 7 {ScrollValue:32}",
+            "NeoForge native: merged {ScrollValue:32} into block entity at (6, 103, 7)",
+            Duration::from_secs(20),
+        );
+        let shapeless_inputs = "{InputItems:{Size:9,Items:[{Slot:0,id:\"minecraft:paper\",count:3},{Slot:1,id:\"minecraft:leather\",count:1}]}}";
+        srv.command(
+            &format!("neoforge native be merge {shapeless_inputs}"),
+            "NeoForge native: merged {InputItems:{Size:9,Items:[{Slot:0,id:\"minecraft:paper\",count:3},{Slot:1,id:\"minecraft:leather\",count:1}]}} into block entity at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut crafted = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 5, 100, 7);
+            if line.contains("id:\"create:basin\"")
+                && line.contains("OutputItems:")
+                && line.contains("id:\"minecraft:book\"")
+            {
+                crafted = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        let crafted = crafted.unwrap_or_else(|| {
+            panic!(
+                "mechanical mixer did not craft the shapeless book recipe:\n{}",
+                srv.recent(0)
+            )
+        });
+        assert!(
+            !crafted.contains("minecraft:paper") && !crafted.contains("minecraft:leather"),
+            "basin inputs not consumed by shapeless crafting: {crafted}"
+        );
+        let shapeless_mixer = read_be(&mut srv, 5, 102, 7);
+        assert!(
+            shapeless_mixer.contains("id:\"create:mechanical_mixer\"")
+                && shapeless_mixer.contains("Speed:32.0f")
+                && shapeless_mixer.contains("Source:[I;6,103,7]"),
+            "mixer block entity after shapeless crafting: {shapeless_mixer}"
+        );
         // Restore the probe block entity expected by the restart persistence checks below
         // (cogwheel with Speed 16 and the integer Source:42, driving the shaft at (6, 100, 7)).
         let from_restore = srv.count();

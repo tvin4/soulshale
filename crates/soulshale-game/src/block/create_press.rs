@@ -28,14 +28,14 @@
 
 use soulshale_base::BlockPos;
 use soulshale_data::block::{BlockId, BlockState};
-use soulshale_gamedata::recipe::{ProcessingKind, ProcessingRecipe};
+use soulshale_gamedata::recipe::{Crafting, ProcessingKind, ProcessingRecipe};
 use soulshale_item::item::ItemStack;
 use soulshale_item::item_nbt::{stack_from_nbt, stack_to_nbt};
 use soulshale_nbt::{Compound, List, Tag};
 use soulshale_world::entity::{EntityFlags, EntityId};
 
 use crate::block::create_machine::{
-    insert_stacked, insert_stacked_upto, read_inventory, write_inventory,
+    crafting_remainder, insert_stacked, insert_stacked_upto, read_inventory, write_inventory,
 };
 use crate::block::kinetic;
 use crate::state::level::Level;
@@ -270,6 +270,84 @@ pub(crate) fn basin_recipe_entry(
     };
     let input = read_inventory(&basin.data, INPUT_ITEMS_KEY, BASIN_SLOTS);
     basin_recipe(level, &input, kind).map(|(recipe, _)| recipe)
+}
+
+/// The current mixer recipe of the basin at `pos`: a `create:mixing` recipe (its
+/// `processing_time`), else a shapeless crafting recipe matched by the basin input
+/// (`find_basin_shapeless`; Create's mixer uses the default duration 100 for non
+/// `StandardProcessingRecipe` recipes). Returns `(recipe id, processing time)`.
+pub(crate) fn basin_mixing_entry(level: &Level, pos: BlockPos) -> Option<(String, i32)> {
+    if !is_basin(level.block(pos).block()) {
+        return None;
+    }
+    let BlockEntity::Dynamic(basin) = level.block_entity(pos)? else {
+        return None;
+    };
+    let input = read_inventory(&basin.data, INPUT_ITEMS_KEY, BASIN_SLOTS);
+    if let Some((recipe, _)) = basin_recipe(level, &input, ProcessingKind::Mixing) {
+        return Some((recipe.id, recipe.processing_time));
+    }
+    let (recipe, _) = level.game_data()?.recipes.find_basin_shapeless(&input)?;
+    Some((recipe.id.clone(), 100))
+}
+
+/// `BasinRecipe.apply` of the basin at `pos` for the mixer: a `create:mixing` recipe, else a
+/// shapeless crafting recipe (`find_basin_shapeless`: one item per ingredient consumed, the
+/// result and the crafting remainders of the consumed items go into the output inventory).
+/// Returns the input stacks before consumption for the client's particles, or `None` when no
+/// recipe matches or the outputs do not fit.
+pub(crate) fn apply_mixing_on_basin(level: &mut Level, pos: BlockPos) -> Option<Vec<ItemStack>> {
+    if let Some(particles) = apply_on_basin(level, pos, ProcessingKind::Mixing) {
+        return Some(particles);
+    }
+    if !is_basin(level.block(pos).block()) {
+        return None;
+    }
+    let BlockEntity::Dynamic(basin) = level.block_entity(pos)? else {
+        return None;
+    };
+    let input = read_inventory(&basin.data, INPUT_ITEMS_KEY, BASIN_SLOTS);
+    let output = read_inventory(&basin.data, OUTPUT_ITEMS_KEY, BASIN_SLOTS);
+    let (result, used) = {
+        let (recipe, used) = level.game_data()?.recipes.find_basin_shapeless(&input)?;
+        let Crafting::Shapeless { result, .. } = &recipe.kind else {
+            return None;
+        };
+        (result.clone(), used)
+    };
+    if result.is_empty() {
+        return None;
+    }
+    let mut produced = vec![result];
+    for &slot in &used {
+        if let Some(remainder) = crafting_remainder(&input[slot]) {
+            produced.push(remainder);
+        }
+    }
+    let mut next_output = output;
+    for stack in &produced {
+        if insert_stacked_upto(&mut next_output, stack.clone()) < stack.count {
+            return None;
+        }
+    }
+    let particles: Vec<ItemStack> = input
+        .iter()
+        .filter(|stack| !stack.is_empty())
+        .cloned()
+        .collect();
+    let mut next_input = input;
+    for slot in used {
+        next_input[slot].shrink(1);
+        if next_input[slot].count <= 0 {
+            next_input[slot] = ItemStack::EMPTY;
+        }
+    }
+    if let Some(BlockEntity::Dynamic(basin)) = level.block_entity_mut(pos) {
+        write_inventory(&mut basin.data, INPUT_ITEMS_KEY, &next_input);
+        write_inventory(&mut basin.data, OUTPUT_ITEMS_KEY, &next_output);
+    }
+    level.send_block_entity_updated(pos);
+    Some(particles)
 }
 
 /// `BasinRecipe.apply` of the basin at `pos` for the given processing `kind` (compacting for

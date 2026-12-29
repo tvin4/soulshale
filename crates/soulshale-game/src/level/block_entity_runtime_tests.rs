@@ -2780,3 +2780,216 @@ fn item_application_converts_blocks_manually_and_with_deployer() {
         "second deployer held item must be consumed"
     );
 }
+
+/// Create's mixer shapeless crafting fallback: a basin with 3 paper + 1 leather is crafted
+/// into a book by the mixer (`find_basin_shapeless`, Create's default duration 100); recipes
+/// ending in `_manual_only` and 4/9-identical-ingredient square recipes the press compresses
+/// are skipped.
+#[test]
+fn mechanical_mixer_crafts_shapeless_recipes() {
+    use crate::block::create_machine::{read_inventory, write_inventory};
+    use crate::block::create_mixer::MIXER;
+    use crate::block::create_press::{INPUT_ITEMS_KEY, OUTPUT_ITEMS_KEY, is_basin};
+    use crate::block::kinetic::speed_of;
+    use soulshale_base::ChunkPos;
+    use soulshale_item::item::ItemStack;
+    use soulshale_nbt::Tag;
+
+    let _guard = kinetic_guard();
+    let motor_props = vec![(
+        "facing".to_owned(),
+        ["north", "east", "south", "west", "up", "down"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    )];
+    let axis_props = vec![(
+        "axis".to_owned(),
+        ["x", "y", "z"].into_iter().map(str::to_owned).collect(),
+    )];
+    let motor = soulshale_data::dynamic::register_block_def(
+        "create:creative_motor",
+        &motor_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some("create:motor"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let cogwheel = soulshale_data::dynamic::register_block_def(
+        "create:cogwheel",
+        &axis_props,
+        &[("axis".to_owned(), "x".to_owned())],
+        Some("create:simple_kinetic"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let mixer = soulshale_data::dynamic::register_block_def(
+        "create:mechanical_mixer",
+        &[],
+        &[],
+        Some(MIXER),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let basin =
+        soulshale_data::dynamic::register_block_def("create:basin", &[], &[], Some("create:basin"))
+            .unwrap_or_else(|e| panic!("{e}"));
+    let recipes = soulshale_gamedata::recipe::Recipes::load_with(
+        &[],
+        &|_| None,
+        &[
+            (
+                "gametest:book".to_owned(),
+                serde_json::json!({
+                    "type": "minecraft:crafting_shapeless",
+                    "ingredients": [
+                        {"item": "minecraft:paper"},
+                        {"item": "minecraft:paper"},
+                        {"item": "minecraft:paper"},
+                        {"item": "minecraft:leather"}
+                    ],
+                    "result": {"id": "minecraft:book", "count": 1}
+                }),
+            ),
+            (
+                "gametest:paper_pair_manual_only".to_owned(),
+                serde_json::json!({
+                    "type": "minecraft:crafting_shapeless",
+                    "ingredients": [
+                        {"item": "minecraft:paper"},
+                        {"item": "minecraft:paper"}
+                    ],
+                    "result": {"id": "minecraft:stick", "count": 1}
+                }),
+            ),
+            (
+                "gametest:planks_four".to_owned(),
+                serde_json::json!({
+                    "type": "minecraft:crafting_shapeless",
+                    "ingredients": [
+                        {"item": "minecraft:oak_planks"},
+                        {"item": "minecraft:oak_planks"},
+                        {"item": "minecraft:oak_planks"},
+                        {"item": "minecraft:oak_planks"}
+                    ],
+                    "result": {"id": "minecraft:stick", "count": 4}
+                }),
+            ),
+        ],
+    );
+    assert!(
+        recipes.crafting.iter().any(|r| r.id == "gametest:book"),
+        "shapeless crafting recipe loaded"
+    );
+    let game = std::sync::Arc::new(soulshale_gamedata::GameData {
+        recipes: std::sync::Arc::new(recipes),
+        ..soulshale_gamedata::GameData::default()
+    });
+    let mut level = flat_level();
+    level.set_game_data(Some(game));
+    let chunk = ChunkPos::new(19, 19);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let x = 19 * 16 + 1;
+    let z = 19 * 16 + 3;
+    let basin_pos = BlockPos::new(x, -60, z);
+    let mixer_pos = BlockPos::new(x, -58, z);
+    let cog_pos = BlockPos::new(x + 1, -58, z);
+    let motor_pos = BlockPos::new(x + 1, -57, z);
+    let cog_state = cogwheel
+        .default_state()
+        .with_by_name("axis", "y")
+        .unwrap_or_else(|| panic!("axis=y"));
+    let motor_down = motor
+        .default_state()
+        .with_by_name("facing", "down")
+        .unwrap_or_else(|| panic!("facing=down"));
+    assert!(level.set_block(basin_pos, basin.default_state(), update::ALL));
+    assert!(is_basin(level.block(basin_pos).block()));
+    assert!(level.set_block(mixer_pos, mixer.default_state(), update::ALL));
+    assert!(level.set_block(cog_pos, cog_state, update::ALL));
+    assert!(level.set_block(motor_pos, motor_down, update::ALL));
+    match level.block_entity_mut(motor_pos) {
+        Some(E::Dynamic(entity)) => {
+            entity.data.insert("ScrollValue", Tag::Int(32));
+        }
+        other => panic!("motor block entity: {other:?}"),
+    }
+    for _ in 0..4 {
+        super::tests::tick(&mut level);
+    }
+    match level.block_entity(mixer_pos) {
+        Some(E::Dynamic(entity)) => assert_eq!(speed_of(&entity.data), 32.0),
+        other => panic!("mixer block entity: {other:?}"),
+    }
+    let item = |name: &str, count: i32| {
+        ItemStack::new(
+            soulshale_data::registry::ITEM.id(name).expect("item"),
+            count,
+        )
+    };
+    let write_basin = |level: &mut crate::state::level::Level, stacks: &[ItemStack]| match level
+        .block_entity_mut(basin_pos)
+    {
+        Some(E::Dynamic(entity)) => {
+            write_inventory(&mut entity.data, INPUT_ITEMS_KEY, stacks);
+        }
+        other => panic!("basin block entity: {other:?}"),
+    };
+    let inputs = |level: &crate::state::level::Level| -> Vec<ItemStack> {
+        match level.block_entity(basin_pos) {
+            Some(E::Dynamic(entity)) => read_inventory(&entity.data, INPUT_ITEMS_KEY, 9),
+            other => panic!("basin block entity: {other:?}"),
+        }
+    };
+    let outputs = |level: &crate::state::level::Level| -> Vec<ItemStack> {
+        match level.block_entity(basin_pos) {
+            Some(E::Dynamic(entity)) => read_inventory(&entity.data, OUTPUT_ITEMS_KEY, 9),
+            other => panic!("basin block entity: {other:?}"),
+        }
+    };
+    let book = item("minecraft:book", 1);
+    // 3 paper + 1 leather: shapeless crafting in the mixer (default duration 100).
+    write_basin(
+        &mut level,
+        &[item("minecraft:paper", 3), item("minecraft:leather", 1)],
+    );
+    let mut crafted = false;
+    for _ in 0..200 {
+        super::tests::tick(&mut level);
+        if outputs(&level).iter().any(|stack| *stack == book) {
+            crafted = true;
+            break;
+        }
+    }
+    assert!(crafted, "mixer did not craft the shapeless book recipe");
+    assert_eq!(outputs(&level)[0], book);
+    assert!(inputs(&level).iter().all(ItemStack::is_empty));
+
+    // Recipes ending in `_manual_only` are ignored by automation.
+    write_basin(&mut level, &[item("minecraft:paper", 2)]);
+    for _ in 0..150 {
+        super::tests::tick(&mut level);
+    }
+    assert!(
+        outputs(&level).iter().all(|stack| stack.item
+            != soulshale_data::registry::ITEM
+                .id("minecraft:stick")
+                .expect("stick")),
+        "manual-only recipe must not be crafted"
+    );
+    assert_eq!(inputs(&level)[0], item("minecraft:paper", 2));
+
+    // 4 identical ingredients are left to the press (`canCompress`).
+    write_basin(&mut level, &[item("minecraft:oak_planks", 4)]);
+    for _ in 0..150 {
+        super::tests::tick(&mut level);
+    }
+    assert!(
+        outputs(&level).iter().all(|stack| stack.item
+            != soulshale_data::registry::ITEM
+                .id("minecraft:stick")
+                .expect("stick")),
+        "square press recipe must not be crafted by the mixer"
+    );
+    assert_eq!(inputs(&level)[0], item("minecraft:oak_planks", 4));
+}

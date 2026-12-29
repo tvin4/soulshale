@@ -15,16 +15,19 @@
 //! matches it (`continueWithPreviousRecipe`); otherwise the head retracts to 40 ticks and the
 //! next recipe starts. `processingTicks` is a runtime field kept under the server-only
 //! `soulshale:mixer_processing` key (stripped from block entity updates like the other
-//! `soulshale:*` fields). Recipes with fluid or heat requirements never match (the native
-//! basin has neither fluids nor a blaze burner yet); shapeless crafting recipes in the mixer
-//! are not implemented.
+//! `soulshale:*` fields). A basin without a `create:mixing` recipe falls back to shapeless
+//! crafting recipes with more than one ingredient (Create's `allowShapelessInMixer`, skipping
+//! `_manual_only` recipes and square recipes the press compresses, `find_basin_shapeless`):
+//! `mixing_ticks` uses Create's default duration 100 for them and applying consumes one item
+//! per ingredient, inserts the result and crafting remainders into the basin's output
+//! inventory. Recipes with fluid or heat requirements never match (the native basin has neither
+//! fluids nor a blaze burner yet).
 
 use soulshale_base::BlockPos;
 use soulshale_data::block::{BlockId, BlockState};
-use soulshale_gamedata::recipe::ProcessingKind;
 use soulshale_nbt::Tag;
 
-use crate::block::create_press::{apply_on_basin, basin_recipe_entry};
+use crate::block::create_press::{apply_mixing_on_basin, basin_mixing_entry, is_basin};
 use crate::block::kinetic;
 use crate::state::level::Level;
 use crate::state::level::block_entity::{BlockEntity, DynamicBlockEntity};
@@ -151,7 +154,7 @@ pub fn tick_mixer(level: &mut Level, pos: BlockPos, state: BlockState) {
         level.send_block_entity_updated(pos);
         return;
     }
-    if running && !crate::block::create_press::is_basin(level.block(basin_pos).block()) {
+    if running && !is_basin(level.block(basin_pos).block()) {
         // `onBasinRemoved`: stop the cycle without applying anything.
         if let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(pos) {
             write_mixer(entity, false, 0, -1);
@@ -170,8 +173,7 @@ pub fn tick_mixer(level: &mut Level, pos: BlockPos, state: BlockState) {
             }
         } else if ticks == EXTENDED_TICKS {
             if processing_ticks < 0 {
-                let duration = basin_recipe_entry(level, basin_pos, ProcessingKind::Mixing)
-                    .map_or(100, |recipe| recipe.processing_time);
+                let duration = basin_mixing_entry(level, basin_pos).map_or(100, |(_, time)| time);
                 let factor = if duration != 0 {
                     duration as f32 / 100.0
                 } else {
@@ -181,14 +183,12 @@ pub fn tick_mixer(level: &mut Level, pos: BlockPos, state: BlockState) {
             } else {
                 processing_ticks -= 1;
                 if processing_ticks == 0 {
-                    let before = basin_recipe_entry(level, basin_pos, ProcessingKind::Mixing)
-                        .map(|recipe| recipe.id);
+                    let before = basin_mixing_entry(level, basin_pos).map(|(id, _)| id);
                     ticks += 1;
                     processing_ticks = -1;
-                    let applied = apply_on_basin(level, basin_pos, ProcessingKind::Mixing);
+                    let applied = apply_mixing_on_basin(level, basin_pos);
                     if applied.is_some() {
-                        let after = basin_recipe_entry(level, basin_pos, ProcessingKind::Mixing)
-                            .map(|recipe| recipe.id);
+                        let after = basin_mixing_entry(level, basin_pos).map(|(id, _)| id);
                         if before.is_some() && before == after {
                             // `continueWithPreviousRecipe`: start the next cycle at once.
                             ticks = EXTENDED_TICKS;
@@ -201,9 +201,7 @@ pub fn tick_mixer(level: &mut Level, pos: BlockPos, state: BlockState) {
         if ticks != EXTENDED_TICKS {
             ticks += 1;
         }
-    } else if speed_abs >= MIN_SPEED
-        && basin_recipe_entry(level, basin_pos, ProcessingKind::Mixing).is_some()
-    {
+    } else if speed_abs >= MIN_SPEED && basin_mixing_entry(level, basin_pos).is_some() {
         // `updateBasin` -> `startProcessingBasin`: whisk lowers; processing starts at tick 20.
         running = true;
         ticks = 0;

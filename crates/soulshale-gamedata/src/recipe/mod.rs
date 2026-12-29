@@ -724,6 +724,54 @@ fn vanilla_firework_star() -> Result<Crafting, String> {
 }
 
 impl Recipes {
+    /// The first shapeless crafting recipe with more than one ingredient matching the basin
+    /// inventory `stacks` (Create's `MechanicalMixerBlockEntity.matchStaticFilters` with the
+    /// default `allowShapelessInMixer = true`), with the slot consumed by each ingredient in
+    /// recipe order. Each slot supplies one item (a larger stack can supply several identical
+    /// ingredients). Recipes whose id ends with `_manual_only` and square recipes the press
+    /// compresses (4 or 9 identical ingredients, `MechanicalPressBlockEntity.canCompress`) are
+    /// skipped.
+    pub fn find_basin_shapeless(
+        &self,
+        stacks: &[ItemStack],
+    ) -> Option<(&CraftingRecipe, Vec<usize>)> {
+        self.crafting.iter().find_map(|recipe| {
+            let Crafting::Shapeless { ingredients, .. } = &recipe.kind else {
+                return None;
+            };
+            if ingredients.len() <= 1
+                || recipe.id.ends_with("_manual_only")
+                || Self::press_compresses(ingredients)
+            {
+                return None;
+            }
+            let mut counts: Vec<i32> = stacks
+                .iter()
+                .map(|stack| if stack.is_empty() { 0 } else { stack.count })
+                .collect();
+            let mut used = Vec::with_capacity(ingredients.len());
+            for ingredient in ingredients {
+                let slot = (0..stacks.len())
+                    .find(|&index| counts[index] > 0 && ingredient.test(&stacks[index]))?;
+                counts[slot] -= 1;
+                used.push(slot);
+            }
+            Some((recipe, used))
+        })
+    }
+
+    /// `MechanicalPressBlockEntity.canCompress` for a crafting recipe: 4 or 9 ingredients that
+    /// all accept the same items (`ItemHelper.matchAllIngredients`).
+    fn press_compresses(ingredients: &[Ingredient]) -> bool {
+        if !matches!(ingredients.len(), 4 | 9) {
+            return false;
+        }
+        let first = &ingredients[0];
+        ingredients[1..].iter().all(|other| {
+            first.exact().is_none() && other.exact().is_none() && first.items() == other.items()
+        })
+    }
+
     /// [`Recipes::load`] with plugin recipes (id and recipe file JSON) after the packs'.
     pub fn load_with(
         roots: &[PathBuf],

@@ -707,19 +707,34 @@ classes and Fabric API modules incrementally.
       counts it down one per tick and applies the basin's `create:mixing` recipe (one item per
       ingredient consumed, rolled results into the basin's output inventory); the same recipe
       continues immediately when the basin still matches it, otherwise the whisk retracts to
-      40 ticks and the cycle resets. Verified by the unit test
+      40 ticks and the cycle resets. When no `create:mixing` recipe matches, the basin falls
+      back to shapeless crafting recipes with more than one ingredient (Create's
+      `allowShapelessInMixer`, skipping `_manual_only` recipe ids and square recipes the press
+      compresses — 4 or 9 ingredients accepting the same items, `canCompress`): the processing
+      factor uses Create's default duration 100, and applying consumes one item per ingredient,
+      inserting the result and the crafting remainders into the basin's output inventory
+      (`find_basin_shapeless` / `apply_mixing_on_basin`). Verified by the unit test
       `mechanical_mixer_mixes_basin_recipes_at_medium_speed` (motor ScrollValue 32 -> cogwheel
       -32 -> mixer +32, andesite + iron nugget -> diorite, `Ticks` held at 20 while processing,
       retraction to `Running:0`/`Ticks:0`; a `heated` recipe is skipped; ScrollValue 16 ->
-      speed 16 does not start the mixer), by `official_server_e2e` with Create 6.0.10 (mixer
+      speed 16 does not start the mixer), by the unit test
+      `mechanical_mixer_crafts_shapeless_recipes` (3 paper + 1 leather -> `minecraft:book`,
+      while a `_manual_only` paper pair and a 4-oak-plank square recipe are skipped), by
+      `official_server_e2e` with Create 6.0.10 (mixer
       at (5, 102, 7) driven through a y-axis cogwheel by a motor facing down with
       `{ScrollValue:32}`, `create:mixing/andesite_alloy` turning basin andesite + iron nugget
       into `OutputItems` `create:andesite_alloy` x1 with `InputItems` empty, mixer
-      `Speed:32.0f`, `Source:[I;6,103,7]`), and with the real NeoForge 21.1.268 + Create 6.0.10
+      `Speed:32.0f`, `Source:[I;6,103,7]`; and the vanilla shapeless `minecraft:book` recipe
+      from 3 paper + 1 leather on the basin at (5, 100, 7) with `InputItems` empty), and with
+      the real NeoForge 21.1.268 + Create 6.0.10
       client (`/data get block` reads `OutputItems: {Items: [{count: 1, Slot: 0, id:
       "create:andesite_alloy"}], Size: 9}` on the basin and `Speed: 32.0f`, `Source: [I; 9, 93,
       3]`, `Running: 0b`, `Ticks: 0` on the mixer, rendered without block entity errors;
-      screenshots `mixer_client.png`, `mixer_data.png`).
+      screenshots `mixer_client.png`, `mixer_data.png`; shapeless crafting: basin at
+      (11, 81, 2) reads `OutputItems: {Items: [{count: 1, Slot: 0, id: "minecraft:book"}],
+      Size: 9}` with `InputItems` empty while the mixer at (11, 83, 2) reads `Speed: 32.0f`,
+      `Source: [I; 10, 84, 2]`, `Running: 0b`, `Ticks: 0`; screenshot
+      `mixer_shapeless_client.png`).
     - **Create deployer (native).** `soulshale-game/src/block/create_deployer.rs` simulates
       `create:deployer`: a directional kinetic block (`facing`, rotation axis from the default
       `axis_along_first=true` mapping of `DirectionalAxisKineticBlock` — facing X -> axis Y,
@@ -903,7 +918,9 @@ classes and Fabric API modules incrementally.
       front of a horizontal saw, no saw damage to entities inside, no filter slot, no
       funnel/belt export—depot insertion and item entity drops replace it—no `woodcutting`
       compat recipes and no package cutting),
-      deployer interactions beyond downward depot deploying (`PUNCH`/`USE` on world blocks
+      deployer interactions beyond downward depot deploying and
+      `create:item_application` USE on the block two blocks in front (`PUNCH`
+      breaking/harvesting and other world block `USE` actions on world blocks
       and item entities, redstone locking, the filter slot, overflow collection, tool
       durability damage, and `axis_along_first=false` since that property is not in the
       vanilla `PROPERTIES` table and the default `true` mapping is used),
@@ -912,8 +929,9 @@ classes and Fabric API modules incrementally.
       basin are not stored or simulated), mixing recipes that require heat (loaded with
       `HeatRequirement` and skipped: the basin has no blaze burner/heat source, so only the
       two item-only `create:mixing/andesite_alloy*` recipes mix natively; brass mixing needs
-      heat), shapeless crafting recipes in the mixer/basin, Create's 2x2 crafting recipes in
-      the press/basin, and
+      heat), square press compression recipes for crafting recipes the press would compress (4
+      or 9 identical ingredients: the mixer ignores them like Create, the press does not craft
+      them natively), and
       mod behaviour, and dynamic items have no mod components. The large water wheel's two-block
       `extension` structure is not specially handled (both halves get their own dynamic block
       entity) and water wheel flow is verified without flowing water in the automated tests
