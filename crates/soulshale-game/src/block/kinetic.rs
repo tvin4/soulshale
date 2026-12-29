@@ -75,23 +75,27 @@ enum KineticBlock {
     WaterWheel,
     LargeWaterWheel,
     Millstone,
+    Press,
 }
 
 /// The block entity type name of Create's millstone (kept here for the shared name table).
 pub const MILLSTONE: &str = crate::block::create_machine::MILLSTONE;
+/// The block entity type name of Create's mechanical press.
+pub const PRESS: &str = crate::block::create_press::PRESS;
 
 /// Whether block entity type `kind` runs this module's ticker.
 pub fn is_kinetic_kind(kind: u16) -> bool {
     matches!(
         soulshale_data::dynamic::block_entity_name(kind),
-        Some(SIMPLE_KINETIC | MOTOR | WATER_WHEEL | LARGE_WATER_WHEEL | MILLSTONE)
+        Some(SIMPLE_KINETIC | MOTOR | WATER_WHEEL | LARGE_WATER_WHEEL | MILLSTONE | PRESS)
     )
 }
 
 /// Initializes a freshly created kinetic block entity with Create's default fields.
 pub fn seed(entity: &mut DynamicBlockEntity) {
+    crate::block::create_press::seed(entity);
     match soulshale_data::dynamic::block_entity_name(entity.kind) {
-        Some(SIMPLE_KINETIC | MILLSTONE) => {
+        Some(SIMPLE_KINETIC | MILLSTONE | PRESS) => {
             if entity.data.get(SPEED_KEY).is_none() {
                 entity.data.insert(SPEED_KEY, Tag::Float(0.0));
             }
@@ -171,6 +175,7 @@ fn kinetic_block(state: BlockState) -> Option<KineticBlock> {
         "create:water_wheel" => Some(KineticBlock::WaterWheel),
         "create:large_water_wheel" => Some(KineticBlock::LargeWaterWheel),
         "create:millstone" => Some(KineticBlock::Millstone),
+        "create:mechanical_press" => Some(KineticBlock::Press),
         _ => None,
     }
 }
@@ -183,6 +188,7 @@ fn expected_block_entity(block: KineticBlock) -> &'static str {
         KineticBlock::WaterWheel => WATER_WHEEL,
         KineticBlock::LargeWaterWheel => LARGE_WATER_WHEEL,
         KineticBlock::Millstone => MILLSTONE,
+        KineticBlock::Press => PRESS,
         _ => SIMPLE_KINETIC,
     }
 }
@@ -238,6 +244,8 @@ fn rotation_axis(block: KineticBlock, state: BlockState) -> Option<usize> {
             Some(axis_index(facing))
         }
         KineticBlock::Millstone => Some(1),
+        // `MechanicalPressBlock.getRotationAxis`: the horizontal facing's axis.
+        KineticBlock::Press => Some(axis_index(facing_of(state)?)),
         _ => axis_of_string(state.value_by_name("axis")?),
     }
 }
@@ -249,6 +257,8 @@ fn has_shaft_towards(block: KineticBlock, state: BlockState, dir: Offset) -> boo
     match block {
         KineticBlock::Motor => facing_of(state) == Some(dir),
         KineticBlock::Millstone => dir == (0, -1, 0),
+        // `MechanicalPressBlock.hasShaftTowards`: any direction along the facing's axis.
+        KineticBlock::Press => facing_of(state).is_some_and(|f| axis_index(f) == axis_index(dir)),
         _ => rotation_axis(block, state) == Some(axis_index(dir)),
     }
 }
@@ -714,6 +724,9 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
     }
     if block == KineticBlock::Millstone {
         crate::block::create_machine::tick(level, pos, state);
+    }
+    if block == KineticBlock::Press {
+        crate::block::create_press::tick_press(level, pos, state);
     }
     if notify {
         level.send_block_entity_updated(pos);

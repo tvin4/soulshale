@@ -570,16 +570,19 @@ classes and Fabric API modules incrementally.
       `neoforge:conditions` (`neoforge:mod_loaded`, `not`, `tag_empty`, `item_exists`, `true`,
       `false`; recipes for absent mods are skipped), and loads the mod recipes whose serializer
       is implemented: the 1.21.1 Vanilla recipe types and Create's standard processing types
-      (`create:milling`, `create:crushing`, `create:pressing`, `create:haunting`,
-      `create:splashing`, `create:cutting`) into `Recipes::create_processing`; the recipe book
+      (`create:milling`, `create:crushing`, `create:pressing`, `create:compacting`,
+      `create:haunting`, `create:splashing`, `create:cutting`) into
+      `Recipes::create_processing` (compacting keeps multi-ingredient lists and flags fluid
+      ingredients via `has_fluid`, so fluid recipes load but never match until fluids are
+      simulated); the recipe book
       and `update_recipes` include the Vanilla-format ones, with official client item ids
       remapped on the wire for ingredients and results. With Create 6.0.10 + NeoForge 21.1.268
-      the native server logs `Mod recipes: loaded 1154 of 1154 supported recipe(s) from 2 jar(s)
-      [create-1.21.1-6.0.10.jar, neoforge-21.1.268-universal.jar]; 0 failed, 215 skipped with
+      the native server logs `Mod recipes: loaded 1161 of 1161 supported recipe(s) from 2 jar(s)
+      [create-1.21.1-6.0.10.jar, neoforge-21.1.268-universal.jar]; 0 failed, 208 skipped with
       unsupported serializer(s) (...), 515 skipped by conditions` and `Loaded 1549 crafting, 136
-      cooking, 577 stonecutter and 33 smithing recipes`; the 215 skipped are Create's
+      cooking, 577 stonecutter and 33 smithing recipes`; the 208 skipped are Create's
       processing serializers not implemented yet (`create:deploying`,
-      `create:mechanical_crafting`, `create:mixing`, `create:compacting`, `create:filling`,
+      `create:mechanical_crafting`, `create:mixing`, `create:filling`,
       `create:emptying`, `create:item_application`, ...). Verified with the real NeoForge
       21.1.268 + Create 6.0.10 client: the recipe manager receives 2295 recipes (1290 Vanilla +
       1005 Create) and returns `create:crafting/kinetics/cogwheel` -> `create:cogwheel x1`,
@@ -607,6 +610,38 @@ classes and Fabric API modules incrementally.
       client: a motor below a `create:millstone` produced `{count: 4, Slot: 0, id:
       "minecraft:clay_ball"}` in `OutputInventory` while the client rendered the millstone
       without block entity errors.
+    - **Create mechanical press, depot and basin (native).** `soulshale-game/src/block/create_press.rs`
+      simulates `create:mechanical_press`, `create:depot` and `create:basin`. The press joins
+      the kinetic network (rotation axis and shaft faces along its horizontal `facing` axis,
+      stress impact 8 from the exported registry values) and stores Create's
+      `PressingBehaviour` NBT (`Running`, `Mode` 0/1/2, `Finished`, `Ticks`) next to `Speed` and
+      `Source`; its cycle ticks `Ticks` by `lerp(clamp(|speed| / 512, 0, 1), 1, 60)` per tick
+      from 0 to 120 (applies the recipe) and 240 (finishes), syncing block entity updates at
+      start, apply (with `ParticleItems`) and finish. Two blocks below the press: a depot
+      starts `Mode` 1 and its held item is pressed by a `create:pressing` recipe (a single item
+      is replaced in place; a larger stack loses one item and results go into `OutputBuffer`);
+      a basin starts `Mode` 2 and its `InputItems` are matched as a whole by a
+      `create:compacting` recipe (one item per ingredient, rolled results into `OutputItems`),
+      refusing to consume when the output inventory has no room. Item entities resting in the
+      block directly below the press are pressed in `Mode` 0 (the whole stack at once when its
+      count is 1, otherwise one item per cycle and results are spawned as item entities). The
+      depot stores `HeldItem` (a `TransportedItemStack` compound with the `Item` stack, belt
+      position 0.25 after hand placement and 0.5 after pressing) and an 8-slot
+      `OutputBuffer` (`ItemStackHandler` NBT), takes items dropped onto it while empty, and a
+      player using its top face swaps the held item and picks up the buffer; a basin stores
+      9-slot `InputItems`/`OutputItems` (`ItemStackHandler` NBT), takes items dropped into it
+      and gives every input and output item to an empty-hand use. Verified by the unit test
+      `press_processes_pressing_on_depot_and_compacting_in_basin` (motor beside the press
+      facing west/east: sugar cane -> paper on a depot in `Mode` 1, nine snow blocks -> ice in a
+      basin in `Mode` 2, pickup of both), by `official_server_e2e` with Create 6.0.10 (depot
+      `HeldItem` sugar cane replaced by `minecraft:paper`; basin `InputItems` snow blocks
+      consumed into `OutputItems` `minecraft:ice`; both presses show `Speed:16.0f`,
+      `Source:[I;4,102,7]` and `Mode:1`/`Mode:2`), and with the real NeoForge 21.1.268 +
+      Create 6.0.10 client: `/data merge block` placed held/input items, the press ran and the
+      client read `HeldItem: {Item: {count: 1, id: "minecraft:paper"}, Pos: 0.5f, ...}` on the
+      depot and `OutputItems: {Size: 9, Items: [{count: 1, Slot: 0, id: "minecraft:ice"}]}` on
+      the basin, with `Speed: 16.0f`, `Finished: 1b`, `Mode: 1`/`2` on the presses and no
+      block entity errors (screenshots `press_night.png`, `press_close.png`).
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -629,13 +664,17 @@ classes and Fabric API modules incrementally.
       blocks are still generic full-collision placeholder cubes (non-occluding and without light
       dampening so light passes through and models are lit) without native Create shapes,
       gearboxes, clutches, gearshifts, speed controllers, chain drives, other Create block entity
-      types (only the millstone processing block entity is implemented; crushing wheels,
-      press/basin/mixer, deployer, saw and spout are not), native menus, Create's remaining
-      processing recipes (`create:crushing`, `create:pressing`, `create:haunting`,
+      types (only the millstone and the mechanical press with depot and basin are implemented;
+      crushing wheels, mixer, deployer, saw and spout are not), hopper/funnel/chute/mechanical
+      arm interactions with them, native menus, Create's remaining
+      processing recipes (`create:crushing`, `create:haunting`,
       `create:splashing`, `create:cutting` are parsed into `Recipes::create_processing` but
       have no block entity behaviour yet; `create:deploying`, `create:mechanical_crafting`,
-      `create:mixing`, `create:compacting`, `create:filling`, `create:emptying`,
-      `create:item_application`, `create:sequenced_assembly` and the like are not parsed) or
+      `create:mixing`, `create:filling`, `create:emptying`,
+      `create:item_application`, `create:sequenced_assembly` and the like are not parsed),
+      Create's fluid ingredients and outputs of processing recipes (compacting recipes with
+      fluid ingredients load with `has_fluid` but never match, fluid tanks of the basin are not
+      stored or simulated), Create's 2x2 crafting recipes in the press/basin, and
       mod behaviour, and dynamic items have no mod components. The large water wheel's two-block
       `extension` structure is not specially handled (both halves get their own dynamic block
       entity) and water wheel flow is verified without flowing water in the automated tests
@@ -649,8 +688,9 @@ classes and Fabric API modules incrementally.
       only a subset of the official registry). The exported official menu ids are not wired to
       any internal dynamic menu yet; the 1.21.1 `update_recipes` payload remaps dynamic item
       ids, and Vanilla recipe serializers plus Create's standard processing recipe files
-      (`create:milling`, `create:crushing`, `create:pressing`, `create:haunting`,
-      `create:splashing`, `create:cutting`) are parsed natively, but only the millstone has
+      (`create:milling`, `create:crushing`, `create:pressing`, `create:compacting`,
+      `create:haunting`, `create:splashing`, `create:cutting`) are parsed natively, but only the
+      millstone and the mechanical press (with depot and basin) have
       native block entity processing; the other Create processing recipes are skipped and not
       craftable on the native server yet. Light,
       collision and shape on the native server still use the generic placeholder (non-occluding,

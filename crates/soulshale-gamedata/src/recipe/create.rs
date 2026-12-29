@@ -1,10 +1,15 @@
 //! Create's processing recipes (`create:milling`, `create:crushing`, `create:pressing`,
-//! `create:haunting`, `create:splashing`, `create:cutting`), read from the recipe files of mod
-//! jars. Their JSON is Create's `ProcessingRecipe`: an `ingredients` list, a `processing_time`
-//! in ticks (default 100) and a `results` list with a count and a chance per output.
+//! `create:compacting`, `create:haunting`, `create:splashing`, `create:cutting`), read from
+//! the recipe files of mod jars. Their JSON is Create's `ProcessingRecipe`: an `ingredients`
+//! list, a `processing_time` in ticks (default 100) and a `results` list with a count and a
+//! chance per output.
 //!
-//! Ingredients are 1.21.1 ingredients (`{"item": ...}`, `{"tag": ...}` or a list of those) and
-//! NeoForge's `neoforge:compound` wrapper around a list of such entries.
+//! Ingredients are 1.21.1 ingredients (`{"item": ...}`, `{"tag": ...}` or a list of those),
+//! NeoForge's `neoforge:compound` wrapper around a list of such entries, and fluid ingredients
+//! (`neoforge:single` / `neoforge:tag` with a `fluid`/`amount`), which are recorded as
+//! [`ProcessingRecipe::has_fluid`] because the native server does not simulate fluids yet.
+//! Multi-ingredient recipes (`create:compacting`) match against a list of stacks with
+//! [`ProcessingRecipe::match_inputs`].
 
 use super::{Ingredient, Recipes};
 use serde_json::Value;
@@ -17,6 +22,7 @@ pub enum ProcessingKind {
     Milling,
     Crushing,
     Pressing,
+    Compacting,
     Haunting,
     Splashing,
     Cutting,
@@ -30,6 +36,7 @@ impl ProcessingKind {
             "create:milling" => Some(Self::Milling),
             "create:crushing" => Some(Self::Crushing),
             "create:pressing" => Some(Self::Pressing),
+            "create:compacting" => Some(Self::Compacting),
             "create:haunting" => Some(Self::Haunting),
             "create:splashing" => Some(Self::Splashing),
             "create:cutting" => Some(Self::Cutting),
@@ -43,6 +50,7 @@ impl ProcessingKind {
             Self::Milling => "create:milling",
             Self::Crushing => "create:crushing",
             Self::Pressing => "create:pressing",
+            Self::Compacting => "create:compacting",
             Self::Haunting => "create:haunting",
             Self::Splashing => "create:splashing",
             Self::Cutting => "create:cutting",
@@ -64,8 +72,12 @@ pub struct ProcessingResult {
 pub struct ProcessingRecipe {
     pub id: String,
     pub kind: ProcessingKind,
-    /// The input ingredients: one stack for the standard processing recipes.
+    /// The input ingredients: one stack for the standard processing recipes, one item per
+    /// ingredient for multi-ingredient ones (`create:compacting`).
     pub ingredients: Vec<Ingredient>,
+    /// Whether the recipe declares a fluid ingredient (recorded, not consumed: the native
+    /// server has no fluid handling for Create machines yet, so such recipes never match).
+    pub has_fluid: bool,
     /// `processing_time`: ticks at speed 16 (Create's default when the file omits it: 100).
     pub processing_time: i32,
     /// The item outputs (fluid outputs are skipped until fluids are supported).
@@ -76,6 +88,28 @@ impl ProcessingRecipe {
     /// Whether the single input `stack` matches this recipe (one ingredient).
     pub fn matches_input(&self, stack: &ItemStack) -> bool {
         self.ingredients.len() == 1 && self.ingredients[0].test(stack)
+    }
+
+    /// Matches the recipe's item ingredients against `stacks` (a basin's input inventory):
+    /// each ingredient consumes one item from a distinct matching stack slot (a slot with a
+    /// larger count can supply several identical ingredients). Returns the slot index for
+    /// each ingredient in recipe order; recipes with fluid ingredients never match.
+    pub fn match_inputs(&self, stacks: &[ItemStack]) -> Option<Vec<usize>> {
+        if self.has_fluid || self.ingredients.is_empty() {
+            return None;
+        }
+        let mut counts: Vec<i32> = stacks
+            .iter()
+            .map(|stack| if stack.is_empty() { 0 } else { stack.count })
+            .collect();
+        let mut used = Vec::with_capacity(self.ingredients.len());
+        for ingredient in &self.ingredients {
+            let slot = (0..stacks.len())
+                .find(|&index| counts[index] > 0 && ingredient.test(&stacks[index]))?;
+            counts[slot] -= 1;
+            used.push(slot);
+        }
+        Some(used)
     }
 
     /// `ProcessingRecipe.rollResults`: each output rolls its chance (1 always succeeds) and
@@ -107,6 +141,25 @@ impl Recipes {
             .iter()
             .find(|recipe| recipe.kind == kind && recipe.matches_input(stack))
     }
+
+    /// The first multi-ingredient Create processing recipe of `kind` matching the items of
+    /// `stacks` (a basin inventory), with the slots it consumes, in id order. Recipes with
+    /// fluid ingredients and fluid-only recipes are skipped.
+    pub fn find_processing_inputs(
+        &self,
+        kind: ProcessingKind,
+        stacks: &[ItemStack],
+    ) -> Option<(ProcessingRecipe, Vec<usize>)> {
+        self.create_processing.iter().find_map(|recipe| {
+            (recipe.kind == kind)
+                .then(|| {
+                    recipe
+                        .match_inputs(stacks)
+                        .map(|used| (recipe.clone(), used))
+                })
+                .flatten()
+        })
+    }
 }
 
 /// Parses a Create processing recipe JSON (`create:milling`, ...).
@@ -123,10 +176,17 @@ pub(super) fn parse_processing(
         .and_then(Value::as_array)
         .ok_or("no ingredients")?;
     let mut ingredients = Vec::with_capacity(ingredients_json.len());
+    let mut has_fluid = false;
     for entry in ingredients_json {
+        // Fluid ingredients (`neoforge:single` / `neoforge:tag` with `fluid`/`amount`) are not
+        // supported yet; the recipe is still loaded but can never match.
+        if is_fluid_ingredient(entry) {
+            has_fluid = true;
+            continue;
+        }
         ingredients.push(parse_ingredient(entry, tag)?);
     }
-    if ingredients.is_empty() {
+    if ingredients.is_empty() && !has_fluid {
         return Err("no ingredients".to_owned());
     }
     let processing_time = json
@@ -165,9 +225,21 @@ pub(super) fn parse_processing(
         id: id.to_owned(),
         kind,
         ingredients,
+        has_fluid,
         processing_time,
         results,
     })
+}
+
+/// Whether an ingredient JSON entry is a fluid ingredient of a Create processing recipe:
+/// NeoForge's `neoforge:single`/`neoforge:tag` fluid ingredients carry `fluid` or `amount`.
+fn is_fluid_ingredient(value: &Value) -> bool {
+    let Some(object) = value.as_object() else {
+        return false;
+    };
+    object.get("fluid").is_some()
+        || (object.get("type").and_then(Value::as_str) == Some("neoforge:tag")
+            && object.get("amount").is_some())
 }
 
 /// A Create ingredient: a 1.21.1 ingredient (`item`/`tag`, a list of those) or NeoForge's
@@ -303,5 +375,92 @@ mod tests {
                 .find_processing(ProcessingKind::Crushing, &stone)
                 .is_none()
         );
+    }
+
+    #[test]
+    fn parses_compacting_recipes_with_fluid_ingredients_flagged() {
+        let ice = parse(
+            "create:compacting",
+            serde_json::json!({
+                "type": "create:compacting",
+                "ingredients": [
+                    {"item": "minecraft:snow_block"}, {"item": "minecraft:snow_block"},
+                    {"item": "minecraft:snow_block"}, {"item": "minecraft:snow_block"},
+                    {"item": "minecraft:snow_block"}, {"item": "minecraft:snow_block"},
+                    {"item": "minecraft:snow_block"}, {"item": "minecraft:snow_block"},
+                    {"item": "minecraft:snow_block"}
+                ],
+                "results": [{"id": "minecraft:ice"}]
+            }),
+        );
+        assert_eq!(ice.kind, ProcessingKind::Compacting);
+        assert!(!ice.has_fluid);
+        assert_eq!(ice.ingredients.len(), 9);
+        let snow = ItemStack::new(
+            soulshale_data::registry::ITEM
+                .id("minecraft:snow_block")
+                .expect("snow block"),
+            4,
+        );
+        // 8 snow blocks are not enough for the nine ingredients; the greedy matcher drains
+        // slot 0 first, then slot 1, and reports no match.
+        let mut stacks = vec![snow.clone(), snow, ItemStack::EMPTY];
+        assert_eq!(ice.match_inputs(&stacks), None);
+        stacks.push(ItemStack::new(
+            soulshale_data::registry::ITEM
+                .id("minecraft:snow_block")
+                .expect("snow block"),
+            1,
+        ));
+        let used = ice.match_inputs(&stacks).expect("9 snow blocks");
+        // Slots 0 and 1 (four snow blocks each) drain first; the ninth block comes from slot 3.
+        assert_eq!(used, vec![0, 0, 0, 0, 1, 1, 1, 1, 3]);
+
+        let andesite = parse(
+            "create:compacting",
+            serde_json::json!({
+                "type": "create:compacting",
+                "ingredients": [
+                    {"item": "minecraft:flint"},
+                    {"item": "minecraft:gravel"},
+                    {"type": "neoforge:single", "amount": 100, "fluid": "minecraft:lava"}
+                ],
+                "results": [{"id": "minecraft:andesite"}]
+            }),
+        );
+        assert!(andesite.has_fluid);
+        assert_eq!(andesite.ingredients.len(), 2);
+        // Fluid recipes never match until fluids are simulated.
+        let flint = ItemStack::new(
+            soulshale_data::registry::ITEM
+                .id("minecraft:flint")
+                .expect("flint"),
+            1,
+        );
+        let gravel = ItemStack::new(
+            soulshale_data::registry::ITEM
+                .id("minecraft:gravel")
+                .expect("gravel"),
+            1,
+        );
+        assert_eq!(
+            andesite.match_inputs(&[flint.clone(), gravel.clone()]),
+            None
+        );
+        assert!(!andesite.matches_input(&flint));
+
+        let fluid_only = parse(
+            "create:compacting",
+            serde_json::json!({
+                "type": "create:compacting",
+                "ingredients": [
+                    {"type": "neoforge:tag", "amount": 1000, "tag": "c:honey"}
+                ],
+                "results": [{"id": "minecraft:honey_block"}]
+            }),
+        );
+        assert!(fluid_only.has_fluid);
+        assert!(fluid_only.ingredients.is_empty());
+        assert_eq!(fluid_only.match_inputs(&[gravel]), None);
     }
 }

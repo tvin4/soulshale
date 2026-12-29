@@ -452,6 +452,80 @@ impl Digging {
                 return Some(true);
             }
         }
+        // Create's depot: using its top face picks up the held item and output buffer into the
+        // player's inventory and puts the clicked stack down (`SharedDepotBlockMethods.onUse`).
+        if crate::block::create_press::is_depot(state.block()) && face == Direction::Up {
+            let before = match hand {
+                Hand::MainHand => ctx.inventory.selected_item().clone(),
+                Hand::OffHand => ctx.inventory.offhand.clone(),
+            };
+            let had_item = !before.is_empty();
+            let mut hand_stack = before.clone();
+            let taken = ctx.level.level_mut().and_then(|level| {
+                crate::block::create_press::depot_use(level, pos, &mut hand_stack)
+            });
+            if let Some(taken) = taken {
+                if had_item {
+                    let slot = match hand {
+                        Hand::MainHand => ctx.inventory.selected_item_mut(),
+                        Hand::OffHand => Some(&mut ctx.inventory.offhand),
+                    };
+                    if let Some(slot) = slot {
+                        *slot = ItemStack::EMPTY;
+                    }
+                }
+                let infinite = ctx.actor.creative();
+                for mut stack in taken {
+                    if !ctx.inventory.add(None, &mut stack, infinite) {
+                        ctx.drops.push(Drop {
+                            stack,
+                            thrown: false,
+                        });
+                    }
+                }
+                if had_item {
+                    ctx.trigger_at(TriggerKind::ITEM_USED_ON_BLOCK, pos, |state| {
+                        Event::ItemUsedOnBlock(pos, state, before)
+                    });
+                } else {
+                    ctx.trigger_at(TriggerKind::DEFAULT_BLOCK_USE, pos, |state| {
+                        Event::DefaultBlockUse(pos, state)
+                    });
+                }
+                any_block_use(ctx, hand, pos, self.use_before);
+                return Some(true);
+            }
+        }
+        // Create's basin: an empty-hand use takes every item of its input and output
+        // inventories (`BasinBlock.useItemOn`); a held item passes (fluid handling is not
+        // implemented yet, so the click falls through to the default block interaction).
+        if crate::block::create_press::is_basin(state.block()) {
+            let held_empty = match hand {
+                Hand::MainHand => ctx.inventory.selected_item().is_empty(),
+                Hand::OffHand => ctx.inventory.offhand.is_empty(),
+            };
+            if held_empty {
+                let items = ctx
+                    .level
+                    .level_mut()
+                    .map(|level| crate::block::create_press::basin_take_all(level, pos))
+                    .unwrap_or_default();
+                let infinite = ctx.actor.creative();
+                for mut stack in items {
+                    if !ctx.inventory.add(None, &mut stack, infinite) {
+                        ctx.drops.push(Drop {
+                            stack,
+                            thrown: false,
+                        });
+                    }
+                }
+                ctx.trigger_at(TriggerKind::DEFAULT_BLOCK_USE, pos, |state| {
+                    Event::DefaultBlockUse(pos, state)
+                });
+                any_block_use(ctx, hand, pos, self.use_before);
+                return Some(true);
+            }
+        }
         let (has_use, has_item_use) = ctx.level.level_mut().map_or((false, false), |l| {
             let b = l.behaviours().get(state.block());
             (b.use_without_item.is_some(), b.use_item_on.is_some())

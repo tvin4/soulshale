@@ -520,6 +520,7 @@ pub fn recipe_type_supported(kind: &str) -> bool {
             | "create:milling"
             | "create:crushing"
             | "create:pressing"
+            | "create:compacting"
             | "create:haunting"
             | "create:splashing"
             | "create:cutting"

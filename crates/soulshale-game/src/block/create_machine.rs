@@ -10,7 +10,6 @@
 //! Items dropped onto the millstone enter its input slot when a milling recipe accepts them.
 
 use soulshale_base::BlockPos;
-use soulshale_base::random::RandomSource;
 use soulshale_data::block::{BlockId, BlockState};
 use soulshale_gamedata::recipe::{ProcessingKind, ProcessingRecipe};
 use soulshale_item::item::ItemStack;
@@ -112,11 +111,13 @@ fn max_stack_of(stack: &ItemStack) -> i32 {
 }
 
 /// `ItemHandlerHelper.insertItemStacked`: merges into matching slots, then fills empty slots;
-/// like Create's `MillstoneBlockEntity` the remainder of a full output is ignored.
-fn insert_stacked(slots: &mut [ItemStack], mut stack: ItemStack) {
+/// like Create's `MillstoneBlockEntity` the remainder of a full output is ignored. Returns how
+/// many items were moved.
+pub(crate) fn insert_stacked_upto(slots: &mut [ItemStack], mut stack: ItemStack) -> i32 {
     if stack.is_empty() {
-        return;
+        return 0;
     }
+    let original = stack.count;
     let limit = max_stack_of(&stack);
     for slot in slots.iter_mut() {
         if slot.is_empty() || !slot.same_item_same_components(&stack) {
@@ -130,7 +131,7 @@ fn insert_stacked(slots: &mut [ItemStack], mut stack: ItemStack) {
         slot.count += moved;
         stack.shrink(moved);
         if stack.is_empty() {
-            return;
+            return original;
         }
     }
     for slot in slots.iter_mut() {
@@ -143,9 +144,15 @@ fn insert_stacked(slots: &mut [ItemStack], mut stack: ItemStack) {
         *slot = placed;
         stack.shrink(moved);
         if stack.is_empty() {
-            return;
+            return original;
         }
     }
+    original - stack.count
+}
+
+/// [`insert_stacked_upto`] discarding the remainder.
+pub(crate) fn insert_stacked(slots: &mut [ItemStack], stack: ItemStack) {
+    let _ = insert_stacked_upto(slots, stack);
 }
 
 /// `ItemStack.getCraftingRemainingItem` of the 1.21.1 items the server knows: the item's
@@ -325,7 +332,8 @@ pub fn on_item_fall(level: &mut Level, item: EntityId, landing: BlockPos) -> boo
         }
     }
     let Some(pos) = target else {
-        return false;
+        // Create's depot and basin take falling items too (`create_press::on_item_fall`).
+        return crate::block::create_press::on_item_fall(level, item, landing);
     };
     let moved = insert_input(level, pos, &entity_stack);
     if moved.is_empty() {

@@ -452,12 +452,12 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         // `neoforge:conditions` are met (Create's compatibility recipes for absent mods are
         // skipped, as are serializers the server does not implement yet).
         assert!(
-            srv.all_contains("Mod recipes: loaded 1154 of 1154 supported recipe(s)"),
+            srv.all_contains("Mod recipes: loaded 1161 of 1161 supported recipe(s)"),
             "mod jar recipes missing:\n{}",
             srv.recent(0)
         );
         assert!(
-            srv.all_contains("0 failed, 215 skipped with unsupported serializer(s)"),
+            srv.all_contains("0 failed, 208 skipped with unsupported serializer(s)"),
             "unsupported mod recipe serializers not reported:\n{}",
             srv.recent(0)
         );
@@ -884,6 +884,141 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         assert!(
             milled.contains("Speed:16.0f") && milled.contains("Source:[I;5,99,7]"),
             "millstone kinetic state: {milled}"
+        );
+        // Create's mechanical press (`create:mechanical_press`) over a depot and a basin: a
+        // creative motor beside the press drives its horizontal shaft (facing west -> axis X,
+        // the motor faces east into it). Over the depot (`create:depot`) it presses sugar cane
+        // into paper (`create:pressing/sugar_cane`), and over the basin (`create:basin`) it
+        // compacts nine snow blocks into ice (`create:compacting/ice`).
+        for (x, y, z, block) in [(5, 100, 7, "create:depot")] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let held_depot = "{HeldItem:{Item:{id:\"minecraft:sugar_cane\",count:1},Pos:0.25f,PrevPos:0.25f,Offset:0f,PrevOffset:0f,InSegment:0,Angle:0,InDirection:1}}";
+        srv.command(
+            &format!("neoforge native be merge {held_depot}"),
+            "NeoForge native: merged {HeldItem:{Item:{id:\"minecraft:sugar_cane\",count:1},Pos:0.25f,PrevPos:0.25f,Offset:0f,PrevOffset:0f,InSegment:0,Angle:0,InDirection:1}} into block entity at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        for (x, y, z, block) in [
+            (5, 102, 7, "create:mechanical_press[facing=west]"),
+            (4, 102, 7, "create:creative_motor[facing=east]"),
+        ] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut pressed = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 5, 100, 7);
+            if line.contains("id:\"create:depot\"")
+                && line.contains("id:\"minecraft:paper\"")
+                && line.contains("HeldItem:")
+            {
+                pressed = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        let pressed = pressed.unwrap_or_else(|| {
+            panic!(
+                "press did not turn sugar cane into paper on the depot:\n{}",
+                srv.recent(0)
+            )
+        });
+        assert!(
+            !pressed.contains("sugar_cane"),
+            "depot still holds sugar cane: {pressed}"
+        );
+        let press_depot = read_be(&mut srv, 5, 102, 7);
+        assert!(
+            press_depot.contains("id:\"create:mechanical_press\"")
+                && press_depot.contains("Speed:16.0f")
+                && press_depot.contains("Source:[I;4,102,7]")
+                && press_depot.contains("Mode:1"),
+            "press kinetic/behaviour state over the depot: {press_depot}"
+        );
+        // Replace the depot with a basin holding nine snow blocks; the running press switches
+        // to its basin mode and compacts them into ice.
+        for (x, y, z, block) in [(5, 100, 7, "create:basin")] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let basin_items = "{InputItems:{Size:9,Items:[{Slot:0,id:\"minecraft:snow_block\",count:1},{Slot:1,id:\"minecraft:snow_block\",count:1},{Slot:2,id:\"minecraft:snow_block\",count:1},{Slot:3,id:\"minecraft:snow_block\",count:1},{Slot:4,id:\"minecraft:snow_block\",count:1},{Slot:5,id:\"minecraft:snow_block\",count:1},{Slot:6,id:\"minecraft:snow_block\",count:1},{Slot:7,id:\"minecraft:snow_block\",count:1},{Slot:8,id:\"minecraft:snow_block\",count:1}]}}";
+        srv.command(
+            &format!("neoforge native be merge {basin_items}"),
+            "NeoForge native: merged {InputItems:{Size:9,Items:[{Slot:0,id:\"minecraft:snow_block\",count:1},{Slot:1,id:\"minecraft:snow_block\",count:1},{Slot:2,id:\"minecraft:snow_block\",count:1},{Slot:3,id:\"minecraft:snow_block\",count:1},{Slot:4,id:\"minecraft:snow_block\",count:1},{Slot:5,id:\"minecraft:snow_block\",count:1},{Slot:6,id:\"minecraft:snow_block\",count:1},{Slot:7,id:\"minecraft:snow_block\",count:1},{Slot:8,id:\"minecraft:snow_block\",count:1}]}} into block entity at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut compacted = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 5, 100, 7);
+            if line.contains("id:\"create:basin\"")
+                && line.contains("OutputItems:")
+                && line.contains("id:\"minecraft:ice\"")
+            {
+                compacted = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        let compacted = compacted.unwrap_or_else(|| {
+            panic!(
+                "press did not compact basin snow blocks into ice:\n{}",
+                srv.recent(0)
+            )
+        });
+        assert!(
+            !compacted.contains("snow_block"),
+            "basin input not consumed: {compacted}"
+        );
+        let press_basin = read_be(&mut srv, 5, 102, 7);
+        assert!(
+            press_basin.contains("id:\"create:mechanical_press\"")
+                && press_basin.contains("Speed:16.0f")
+                && press_basin.contains("Source:[I;4,102,7]")
+                && press_basin.contains("Mode:2"),
+            "press kinetic/behaviour state over the basin: {press_basin}"
         );
         // Restore the probe block entity expected by the restart persistence checks below
         // (cogwheel with Speed 16 and the integer Source:42, driving the shaft at (6, 100, 7)).

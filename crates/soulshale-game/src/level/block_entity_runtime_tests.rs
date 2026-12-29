@@ -807,3 +807,253 @@ fn millstone_processes_milling_recipes_when_driven_from_below() {
     soulshale_data::dynamic::register_block_stress("create:creative_motor", 0.0, 0.0);
     soulshale_data::dynamic::register_block_stress("create:millstone", 0.0, 0.0);
 }
+
+/// Create's mechanical press (`create:mechanical_press`) driven through its horizontal shaft
+/// by a creative motor: over a depot (`create:depot`) it presses the held item with a
+/// `create:pressing` recipe (sugar cane -> paper) into the depot's held stack, and over a basin
+/// (`create:basin`) it compacts the input inventory with a `create:compacting` recipe (nine
+/// snow blocks -> ice) into the output inventory. Using the depot and basin picks the items up.
+#[test]
+fn press_processes_pressing_on_depot_and_compacting_in_basin() {
+    use crate::block::create_machine::{read_inventory, write_inventory};
+    use crate::block::create_press::{
+        BASIN, DEPOT, HELD_ITEM_KEY, INPUT_ITEMS_KEY, MODE_KEY, OUTPUT_ITEMS_KEY, PRESS,
+        RUNNING_KEY, TICKS_KEY, basin_take_all, depot_use, is_basin, is_depot, is_press,
+    };
+    use crate::block::kinetic::speed_of;
+    use soulshale_base::ChunkPos;
+    use soulshale_item::item::ItemStack;
+    use soulshale_item::item_nbt::stack_from_nbt;
+    use soulshale_nbt::Tag;
+
+    let _guard = kinetic_guard();
+    let motor_props = vec![(
+        "facing".to_owned(),
+        ["north", "east", "south", "west", "up", "down"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    )];
+    let horizontal_props = vec![(
+        "facing".to_owned(),
+        ["north", "east", "south", "west"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    )];
+    let motor = soulshale_data::dynamic::register_block_def(
+        "create:creative_motor",
+        &motor_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some("create:motor"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let press = soulshale_data::dynamic::register_block_def(
+        "create:mechanical_press",
+        &horizontal_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some(PRESS),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let depot = soulshale_data::dynamic::register_block_def("create:depot", &[], &[], Some(DEPOT))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let basin = soulshale_data::dynamic::register_block_def("create:basin", &[], &[], Some(BASIN))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let recipes = soulshale_gamedata::recipe::Recipes::load_with(
+        &[],
+        &|_| None,
+        &[
+            (
+                "gametest:pressing_cane".to_owned(),
+                serde_json::json!({
+                    "type": "create:pressing",
+                    "ingredients": [{"item": "minecraft:sugar_cane"}],
+                    "results": [{"id": "minecraft:paper"}]
+                }),
+            ),
+            (
+                "gametest:compacting_ice".to_owned(),
+                serde_json::json!({
+                    "type": "create:compacting",
+                    "ingredients": [
+                        {"item": "minecraft:snow_block"}, {"item": "minecraft:snow_block"},
+                        {"item": "minecraft:snow_block"}, {"item": "minecraft:snow_block"},
+                        {"item": "minecraft:snow_block"}, {"item": "minecraft:snow_block"},
+                        {"item": "minecraft:snow_block"}, {"item": "minecraft:snow_block"},
+                        {"item": "minecraft:snow_block"}
+                    ],
+                    "results": [{"id": "minecraft:ice"}]
+                }),
+            ),
+        ],
+    );
+    assert_eq!(recipes.create_processing.len(), 2);
+    let game = std::sync::Arc::new(soulshale_gamedata::GameData {
+        recipes: std::sync::Arc::new(recipes),
+        ..soulshale_gamedata::GameData::default()
+    });
+    let mut level = flat_level();
+    level.set_game_data(Some(game));
+    let chunk = ChunkPos::new(14, 14);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let x = 14 * 16 + 1;
+    let z = 14 * 16 + 3;
+    let press_west = press
+        .default_state()
+        .with_by_name("facing", "west")
+        .unwrap_or_else(|| panic!("facing=west"));
+    let motor_east = motor
+        .default_state()
+        .with_by_name("facing", "east")
+        .unwrap_or_else(|| panic!("facing=east"));
+
+    let cane_id = soulshale_data::registry::ITEM
+        .id("minecraft:sugar_cane")
+        .expect("sugar cane");
+    let paper_id = soulshale_data::registry::ITEM
+        .id("minecraft:paper")
+        .expect("paper");
+    let snow_id = soulshale_data::registry::ITEM
+        .id("minecraft:snow_block")
+        .expect("snow block");
+    let ice_id = soulshale_data::registry::ITEM
+        .id("minecraft:ice")
+        .expect("ice");
+
+    // --- Depot: pressing a held sugar cane into paper ---
+    let depot_pos = BlockPos::new(x, -60, z);
+    let press_pos = BlockPos::new(x, -58, z);
+    let motor_pos = BlockPos::new(x - 1, -58, z);
+    assert!(level.set_block(depot_pos, depot.default_state(), update::ALL));
+    assert!(level.set_block(press_pos, press_west, update::ALL));
+    assert!(level.set_block(motor_pos, motor_east, update::ALL));
+    assert!(is_depot(level.block(depot_pos).block()));
+    assert!(is_press(level.block(press_pos).block()));
+    assert!(!is_basin(level.block(depot_pos).block()));
+    for _ in 0..3 {
+        super::tests::tick(&mut level);
+    }
+    match level.block_entity(press_pos) {
+        Some(E::Dynamic(entity)) => {
+            assert_eq!(speed_of(&entity.data).abs(), 16.0);
+            assert_eq!(entity.data.get(RUNNING_KEY), Some(&Tag::Byte(0)));
+            assert_eq!(entity.data.get(MODE_KEY), Some(&Tag::Int(0)));
+            assert_eq!(entity.data.get(TICKS_KEY), Some(&Tag::Int(0)));
+        }
+        other => panic!("press block entity: {other:?}"),
+    }
+    let mut hand = ItemStack::new(cane_id, 1);
+    let taken = depot_use(&mut level, depot_pos, &mut hand).expect("depot use");
+    assert!(taken.is_empty());
+    assert!(hand.is_empty());
+    let held_item = |level: &crate::state::level::Level| -> Option<ItemStack> {
+        let Some(E::Dynamic(entity)) = level.block_entity(depot_pos) else {
+            return None;
+        };
+        let Some(Tag::Compound(held)) = entity.data.get(HELD_ITEM_KEY) else {
+            return None;
+        };
+        let Some(Tag::Compound(item)) = held.get("Item") else {
+            return None;
+        };
+        Some(stack_from_nbt(item))
+    };
+    assert_eq!(held_item(&level).map(|s| s.item), Some(cane_id));
+    let mut saw_belt_running = false;
+    let mut pressed = false;
+    for _ in 0..180 {
+        super::tests::tick(&mut level);
+        if let Some(E::Dynamic(entity)) = level.block_entity(press_pos)
+            && entity.data.get(RUNNING_KEY) == Some(&Tag::Byte(1))
+            && entity.data.get(MODE_KEY) == Some(&Tag::Int(1))
+        {
+            saw_belt_running = true;
+            assert_eq!(speed_of(&entity.data).abs(), 16.0);
+        }
+        if held_item(&level).is_some_and(|stack| stack.item == paper_id) {
+            pressed = true;
+            break;
+        }
+    }
+    assert!(
+        saw_belt_running,
+        "press never ran in BELT mode over the depot"
+    );
+    assert!(
+        pressed,
+        "press did not turn sugar cane into paper on the depot"
+    );
+    let mut empty = ItemStack::EMPTY;
+    let taken = depot_use(&mut level, depot_pos, &mut empty).expect("depot pickup");
+    assert_eq!(taken.len(), 1);
+    assert_eq!(taken[0].item, paper_id);
+    assert_eq!(taken[0].count, 1);
+    assert!(held_item(&level).is_none());
+
+    // --- Basin: compacting nine snow blocks into ice ---
+    let basin_pos = BlockPos::new(x, -60, z + 2);
+    let press2_pos = BlockPos::new(x, -58, z + 2);
+    let motor2_pos = BlockPos::new(x - 1, -58, z + 2);
+    assert!(level.set_block(basin_pos, basin.default_state(), update::ALL));
+    assert!(level.set_block(press2_pos, press_west, update::ALL));
+    assert!(level.set_block(motor2_pos, motor_east, update::ALL));
+    assert!(is_basin(level.block(basin_pos).block()));
+    let snow_slots: Vec<ItemStack> = (0..9).map(|_| ItemStack::new(snow_id, 1)).collect();
+    match level.block_entity_mut(basin_pos) {
+        Some(E::Dynamic(entity)) => write_inventory(&mut entity.data, INPUT_ITEMS_KEY, &snow_slots),
+        other => panic!("basin block entity: {other:?}"),
+    }
+    let mut saw_basin_running = false;
+    let mut compacted = false;
+    for _ in 0..200 {
+        super::tests::tick(&mut level);
+        if let Some(E::Dynamic(entity)) = level.block_entity(press2_pos)
+            && entity.data.get(RUNNING_KEY) == Some(&Tag::Byte(1))
+            && entity.data.get(MODE_KEY) == Some(&Tag::Int(2))
+        {
+            saw_basin_running = true;
+            assert_eq!(speed_of(&entity.data).abs(), 16.0);
+        }
+        let output = match level.block_entity(basin_pos) {
+            Some(E::Dynamic(entity)) => read_inventory(&entity.data, OUTPUT_ITEMS_KEY, 9),
+            other => panic!("basin block entity: {other:?}"),
+        };
+        if output
+            .iter()
+            .any(|stack| stack.item == ice_id && stack.count == 1)
+        {
+            compacted = true;
+            break;
+        }
+    }
+    assert!(
+        saw_basin_running,
+        "press never ran in BASIN mode over the basin"
+    );
+    assert!(compacted, "press did not compact nine snow blocks into ice");
+    match level.block_entity(basin_pos) {
+        Some(E::Dynamic(entity)) => {
+            let input = read_inventory(&entity.data, INPUT_ITEMS_KEY, 9);
+            assert!(
+                input.iter().all(|stack| stack.is_empty()),
+                "consumed basin input: {input:?}"
+            );
+        }
+        other => panic!("basin block entity: {other:?}"),
+    }
+    let taken = basin_take_all(&mut level, basin_pos);
+    assert_eq!(taken.len(), 1);
+    assert_eq!(taken[0].item, ice_id);
+    assert_eq!(taken[0].count, 1);
+    match level.block_entity(basin_pos) {
+        Some(E::Dynamic(entity)) => assert!(
+            read_inventory(&entity.data, OUTPUT_ITEMS_KEY, 9)
+                .iter()
+                .all(|stack| stack.is_empty())
+        ),
+        other => panic!("basin block entity: {other:?}"),
+    }
+}
