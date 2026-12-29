@@ -1444,6 +1444,230 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 && fan.contains("Source:[I;2,100,7]"),
             "encased fan block entity: {fan}"
         );
+        // Create's kinetic transmission blocks (`create:clutch`, `create:gearshift`,
+        // `create:gearbox`) in a clean row at y=95: a creative motor at (2, 95, 7) facing east
+        // feeds +16 speed into the block at (3, 95, 7) and the axial shaft at (4, 95, 7).
+        // A redstone block at (3, 96, 7) syncs the `powered` state through
+        // `Level.hasNeighborSignal`: the powered clutch stops the output shaft while its input
+        // side keeps spinning, the powered gearshift inverts the output to -16, and an
+        // unpowered gearshift passes +16. The gearbox (axis=y, shafts on the faces
+        // perpendicular to y) with the motor on its west face gives the east and north shafts
+        // -16 and the south shaft +16 (Create's gearbox axis-sign rules).
+        for (x, y, z, block) in [
+            (3, 96, 7, "minecraft:air"),
+            (2, 95, 7, "create:creative_motor[facing=east]"),
+            (3, 95, 7, "create:clutch[axis=x,powered=false]"),
+            (4, 95, 7, "create:shaft[axis=x,waterlogged=false]"),
+        ] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z})"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut clutch_driven = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 4, 95, 7);
+            if line.contains("Speed:16.0f") && line.contains("Source:[I;2,95,7]") {
+                clutch_driven = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        let clutch_driven = clutch_driven.unwrap_or_else(|| {
+            panic!(
+                "unpowered clutch did not pass motor speed to the output shaft:\n{}",
+                srv.recent(0)
+            )
+        });
+        assert!(
+            !clutch_driven.contains("-16.0f"),
+            "clutch output shaft: {clutch_driven}"
+        );
+        let clutch = read_be(&mut srv, 3, 95, 7);
+        assert!(
+            clutch.contains("id:\"create:clutch\"")
+                && clutch.contains("Speed:16.0f")
+                && clutch.contains("Source:[I;2,95,7]"),
+            "clutch block entity: {clutch}"
+        );
+        for (x, y, z, block) in [(3, 96, 7, "minecraft:redstone_block")] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z})"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut blocked = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 4, 95, 7);
+            if line.contains("Speed:0.0f") && !line.contains("Source:") {
+                blocked = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        assert!(
+            blocked.is_some(),
+            "powered clutch did not stop the output shaft:\n{}",
+            srv.recent(0)
+        );
+        let clutch_powered = read_be(&mut srv, 3, 95, 7);
+        assert!(
+            clutch_powered.contains("id:\"create:clutch\"")
+                && clutch_powered.contains("Speed:16.0f")
+                && clutch_powered.contains("Source:[I;2,95,7]"),
+            "powered clutch input side: {clutch_powered}"
+        );
+        for (x, y, z, block) in [(3, 95, 7, "create:gearshift[axis=x,powered=false]")] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z})"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut inverted = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 4, 95, 7);
+            if line.contains("Speed:-16.0f") && line.contains("Source:[I;2,95,7]") {
+                inverted = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        assert!(
+            inverted.is_some(),
+            "powered gearshift did not invert the output shaft to -16:\n{}",
+            srv.recent(0)
+        );
+        let gearshift = read_be(&mut srv, 3, 95, 7);
+        assert!(
+            gearshift.contains("id:\"create:gearshift\"")
+                && gearshift.contains("Speed:16.0f")
+                && gearshift.contains("Source:[I;2,95,7]"),
+            "gearshift block entity: {gearshift}"
+        );
+        for (x, y, z, block) in [(3, 96, 7, "minecraft:air")] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z})"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut restored = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 4, 95, 7);
+            if line.contains("Speed:16.0f")
+                && !line.contains("-16.0f")
+                && line.contains("Source:[I;2,95,7]")
+            {
+                restored = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        assert!(
+            restored.is_some(),
+            "unpowered gearshift did not restore the output shaft to +16:\n{}",
+            srv.recent(0)
+        );
+        for (x, y, z, block) in [
+            (3, 95, 7, "create:gearbox[axis=y]"),
+            (3, 95, 8, "create:shaft[axis=z,waterlogged=false]"),
+            (3, 95, 6, "create:shaft[axis=z,waterlogged=false]"),
+        ] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z})"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut gearbox_east = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 4, 95, 7);
+            if line.contains("Speed:-16.0f") && line.contains("Source:[I;2,95,7]") {
+                gearbox_east = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        assert!(
+            gearbox_east.is_some(),
+            "gearbox east output shaft did not get -16:\n{}",
+            srv.recent(0)
+        );
+        let gearbox_be = read_be(&mut srv, 3, 95, 7);
+        assert!(
+            gearbox_be.contains("id:\"create:gearbox\"")
+                && gearbox_be.contains("Speed:16.0f")
+                && gearbox_be.contains("Source:[I;2,95,7]"),
+            "gearbox block entity: {gearbox_be}"
+        );
+        let south = read_be(&mut srv, 3, 95, 8);
+        assert!(
+            south.contains("Speed:16.0f") && south.contains("Source:[I;2,95,7]"),
+            "gearbox south output shaft: {south}"
+        );
+        let north = read_be(&mut srv, 3, 95, 6);
+        assert!(
+            north.contains("Speed:-16.0f") && north.contains("Source:[I;2,95,7]"),
+            "gearbox north output shaft: {north}"
+        );
         // Restore the probe block entity expected by the restart persistence checks below
         // (cogwheel with Speed 16 and the integer Source:42, driving the shaft at (6, 100, 7)).
         let from_restore = srv.count();

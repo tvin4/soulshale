@@ -18,9 +18,15 @@
 //! reached blocks store `Speed = source_speed * ratio`, `Source = source position` and the
 //! rotation angle advances by Create's `convertToAngular(speed) = speed * 360 / 60 / 20`.
 //!
-//! Not implemented yet: water wheels and their water-flow scoring, gearboxes, clutches,
-//! gearshifts, speed controllers, chain drives, stress/overstress, and block entities other
-//! than `create:simple_kinetic` and `create:motor`.
+//! Also simulated: `create:clutch` and `create:gearshift` (`SplitShaftBlockEntity`: along-axis
+//! shafts; when `powered`, the clutch blocks rotation past its input side and the gearshift
+//! inverts it, following Create's `RotationPropagator.getAxisModifier` / `SplitShaftBlockEntity`
+//! rules, and their `powered` state tracks `Level.hasNeighborSignal` each tick), and
+//! `create:gearbox` (shafts on the four faces perpendicular to its `axis`; Create's gearbox
+//! axis-sign rules for the rotation it conveys to each side).
+//!
+//! Not implemented yet: rotation speed controllers, chain drives, sequenced gearshifts and
+//! other kinetic block entities beyond the ones listed above.
 
 use std::collections::VecDeque;
 
@@ -81,6 +87,9 @@ enum KineticBlock {
     Deployer,
     Saw,
     Fan,
+    Clutch,
+    Gearshift,
+    Gearbox,
 }
 
 /// The block entity type name of Create's millstone (kept here for the shared name table).
@@ -97,6 +106,12 @@ pub const DEPLOYER: &str = crate::block::create_deployer::DEPLOYER;
 pub const SAW: &str = crate::block::create_saw::SAW_BE;
 /// The block entity type name of Create's encased fan.
 pub const FAN: &str = crate::block::create_fan::FAN_BE;
+/// The block entity type name of Create's clutch.
+pub const CLUTCH: &str = "create:clutch";
+/// The block entity type name of Create's gearshift.
+pub const GEARSHIFT: &str = "create:gearshift";
+/// The block entity type name of Create's gearbox.
+pub const GEARBOX: &str = "create:gearbox";
 
 /// Whether block entity type `kind` runs this module's ticker.
 pub fn is_kinetic_kind(kind: u16) -> bool {
@@ -114,6 +129,9 @@ pub fn is_kinetic_kind(kind: u16) -> bool {
                 | DEPLOYER
                 | SAW
                 | FAN
+                | CLUTCH
+                | GEARSHIFT
+                | GEARBOX
         )
     )
 }
@@ -128,7 +146,8 @@ pub fn seed(entity: &mut DynamicBlockEntity) {
     crate::block::create_fan::seed(entity);
     match soulshale_data::dynamic::block_entity_name(entity.kind) {
         Some(
-            SIMPLE_KINETIC | MILLSTONE | PRESS | CRUSHING_WHEEL | MIXER | DEPLOYER | SAW | FAN,
+            SIMPLE_KINETIC | MILLSTONE | PRESS | CRUSHING_WHEEL | MIXER | DEPLOYER | SAW | FAN
+            | CLUTCH | GEARSHIFT | GEARBOX,
         ) => {
             if entity.data.get(SPEED_KEY).is_none() {
                 entity.data.insert(SPEED_KEY, Tag::Float(0.0));
@@ -215,6 +234,9 @@ fn kinetic_block(state: BlockState) -> Option<KineticBlock> {
         "create:deployer" => Some(KineticBlock::Deployer),
         "create:mechanical_saw" => Some(KineticBlock::Saw),
         "create:encased_fan" => Some(KineticBlock::Fan),
+        "create:clutch" => Some(KineticBlock::Clutch),
+        "create:gearshift" => Some(KineticBlock::Gearshift),
+        "create:gearbox" => Some(KineticBlock::Gearbox),
         _ => None,
     }
 }
@@ -233,6 +255,9 @@ fn expected_block_entity(block: KineticBlock) -> &'static str {
         KineticBlock::Deployer => DEPLOYER,
         KineticBlock::Saw => SAW,
         KineticBlock::Fan => FAN,
+        KineticBlock::Clutch => CLUTCH,
+        KineticBlock::Gearshift => GEARSHIFT,
+        KineticBlock::Gearbox => GEARBOX,
         _ => SIMPLE_KINETIC,
     }
 }
@@ -333,6 +358,9 @@ fn has_shaft_towards(block: KineticBlock, state: BlockState, dir: Offset) -> boo
         KineticBlock::Fan => {
             facing_of(state).is_some_and(|facing| dir == (-facing.0, -facing.1, -facing.2))
         }
+        // `GearboxBlock.hasShaftTowards`: the four faces perpendicular to its `axis`
+        // (`direction.getAxis() != state.getValue(AXIS)`).
+        KineticBlock::Gearbox => rotation_axis(block, state) != Some(axis_index(dir)),
         _ => rotation_axis(block, state) == Some(axis_index(dir)),
     }
 }
@@ -355,14 +383,76 @@ fn is_small_cog(block: KineticBlock) -> bool {
     matches!(block, KineticBlock::SmallCog | KineticBlock::Mixer)
 }
 
+/// Whether a boolean-like Create block state property (`powered`) is `"true"`.
+fn powered_of(state: BlockState) -> bool {
+    state.value_by_name("powered") == Some("true")
+}
+
+/// `Direction.AxisDirection.POSITIVE` of a unit direction (the sign of its axis component).
+fn axis_positive(dir: Offset) -> bool {
+    choose(dir, axis_index(dir)) > 0
+}
+
+/// Create's `RotationPropagator.getAxisModifier(be, dir)`: the transmission factor a
+/// directional-shaft block contributes on `dir`. `source_facing` is the direction from the
+/// block towards the neighbour it is driven from (`None` for the traversal root, which Create
+/// treats as a source with factor 1).
+///
+/// - gearbox: `dir` on the source axis gives `1` towards the source and `-1` towards the
+///   opposite side; on another axis, equal axis directions give `-1`, opposite ones `1`
+///   (`GearboxBlockEntity` handling in `getAxisModifier`);
+/// - clutch (`ClutchBlockEntity.getRotationSpeedModifier`): `0` on the driven-out side
+///   (`dir != source_facing`) while powered, else `1`;
+/// - gearshift (`GearshiftBlockEntity.getRotationSpeedModifier`): `-1` on the driven-out side
+///   while powered, else `1`.
+fn axis_modifier(
+    block: KineticBlock,
+    state: BlockState,
+    dir: Offset,
+    source_facing: Option<Offset>,
+) -> f32 {
+    let Some(source_facing) = source_facing else {
+        return 1.0;
+    };
+    match block {
+        KineticBlock::Gearbox => {
+            if axis_index(dir) == axis_index(source_facing) {
+                if dir == source_facing { 1.0 } else { -1.0 }
+            } else if axis_positive(dir) == axis_positive(source_facing) {
+                -1.0
+            } else {
+                1.0
+            }
+        }
+        KineticBlock::Clutch => {
+            if dir != source_facing && powered_of(state) {
+                0.0
+            } else {
+                1.0
+            }
+        }
+        KineticBlock::Gearshift => {
+            if dir != source_facing && powered_of(state) {
+                -1.0
+            } else {
+                1.0
+            }
+        }
+        _ => 1.0,
+    }
+}
+
 /// `RotationPropagator.getRotationSpeedModifier` restricted to shafts, small/large cogwheels,
-/// and the creative motor (Create 6.0.10 rules; no speed controllers, gearboxes, chain drives).
+/// the creative motor, and the clutch/gearshift/gearbox transmission blocks (Create 6.0.10
+/// rules; no speed controllers or chain drives). `from_entry` is the direction from the `from`
+/// block back to the neighbour it is driven from (see [`axis_modifier`]).
 fn speed_modifier(
     from_block: KineticBlock,
     from_state: BlockState,
     to_block: KineticBlock,
     to_state: BlockState,
     d: Offset,
+    from_entry: Option<Offset>,
 ) -> f32 {
     let near = nearest_dir(d);
     let near_axis = axis_index(near);
@@ -377,7 +467,13 @@ fn speed_modifier(
         && has_shaft_towards(from_block, from_state, near)
         && has_shaft_towards(to_block, to_state, (-near.0, -near.1, -near.2))
     {
-        return 1.0;
+        let back = (-near.0, -near.1, -near.2);
+        let from_factor = axis_modifier(from_block, from_state, near, from_entry);
+        let to_factor = axis_modifier(to_block, to_state, back, Some(back));
+        if to_factor == 0.0 {
+            return 0.0;
+        }
+        return from_factor / to_factor;
     }
     let from_axis = rotation_axis(from_block, from_state);
     let to_axis = rotation_axis(to_block, to_state);
@@ -633,8 +729,9 @@ fn traverse(
     let mut seen = FxHashSet::default();
     seen.insert(root);
     let mut queue = VecDeque::new();
-    queue.push_back((root, root_state, root_block, 1.0_f32));
-    while let Some((pos, state, block, ratio)) = queue.pop_front() {
+    // `(position, state, block, ratio, direction back to the driving predecessor)`.
+    queue.push_back((root, root_state, root_block, 1.0_f32, None));
+    while let Some((pos, state, block, ratio, entry)) = queue.pop_front() {
         for offset in NEIGHBOUR_OFFSETS {
             let neighbor = BlockPos::new(pos.x + offset.0, pos.y + offset.1, pos.z + offset.2);
             if seen.contains(&neighbor) {
@@ -643,7 +740,8 @@ fn traverse(
             let Some((neighbor_state, neighbor_block)) = kinetic_at(level, neighbor) else {
                 continue;
             };
-            let modifier = speed_modifier(block, state, neighbor_block, neighbor_state, offset);
+            let modifier =
+                speed_modifier(block, state, neighbor_block, neighbor_state, offset, entry);
             if modifier == 0.0 {
                 continue;
             }
@@ -668,7 +766,13 @@ fn traverse(
                     speed: root_speed * next_ratio,
                     active: true,
                 });
-                queue.push_back((neighbor, neighbor_state, neighbor_block, next_ratio));
+                queue.push_back((
+                    neighbor,
+                    neighbor_state,
+                    neighbor_block,
+                    next_ratio,
+                    Some((-offset.0, -offset.1, -offset.2)),
+                ));
             }
         }
     }
@@ -680,6 +784,23 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
     let Some(block) = kinetic_block(state) else {
         return;
     };
+    let mut state = state;
+    // `ClutchBlock`/`GearshiftBlock.neighborChanged`: the `powered` state tracks
+    // `Level.hasNeighborSignal` (checked here every tick instead of via block updates, since
+    // dynamic blocks have no vanilla neighbour-update hook).
+    if matches!(block, KineticBlock::Clutch | KineticBlock::Gearshift)
+        && let Some(updated) = state.with_by_name("powered", {
+            if level.has_neighbor_signal(pos) {
+                "true"
+            } else {
+                "false"
+            }
+        })
+        && updated != state
+    {
+        level.set_block(pos, updated, crate::update::CLIENTS);
+        state = updated;
+    }
     let Some(BlockEntity::Dynamic(own)) = level.block_entity(pos) else {
         return;
     };

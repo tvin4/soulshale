@@ -789,6 +789,29 @@ classes and Fabric API modules incrementally.
       `FanProcessingTime: -1` on the depot and `Speed: 16.0f`, `Source: [I; 7, 81, 4]`,
       `stress: 32.0f` on the fan, rendered without block entity errors; screenshots
       `fan_visual.png`, `fan_client.png`).
+    - **Create kinetic transmission (native).** `kinetic.rs` also simulates `create:clutch`,
+      `create:gearshift` and `create:gearbox` (block entities `create:clutch`,
+      `create:gearshift`, `create:gearbox`): their `powered` state tracks
+      `Level.hasNeighborSignal` each tick (Create's `ClutchBlock`/`GearshiftBlock.neighborChanged`
+      rule, checked in the kinetic tick because dynamic blocks have no vanilla neighbour-update
+      hook) and the kinetic traversal applies Create's `RotationPropagator.getAxisModifier`
+      rules with the direction back to the driving neighbour: a powered clutch blocks rotation
+      past its input side (`0` on the driven-out side while its input side keeps the source
+      speed), a powered gearshift inverts it (`-1`), and a gearbox (shafts on the four faces
+      perpendicular to its `axis`) passes the gearbox axis-sign factors to its sides. Verified
+      by the unit test `kinetic_transmission_clutch_gearshift_and_gearbox` (motor-driven +16:
+      unpowered clutch passes +16; a redstone block above sets `powered=true` and the output
+      shaft clears to 0 / no source while the clutch keeps 16; the powered gearshift gives -16
+      and removing the redstone block restores +16; a gearbox with `axis=y` and the motor on its
+      west face gives east -16, north -16 and south +16), by `official_server_e2e` with Create
+      6.0.10 (motor at (2, 95, 7), clutch/gearshift/gearbox at (3, 95, 7), shaft at (4, 95, 7),
+      redstone block at (3, 96, 7), gearbox output shafts at (3, 95, 6) and (3, 95, 8) reading
+      -16 and +16), and with the real NeoForge 21.1.268 + Create 6.0.10 client (`/data get
+      block` reads `Speed: -16.0f`, `Source: [I; 7, 81, 5]` on the shaft behind the powered
+      gearshift and `Speed: 16.0f` on the gearshift; after replacing it with a gearbox the
+      gearbox reads `Speed: 16.0f`, the east shaft `Speed: -16.0f` and the south shaft
+      `Speed: 16.0f`, all with `Source: [I; 7, 81, 5]`; screenshots `transmission_client.png`,
+      `transmission_gearbox.png`, `transmission_gearbox_data.png`).
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -804,13 +827,15 @@ classes and Fabric API modules incrementally.
     - **limits:** the native dynamic registry gives foreign blocks/items their identity,
       compatible vanilla state properties, placement/persistence and a generic ticking block
       entity in Soulshale's Rust world, with a kinetic subset for Create's `create:simple_kinetic`
-      blocks, the creative motor and small/large water wheels (Create's shaft/cogwheel meshing
-      ratios and `Speed`/`Source` fields, motor `ScrollValue`/`facing`, water wheel flow-score
-      offsets and speed formula, stress/capacity/overstress from Create's exported values,
-      `convertToAngular` rotation angle and stale-network clearing), but on the server dynamic
+      blocks, the creative motor, small/large water wheels, clutch, gearshift and gearbox
+      (Create's shaft/cogwheel meshing ratios and `Speed`/`Source` fields, motor
+      `ScrollValue`/`facing`, water wheel flow-score offsets and speed formula,
+      stress/capacity/overstress from Create's exported values, `convertToAngular` rotation
+      angle and stale-network clearing, clutch/gearshift `powered` from neighbouring redstone
+      signals, and gearbox axis-sign factors), but on the server dynamic
       blocks are still generic full-collision placeholder cubes (non-occluding and without light
       dampening so light passes through and models are lit) without native Create shapes,
-      gearboxes, clutches, gearshifts, speed controllers, chain drives, other Create block entity
+      rotation speed controllers, chain drives, sequenced gearshifts, other Create block entity
       types (only the millstone, the mechanical press with depot and basin, the crushing wheels
       with their controller, the mechanical mixer, the deployer, the mechanical saw and the
       encased fan are implemented; the spout is not), hopper/funnel/chute/mechanical

@@ -2380,3 +2380,192 @@ fn encased_fan_haunts_and_splashes_depot_and_item_entity() {
         "fan did not process the item entity in the air current"
     );
 }
+
+/// Create's kinetic transmission blocks (`create:clutch`, `create:gearshift`, `create:gearbox`):
+/// a motor drives +16 speed into the block at (2, -60, 3) and the axial shaft at (3, -60, 3).
+/// A redstone block above the clutch sets its `powered` state via `Level.hasNeighborSignal`
+/// and stops the output shaft; the gearshift inverts it to -16 while powered; the gearbox
+/// (axis y) passes its perpendicular sides Create's axis-sign modifiers (east and north -16,
+/// south +16).
+#[test]
+fn kinetic_transmission_clutch_gearshift_and_gearbox() {
+    use crate::block::kinetic::{SOURCE_KEY, speed_of};
+    use soulshale_base::ChunkPos;
+    use soulshale_nbt::Tag;
+
+    let _guard = kinetic_guard();
+    let axis_properties = vec![(
+        "axis".to_owned(),
+        vec!["x".to_owned(), "y".to_owned(), "z".to_owned()],
+    )];
+    let axis_defaults = vec![("axis".to_owned(), "x".to_owned())];
+    let shaft = soulshale_data::dynamic::register_block_def(
+        "create:shaft",
+        &axis_properties,
+        &axis_defaults,
+        Some("create:simple_kinetic"),
+    )
+    .unwrap_or_else(|e| panic!("create:shaft: {e}"));
+    let powered_properties = vec![
+        (
+            "axis".to_owned(),
+            vec!["x".to_owned(), "y".to_owned(), "z".to_owned()],
+        ),
+        (
+            "powered".to_owned(),
+            vec!["true".to_owned(), "false".to_owned()],
+        ),
+    ];
+    let powered_defaults = vec![
+        ("axis".to_owned(), "x".to_owned()),
+        ("powered".to_owned(), "false".to_owned()),
+    ];
+    let clutch = soulshale_data::dynamic::register_block_def(
+        "create:clutch",
+        &powered_properties,
+        &powered_defaults,
+        Some("create:clutch"),
+    )
+    .unwrap_or_else(|e| panic!("create:clutch: {e}"));
+    let gearshift = soulshale_data::dynamic::register_block_def(
+        "create:gearshift",
+        &powered_properties,
+        &powered_defaults,
+        Some("create:gearshift"),
+    )
+    .unwrap_or_else(|e| panic!("create:gearshift: {e}"));
+    let gearbox = soulshale_data::dynamic::register_block_def(
+        "create:gearbox",
+        &axis_properties,
+        &axis_defaults,
+        Some("create:gearbox"),
+    )
+    .unwrap_or_else(|e| panic!("create:gearbox: {e}"));
+    let motor = soulshale_data::dynamic::register_block_def(
+        "create:creative_motor",
+        &[(
+            "facing".to_owned(),
+            ["north", "east", "south", "west", "up", "down"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+        )],
+        &[("facing".to_owned(), "north".to_owned())],
+        Some("create:motor"),
+    )
+    .unwrap_or_else(|e| panic!("create:creative_motor: {e}"));
+    let redstone_block = soulshale_data::block::BlockId::by_name("minecraft:redstone_block")
+        .unwrap_or_else(|| panic!("minecraft:redstone_block"));
+    let air = soulshale_data::block::BlockId::by_name("minecraft:air")
+        .unwrap_or_else(|| panic!("minecraft:air"));
+
+    let mut level = flat_level();
+    let chunk = ChunkPos::new(16, 16);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let base_x = 16 * 16;
+    let base_z = 16 * 16;
+    let y = -60;
+    let motor_pos = BlockPos::new(base_x + 1, y, base_z + 3);
+    let trans_pos = BlockPos::new(base_x + 2, y, base_z + 3);
+    let out_pos = BlockPos::new(base_x + 3, y, base_z + 3);
+    let north_pos = BlockPos::new(base_x + 2, y, base_z + 2);
+    let south_pos = BlockPos::new(base_x + 2, y, base_z + 4);
+    let power_pos = BlockPos::new(base_x + 2, y + 1, base_z + 3);
+    let motor_east = motor
+        .default_state()
+        .with_by_name("facing", "east")
+        .unwrap_or_else(|| panic!("facing=east"));
+    let clutch_x = clutch.default_state();
+    assert_eq!(clutch_x.value_by_name("axis"), Some("x"));
+    assert_eq!(clutch_x.value_by_name("powered"), Some("false"));
+    let shaft_x = shaft.default_state();
+    let shaft_z = shaft
+        .default_state()
+        .with_by_name("axis", "z")
+        .unwrap_or_else(|| panic!("axis=z"));
+    let gearshift_x = gearshift.default_state();
+    let gearbox_y = gearbox
+        .default_state()
+        .with_by_name("axis", "y")
+        .unwrap_or_else(|| panic!("axis=y"));
+    assert!(level.set_block(motor_pos, motor_east, update::ALL));
+    assert!(level.set_block(trans_pos, clutch_x, update::ALL));
+    assert!(level.set_block(out_pos, shaft_x, update::ALL));
+    let speed_at = |level: &crate::state::level::Level, pos| match level.block_entity(pos) {
+        Some(E::Dynamic(entity)) => speed_of(&entity.data),
+        other => panic!("kinetic block entity at {pos:?}: {other:?}"),
+    };
+    let source_at = |level: &crate::state::level::Level, pos| match level.block_entity(pos) {
+        Some(E::Dynamic(entity)) => entity.data.get(SOURCE_KEY).cloned(),
+        other => panic!("kinetic block entity at {pos:?}: {other:?}"),
+    };
+    let source_tag = Tag::IntArray(vec![motor_pos.x, motor_pos.y, motor_pos.z]);
+
+    for _ in 0..4 {
+        super::tests::tick(&mut level);
+    }
+    assert_eq!(speed_at(&level, trans_pos), 16.0);
+    assert_eq!(source_at(&level, trans_pos), Some(source_tag.clone()));
+    assert_eq!(speed_at(&level, out_pos), 16.0);
+    assert_eq!(source_at(&level, out_pos), Some(source_tag.clone()));
+
+    // A redstone block above the clutch sets `powered=true` and blocks the output side while
+    // the input side keeps rotating.
+    assert!(level.set_block(power_pos, redstone_block.default_state(), update::ALL));
+    for _ in 0..5 {
+        super::tests::tick(&mut level);
+    }
+    assert_eq!(
+        level.block(trans_pos).value_by_name("powered"),
+        Some("true"),
+        "clutch synced powered from redstone"
+    );
+    assert_eq!(speed_at(&level, trans_pos), 16.0);
+    assert_eq!(source_at(&level, trans_pos), Some(source_tag.clone()));
+    assert_eq!(speed_at(&level, out_pos), 0.0);
+    assert_eq!(source_at(&level, out_pos), None);
+
+    // A powered gearshift keeps the input side and inverts the output to -16.
+    assert!(level.set_block(trans_pos, gearshift_x, update::ALL));
+    for _ in 0..5 {
+        super::tests::tick(&mut level);
+    }
+    assert_eq!(
+        level.block(trans_pos).value_by_name("powered"),
+        Some("true")
+    );
+    assert_eq!(speed_at(&level, trans_pos), 16.0);
+    assert_eq!(speed_at(&level, out_pos), -16.0);
+    assert_eq!(source_at(&level, out_pos), Some(source_tag.clone()));
+
+    // Removing the redstone block clears `powered` and restores +16 through the gearshift.
+    assert!(level.set_block(power_pos, air.default_state(), update::ALL));
+    for _ in 0..5 {
+        super::tests::tick(&mut level);
+    }
+    assert_eq!(
+        level.block(trans_pos).value_by_name("powered"),
+        Some("false")
+    );
+    assert_eq!(speed_at(&level, out_pos), 16.0);
+
+    // Gearbox (axis y) with the motor on its west side: the east and north shafts get -16,
+    // the south shaft +16 (Create's `getAxisModifier` gearbox sign rules).
+    assert!(level.set_block(north_pos, shaft_z, update::ALL));
+    assert!(level.set_block(south_pos, shaft_z, update::ALL));
+    assert!(level.set_block(trans_pos, gearbox_y, update::ALL));
+    for _ in 0..5 {
+        super::tests::tick(&mut level);
+    }
+    assert_eq!(speed_at(&level, trans_pos), 16.0);
+    assert_eq!(source_at(&level, trans_pos), Some(source_tag.clone()));
+    assert_eq!(speed_at(&level, out_pos), -16.0);
+    assert_eq!(source_at(&level, out_pos), Some(source_tag.clone()));
+    assert_eq!(speed_at(&level, north_pos), -16.0);
+    assert_eq!(source_at(&level, north_pos), Some(source_tag.clone()));
+    assert_eq!(speed_at(&level, south_pos), 16.0);
+    assert_eq!(source_at(&level, south_pos), Some(source_tag.clone()));
+}
