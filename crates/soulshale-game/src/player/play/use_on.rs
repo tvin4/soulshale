@@ -496,6 +496,40 @@ impl Digging {
                 return Some(true);
             }
         }
+        // Create's deployer: clicking its front face swaps the clicked stack with the deployer's
+        // held item (`DeployerBlock.useItemOn`).
+        if crate::block::create_deployer::is_deployer(state.block())
+            && crate::block::create_deployer::is_front_face(state, face)
+        {
+            let before = match hand {
+                Hand::MainHand => ctx.inventory.selected_item().clone(),
+                Hand::OffHand => ctx.inventory.offhand.clone(),
+            };
+            let mut hand_stack = before.clone();
+            let swapped = ctx.level.level_mut().and_then(|level| {
+                crate::block::create_deployer::deployer_swap(level, pos, &mut hand_stack)
+            });
+            if swapped.is_some() {
+                let slot = match hand {
+                    Hand::MainHand => ctx.inventory.selected_item_mut(),
+                    Hand::OffHand => Some(&mut ctx.inventory.offhand),
+                };
+                if let Some(slot) = slot {
+                    *slot = hand_stack;
+                }
+                if before.is_empty() {
+                    ctx.trigger_at(TriggerKind::DEFAULT_BLOCK_USE, pos, |state| {
+                        Event::DefaultBlockUse(pos, state)
+                    });
+                } else {
+                    ctx.trigger_at(TriggerKind::ITEM_USED_ON_BLOCK, pos, |state| {
+                        Event::ItemUsedOnBlock(pos, state, before)
+                    });
+                }
+                any_block_use(ctx, hand, pos, self.use_before);
+                return Some(true);
+            }
+        }
         // Create's basin: an empty-hand use takes every item of its input and output
         // inventories (`BasinBlock.useItemOn`); a held item passes (fluid handling is not
         // implemented yet, so the click falls through to the default block interaction).

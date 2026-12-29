@@ -1,8 +1,9 @@
 //! Create's processing recipes (`create:milling`, `create:crushing`, `create:pressing`,
-//! `create:compacting`, `create:mixing`, `create:haunting`, `create:splashing`,
-//! `create:cutting`), read from the recipe files of mod jars. Their JSON is Create's
-//! `ProcessingRecipe`: an `ingredients` list, a `processing_time` in ticks (default 100), an
-//! optional `heat_requirement` (`heated`/`superheated`, none by default) and a `results` list
+//! `create:compacting`, `create:mixing`, `create:deploying`, `create:haunting`,
+//! `create:splashing`, `create:cutting`), read from the recipe files of mod jars. Their JSON
+//! is Create's `ProcessingRecipe`: an `ingredients` list, a `processing_time` in ticks
+//! (default 100), an optional `heat_requirement` (`heated`/`superheated`, none by default), an
+//! optional `keep_held_item` (deploying: the held tool is not consumed) and a `results` list
 //! with a count and a chance per output.
 //!
 //! Ingredients are 1.21.1 ingredients (`{"item": ...}`, `{"tag": ...}` or a list of those),
@@ -25,6 +26,7 @@ pub enum ProcessingKind {
     Pressing,
     Compacting,
     Mixing,
+    Deploying,
     Haunting,
     Splashing,
     Cutting,
@@ -40,6 +42,7 @@ impl ProcessingKind {
             "create:pressing" => Some(Self::Pressing),
             "create:compacting" => Some(Self::Compacting),
             "create:mixing" => Some(Self::Mixing),
+            "create:deploying" => Some(Self::Deploying),
             "create:haunting" => Some(Self::Haunting),
             "create:splashing" => Some(Self::Splashing),
             "create:cutting" => Some(Self::Cutting),
@@ -55,6 +58,7 @@ impl ProcessingKind {
             Self::Pressing => "create:pressing",
             Self::Compacting => "create:compacting",
             Self::Mixing => "create:mixing",
+            Self::Deploying => "create:deploying",
             Self::Haunting => "create:haunting",
             Self::Splashing => "create:splashing",
             Self::Cutting => "create:cutting",
@@ -105,6 +109,8 @@ pub struct ProcessingRecipe {
     pub has_fluid: bool,
     /// `heat_requirement` (`heated`/`superheated`); [`HeatRequirement::None`] when omitted.
     pub heat: HeatRequirement,
+    /// `keep_held_item` (deploying recipes): the deployed tool/held stack is not consumed.
+    pub keep_held: bool,
     /// `processing_time`: ticks at speed 16 (Create's default when the file omits it: 100).
     pub processing_time: i32,
     /// The item outputs (fluid outputs are skipped until fluids are supported).
@@ -169,6 +175,25 @@ impl Recipes {
             .find(|recipe| recipe.kind == kind && recipe.matches_input(stack))
     }
 
+    /// The first `create:deploying` recipe matching the held tool (second ingredient) deployed
+    /// onto `target` (first ingredient), in id order (`DeployerBlockEntity.getRecipe`).
+    pub fn find_deploying(
+        &self,
+        target: &ItemStack,
+        held: &ItemStack,
+    ) -> Option<&ProcessingRecipe> {
+        if target.is_empty() || held.is_empty() {
+            return None;
+        }
+        self.create_processing.iter().find(|recipe| {
+            recipe.kind == ProcessingKind::Deploying
+                && !recipe.has_fluid
+                && recipe.ingredients.len() == 2
+                && recipe.ingredients[0].test(target)
+                && recipe.ingredients[1].test(held)
+        })
+    }
+
     /// The first multi-ingredient Create processing recipe of `kind` matching the items of
     /// `stacks` (a basin inventory), with the slots it consumes, in id order. Recipes with
     /// fluid ingredients, fluid-only recipes and recipes requiring heat are skipped (the
@@ -221,6 +246,10 @@ pub(super) fn parse_processing(
         .get("heat_requirement")
         .and_then(Value::as_str)
         .map_or(HeatRequirement::None, HeatRequirement::from_name);
+    let keep_held = json
+        .get("keep_held_item")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let processing_time = json
         .get("processing_time")
         .and_then(Value::as_i64)
@@ -259,6 +288,7 @@ pub(super) fn parse_processing(
         ingredients,
         has_fluid,
         heat,
+        keep_held,
         processing_time,
         results,
     })
@@ -590,5 +620,71 @@ mod tests {
             .expect("mixing recipe");
         assert_eq!(found.id, alloy.id);
         assert_eq!(used, vec![0, 1]);
+    }
+
+    #[test]
+    fn parses_deploying_recipes_with_keep_held_item() {
+        let consume = parse(
+            "create:deploying",
+            serde_json::json!({
+                "type": "create:deploying",
+                "ingredients": [
+                    {"item": "minecraft:stone"},
+                    {"item": "minecraft:oak_planks"}
+                ],
+                "results": [{"id": "minecraft:stone_bricks"}]
+            }),
+        );
+        assert_eq!(consume.kind, ProcessingKind::Deploying);
+        assert!(!consume.keep_held);
+        assert_eq!(consume.ingredients.len(), 2);
+        let keep = parse(
+            "create:deploying",
+            serde_json::json!({
+                "type": "create:deploying",
+                "keep_held_item": true,
+                "ingredients": [
+                    {"item": "minecraft:copper_block"},
+                    {"tag": "minecraft:planks"}
+                ],
+                "results": [{"id": "minecraft:cut_copper"}]
+            }),
+        );
+        assert_eq!(keep.kind, ProcessingKind::Deploying);
+        assert!(keep.keep_held);
+        let stack = |name: &str| {
+            ItemStack::new(
+                soulshale_data::registry::ITEM
+                    .id(name)
+                    .unwrap_or_else(|| panic!("{name}")),
+                1,
+            )
+        };
+        let recipes = Recipes {
+            create_processing: vec![consume.clone(), keep.clone()],
+            ..Recipes::default()
+        };
+        let stone = stack("minecraft:stone");
+        let copper = stack("minecraft:copper_block");
+        let oak_planks = stack("minecraft:oak_planks");
+        let birch_planks = stack("minecraft:birch_planks");
+        let found = recipes
+            .find_deploying(&stone, &oak_planks)
+            .expect("consume recipe");
+        assert_eq!(found.id, consume.id);
+        assert!(
+            recipes.find_deploying(&stone, &birch_planks).is_none(),
+            "item ingredient must not match another plank"
+        );
+        let found = recipes
+            .find_deploying(&copper, &birch_planks)
+            .expect("keep-held tag recipe");
+        assert_eq!(found.id, keep.id);
+        assert!(found.keep_held);
+        assert!(
+            recipes
+                .find_deploying(&stack("minecraft:dirt"), &oak_planks)
+                .is_none()
+        );
     }
 }

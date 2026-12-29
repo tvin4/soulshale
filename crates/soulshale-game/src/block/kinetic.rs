@@ -78,6 +78,7 @@ enum KineticBlock {
     Press,
     CrushingWheel,
     Mixer,
+    Deployer,
 }
 
 /// The block entity type name of Create's millstone (kept here for the shared name table).
@@ -88,6 +89,8 @@ pub const PRESS: &str = crate::block::create_press::PRESS;
 pub const CRUSHING_WHEEL: &str = crate::block::create_crusher::WHEEL;
 /// The block entity type name of Create's mechanical mixer.
 pub const MIXER: &str = crate::block::create_mixer::MIXER;
+/// The block entity type name of Create's deployer.
+pub const DEPLOYER: &str = crate::block::create_deployer::DEPLOYER;
 
 /// Whether block entity type `kind` runs this module's ticker.
 pub fn is_kinetic_kind(kind: u16) -> bool {
@@ -102,6 +105,7 @@ pub fn is_kinetic_kind(kind: u16) -> bool {
                 | PRESS
                 | CRUSHING_WHEEL
                 | MIXER
+                | DEPLOYER
         )
     )
 }
@@ -111,8 +115,9 @@ pub fn seed(entity: &mut DynamicBlockEntity) {
     crate::block::create_press::seed(entity);
     crate::block::create_crusher::seed(entity);
     crate::block::create_mixer::seed(entity);
+    crate::block::create_deployer::seed(entity);
     match soulshale_data::dynamic::block_entity_name(entity.kind) {
-        Some(SIMPLE_KINETIC | MILLSTONE | PRESS | CRUSHING_WHEEL | MIXER) => {
+        Some(SIMPLE_KINETIC | MILLSTONE | PRESS | CRUSHING_WHEEL | MIXER | DEPLOYER) => {
             if entity.data.get(SPEED_KEY).is_none() {
                 entity.data.insert(SPEED_KEY, Tag::Float(0.0));
             }
@@ -195,6 +200,7 @@ fn kinetic_block(state: BlockState) -> Option<KineticBlock> {
         "create:mechanical_press" => Some(KineticBlock::Press),
         "create:crushing_wheel" => Some(KineticBlock::CrushingWheel),
         "create:mechanical_mixer" => Some(KineticBlock::Mixer),
+        "create:deployer" => Some(KineticBlock::Deployer),
         _ => None,
     }
 }
@@ -210,6 +216,7 @@ fn expected_block_entity(block: KineticBlock) -> &'static str {
         KineticBlock::Press => PRESS,
         KineticBlock::CrushingWheel => CRUSHING_WHEEL,
         KineticBlock::Mixer => MIXER,
+        KineticBlock::Deployer => DEPLOYER,
         _ => SIMPLE_KINETIC,
     }
 }
@@ -269,6 +276,12 @@ fn rotation_axis(block: KineticBlock, state: BlockState) -> Option<usize> {
         KineticBlock::Press => Some(axis_index(facing_of(state)?)),
         // `MechanicalMixerBlock.getRotationAxis`: vertical.
         KineticBlock::Mixer => Some(1),
+        // `DirectionalAxisKineticBlock.getRotationAxis` with `axis_along_first=true` (the
+        // dropped Create property): facing X -> axis Y, facing Y/Z -> axis X.
+        KineticBlock::Deployer => Some(match axis_index(facing_of(state)?) {
+            0 => 1,
+            _ => 0,
+        }),
         _ => axis_of_string(state.value_by_name("axis")?),
     }
 }
@@ -761,6 +774,9 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
     }
     if block == KineticBlock::Mixer {
         crate::block::create_mixer::tick_mixer(level, pos, state);
+    }
+    if block == KineticBlock::Deployer {
+        crate::block::create_deployer::tick_deployer(level, pos, state);
     }
     if notify {
         level.send_block_entity_updated(pos);

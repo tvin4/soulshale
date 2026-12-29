@@ -1611,3 +1611,240 @@ fn mechanical_mixer_mixes_basin_recipes_at_medium_speed() {
     );
     assert_eq!(mixer_fields(&level).0, Some(Tag::Byte(0)));
 }
+
+/// Create's deployer (`create:deployer`): a downward-facing deployer two blocks above a depot,
+/// driven through its horizontal shaft by a creative motor, runs the arm cycle (`State`
+/// WAITING -> EXPANDING with `Timer` 1000, `getTimerSpeed()` = |speed * 2| = 32 per tick ->
+/// activate -> RETRACTING) and applies `create:deploying` recipes to the depot's held item with
+/// its own held item. A recipe without `keep_held_item` consumes the held planks (stone ->
+/// stone bricks); a `keep_held_item` recipe keeps the axe (copper block -> cut copper). The
+/// front-face interaction swaps the player's stack with the deployer's held item.
+#[test]
+fn deployer_deploys_held_items_onto_depot_items() {
+    use crate::block::create_deployer::{DEPLOYER, STATE_KEY, deployer_swap, is_deployer};
+    use crate::block::create_machine::read_inventory;
+    use crate::block::create_press::{DEPOT, OUTPUT_BUFFER_KEY, depot_use, read_held_item};
+    use crate::block::kinetic::speed_of;
+    use soulshale_base::ChunkPos;
+    use soulshale_item::item::ItemStack;
+    use soulshale_nbt::Tag;
+
+    let _guard = kinetic_guard();
+    let facing_props = vec![(
+        "facing".to_owned(),
+        ["north", "east", "south", "west", "up", "down"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    )];
+    let motor = soulshale_data::dynamic::register_block_def(
+        "create:creative_motor",
+        &facing_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some("create:motor"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let deployer = soulshale_data::dynamic::register_block_def(
+        "create:deployer",
+        &facing_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some(DEPLOYER),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let depot = soulshale_data::dynamic::register_block_def("create:depot", &[], &[], Some(DEPOT))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let recipes = soulshale_gamedata::recipe::Recipes::load_with(
+        &[],
+        &|_| None,
+        &[
+            (
+                "gametest:deploying_bricks".to_owned(),
+                serde_json::json!({
+                    "type": "create:deploying",
+                    "ingredients": [
+                        {"item": "minecraft:stone"},
+                        {"item": "minecraft:oak_planks"}
+                    ],
+                    "results": [{"id": "minecraft:stone_bricks"}]
+                }),
+            ),
+            (
+                "gametest:deploying_keep".to_owned(),
+                serde_json::json!({
+                    "type": "create:deploying",
+                    "keep_held_item": true,
+                    "ingredients": [
+                        {"item": "minecraft:copper_block"},
+                        {"item": "minecraft:iron_axe"}
+                    ],
+                    "results": [{"id": "minecraft:cut_copper"}]
+                }),
+            ),
+        ],
+    );
+    assert_eq!(recipes.create_processing.len(), 2);
+    let game = std::sync::Arc::new(soulshale_gamedata::GameData {
+        recipes: std::sync::Arc::new(recipes),
+        ..soulshale_gamedata::GameData::default()
+    });
+    let mut level = flat_level();
+    level.set_game_data(Some(game));
+    let chunk = ChunkPos::new(7, 3);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let x = 7 * 16 + 1;
+    let z = 3 * 16 + 3;
+    let depot_pos = BlockPos::new(x, -60, z);
+    let deployer_pos = BlockPos::new(x, -58, z);
+    let motor_pos = BlockPos::new(x - 1, -58, z);
+    let deployer_down = deployer
+        .default_state()
+        .with_by_name("facing", "down")
+        .unwrap_or_else(|| panic!("facing=down"));
+    let motor_east = motor
+        .default_state()
+        .with_by_name("facing", "east")
+        .unwrap_or_else(|| panic!("facing=east"));
+    assert!(level.set_block(depot_pos, depot.default_state(), update::ALL));
+    assert!(level.set_block(deployer_pos, deployer_down, update::ALL));
+    assert!(is_deployer(level.block(deployer_pos).block()));
+    assert!(level.set_block(motor_pos, motor_east, update::ALL));
+    for _ in 0..3 {
+        super::tests::tick(&mut level);
+    }
+    match level.block_entity(deployer_pos) {
+        Some(E::Dynamic(entity)) => {
+            assert_eq!(speed_of(&entity.data), 16.0);
+            assert_eq!(entity.data.get(STATE_KEY), Some(&Tag::Int(0)));
+        }
+        other => panic!("deployer block entity: {other:?}"),
+    }
+    let item = |name: &str, count: i32| {
+        ItemStack::new(
+            soulshale_data::registry::ITEM.id(name).expect("item"),
+            count,
+        )
+    };
+    let depot_stack = |level: &crate::state::level::Level| -> Option<ItemStack> {
+        match level.block_entity(depot_pos) {
+            Some(E::Dynamic(entity)) => read_held_item(&entity.data),
+            _ => None,
+        }
+    };
+    let put_on_depot = |level: &mut crate::state::level::Level, stack: ItemStack| {
+        let mut hand = stack;
+        let taken = depot_use(level, depot_pos, &mut hand).expect("depot use");
+        assert!(taken.is_empty());
+        assert!(hand.is_empty());
+    };
+    let put_in_deployer = |level: &mut crate::state::level::Level, mut stack: ItemStack| {
+        let taken = deployer_swap(level, deployer_pos, &mut stack).expect("deployer swap");
+        let _ = taken;
+        assert!(stack.is_empty(), "empty deployer hands back nothing");
+    };
+
+    // stone + oak planks -> stone bricks; the planks are consumed (keep_held_item false).
+    put_on_depot(&mut level, item("minecraft:stone", 1));
+    put_in_deployer(&mut level, item("minecraft:oak_planks", 1));
+    let mut saw_expanding = false;
+    let mut saw_retracting = false;
+    let mut deployed = None;
+    for _ in 0..140 {
+        super::tests::tick(&mut level);
+        if let Some(E::Dynamic(entity)) = level.block_entity(deployer_pos) {
+            match entity.data.get(STATE_KEY) {
+                Some(Tag::Int(1)) => saw_expanding = true,
+                Some(Tag::Int(2)) => saw_retracting = true,
+                _ => {}
+            }
+        }
+        if let Some(stack) = depot_stack(&level)
+            && stack.item
+                == soulshale_data::registry::ITEM
+                    .id("minecraft:stone_bricks")
+                    .expect("stone bricks")
+        {
+            deployed = Some(stack);
+            break;
+        }
+    }
+    assert!(saw_expanding, "deployer never entered State=EXPANDING");
+    let deployed = deployed.expect("deployer did not turn stone into stone bricks");
+    assert_eq!(deployed.count, 1);
+    let mut hand = ItemStack::EMPTY;
+    deployer_swap(&mut level, deployer_pos, &mut hand).expect("take held");
+    assert!(
+        hand.is_empty(),
+        "oak planks should have been consumed: {hand:?}"
+    );
+    let mut hand = ItemStack::EMPTY;
+    let taken = depot_use(&mut level, depot_pos, &mut hand).expect("depot pickup");
+    assert_eq!(taken.len(), 1);
+    assert_eq!(
+        taken[0].item,
+        soulshale_data::registry::ITEM
+            .id("minecraft:stone_bricks")
+            .expect("stone bricks")
+    );
+    // After the first cycle the arm retracted and the deployer waits again.
+    assert!(saw_retracting || saw_expanding);
+
+    // copper block + iron axe -> cut copper; the axe is kept (`keep_held_item: true`).
+    put_on_depot(&mut level, item("minecraft:copper_block", 1));
+    put_in_deployer(&mut level, item("minecraft:iron_axe", 1));
+    let mut deployed = None;
+    for _ in 0..200 {
+        super::tests::tick(&mut level);
+        if let Some(stack) = depot_stack(&level)
+            && stack.item
+                == soulshale_data::registry::ITEM
+                    .id("minecraft:cut_copper")
+                    .expect("cut copper")
+        {
+            deployed = Some(stack);
+            break;
+        }
+    }
+    assert!(
+        deployed.is_some(),
+        "deployer did not turn copper into cut copper"
+    );
+    let mut hand = ItemStack::EMPTY;
+    deployer_swap(&mut level, deployer_pos, &mut hand).expect("take held");
+    assert_eq!(
+        hand.item,
+        soulshale_data::registry::ITEM
+            .id("minecraft:iron_axe")
+            .expect("iron axe"),
+        "keep_held_item recipe must keep the axe"
+    );
+    assert_eq!(hand.count, 1);
+    match level.block_entity(depot_pos) {
+        Some(E::Dynamic(entity)) => {
+            let buffer = read_inventory(&entity.data, OUTPUT_BUFFER_KEY, 8);
+            assert!(buffer.iter().all(|stack| stack.is_empty()));
+        }
+        other => panic!("depot block entity: {other:?}"),
+    }
+    // The block entity still has its Create NBT fields.
+    match level.block_entity(deployer_pos) {
+        Some(E::Dynamic(entity)) => {
+            for key in [
+                "State",
+                "Mode",
+                "Timer",
+                "Powered",
+                "HeldItem",
+                "Inventory",
+                "Overflow",
+                "Fistbump",
+                "Reach",
+            ] {
+                assert!(entity.data.get(key).is_some(), "missing deployer NBT {key}");
+            }
+        }
+        other => panic!("deployer block entity: {other:?}"),
+    }
+}

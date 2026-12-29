@@ -72,7 +72,7 @@ const APPLY_TICKS: i32 = 120;
 const FINISH_TICKS: i32 = 240;
 
 /// `new ItemStackHandler(8)` of `DepotBehaviour.processingOutputBuffer`.
-const DEPOT_OUTPUT_SLOTS: usize = 8;
+pub(crate) const DEPOT_OUTPUT_SLOTS: usize = 8;
 /// `new BasinInventory(9, this)` / `new BasinInventory(9, this).forbidInsertion()`.
 const BASIN_SLOTS: usize = 9;
 
@@ -168,7 +168,7 @@ fn send_press_update(level: &mut Level, pos: BlockPos, particles: &[ItemStack]) 
 
 /// Reads the depot's `HeldItem` (`TransportedItemStack` NBT: an `Item` stack compound and the
 /// belt fields).
-fn read_held_item(data: &Compound) -> Option<ItemStack> {
+pub(crate) fn read_held_item(data: &Compound) -> Option<ItemStack> {
     let Some(Tag::Compound(held)) = data.get(HELD_ITEM_KEY) else {
         return None;
     };
@@ -180,7 +180,12 @@ fn read_held_item(data: &Compound) -> Option<ItemStack> {
 }
 
 /// Writes the depot's `HeldItem` in Create's `TransportedItemStack.serializeNBT` format.
-fn write_held_item(data: &mut Compound, stack: Option<&ItemStack>, belt_pos: f32, angle: i32) {
+pub(crate) fn write_held_item(
+    data: &mut Compound,
+    stack: Option<&ItemStack>,
+    belt_pos: f32,
+    angle: i32,
+) {
     let Some(stack) = stack.filter(|stack| !stack.is_empty()) else {
         data.remove(HELD_ITEM_KEY);
         return;
@@ -199,7 +204,7 @@ fn write_held_item(data: &mut Compound, stack: Option<&ItemStack>, belt_pos: f32
 }
 
 /// The held item's stored `Angle` (kept across a press so the result does not spin), default 0.
-fn held_angle(data: &Compound) -> i32 {
+pub(crate) fn held_angle(data: &Compound) -> i32 {
     match data.get(HELD_ITEM_KEY) {
         Some(Tag::Compound(held)) => match held.get("Angle") {
             Some(Tag::Int(v)) => *v,

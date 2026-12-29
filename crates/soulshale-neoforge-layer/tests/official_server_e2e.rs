@@ -452,12 +452,12 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         // `neoforge:conditions` are met (Create's compatibility recipes for absent mods are
         // skipped, as are serializers the server does not implement yet).
         assert!(
-            srv.all_contains("Mod recipes: loaded 1172 of 1172 supported recipe(s)"),
+            srv.all_contains("Mod recipes: loaded 1339 of 1339 supported recipe(s)"),
             "mod jar recipes missing:\n{}",
             srv.recent(0)
         );
         assert!(
-            srv.all_contains("0 failed, 197 skipped with unsupported serializer(s)"),
+            srv.all_contains("0 failed, 30 skipped with unsupported serializer(s)"),
             "unsupported mod recipe serializers not reported:\n{}",
             srv.recent(0)
         );
@@ -1204,6 +1204,89 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 && mixer.contains("Running:")
                 && mixer.contains("Ticks:"),
             "mixer block entity: {mixer}"
+        );
+        // Create's deployer (`create:deployer`): the deployer at (5, 102, 7) faces down over
+        // the depot at the probe (5, 100, 7) and is driven by the creative motor at (4, 102, 7)
+        // facing east (rotation axis x for the default axis_along_first=true, +16 speed,
+        // timer step |speed * 2| = 32). Holding oak planks, it runs Create's
+        // `create:deploying/cogwheel` recipe on the depot's create:shaft, consuming the planks
+        // into create:cogwheel.
+        for (x, y, z, block) in [(5, 100, 7, "create:depot")] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let shaft_on_depot = "{HeldItem:{Item:{id:\"create:shaft\",count:1},Pos:0.25f,PrevPos:0.25f,Offset:0f,PrevOffset:0f,InSegment:0,Angle:0,InDirection:1}}";
+        srv.command(
+            &format!("neoforge native be merge {shaft_on_depot}"),
+            "NeoForge native: merged {HeldItem:{Item:{id:\"create:shaft\",count:1},Pos:0.25f,PrevPos:0.25f,Offset:0f,PrevOffset:0f,InSegment:0,Angle:0,InDirection:1}} into block entity at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        for (x, y, z, block) in [(5, 102, 7, "create:deployer[facing=down]")] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let planks_in_deployer = "{HeldItem:{id:\"minecraft:oak_planks\",count:1},Inventory:[{Slot:0b,id:\"minecraft:oak_planks\",count:1}]}";
+        srv.command(
+            &format!("neoforge native be merge at 5 102 7 {planks_in_deployer}"),
+            "NeoForge native: merged {HeldItem:{id:\"minecraft:oak_planks\",count:1},Inventory:[{Slot:0b,id:\"minecraft:oak_planks\",count:1}]} into block entity at (5, 102, 7)",
+            Duration::from_secs(20),
+        );
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut deployed = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 5, 100, 7);
+            if line.contains("id:\"create:depot\"") && line.contains("id:\"create:cogwheel\"") {
+                deployed = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        let deployed = deployed.unwrap_or_else(|| {
+            panic!(
+                "deployer did not deploy oak planks onto a shaft into a cogwheel:\n{}",
+                srv.recent(0)
+            )
+        });
+        assert!(
+            deployed.contains("HeldItem:") && !deployed.contains("create:shaft"),
+            "depot after deploying: {deployed}"
+        );
+        let deployer = read_be(&mut srv, 5, 102, 7);
+        assert!(
+            deployer.contains("id:\"create:deployer\"")
+                && deployer.contains("Speed:16.0f")
+                && deployer.contains("Source:[I;4,102,7]")
+                && deployer.contains("State:")
+                && deployer.contains("Timer:")
+                && deployer.contains("HeldItem:")
+                && !deployer.contains("oak_planks"),
+            "deployer block entity: {deployer}"
         );
         // Restore the probe block entity expected by the restart persistence checks below
         // (cogwheel with Speed 16 and the integer Source:42, driving the shaft at (6, 100, 7)).

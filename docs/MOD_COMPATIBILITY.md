@@ -571,15 +571,16 @@ classes and Fabric API modules incrementally.
       `false`; recipes for absent mods are skipped), and loads the mod recipes whose serializer
       is implemented: the 1.21.1 Vanilla recipe types and Create's standard processing types
       (`create:milling`, `create:crushing`, `create:pressing`, `create:compacting`,
-      `create:mixing`, `create:haunting`, `create:splashing`, `create:cutting`) into
-      `Recipes::create_processing` (multi-ingredient recipes keep their ingredient lists;
-      compacting/mixing flag fluid ingredients via `has_fluid` and record `heat_requirement`
-      as `HeatRequirement`, so fluid or heated recipes load but never match until fluids and
-      heat sources are simulated); the recipe book
+      `create:mixing`, `create:deploying`, `create:haunting`, `create:splashing`,
+      `create:cutting`) into `Recipes::create_processing` (multi-ingredient recipes keep their
+      ingredient lists; compacting/mixing flag fluid ingredients via `has_fluid` and record
+      `heat_requirement` as `HeatRequirement`, deploying records `keep_held_item`, so fluid or
+      heated recipes load but never match until fluids and heat sources are simulated); the
+      recipe book
       and `update_recipes` include the Vanilla-format ones, with official client item ids
       remapped on the wire for ingredients and results. With Create 6.0.10 + NeoForge 21.1.268
-      the native server logs `Mod recipes: loaded 1172 of 1172 supported recipe(s) from 2 jar(s)
-      [create-1.21.1-6.0.10.jar, neoforge-21.1.268-universal.jar]; 0 failed, 197 skipped with
+      the native server logs `Mod recipes: loaded 1339 of 1339 supported recipe(s) from 2 jar(s)
+      [create-1.21.1-6.0.10.jar, neoforge-21.1.268-universal.jar]; 0 failed, 30 skipped with
       unsupported serializer(s) (...), 515 skipped by conditions` and `Loaded 1549 crafting, 136
       cooking, 577 stonecutter and 33 smithing recipes`; the 208 skipped are Create's
       processing serializers not implemented yet (`create:deploying`,
@@ -698,6 +699,32 @@ classes and Fabric API modules incrementally.
       "create:andesite_alloy"}], Size: 9}` on the basin and `Speed: 32.0f`, `Source: [I; 9, 93,
       3]`, `Running: 0b`, `Ticks: 0` on the mixer, rendered without block entity errors;
       screenshots `mixer_client.png`, `mixer_data.png`).
+    - **Create deployer (native).** `soulshale-game/src/block/create_deployer.rs` simulates
+      `create:deployer`: a directional kinetic block (`facing`, rotation axis from the default
+      `axis_along_first=true` mapping of `DirectionalAxisKineticBlock` — facing X -> axis Y,
+      facing Y/Z -> axis X, shafts along that axis, stress impact 4) storing Create's
+      `DeployerBlockEntity` NBT (`State` 0 waiting / 1 expanding / 2 retracting, `Mode` 0 punch
+      / 1 use, `Timer`, `Powered`, `HeldItem` mirrored as the fake player's `Inventory` list,
+      `Overflow`, `Fistbump`, `Reach`). Driven, it runs the arm cycle with `Timer` 1000 and
+      `timerSpeed = (int) clamp(|speed * 2|, 8, 512)` per tick: waiting -> expanding (1000) ->
+      activate + retracting (1000) -> waiting (500). A downward-facing deployer deploys onto
+      the depot two blocks below (`BeltDeployerCallbacks`): `create:deploying` recipes match the
+      depot's held item (ingredient 1) and the deployer's held stack (ingredient 2), one target
+      item becomes the rolled results (a single item replaced in place, a larger stack loses
+      one item and results go to `OutputBuffer`), and the held stack is consumed unless
+      `keep_held_item` is true (tools such as axes keep their item). Clicking the deployer's
+      front face swaps the clicked stack with its held item (`DeployerBlock.useItemOn`).
+      Verified by the unit test `deployer_deploys_held_items_onto_depot_items` (motor-driven
+      downward deployer: stone + oak planks -> stone bricks with the planks consumed, copper
+      block + iron axe -> cut copper with the axe kept, front-face swap, Create NBT fields
+      present), by `official_server_e2e` with Create 6.0.10 (`create:deploying/cogwheel`:
+      `create:shaft` on the depot at (5, 100, 7) + oak planks in the deployer at (5, 102, 7)
+      become `HeldItem` `create:cogwheel` x1 on the depot; deployer ends with `State:2`,
+      `Timer:904`, `HeldItem:{}`, `Inventory:[]`, `Speed:16.0f`, `Source:[I;4,102,7]`), and with
+      the real NeoForge 21.1.268 + Create 6.0.10 client (`/data get block` reads `create:cogwheel`
+      on the depot and `Mode: 1`, `State: 0`, `Timer: -12`, `Speed: 16.0f`, `Source: [I; 7, 92,
+      8]`, `HeldItem: {}`, `Inventory: []`, `Reach: 0.75f` on the deployer, rendered without
+      block entity errors; screenshots `deployer_client.png`, `deployer_data.png`).
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -721,8 +748,8 @@ classes and Fabric API modules incrementally.
       dampening so light passes through and models are lit) without native Create shapes,
       gearboxes, clutches, gearshifts, speed controllers, chain drives, other Create block entity
       types (only the millstone, the mechanical press with depot and basin, the crushing wheels
-      with their controller and the mechanical mixer are implemented; deployer, saw and spout
-      are not), hopper/funnel/chute/mechanical
+      with their controller, the mechanical mixer and the deployer are implemented; saw and
+      spout are not), hopper/funnel/chute/mechanical
       arm interactions with them, mobile-entity crushing by the crushing wheels (only item
       entities resting in the gap are crushed, and the controller's `valid` state property is
       not in the Vanilla `PROPERTIES` table so the internal state keeps only `facing` while the
@@ -730,9 +757,13 @@ classes and Fabric API modules incrementally.
       `valid=true`), native menus, Create's remaining
       processing recipes (`create:haunting`,
       `create:splashing`, `create:cutting` are parsed into `Recipes::create_processing` but
-      have no block entity behaviour yet; `create:deploying`, `create:mechanical_crafting`,
+      have no block entity behaviour yet; `create:mechanical_crafting`,
       `create:filling`, `create:emptying`,
       `create:item_application`, `create:sequenced_assembly` and the like are not parsed),
+      deployer interactions beyond downward depot deploying (`PUNCH`/`USE` on world blocks
+      and item entities, redstone locking, the filter slot, overflow collection, tool
+      durability damage, and `axis_along_first=false` since that property is not in the
+      vanilla `PROPERTIES` table and the default `true` mapping is used),
       Create's fluid ingredients and outputs of processing recipes (compacting and mixing
       recipes with fluid ingredients load with `has_fluid` but never match, fluid tanks of the
       basin are not stored or simulated), mixing recipes that require heat (loaded with
@@ -754,10 +785,12 @@ classes and Fabric API modules incrementally.
       any internal dynamic menu yet; the 1.21.1 `update_recipes` payload remaps dynamic item
       ids, and Vanilla recipe serializers plus Create's standard processing recipe files
       (`create:milling`, `create:crushing`, `create:pressing`, `create:compacting`,
-      `create:mixing`, `create:haunting`, `create:splashing`, `create:cutting`) are parsed
+      `create:mixing`, `create:deploying`, `create:haunting`, `create:splashing`,
+      `create:cutting`) are parsed
       natively, but only the
       millstone, the mechanical press (with depot and basin), the crushing wheels (with their
-      controller) and the mechanical mixer have native block entity processing; the other
+      controller), the mechanical mixer and the deployer have native block entity processing;
+      the other
       Create processing recipes are skipped and not craftable on the native server yet. Light,
       collision and shape on the native server still use the generic placeholder (non-occluding,
       zero light dampening, full collision cube); clients with matching mods render the official
