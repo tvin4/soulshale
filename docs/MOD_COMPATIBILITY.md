@@ -571,14 +571,15 @@ classes and Fabric API modules incrementally.
       `false`; recipes for absent mods are skipped), and loads the mod recipes whose serializer
       is implemented: the 1.21.1 Vanilla recipe types and Create's standard processing types
       (`create:milling`, `create:crushing`, `create:pressing`, `create:compacting`,
-      `create:haunting`, `create:splashing`, `create:cutting`) into
-      `Recipes::create_processing` (compacting keeps multi-ingredient lists and flags fluid
-      ingredients via `has_fluid`, so fluid recipes load but never match until fluids are
-      simulated); the recipe book
+      `create:mixing`, `create:haunting`, `create:splashing`, `create:cutting`) into
+      `Recipes::create_processing` (multi-ingredient recipes keep their ingredient lists;
+      compacting/mixing flag fluid ingredients via `has_fluid` and record `heat_requirement`
+      as `HeatRequirement`, so fluid or heated recipes load but never match until fluids and
+      heat sources are simulated); the recipe book
       and `update_recipes` include the Vanilla-format ones, with official client item ids
       remapped on the wire for ingredients and results. With Create 6.0.10 + NeoForge 21.1.268
-      the native server logs `Mod recipes: loaded 1161 of 1161 supported recipe(s) from 2 jar(s)
-      [create-1.21.1-6.0.10.jar, neoforge-21.1.268-universal.jar]; 0 failed, 208 skipped with
+      the native server logs `Mod recipes: loaded 1172 of 1172 supported recipe(s) from 2 jar(s)
+      [create-1.21.1-6.0.10.jar, neoforge-21.1.268-universal.jar]; 0 failed, 197 skipped with
       unsupported serializer(s) (...), 515 skipped by conditions` and `Loaded 1549 crafting, 136
       cooking, 577 stonecutter and 33 smithing recipes`; the 208 skipped are Create's
       processing serializers not implemented yet (`create:deploying`,
@@ -672,6 +673,31 @@ classes and Fabric API modules incrementally.
       ProcessingTime: 0.0f, RecipeTime: 0.0f, Size: 32, Items: []}` on the controller, which
       renders both wheels, motors and the controller without block entity errors; screenshots
       `crush_client.png`, `crush_data.png`).
+    - **Create mechanical mixer (native).** `soulshale-game/src/block/create_mixer.rs`
+      simulates `create:mechanical_mixer`: a vertical kinetic block (rotation axis Y, no shaft
+      faces, stress impact 4) that meshes as Create's `ICogWheel` small cog with adjacent
+      cogwheels on the same axis (the kinematic rules generalise small-cog meshing to the
+      mixer), requires Create's MEDIUM speed level (`|speed| >= 20`) and stores
+      `MechanicalMixerBlockEntity`'s NBT (`Running`, `Ticks`, plus `Speed`/`Source`; the
+      runtime `processingTicks` lives under the server-only `soulshale:mixer_processing` key).
+      With a basin two blocks below it lowers the whisk to `Ticks` 20, computes
+      `processingTicks = max(1, 1 + log2((int)(512 / |speed|)) * ceil(processing_time / 100 * 15))`,
+      counts it down one per tick and applies the basin's `create:mixing` recipe (one item per
+      ingredient consumed, rolled results into the basin's output inventory); the same recipe
+      continues immediately when the basin still matches it, otherwise the whisk retracts to
+      40 ticks and the cycle resets. Verified by the unit test
+      `mechanical_mixer_mixes_basin_recipes_at_medium_speed` (motor ScrollValue 32 -> cogwheel
+      -32 -> mixer +32, andesite + iron nugget -> diorite, `Ticks` held at 20 while processing,
+      retraction to `Running:0`/`Ticks:0`; a `heated` recipe is skipped; ScrollValue 16 ->
+      speed 16 does not start the mixer), by `official_server_e2e` with Create 6.0.10 (mixer
+      at (5, 102, 7) driven through a y-axis cogwheel by a motor facing down with
+      `{ScrollValue:32}`, `create:mixing/andesite_alloy` turning basin andesite + iron nugget
+      into `OutputItems` `create:andesite_alloy` x1 with `InputItems` empty, mixer
+      `Speed:32.0f`, `Source:[I;6,103,7]`), and with the real NeoForge 21.1.268 + Create 6.0.10
+      client (`/data get block` reads `OutputItems: {Items: [{count: 1, Slot: 0, id:
+      "create:andesite_alloy"}], Size: 9}` on the basin and `Speed: 32.0f`, `Source: [I; 9, 93,
+      3]`, `Running: 0b`, `Ticks: 0` on the mixer, rendered without block entity errors;
+      screenshots `mixer_client.png`, `mixer_data.png`).
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -694,9 +720,9 @@ classes and Fabric API modules incrementally.
       blocks are still generic full-collision placeholder cubes (non-occluding and without light
       dampening so light passes through and models are lit) without native Create shapes,
       gearboxes, clutches, gearshifts, speed controllers, chain drives, other Create block entity
-      types (only the millstone, the mechanical press with depot and basin and the crushing
-      wheels with their controller are implemented; mixer, deployer, saw and spout are not),
-      hopper/funnel/chute/mechanical
+      types (only the millstone, the mechanical press with depot and basin, the crushing wheels
+      with their controller and the mechanical mixer are implemented; deployer, saw and spout
+      are not), hopper/funnel/chute/mechanical
       arm interactions with them, mobile-entity crushing by the crushing wheels (only item
       entities resting in the gap are crushed, and the controller's `valid` state property is
       not in the Vanilla `PROPERTIES` table so the internal state keeps only `facing` while the
@@ -705,11 +731,15 @@ classes and Fabric API modules incrementally.
       processing recipes (`create:haunting`,
       `create:splashing`, `create:cutting` are parsed into `Recipes::create_processing` but
       have no block entity behaviour yet; `create:deploying`, `create:mechanical_crafting`,
-      `create:mixing`, `create:filling`, `create:emptying`,
+      `create:filling`, `create:emptying`,
       `create:item_application`, `create:sequenced_assembly` and the like are not parsed),
-      Create's fluid ingredients and outputs of processing recipes (compacting recipes with
-      fluid ingredients load with `has_fluid` but never match, fluid tanks of the basin are not
-      stored or simulated), Create's 2x2 crafting recipes in the press/basin, and
+      Create's fluid ingredients and outputs of processing recipes (compacting and mixing
+      recipes with fluid ingredients load with `has_fluid` but never match, fluid tanks of the
+      basin are not stored or simulated), mixing recipes that require heat (loaded with
+      `HeatRequirement` and skipped: the basin has no blaze burner/heat source, so only the
+      two item-only `create:mixing/andesite_alloy*` recipes mix natively; brass mixing needs
+      heat), shapeless crafting recipes in the mixer/basin, Create's 2x2 crafting recipes in
+      the press/basin, and
       mod behaviour, and dynamic items have no mod components. The large water wheel's two-block
       `extension` structure is not specially handled (both halves get their own dynamic block
       entity) and water wheel flow is verified without flowing water in the automated tests
@@ -724,10 +754,11 @@ classes and Fabric API modules incrementally.
       any internal dynamic menu yet; the 1.21.1 `update_recipes` payload remaps dynamic item
       ids, and Vanilla recipe serializers plus Create's standard processing recipe files
       (`create:milling`, `create:crushing`, `create:pressing`, `create:compacting`,
-      `create:haunting`, `create:splashing`, `create:cutting`) are parsed natively, but only the
-      millstone, the mechanical press (with depot and basin) and the crushing wheels (with their
-      controller) have native block entity processing; the other Create processing recipes are
-      skipped and not craftable on the native server yet. Light,
+      `create:mixing`, `create:haunting`, `create:splashing`, `create:cutting`) are parsed
+      natively, but only the
+      millstone, the mechanical press (with depot and basin), the crushing wheels (with their
+      controller) and the mechanical mixer have native block entity processing; the other
+      Create processing recipes are skipped and not craftable on the native server yet. Light,
       collision and shape on the native server still use the generic placeholder (non-occluding,
       zero light dampening, full collision cube); clients with matching mods render the official
       models and shapes themselves.

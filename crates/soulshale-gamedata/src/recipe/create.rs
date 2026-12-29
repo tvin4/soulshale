@@ -1,8 +1,9 @@
 //! Create's processing recipes (`create:milling`, `create:crushing`, `create:pressing`,
-//! `create:compacting`, `create:haunting`, `create:splashing`, `create:cutting`), read from
-//! the recipe files of mod jars. Their JSON is Create's `ProcessingRecipe`: an `ingredients`
-//! list, a `processing_time` in ticks (default 100) and a `results` list with a count and a
-//! chance per output.
+//! `create:compacting`, `create:mixing`, `create:haunting`, `create:splashing`,
+//! `create:cutting`), read from the recipe files of mod jars. Their JSON is Create's
+//! `ProcessingRecipe`: an `ingredients` list, a `processing_time` in ticks (default 100), an
+//! optional `heat_requirement` (`heated`/`superheated`, none by default) and a `results` list
+//! with a count and a chance per output.
 //!
 //! Ingredients are 1.21.1 ingredients (`{"item": ...}`, `{"tag": ...}` or a list of those),
 //! NeoForge's `neoforge:compound` wrapper around a list of such entries, and fluid ingredients
@@ -23,6 +24,7 @@ pub enum ProcessingKind {
     Crushing,
     Pressing,
     Compacting,
+    Mixing,
     Haunting,
     Splashing,
     Cutting,
@@ -37,6 +39,7 @@ impl ProcessingKind {
             "create:crushing" => Some(Self::Crushing),
             "create:pressing" => Some(Self::Pressing),
             "create:compacting" => Some(Self::Compacting),
+            "create:mixing" => Some(Self::Mixing),
             "create:haunting" => Some(Self::Haunting),
             "create:splashing" => Some(Self::Splashing),
             "create:cutting" => Some(Self::Cutting),
@@ -51,9 +54,31 @@ impl ProcessingKind {
             Self::Crushing => "create:crushing",
             Self::Pressing => "create:pressing",
             Self::Compacting => "create:compacting",
+            Self::Mixing => "create:mixing",
             Self::Haunting => "create:haunting",
             Self::Splashing => "create:splashing",
             Self::Cutting => "create:cutting",
+        }
+    }
+}
+
+/// `HeatCondition` of a Create processing recipe: `heat_requirement` in the JSON, `None` when
+/// omitted. The native server has no blaze burner heat source yet, so recipes that require
+/// heat do not match basins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum HeatRequirement {
+    #[default]
+    None,
+    Heated,
+    Superheated,
+}
+
+impl HeatRequirement {
+    fn from_name(name: &str) -> Self {
+        match name {
+            "heated" => Self::Heated,
+            "superheated" => Self::Superheated,
+            _ => Self::None,
         }
     }
 }
@@ -78,6 +103,8 @@ pub struct ProcessingRecipe {
     /// Whether the recipe declares a fluid ingredient (recorded, not consumed: the native
     /// server has no fluid handling for Create machines yet, so such recipes never match).
     pub has_fluid: bool,
+    /// `heat_requirement` (`heated`/`superheated`); [`HeatRequirement::None`] when omitted.
+    pub heat: HeatRequirement,
     /// `processing_time`: ticks at speed 16 (Create's default when the file omits it: 100).
     pub processing_time: i32,
     /// The item outputs (fluid outputs are skipped until fluids are supported).
@@ -144,14 +171,15 @@ impl Recipes {
 
     /// The first multi-ingredient Create processing recipe of `kind` matching the items of
     /// `stacks` (a basin inventory), with the slots it consumes, in id order. Recipes with
-    /// fluid ingredients and fluid-only recipes are skipped.
+    /// fluid ingredients, fluid-only recipes and recipes requiring heat are skipped (the
+    /// native basin has no fluid or heat handling yet).
     pub fn find_processing_inputs(
         &self,
         kind: ProcessingKind,
         stacks: &[ItemStack],
     ) -> Option<(ProcessingRecipe, Vec<usize>)> {
         self.create_processing.iter().find_map(|recipe| {
-            (recipe.kind == kind)
+            (recipe.kind == kind && recipe.heat == HeatRequirement::None)
                 .then(|| {
                     recipe
                         .match_inputs(stacks)
@@ -189,6 +217,10 @@ pub(super) fn parse_processing(
     if ingredients.is_empty() && !has_fluid {
         return Err("no ingredients".to_owned());
     }
+    let heat = json
+        .get("heat_requirement")
+        .and_then(Value::as_str)
+        .map_or(HeatRequirement::None, HeatRequirement::from_name);
     let processing_time = json
         .get("processing_time")
         .and_then(Value::as_i64)
@@ -226,6 +258,7 @@ pub(super) fn parse_processing(
         kind,
         ingredients,
         has_fluid,
+        heat,
         processing_time,
         results,
     })
@@ -248,13 +281,26 @@ fn parse_ingredient(
     value: &Value,
     tag: &dyn Fn(&str) -> Option<Vec<u16>>,
 ) -> Result<Ingredient, String> {
-    if let Some(object) = value.as_object()
-        && object.get("type").and_then(Value::as_str) == Some("neoforge:compound")
-    {
-        let list = object
-            .get("ingredients")
-            .ok_or("compound ingredient without ingredients")?;
-        return super::parse::ingredient(list, tag);
+    if let Some(object) = value.as_object() {
+        let kind = object.get("type").and_then(Value::as_str);
+        if kind == Some("neoforge:compound") {
+            let list = object
+                .get("ingredients")
+                .ok_or("compound ingredient without ingredients")?;
+            return super::parse::ingredient(list, tag);
+        }
+        // NeoForge's block-tag ingredient (`neoforge:block_tag`, e.g. `minecraft:convertable_to_mud`):
+        // resolved like the item tag of the same name when one exists, empty otherwise (such
+        // recipes carry fluid ingredients in Create's data and never match natively anyway).
+        if kind == Some("neoforge:block_tag") {
+            let tag_name = object
+                .get("tag")
+                .and_then(Value::as_str)
+                .ok_or("block_tag ingredient without tag")?;
+            let mut entry = serde_json::Map::new();
+            entry.insert("tag".to_owned(), Value::String(tag_name.to_owned()));
+            return Ok(super::parse::ingredient(&Value::Object(entry), tag).unwrap_or_default());
+        }
     }
     super::parse::ingredient(value, tag)
 }
@@ -462,5 +508,87 @@ mod tests {
         assert!(fluid_only.has_fluid);
         assert!(fluid_only.ingredients.is_empty());
         assert_eq!(fluid_only.match_inputs(&[gravel]), None);
+    }
+
+    #[test]
+    fn parses_mixing_recipes_with_heat_and_block_tag_ingredients() {
+        let alloy = parse(
+            "create:mixing",
+            serde_json::json!({
+                "type": "create:mixing",
+                "ingredients": [
+                    {"item": "minecraft:andesite"},
+                    {"item": "minecraft:iron_nugget"}
+                ],
+                "results": [{"id": "minecraft:diorite"}]
+            }),
+        );
+        assert_eq!(alloy.kind, ProcessingKind::Mixing);
+        assert_eq!(alloy.heat, HeatRequirement::None);
+        assert_eq!(alloy.processing_time, 100);
+        let brass = parse(
+            "create:mixing",
+            serde_json::json!({
+                "type": "create:mixing",
+                "heat_requirement": "heated",
+                "ingredients": [
+                    {"item": "minecraft:copper_ingot"},
+                    {"item": "minecraft:gold_ingot"}
+                ],
+                "results": [{"id": "minecraft:gold_ingot", "count": 2}]
+            }),
+        );
+        assert_eq!(brass.heat, HeatRequirement::Heated);
+        // `neoforge:block_tag` ingredients parse (an absent item tag becomes an empty
+        // ingredient); the recipe here also declares a fluid ingredient, so it never matches.
+        let mud = parse(
+            "create:mixing",
+            serde_json::json!({
+                "type": "create:mixing",
+                "ingredients": [
+                    {"type": "neoforge:block_tag", "tag": "minecraft:convertable_to_mud"},
+                    {"type": "neoforge:single", "amount": 250, "fluid": "minecraft:water"}
+                ],
+                "results": [{"id": "minecraft:mud"}]
+            }),
+        );
+        assert!(mud.has_fluid);
+        assert_eq!(mud.ingredients.len(), 1);
+        assert!(mud.ingredients[0].is_empty());
+
+        let stack = |name: &str| {
+            ItemStack::new(
+                soulshale_data::registry::ITEM
+                    .id(name)
+                    .unwrap_or_else(|| panic!("{name}")),
+                1,
+            )
+        };
+        let alloy_inputs = [stack("minecraft:andesite"), stack("minecraft:iron_nugget")];
+        assert_eq!(
+            alloy.match_inputs(&alloy_inputs),
+            Some(vec![0, 1]),
+            "andesite alloy matches andesite + iron nugget"
+        );
+        let brass_inputs = [
+            stack("minecraft:copper_ingot"),
+            stack("minecraft:gold_ingot"),
+        ];
+        assert_eq!(brass.match_inputs(&brass_inputs), Some(vec![0, 1]));
+        let recipes = Recipes {
+            create_processing: vec![brass.clone(), alloy.clone()],
+            ..Recipes::default()
+        };
+        // Recipes requiring heat are skipped by basin matching; the item-only recipe matches.
+        assert!(
+            recipes
+                .find_processing_inputs(ProcessingKind::Mixing, &brass_inputs)
+                .is_none()
+        );
+        let (found, used) = recipes
+            .find_processing_inputs(ProcessingKind::Mixing, &alloy_inputs)
+            .expect("mixing recipe");
+        assert_eq!(found.id, alloy.id);
+        assert_eq!(used, vec![0, 1]);
     }
 }

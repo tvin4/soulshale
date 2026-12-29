@@ -238,24 +238,44 @@ fn pressing_recipe(level: &Level, stack: &ItemStack) -> Option<ProcessingRecipe>
         .cloned()
 }
 
-/// The first `create:compacting` recipe matching the basin's input stacks, with the slots it
-/// consumes.
-fn compacting_recipe(
+/// The first Create processing recipe of `kind` matching a basin's input stacks, with the slots
+/// it consumes (`create:compacting` for the press, `create:mixing` for the mixer).
+fn basin_recipe(
     level: &Level,
     stacks: &[ItemStack],
+    kind: ProcessingKind,
 ) -> Option<(ProcessingRecipe, Vec<usize>)> {
-    level.game_data().and_then(|data| {
-        data.recipes
-            .find_processing_inputs(ProcessingKind::Compacting, stacks)
-    })
+    level
+        .game_data()
+        .and_then(|data| data.recipes.find_processing_inputs(kind, stacks))
 }
 
-/// `PressingBehaviour.applyOnBasin` / `MechanicalPressBlockEntity.tryProcessInBasin`:
-/// compacts the basin at `pos` with its matching `create:compacting` recipe (one item per
-/// ingredient consumed, rolled results into the basin's output inventory). Returns the input
-/// stacks before consumption for the client's compacting particles, or `None` when no recipe
-/// matches or the outputs do not fit.
-fn apply_on_basin(level: &mut Level, pos: BlockPos) -> Option<Vec<ItemStack>> {
+/// The first `create:compacting`/`create:mixing` recipe matching the basin at `pos` (without
+/// applying it).
+pub(crate) fn basin_recipe_entry(
+    level: &Level,
+    pos: BlockPos,
+    kind: ProcessingKind,
+) -> Option<ProcessingRecipe> {
+    if !is_basin(level.block(pos).block()) {
+        return None;
+    }
+    let BlockEntity::Dynamic(basin) = level.block_entity(pos)? else {
+        return None;
+    };
+    let input = read_inventory(&basin.data, INPUT_ITEMS_KEY, BASIN_SLOTS);
+    basin_recipe(level, &input, kind).map(|(recipe, _)| recipe)
+}
+
+/// `BasinRecipe.apply` of the basin at `pos` for the given processing `kind` (compacting for
+/// the press, mixing for the mixer): one item per ingredient is consumed and the rolled results
+/// go into the basin's output inventory. Returns the input stacks before consumption for the
+/// client's particles, or `None` when no recipe matches or the outputs do not fit.
+pub(crate) fn apply_on_basin(
+    level: &mut Level,
+    pos: BlockPos,
+    kind: ProcessingKind,
+) -> Option<Vec<ItemStack>> {
     if !is_basin(level.block(pos).block()) {
         return None;
     }
@@ -264,7 +284,7 @@ fn apply_on_basin(level: &mut Level, pos: BlockPos) -> Option<Vec<ItemStack>> {
     };
     let input = read_inventory(&basin.data, INPUT_ITEMS_KEY, BASIN_SLOTS);
     let output = read_inventory(&basin.data, OUTPUT_ITEMS_KEY, BASIN_SLOTS);
-    let (recipe, used) = compacting_recipe(level, &input)?;
+    let (recipe, used) = basin_recipe(level, &input, kind)?;
     let rolled = recipe.roll_results(level.random());
     let mut next_output = output;
     for stack in &rolled {
@@ -432,14 +452,7 @@ fn depot_item_matches(level: &Level, pos: BlockPos) -> bool {
 
 /// Whether the basin at `pos` holds items matching a `create:compacting` recipe.
 fn basin_items_match(level: &Level, pos: BlockPos) -> bool {
-    if !is_basin(level.block(pos).block()) {
-        return false;
-    }
-    let Some(BlockEntity::Dynamic(basin)) = level.block_entity(pos) else {
-        return false;
-    };
-    let input = read_inventory(&basin.data, INPUT_ITEMS_KEY, BASIN_SLOTS);
-    compacting_recipe(level, &input).is_some()
+    basin_recipe_entry(level, pos, ProcessingKind::Compacting).is_some()
 }
 
 /// One tick of the mechanical press's processing behaviour (`MechanicalPressBlockEntity.tick`
@@ -486,7 +499,7 @@ pub fn tick_press(level: &mut Level, pos: BlockPos, state: BlockState) {
                     }
                 }
                 MODE_BASIN => {
-                    if let Some(found) = apply_on_basin(level, below2) {
+                    if let Some(found) = apply_on_basin(level, below2, ProcessingKind::Compacting) {
                         particles = found;
                         applied = true;
                     }

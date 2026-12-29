@@ -77,6 +77,7 @@ enum KineticBlock {
     Millstone,
     Press,
     CrushingWheel,
+    Mixer,
 }
 
 /// The block entity type name of Create's millstone (kept here for the shared name table).
@@ -85,6 +86,8 @@ pub const MILLSTONE: &str = crate::block::create_machine::MILLSTONE;
 pub const PRESS: &str = crate::block::create_press::PRESS;
 /// The block entity type name of Create's crushing wheel.
 pub const CRUSHING_WHEEL: &str = crate::block::create_crusher::WHEEL;
+/// The block entity type name of Create's mechanical mixer.
+pub const MIXER: &str = crate::block::create_mixer::MIXER;
 
 /// Whether block entity type `kind` runs this module's ticker.
 pub fn is_kinetic_kind(kind: u16) -> bool {
@@ -98,6 +101,7 @@ pub fn is_kinetic_kind(kind: u16) -> bool {
                 | MILLSTONE
                 | PRESS
                 | CRUSHING_WHEEL
+                | MIXER
         )
     )
 }
@@ -106,8 +110,9 @@ pub fn is_kinetic_kind(kind: u16) -> bool {
 pub fn seed(entity: &mut DynamicBlockEntity) {
     crate::block::create_press::seed(entity);
     crate::block::create_crusher::seed(entity);
+    crate::block::create_mixer::seed(entity);
     match soulshale_data::dynamic::block_entity_name(entity.kind) {
-        Some(SIMPLE_KINETIC | MILLSTONE | PRESS | CRUSHING_WHEEL) => {
+        Some(SIMPLE_KINETIC | MILLSTONE | PRESS | CRUSHING_WHEEL | MIXER) => {
             if entity.data.get(SPEED_KEY).is_none() {
                 entity.data.insert(SPEED_KEY, Tag::Float(0.0));
             }
@@ -189,6 +194,7 @@ fn kinetic_block(state: BlockState) -> Option<KineticBlock> {
         "create:millstone" => Some(KineticBlock::Millstone),
         "create:mechanical_press" => Some(KineticBlock::Press),
         "create:crushing_wheel" => Some(KineticBlock::CrushingWheel),
+        "create:mechanical_mixer" => Some(KineticBlock::Mixer),
         _ => None,
     }
 }
@@ -203,6 +209,7 @@ fn expected_block_entity(block: KineticBlock) -> &'static str {
         KineticBlock::Millstone => MILLSTONE,
         KineticBlock::Press => PRESS,
         KineticBlock::CrushingWheel => CRUSHING_WHEEL,
+        KineticBlock::Mixer => MIXER,
         _ => SIMPLE_KINETIC,
     }
 }
@@ -260,6 +267,8 @@ fn rotation_axis(block: KineticBlock, state: BlockState) -> Option<usize> {
         KineticBlock::Millstone => Some(1),
         // `MechanicalPressBlock.getRotationAxis`: the horizontal facing's axis.
         KineticBlock::Press => Some(axis_index(facing_of(state)?)),
+        // `MechanicalMixerBlock.getRotationAxis`: vertical.
+        KineticBlock::Mixer => Some(1),
         _ => axis_of_string(state.value_by_name("axis")?),
     }
 }
@@ -273,6 +282,8 @@ fn has_shaft_towards(block: KineticBlock, state: BlockState, dir: Offset) -> boo
         KineticBlock::Millstone => dir == (0, -1, 0),
         // `MechanicalPressBlock.hasShaftTowards`: any direction along the facing's axis.
         KineticBlock::Press => facing_of(state).is_some_and(|f| axis_index(f) == axis_index(dir)),
+        // `MechanicalMixerBlock.hasShaftTowards` is always false (it is an `ICogWheel`).
+        KineticBlock::Mixer => false,
         _ => rotation_axis(block, state) == Some(axis_index(dir)),
     }
 }
@@ -289,7 +300,13 @@ fn nearest_dir(d: Offset) -> Offset {
     }
 }
 
-/// `RotationPropagator.getRotationSpeedModifier` restricted to shafts, small/large cogwheels
+/// Whether a kinetic block is an `ICogWheel` small cogwheel for meshing (`create:cogwheel`
+/// and Create's mechanical mixer, whose block implements `ICogWheel` as a small cog).
+fn is_small_cog(block: KineticBlock) -> bool {
+    matches!(block, KineticBlock::SmallCog | KineticBlock::Mixer)
+}
+
+/// `RotationPropagator.getRotationSpeedModifier` restricted to shafts, small/large cogwheels,
 /// and the creative motor (Create 6.0.10 rules; no speed controllers, gearboxes, chain drives).
 fn speed_modifier(
     from_block: KineticBlock,
@@ -318,13 +335,10 @@ fn speed_modifier(
     let (Some(from_axis), Some(to_axis)) = (from_axis, to_axis) else {
         return 0.0;
     };
-    let both_small = from_block == KineticBlock::SmallCog && to_block == KineticBlock::SmallCog;
-    if both_small {
-        // Two small cogs with the same axis adjacent sideways mesh with opposite rotation.
-        if d.0.abs() + d.1.abs() + d.2.abs() == 1
-            && to_block != KineticBlock::LargeCog
-            && near_axis != from_axis
-            && from_axis == to_axis
+    // Create's `ICogWheel.isSmallCog`: small cogwheels (and the mixer) with the same axis
+    // adjacent sideways mesh with opposite rotation.
+    if is_small_cog(from_block) && is_small_cog(to_block) {
+        if d.0.abs() + d.1.abs() + d.2.abs() == 1 && near_axis != from_axis && from_axis == to_axis
         {
             return -1.0;
         }
@@ -367,12 +381,12 @@ fn speed_modifier(
         true
     };
     if from_block == KineticBlock::LargeCog
-        && to_block == KineticBlock::SmallCog
+        && is_small_cog(to_block)
         && large_to_small(from_axis, to_axis)
     {
         return -2.0;
     }
-    if from_block == KineticBlock::SmallCog
+    if is_small_cog(from_block)
         && to_block == KineticBlock::LargeCog
         && large_to_small(to_axis, from_axis)
     {
@@ -744,6 +758,9 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
     }
     if block == KineticBlock::CrushingWheel {
         crate::block::create_crusher::update_controllers(level, pos, state);
+    }
+    if block == KineticBlock::Mixer {
+        crate::block::create_mixer::tick_mixer(level, pos, state);
     }
     if notify {
         level.send_block_entity_updated(pos);

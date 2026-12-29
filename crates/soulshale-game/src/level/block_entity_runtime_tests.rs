@@ -1318,3 +1318,296 @@ fn crushing_wheels_crush_items_between_them_into_a_depot() {
         level.block(gap)
     );
 }
+
+/// Create's mechanical mixer (`create:mechanical_mixer`): a vertical-axis kinetic block that
+/// meshes as a small cogwheel with a cogwheel beside it, requires Create's MEDIUM speed level
+/// (`|speed| >= 20`) and mixes the items of the basin two blocks below with `create:mixing`
+/// recipes (andesite + iron nugget -> diorite in the unit recipe). The mixer stores `Running`
+/// and `Ticks`; recipes requiring heat (`heat_requirement: "heated"`) are skipped, and a speed
+/// below 20 (creative motor ScrollValue 16 -> 16 speed) does not start the mixer.
+#[test]
+fn mechanical_mixer_mixes_basin_recipes_at_medium_speed() {
+    use crate::block::create_machine::{read_inventory, write_inventory};
+    use crate::block::create_mixer::{MIXER, PROCESSING_KEY, RUNNING_KEY, TICKS_KEY};
+    use crate::block::create_press::{INPUT_ITEMS_KEY, OUTPUT_ITEMS_KEY, basin_take_all, is_basin};
+    use crate::block::kinetic::{SPEED_KEY, speed_of};
+    use soulshale_base::ChunkPos;
+    use soulshale_item::item::ItemStack;
+    use soulshale_nbt::Tag;
+
+    let _guard = kinetic_guard();
+    let motor_props = vec![(
+        "facing".to_owned(),
+        ["north", "east", "south", "west", "up", "down"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    )];
+    let axis_props = vec![(
+        "axis".to_owned(),
+        ["x", "y", "z"].into_iter().map(str::to_owned).collect(),
+    )];
+    let motor = soulshale_data::dynamic::register_block_def(
+        "create:creative_motor",
+        &motor_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some("create:motor"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let cogwheel = soulshale_data::dynamic::register_block_def(
+        "create:cogwheel",
+        &axis_props,
+        &[("axis".to_owned(), "x".to_owned())],
+        Some("create:simple_kinetic"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let mixer = soulshale_data::dynamic::register_block_def(
+        "create:mechanical_mixer",
+        &[],
+        &[],
+        Some(MIXER),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let basin =
+        soulshale_data::dynamic::register_block_def("create:basin", &[], &[], Some("create:basin"))
+            .unwrap_or_else(|e| panic!("{e}"));
+    let recipes = soulshale_gamedata::recipe::Recipes::load_with(
+        &[],
+        &|_| None,
+        &[
+            (
+                "gametest:mixing_alloy".to_owned(),
+                serde_json::json!({
+                    "type": "create:mixing",
+                    "ingredients": [
+                        {"item": "minecraft:andesite"},
+                        {"item": "minecraft:iron_nugget"}
+                    ],
+                    "results": [{"id": "minecraft:diorite"}]
+                }),
+            ),
+            (
+                "gametest:mixing_heated".to_owned(),
+                serde_json::json!({
+                    "type": "create:mixing",
+                    "heat_requirement": "heated",
+                    "ingredients": [
+                        {"item": "minecraft:copper_ingot"},
+                        {"item": "minecraft:gold_ingot"}
+                    ],
+                    "results": [{"id": "minecraft:gold_ingot", "count": 2}]
+                }),
+            ),
+        ],
+    );
+    assert_eq!(recipes.create_processing.len(), 2);
+    let game = std::sync::Arc::new(soulshale_gamedata::GameData {
+        recipes: std::sync::Arc::new(recipes),
+        ..soulshale_gamedata::GameData::default()
+    });
+    let mut level = flat_level();
+    level.set_game_data(Some(game));
+    let chunk = ChunkPos::new(7, 2);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let x = 7 * 16 + 1;
+    let z = 2 * 16 + 3;
+    let basin_pos = BlockPos::new(x, -60, z);
+    let mixer_pos = BlockPos::new(x, -58, z);
+    let cog_pos = BlockPos::new(x + 1, -58, z);
+    let motor_pos = BlockPos::new(x + 1, -57, z);
+    let cog_state = cogwheel
+        .default_state()
+        .with_by_name("axis", "y")
+        .unwrap_or_else(|| panic!("axis=y"));
+    let motor_down = motor
+        .default_state()
+        .with_by_name("facing", "down")
+        .unwrap_or_else(|| panic!("facing=down"));
+    assert!(level.set_block(basin_pos, basin.default_state(), update::ALL));
+    assert!(is_basin(level.block(basin_pos).block()));
+    assert!(level.set_block(mixer_pos, mixer.default_state(), update::ALL));
+    assert!(level.set_block(cog_pos, cog_state, update::ALL));
+    assert!(level.set_block(motor_pos, motor_down, update::ALL));
+    match level.block_entity_mut(motor_pos) {
+        Some(E::Dynamic(entity)) => {
+            entity.data.insert("ScrollValue", Tag::Int(32));
+        }
+        other => panic!("motor block entity: {other:?}"),
+    }
+    for _ in 0..4 {
+        super::tests::tick(&mut level);
+    }
+    match (
+        level.block_entity(motor_pos),
+        level.block_entity(cog_pos),
+        level.block_entity(mixer_pos),
+    ) {
+        (Some(E::Dynamic(m)), Some(E::Dynamic(c)), Some(E::Dynamic(x))) => {
+            assert_eq!(speed_of(&m.data), -32.0);
+            assert_eq!(speed_of(&c.data), -32.0);
+            assert_eq!(speed_of(&x.data), 32.0);
+            assert_eq!(x.data.get(SPEED_KEY), Some(&Tag::Float(32.0)));
+        }
+        other => panic!("mixer kinetic block entities: {other:?}"),
+    }
+
+    let item = |name: &str, count: i32| {
+        ItemStack::new(
+            soulshale_data::registry::ITEM.id(name).expect("item"),
+            count,
+        )
+    };
+    let write_basin = |level: &mut crate::state::level::Level, stacks: &[ItemStack]| match level
+        .block_entity_mut(basin_pos)
+    {
+        Some(E::Dynamic(entity)) => {
+            write_inventory(&mut entity.data, INPUT_ITEMS_KEY, stacks);
+        }
+        other => panic!("basin block entity: {other:?}"),
+    };
+    let basin_output = |level: &crate::state::level::Level| -> Vec<ItemStack> {
+        match level.block_entity(basin_pos) {
+            Some(E::Dynamic(entity)) => read_inventory(&entity.data, OUTPUT_ITEMS_KEY, 9),
+            other => panic!("basin block entity: {other:?}"),
+        }
+    };
+    let mixer_fields =
+        |level: &crate::state::level::Level| -> (Option<Tag>, Option<Tag>, Option<Tag>) {
+            match level.block_entity(mixer_pos) {
+                Some(E::Dynamic(entity)) => (
+                    entity.data.get(RUNNING_KEY).cloned(),
+                    entity.data.get(TICKS_KEY).cloned(),
+                    entity.data.get(PROCESSING_KEY).cloned(),
+                ),
+                other => panic!("mixer block entity: {other:?}"),
+            }
+        };
+
+    // Andesite + iron nugget -> diorite at speed 32 (processing: 1 + log2(16) * 15 = 61 ticks).
+    write_basin(
+        &mut level,
+        &[
+            item("minecraft:andesite", 1),
+            item("minecraft:iron_nugget", 1),
+        ],
+    );
+    let mut saw_running = false;
+    let mut saw_processing = false;
+    let mut mixed = false;
+    for _ in 0..180 {
+        super::tests::tick(&mut level);
+        let (running, ticks, processing) = mixer_fields(&level);
+        if running == Some(Tag::Byte(1)) {
+            saw_running = true;
+            if ticks == Some(Tag::Int(20)) {
+                assert_eq!(
+                    speed_of(
+                        &match level.block_entity(mixer_pos) {
+                            Some(E::Dynamic(e)) => e,
+                            other => panic!("mixer: {other:?}"),
+                        }
+                        .data
+                    ),
+                    32.0
+                );
+                if processing.is_some_and(|p| matches!(p, Tag::Int(v) if v > 0)) {
+                    saw_processing = true;
+                }
+            }
+        }
+        if basin_output(&level).iter().any(|stack| {
+            stack.item
+                == soulshale_data::registry::ITEM
+                    .id("minecraft:diorite")
+                    .expect("diorite")
+                && stack.count == 1
+        }) {
+            mixed = true;
+            break;
+        }
+    }
+    assert!(saw_running, "mixer never set Running");
+    assert!(
+        saw_processing,
+        "mixer never held Ticks at 20 while processing"
+    );
+    assert!(
+        mixed,
+        "mixer did not mix andesite + iron nugget into diorite"
+    );
+    match level.block_entity(basin_pos) {
+        Some(E::Dynamic(entity)) => {
+            let input = read_inventory(&entity.data, INPUT_ITEMS_KEY, 9);
+            assert!(
+                input.iter().all(|stack| stack.is_empty()),
+                "consumed basin input: {input:?}"
+            );
+        }
+        other => panic!("basin block entity: {other:?}"),
+    }
+    // After the cycle retracts (40 ticks) the mixer is idle again.
+    for _ in 0..45 {
+        super::tests::tick(&mut level);
+    }
+    let (running, ticks, processing) = mixer_fields(&level);
+    assert_eq!(running, Some(Tag::Byte(0)));
+    assert_eq!(ticks, Some(Tag::Int(0)));
+    assert_eq!(processing, Some(Tag::Int(-1)));
+    let taken = basin_take_all(&mut level, basin_pos);
+    assert!(taken.iter().any(|stack| {
+        stack.item
+            == soulshale_data::registry::ITEM
+                .id("minecraft:diorite")
+                .expect("diorite")
+    }));
+
+    // Recipe requiring heat (`heated`) is not mixed without a heat source.
+    write_basin(
+        &mut level,
+        &[
+            item("minecraft:copper_ingot", 1),
+            item("minecraft:gold_ingot", 1),
+        ],
+    );
+    for _ in 0..70 {
+        super::tests::tick(&mut level);
+    }
+    assert!(
+        basin_output(&level).iter().all(|stack| stack.is_empty()),
+        "heated mixing recipe must not match without heat"
+    );
+    assert_eq!(mixer_fields(&level).0, Some(Tag::Byte(0)));
+
+    // At speed 16 (below MEDIUM = 20) the mixer does not start.
+    match level.block_entity_mut(motor_pos) {
+        Some(E::Dynamic(entity)) => {
+            entity.data.insert("ScrollValue", Tag::Int(16));
+        }
+        other => panic!("motor block entity: {other:?}"),
+    }
+    for _ in 0..5 {
+        super::tests::tick(&mut level);
+    }
+    match level.block_entity(mixer_pos) {
+        Some(E::Dynamic(entity)) => assert_eq!(speed_of(&entity.data), 16.0),
+        other => panic!("mixer block entity: {other:?}"),
+    }
+    write_basin(
+        &mut level,
+        &[
+            item("minecraft:andesite", 1),
+            item("minecraft:iron_nugget", 1),
+        ],
+    );
+    for _ in 0..80 {
+        super::tests::tick(&mut level);
+    }
+    assert!(
+        basin_output(&level).iter().all(|stack| stack.is_empty()),
+        "mixer must not run below MEDIUM speed"
+    );
+    assert_eq!(mixer_fields(&level).0, Some(Tag::Byte(0)));
+}

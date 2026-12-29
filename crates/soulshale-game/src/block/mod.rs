@@ -31,6 +31,7 @@ pub(crate) mod crafter;
 pub(crate) mod creaking_heart;
 pub(crate) mod create_crusher;
 pub(crate) mod create_machine;
+pub(crate) mod create_mixer;
 pub(crate) mod create_press;
 pub(crate) mod decor;
 pub(crate) mod dispenser;

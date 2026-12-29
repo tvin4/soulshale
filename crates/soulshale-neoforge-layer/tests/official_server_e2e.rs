@@ -452,12 +452,12 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         // `neoforge:conditions` are met (Create's compatibility recipes for absent mods are
         // skipped, as are serializers the server does not implement yet).
         assert!(
-            srv.all_contains("Mod recipes: loaded 1161 of 1161 supported recipe(s)"),
+            srv.all_contains("Mod recipes: loaded 1172 of 1172 supported recipe(s)"),
             "mod jar recipes missing:\n{}",
             srv.recent(0)
         );
         assert!(
-            srv.all_contains("0 failed, 208 skipped with unsupported serializer(s)"),
+            srv.all_contains("0 failed, 197 skipped with unsupported serializer(s)"),
             "unsupported mod recipe serializers not reported:\n{}",
             srv.recent(0)
         );
@@ -1116,6 +1116,94 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 && !controller_now.contains("gravel")
                 && controller_now.contains("Speed:"),
             "controller block entity after crushing: {controller_now}"
+        );
+        // Create's mechanical mixer (`create:mechanical_mixer`): the mixer at (5, 102, 7) is a
+        // vertical small-cog block driven by a cogwheel (axis y) beside it at (6, 102, 7),
+        // which a creative motor facing down above it at (6, 103, 7) drives at ScrollValue 32
+        // (-32 on the cog, +32 on the mixer through the meshing -1). Medium speed
+        // (|speed| >= 20) mixes the basin at the probe (5, 100, 7): Create's
+        // `create:mixing/andesite_alloy` consumes andesite + iron nugget (tag c:nuggets/iron)
+        // into create:andesite_alloy.
+        for (x, y, z, block) in [(5, 100, 7, "create:basin")] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let mixing_inputs = "{InputItems:{Size:9,Items:[{Slot:0,id:\"minecraft:andesite\",count:1},{Slot:1,id:\"minecraft:iron_nugget\",count:1}]}}";
+        srv.command(
+            &format!("neoforge native be merge {mixing_inputs}"),
+            "NeoForge native: merged {InputItems:{Size:9,Items:[{Slot:0,id:\"minecraft:andesite\",count:1},{Slot:1,id:\"minecraft:iron_nugget\",count:1}]}} into block entity at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        for (x, y, z, block) in [
+            (5, 102, 7, "create:mechanical_mixer"),
+            (6, 102, 7, "create:cogwheel[axis=y,waterlogged=false]"),
+            (6, 103, 7, "create:creative_motor[facing=down]"),
+        ] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        srv.command(
+            "neoforge native be merge at 6 103 7 {ScrollValue:32}",
+            "NeoForge native: merged {ScrollValue:32} into block entity at (6, 103, 7)",
+            Duration::from_secs(20),
+        );
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut mixed = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 5, 100, 7);
+            if line.contains("id:\"create:basin\"")
+                && line.contains("OutputItems:")
+                && line.contains("id:\"create:andesite_alloy\"")
+            {
+                mixed = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        let mixed = mixed.unwrap_or_else(|| {
+            panic!(
+                "mechanical mixer did not mix andesite + iron nugget into andesite alloy:\n{}",
+                srv.recent(0)
+            )
+        });
+        assert!(
+            !mixed.contains("minecraft:andesite") && !mixed.contains("minecraft:iron_nugget"),
+            "basin input not consumed by mixing: {mixed}"
+        );
+        let mixer = read_be(&mut srv, 5, 102, 7);
+        assert!(
+            mixer.contains("id:\"create:mechanical_mixer\"")
+                && mixer.contains("Speed:32.0f")
+                && mixer.contains("Source:[I;6,103,7]")
+                && mixer.contains("Running:")
+                && mixer.contains("Ticks:"),
+            "mixer block entity: {mixer}"
         );
         // Restore the probe block entity expected by the restart persistence checks below
         // (cogwheel with Speed 16 and the integer Source:42, driving the shaft at (6, 100, 7)).

@@ -447,21 +447,78 @@ impl Plugin for NeoForgeLayer {
                                     ),
                                 )
                                 .then(
-                                    Command::<NeoForgeLayer>::literal("merge").then(
-                                        Command::<NeoForgeLayer>::argument(
-                                            "snbt",
-                                            ArgType::GreedyString,
+                                    Command::<NeoForgeLayer>::literal("merge")
+                                        .then(
+                                            Command::<NeoForgeLayer>::argument(
+                                                "snbt",
+                                                ArgType::GreedyString,
+                                            )
+                                            .executes(
+                                                |layer, _ctx, inv| {
+                                                    let snbt = inv
+                                                        .string("snbt")
+                                                        .unwrap_or_default()
+                                                        .to_owned();
+                                                    layer.native_be_merge_command(&snbt, inv)
+                                                },
+                                            ),
                                         )
-                                        .executes(
-                                            |layer, _ctx, inv| {
-                                                let snbt = inv
-                                                    .string("snbt")
-                                                    .unwrap_or_default()
-                                                    .to_owned();
-                                                layer.native_be_merge_command(&snbt, inv)
-                                            },
+                                        .then(
+                                            Command::<NeoForgeLayer>::literal("at").then(
+                                                Command::<NeoForgeLayer>::argument(
+                                                    "x",
+                                                    ArgType::Integer {
+                                                        min: None,
+                                                        max: None,
+                                                    },
+                                                )
+                                                .then(
+                                                    Command::<NeoForgeLayer>::argument(
+                                                        "y",
+                                                        ArgType::Integer {
+                                                            min: None,
+                                                            max: None,
+                                                        },
+                                                    )
+                                                    .then(
+                                                        Command::<NeoForgeLayer>::argument(
+                                                            "z",
+                                                            ArgType::Integer {
+                                                                min: None,
+                                                                max: None,
+                                                            },
+                                                        )
+                                                        .then(
+                                                            Command::<NeoForgeLayer>::argument(
+                                                                "snbt",
+                                                                ArgType::GreedyString,
+                                                            )
+                                                            .executes(|layer, _ctx, inv| {
+                                                                let x = i32::try_from(
+                                                                    inv.int("x").unwrap_or(0),
+                                                                )
+                                                                .unwrap_or(0);
+                                                                let y = i32::try_from(
+                                                                    inv.int("y").unwrap_or(0),
+                                                                )
+                                                                .unwrap_or(0);
+                                                                let z = i32::try_from(
+                                                                    inv.int("z").unwrap_or(0),
+                                                                )
+                                                                .unwrap_or(0);
+                                                                let snbt = inv
+                                                                    .string("snbt")
+                                                                    .unwrap_or_default()
+                                                                    .to_owned();
+                                                                layer.native_be_merge_at_command(
+                                                                    x, y, z, &snbt, inv,
+                                                                )
+                                                            }),
+                                                        ),
+                                                    ),
+                                                ),
+                                            ),
                                         ),
-                                    ),
                                 ),
                         ),
                 ),
@@ -1116,34 +1173,56 @@ impl NeoForgeLayer {
 
     /// Schedules merging SNBT into the block entity data at the probe position.
     fn native_be_merge_command(&self, snbt: &str, inv: &Invocation<'_>) -> Result<i32> {
+        self.native_be_merge_at(NATIVE_X, NATIVE_Y, NATIVE_Z, snbt, inv)
+    }
+
+    /// Schedules merging SNBT into a block entity at explicit coordinates
+    /// (`native be merge at <x> <y> <z> <snbt>`).
+    fn native_be_merge_at_command(
+        &self,
+        x: i32,
+        y: i32,
+        z: i32,
+        snbt: &str,
+        inv: &Invocation<'_>,
+    ) -> Result<i32> {
+        self.native_be_merge_at(x, y, z, snbt, inv)
+    }
+
+    fn native_be_merge_at(
+        &self,
+        x: i32,
+        y: i32,
+        z: i32,
+        snbt: &str,
+        inv: &Invocation<'_>,
+    ) -> Result<i32> {
         let snbt = snbt.trim().to_owned();
         if snbt.is_empty() {
-            return Err(Error::msg("usage: /neoforge native be merge <snbt>"));
+            return Err(Error::msg(
+                "usage: /neoforge native be merge [at <x> <y> <z>] <snbt>",
+            ));
         }
         let world = World::find("world").map_err(|e| Error::msg(format!("world `world`: {e}")))?;
         let handle = world.0;
         let label = snbt.clone();
         world
-            .request_chunk(0, 0, true, move |ctx| {
+            .request_chunk(x.div_euclid(16), z.div_euclid(16), true, move |ctx| {
                 let w = ctx.world(handle);
-                let pos = BlockPos {
-                    x: NATIVE_X,
-                    y: NATIVE_Y,
-                    z: NATIVE_Z,
-                };
+                let pos = BlockPos { x, y, z };
                 match w.merge_block_entity(pos, &label) {
                     Ok(()) => info!(
-                        "NeoForge native: merged {label} into block entity at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z})"
+                        "NeoForge native: merged {label} into block entity at ({x}, {y}, {z})"
                     ),
                     Err(e) => warn!(
-                        "NeoForge native: cannot merge into block entity at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z}): {e}"
+                        "NeoForge native: cannot merge into block entity at ({x}, {y}, {z}): {e}"
                     ),
                 }
                 Ok(())
             })
             .map_err(|e| Error::msg(format!("native be merge schedule: {e}")))?;
         inv.reply(&Text::plain(format!(
-            "NeoForge native: scheduled block entity merge at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z})"
+            "NeoForge native: scheduled block entity merge at ({x}, {y}, {z})"
         )))?;
         Ok(1)
     }
