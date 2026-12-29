@@ -183,6 +183,42 @@ impl Digging {
             }
             return false;
         }
+        // Create's `create:item_application` recipes (manual application): using an item on a
+        // placed block transforms it (e.g. andesite alloy on a stripped log into a casing)
+        // before any block or item use (`ManualApplicationRecipe.manualApplicationRecipesApplyInWorld`
+        // cancels the right-click event when a recipe matches).
+        let held_before = match hand {
+            Hand::MainHand => ctx.inventory.selected_item().clone(),
+            Hand::OffHand => ctx.inventory.offhand.clone(),
+        };
+        if !held_before.is_empty() {
+            let mut hand_stack = held_before.clone();
+            let creative = ctx.actor.creative();
+            let applied = ctx.level.level_mut().is_some_and(|level| {
+                crate::block::create_application::apply_on_block(
+                    level,
+                    pos,
+                    &mut hand_stack,
+                    creative,
+                )
+            });
+            if applied {
+                let slot = match hand {
+                    Hand::MainHand => ctx.inventory.selected_item_mut(),
+                    Hand::OffHand => Some(&mut ctx.inventory.offhand),
+                };
+                if let Some(slot) = slot {
+                    *slot = hand_stack;
+                }
+                self.item_used = true;
+                self.swing_server = true;
+                ctx.trigger_at(TriggerKind::ITEM_USED_ON_BLOCK, pos, |state| {
+                    Event::ItemUsedOnBlock(pos, state, held_before)
+                });
+                any_block_use(ctx, hand, pos, self.use_before);
+                return true;
+            }
+        }
         let has_items =
             !ctx.inventory.selected_item().is_empty() || !ctx.inventory.offhand.is_empty();
         let suppress_use = ctx.actor.sneaking && has_items;

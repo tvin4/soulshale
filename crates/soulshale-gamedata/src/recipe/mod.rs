@@ -526,6 +526,7 @@ pub fn recipe_type_supported(kind: &str) -> bool {
             | "create:haunting"
             | "create:splashing"
             | "create:cutting"
+            | "create:item_application"
     )
 }
 

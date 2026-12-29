@@ -10,19 +10,23 @@
 //!
 //! Driven, the deployer runs Create's arm cycle with `timer` 1000 and `getTimerSpeed() =
 //! (int) clamp(|speed * 2|, 8, 512)` ticks per tick: waiting -> expanding (1000 ticks down)
-//! -> activate (facing down: deploy onto the depot two blocks below) and retracting (1000
-//! ticks down) -> waiting (500 ticks). Deploying looks up Create's `create:deploying` recipe
-//! for the depot's held item (first ingredient) and the deployer's held stack (second
-//! ingredient): one item of the target stack is converted into the rolled results (a single
-//! item is replaced in place, a larger stack loses one item and results go into the depot's
-//! `OutputBuffer`), and the held stack is consumed unless the recipe's `keep_held_item` is
-//! true (tools such as axes keep their item; otherwise one item is used with its crafting
-//! remainder in place of an emptied stack). Using the deployer's front face swaps the
-//! clicked stack with its held item (`DeployerBlock.useItemOn`).
+//! -> activate and retracting (1000 ticks down) -> waiting (500 ticks). Activating on its
+//! target two blocks in front: a depot receives a `create:deploying` recipe (or, as Create's
+//! `ManualApplicationRecipe.asDeploying`, a `create:item_application` recipe) applied to its
+//! held item, and a world block in USE mode receives a `create:item_application` recipe
+//! (`create_application.rs`: e.g. andesite alloy on a stripped log becomes an andesite casing).
+//! Deploying looks up Create's `create:deploying` recipe for the depot's held item (first
+//! ingredient) and the deployer's held stack (second ingredient): one item of the target stack
+//! is converted into the rolled results (a single item is replaced in place, a larger stack
+//! loses one item and results go into the depot's `OutputBuffer`), and the held stack is
+//! consumed unless the recipe's `keep_held_item` is true (tools such as axes keep their item;
+//! otherwise one item is used with its crafting remainder in place of an emptied stack). Using
+//! the deployer's front face swaps the clicked stack with its held item
+//! (`DeployerBlock.useItemOn`).
 //!
-//! Not simulated yet: world block interaction (`PUNCH`/`USE` on blocks and item entities),
-//! redstone locking, filter slots, overflow item collection, tool durability damage and the
-//! separate `create:item_application` block-placement recipes.
+//! Not simulated yet: other world block interaction (`PUNCH` breaking/harvesting, block `USE`
+//! actions beyond `create:item_application`), redstone locking, filter slots, overflow item
+//! collection and tool durability damage.
 
 use soulshale_base::BlockPos;
 use soulshale_data::block::{BlockId, BlockState};
@@ -181,15 +185,18 @@ fn facing_of(state: BlockState) -> Option<(String, (i32, i32, i32))> {
     Some((facing.to_owned(), offset))
 }
 
-/// The first `create:deploying` recipe matching the held stack deployed onto `target`.
+/// The first recipe matching the held stack deployed onto `target`: a `create:deploying`
+/// recipe, else a `create:item_application` recipe (Create converts item application recipes to
+/// deployer recipes: `ManualApplicationRecipe.asDeploying`).
 fn deploying_recipe(
     level: &Level,
     target: &ItemStack,
     held: &ItemStack,
 ) -> Option<ProcessingRecipe> {
-    level
-        .game_data()
-        .and_then(|data| data.recipes.find_deploying(target, held))
+    let recipes = &level.game_data()?.recipes;
+    recipes
+        .find_deploying(target, held)
+        .or_else(|| recipes.find_item_application_item(target, held))
         .cloned()
 }
 
@@ -333,7 +340,14 @@ pub fn tick_deployer(level: &mut Level, pos: BlockPos, state: BlockState) {
                 pos.y + offset.1 * 2,
                 pos.z + offset.2 * 2,
             );
-            if mode == MODE_USE && depot_has_recipe(level, target, &held) {
+            // `DeployerBlockEntity.tick` WAITING: USE mode starts only when
+            // `DeployerHandler.shouldActivate` would act on the target. Supported here: a depot
+            // with a deploying/item application recipe, or a placed block with an
+            // item application recipe.
+            let can_use = mode == MODE_USE
+                && (depot_has_recipe(level, target, &held)
+                    || crate::block::create_application::has_recipe(level, target, &held));
+            if can_use {
                 // `start()`: extend the arm.
                 state_code = STATE_EXPANDING;
                 timer = EXPAND_TIMER;
@@ -342,12 +356,29 @@ pub fn tick_deployer(level: &mut Level, pos: BlockPos, state: BlockState) {
             }
         }
         STATE_EXPANDING => {
-            // `activate()` on the belt/depot stream: only a downward facing deployer
-            // deploys onto the depot two blocks below.
-            if facing_of(state).is_some_and(|(facing, _)| facing == "down") {
-                let depot = BlockPos::new(pos.x, pos.y - 2, pos.z);
-                if activate_on_depot(level, depot, &mut held) {
-                    held_changed = true;
+            // Facing down onto a depot: `BeltDeployerCallbacks.activate` on the depot two
+            // blocks below; otherwise USE mode applies `create:item_application` to the block
+            // two blocks in front (`DeployerHandler.activate`).
+            let mut applied = false;
+            if let Some((facing, offset)) = facing_of(state) {
+                let target = BlockPos::new(
+                    pos.x + offset.0 * 2,
+                    pos.y + offset.1 * 2,
+                    pos.z + offset.2 * 2,
+                );
+                if facing == "down" {
+                    let depot = BlockPos::new(pos.x, pos.y - 2, pos.z);
+                    if activate_on_depot(level, depot, &mut held) {
+                        held_changed = true;
+                        applied = true;
+                    }
+                }
+                if !applied && mode == MODE_USE {
+                    if crate::block::create_application::apply_on_block(
+                        level, target, &mut held, false,
+                    ) {
+                        held_changed = true;
+                    }
                 }
             }
             state_code = STATE_RETRACTING;

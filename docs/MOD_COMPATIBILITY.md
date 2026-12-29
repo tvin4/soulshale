@@ -572,20 +572,22 @@ classes and Fabric API modules incrementally.
       is implemented: the 1.21.1 Vanilla recipe types and Create's standard processing types
       (`create:milling`, `create:crushing`, `create:pressing`, `create:compacting`,
       `create:mixing`, `create:deploying`, `create:haunting`, `create:splashing`,
-      `create:cutting`) into `Recipes::create_processing` (multi-ingredient recipes keep their
+      `create:cutting`, `create:item_application`) into `Recipes::create_processing`
+      (multi-ingredient recipes keep their
       ingredient lists; compacting/mixing flag fluid ingredients via `has_fluid` and record
       `heat_requirement` as `HeatRequirement`, deploying records `keep_held_item`, so fluid or
       heated recipes load but never match until fluids and heat sources are simulated); the
       recipe book
       and `update_recipes` include the Vanilla-format ones, with official client item ids
       remapped on the wire for ingredients and results. With Create 6.0.10 + NeoForge 21.1.268
-      the native server logs `Mod recipes: loaded 1339 of 1339 supported recipe(s) from 2 jar(s)
-      [create-1.21.1-6.0.10.jar, neoforge-21.1.268-universal.jar]; 0 failed, 30 skipped with
-      unsupported serializer(s) (...), 515 skipped by conditions` and `Loaded 1549 crafting, 136
-      cooking, 577 stonecutter and 33 smithing recipes`; the 208 skipped are Create's
-      processing serializers not implemented yet (`create:deploying`,
-      `create:mechanical_crafting`, `create:mixing`, `create:filling`,
-      `create:emptying`, `create:item_application`, ...). Verified with the real NeoForge
+      the native server logs `Mod recipes: loaded 1347 of 1347 supported recipe(s) from 2 jar(s)
+      [create-1.21.1-6.0.10.jar, neoforge-21.1.268-universal.jar]; 0 failed, 22 skipped with
+      unsupported serializer(s) (create:emptying 2, create:filling 10, create:item_copying 1,
+      create:mechanical_crafting 4, create:sandpaper_polishing 1, create:sequenced_assembly 3,
+      create:toolbox_dyeing 1), 515 skipped by conditions` and `Loaded 1549 crafting, 136
+      cooking, 577 stonecutter and 33 smithing recipes`; the 22 skipped are Create's processing
+      serializers not implemented yet (`create:filling`, `create:emptying`,
+      `create:mechanical_crafting`, `create:sequenced_assembly`, ...). Verified with the real NeoForge
       21.1.268 + Create 6.0.10 client: the recipe manager receives 2295 recipes (1290 Vanilla +
       1005 Create) and returns `create:crafting/kinetics/cogwheel` -> `create:cogwheel x1`,
       `.../gearshift` -> `create:gearshift x1` (using `c:dusts/redstone` from NeoForge's jar),
@@ -744,6 +746,35 @@ classes and Fabric API modules incrementally.
       on the depot and `Mode: 1`, `State: 0`, `Timer: -12`, `Speed: 16.0f`, `Source: [I; 7, 92,
       8]`, `HeldItem: {}`, `Inventory: []`, `Reach: 0.75f` on the deployer, rendered without
       block entity errors; screenshots `deployer_client.png`, `deployer_data.png`).
+    - **Create item application (native).** `soulshale-game/src/block/create_application.rs`
+      simulates `create:item_application` recipes (e.g. andesite/copper/brass casing from
+      stripped logs or stripped wood + alloy/ingots): a recipe matches when the target block's
+      item (`BlockItem`; dynamic blocks use their same-name item whose block is the block)
+      matches the first ingredient and the held stack the second. The first result is rolled;
+      as a block item it becomes the new block's default state with matching properties copied
+      from the old state (`BlockHelper.copyProperties`), else air; the old block is destroyed
+      without drops and remaining results pop as items
+      (`ItemApplicationRecipe.getRollableResultsExceptBlock`). Manual right-click on a block
+      (`ManualApplicationRecipe.manualApplicationRecipesApplyInWorld`, before block/item use)
+      and a deployer's USE mode world interaction on the block two blocks in front consume one
+      held item unless the user is creative or the recipe has `keep_held_item` (crafting
+      remainder replaces an emptied stack or pops). A deployer also applies these recipes to a
+      depot's held item (`ManualApplicationRecipe.asDeploying`: the stripped log item on a
+      depot becomes the casing item). Verified by the unit test
+      `item_application_converts_blocks_manually_and_with_deployer` (dynamic stripped log
+      `axis=z` becomes a dynamic casing manually for 1 alloy and free in creative mode; a
+      motor-driven downward deployer converts a world block two blocks below and converts a
+      stripped log item on a depot, consuming its held alloy), by `official_server_e2e` with
+      Create 6.0.10 (deployer at (3, 94, 7) facing down with `create:andesite_alloy` turns the
+      `minecraft:stripped_oak_log` at (3, 92, 7) into `create:andesite_casing` via
+      `create:item_application/andesite_casing_from_log`; `native get at` reads
+      `create:andesite_casing`, the deployer's held alloy is consumed), and with the real
+      NeoForge 21.1.268 + Create 6.0.10 client (creative player at (11.5, 81, 6.5) holding an
+      andesite alloy right-clicks the stripped oak log at (11, 81, 5); the late
+      `execute if block 11 81 5 create:andesite_casing run say casing_applied` prints
+      `[CreateProbe] casing_applied` and the screenshot shows the andesite casing;
+      `application_client.png`). Not simulated: the copper break sound, Create's casing
+      advancements and tool durability damage for damageable held items.
     - **Create mechanical saw (native).** `soulshale-game/src/block/create_saw.rs` simulates
       `create:mechanical_saw` (block entity `create:saw`): a directional kinetic block
       (`facing`; horizontal facing turns around the facing axis with a shaft only on its back,
@@ -898,10 +929,11 @@ classes and Fabric API modules incrementally.
       ids, and Vanilla recipe serializers plus Create's standard processing recipe files
       (`create:milling`, `create:crushing`, `create:pressing`, `create:compacting`,
       `create:mixing`, `create:deploying`, `create:haunting`, `create:splashing`,
-      `create:cutting`) are parsed
+      `create:cutting`, `create:item_application`) are parsed
       natively, but only the
       millstone, the mechanical press (with depot and basin), the crushing wheels (with their
-      controller), the mechanical mixer, the deployer, the mechanical saw and the encased fan
+      controller), the mechanical mixer, the deployer (including item application on world
+      blocks and depots), the mechanical saw and the encased fan
       have native block entity processing;
       the other
       Create processing recipes are skipped and not craftable on the native server yet. Light,

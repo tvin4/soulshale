@@ -390,7 +390,48 @@ impl Plugin for NeoForgeLayer {
                         )
                         .then(
                             Command::<NeoForgeLayer>::literal("get")
-                                .executes(|layer, _ctx, inv| layer.native_get_command(inv)),
+                                .executes(|layer, _ctx, inv| layer.native_get_command(inv))
+                                .then(
+                                    Command::<NeoForgeLayer>::literal("at").then(
+                                        Command::<NeoForgeLayer>::argument(
+                                            "x",
+                                            ArgType::Integer {
+                                                min: None,
+                                                max: None,
+                                            },
+                                        )
+                                        .then(
+                                            Command::<NeoForgeLayer>::argument(
+                                                "y",
+                                                ArgType::Integer {
+                                                    min: None,
+                                                    max: None,
+                                                },
+                                            )
+                                            .then(
+                                                Command::<NeoForgeLayer>::argument(
+                                                    "z",
+                                                    ArgType::Integer {
+                                                        min: None,
+                                                        max: None,
+                                                    },
+                                                )
+                                                .executes(|layer, _ctx, inv| {
+                                                    let x =
+                                                        i32::try_from(inv.int("x").unwrap_or(0))
+                                                            .unwrap_or(0);
+                                                    let y =
+                                                        i32::try_from(inv.int("y").unwrap_or(0))
+                                                            .unwrap_or(0);
+                                                    let z =
+                                                        i32::try_from(inv.int("z").unwrap_or(0))
+                                                            .unwrap_or(0);
+                                                    layer.native_get_at_command(x, y, z, inv)
+                                                }),
+                                            ),
+                                        ),
+                                    ),
+                                ),
                         )
                         .then(
                             Command::<NeoForgeLayer>::literal("item").then(
@@ -1090,16 +1131,32 @@ impl NeoForgeLayer {
 
     /// Schedules reading the native probe position and logs the block state text.
     fn native_get_command(&self, inv: &Invocation<'_>) -> Result<i32> {
+        self.native_get_at(NATIVE_X, NATIVE_Y, NATIVE_Z, true, inv)
+    }
+
+    /// Schedules reading an explicit position's block state text (`native get at <x> <y> <z>`).
+    fn native_get_at_command(&self, x: i32, y: i32, z: i32, inv: &Invocation<'_>) -> Result<i32> {
+        self.native_get_at(x, y, z, false, inv)
+    }
+
+    fn native_get_at(
+        &self,
+        x: i32,
+        y: i32,
+        z: i32,
+        force_chunk: bool,
+        inv: &Invocation<'_>,
+    ) -> Result<i32> {
         let world = World::find("world").map_err(|e| Error::msg(format!("world `world`: {e}")))?;
         let handle = world.0;
+        let (chunk_x, chunk_z) = (x.div_euclid(16), z.div_euclid(16));
         world
-            .request_chunk(0, 0, true, move |ctx| {
-                let w = ctx.world(handle);
-                let pos = BlockPos {
-                    x: NATIVE_X,
-                    y: NATIVE_Y,
-                    z: NATIVE_Z,
-                };
+            .request_chunk(chunk_x, chunk_z, true, move |ctx| {
+                let mut w = ctx.world(handle);
+                if force_chunk && let Err(e) = w.set_force_loaded(chunk_x, chunk_z, true) {
+                    warn!("NeoForge native: cannot force-load chunk ({chunk_x}, {chunk_z}): {e}");
+                }
+                let pos = BlockPos { x, y, z };
                 match w.block(pos) {
                     Ok(state) => {
                         let text = state
@@ -1109,19 +1166,15 @@ impl NeoForgeLayer {
                             .kind()
                             .map(|k| format!("{k:?}"))
                             .unwrap_or_else(|e| format!("<type error: {e}>"));
-                        info!(
-                            "NeoForge native: ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z}) is {text} ({kind})"
-                        );
+                        info!("NeoForge native: ({x}, {y}, {z}) is {text} ({kind})");
                     }
-                    Err(e) => warn!(
-                        "NeoForge native: cannot read ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z}): {e}"
-                    ),
+                    Err(e) => warn!("NeoForge native: cannot read ({x}, {y}, {z}): {e}"),
                 }
                 Ok(())
             })
             .map_err(|e| Error::msg(format!("native get schedule: {e}")))?;
         inv.reply(&Text::plain(format!(
-            "NeoForge native: scheduled get at ({NATIVE_X}, {NATIVE_Y}, {NATIVE_Z})"
+            "NeoForge native: scheduled get at ({x}, {y}, {z})"
         )))?;
         Ok(1)
     }

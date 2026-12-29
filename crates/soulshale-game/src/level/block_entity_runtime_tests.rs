@@ -2569,3 +2569,214 @@ fn kinetic_transmission_clutch_gearshift_and_gearbox() {
     assert_eq!(speed_at(&level, south_pos), 16.0);
     assert_eq!(source_at(&level, south_pos), Some(source_tag.clone()));
 }
+
+/// Create's `create:item_application` recipes: a held item applied to a placed block
+/// transforms it (manual application, also the deployer's USE mode on a world block) and a
+/// deployer applies the same recipe to a depot item (`ManualApplicationRecipe.asDeploying`).
+/// A dynamic stripped log (`axis=z`) becomes a dynamic casing without properties; the held
+/// stack loses one item unless the user is creative, and the deployer consumes its held item.
+#[test]
+fn item_application_converts_blocks_manually_and_with_deployer() {
+    use crate::block::create_deployer::{DEPLOYER, deployer_swap};
+    use crate::block::create_press::{DEPOT, depot_use, read_held_item};
+    use crate::block::kinetic::speed_of;
+    use soulshale_base::ChunkPos;
+    use soulshale_item::item::ItemStack;
+
+    let _guard = kinetic_guard();
+    let axis_properties = vec![(
+        "axis".to_owned(),
+        vec!["x".to_owned(), "y".to_owned(), "z".to_owned()],
+    )];
+    let axis_defaults = vec![("axis".to_owned(), "x".to_owned())];
+    let log = soulshale_data::dynamic::register_block_def(
+        "gametest:stripped_log",
+        &axis_properties,
+        &axis_defaults,
+        None,
+    )
+    .unwrap_or_else(|e| panic!("gametest:stripped_log: {e}"));
+    let casing = soulshale_data::dynamic::register_block_def("gametest:casing", &[], &[], None)
+        .unwrap_or_else(|e| panic!("gametest:casing: {e}"));
+    let log_item =
+        soulshale_data::dynamic::register_item("gametest:stripped_log").expect("log item");
+    let casing_item =
+        soulshale_data::dynamic::register_item("gametest:casing").expect("casing item");
+    let alloy_item = soulshale_data::dynamic::register_item("gametest:alloy").expect("alloy item");
+    let facing_props = vec![(
+        "facing".to_owned(),
+        ["north", "east", "south", "west", "up", "down"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    )];
+    let motor = soulshale_data::dynamic::register_block_def(
+        "create:creative_motor",
+        &facing_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some("create:motor"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let deployer = soulshale_data::dynamic::register_block_def(
+        "create:deployer",
+        &facing_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some(DEPLOYER),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let depot = soulshale_data::dynamic::register_block_def("create:depot", &[], &[], Some(DEPOT))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let recipes = soulshale_gamedata::recipe::Recipes::load_with(
+        &[],
+        &|_| None,
+        &[(
+            "gametest:application".to_owned(),
+            serde_json::json!({
+                "type": "create:item_application",
+                "ingredients": [
+                    {"item": "gametest:stripped_log"},
+                    {"item": "gametest:alloy"}
+                ],
+                "results": [{"id": "gametest:casing"}]
+            }),
+        )],
+    );
+    assert_eq!(recipes.create_processing.len(), 1);
+    let game = std::sync::Arc::new(soulshale_gamedata::GameData {
+        recipes: std::sync::Arc::new(recipes),
+        ..soulshale_gamedata::GameData::default()
+    });
+    let mut level = flat_level();
+    level.set_game_data(Some(game));
+    let chunk = ChunkPos::new(18, 18);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let base_x = 18 * 16;
+    let base_z = 18 * 16;
+    let y = -60;
+    let log_state = log
+        .default_state()
+        .with_by_name("axis", "z")
+        .unwrap_or_else(|| panic!("axis=z"));
+    let casing_state = casing.default_state();
+    let motor_east = motor
+        .default_state()
+        .with_by_name("facing", "east")
+        .unwrap_or_else(|| panic!("facing=east"));
+    let deployer_down = deployer
+        .default_state()
+        .with_by_name("facing", "down")
+        .unwrap_or_else(|| panic!("facing=down"));
+
+    // Manual application: two alloy on a stripped log become one alloy and a casing block.
+    let manual_pos = BlockPos::new(base_x + 1, y, base_z + 3);
+    assert!(level.set_block(manual_pos, log_state, update::ALL));
+    let mut held = ItemStack::new(alloy_item.0, 2);
+    assert!(crate::block::create_application::apply_on_block(
+        &mut level, manual_pos, &mut held, false
+    ));
+    assert_eq!(level.block(manual_pos), casing_state);
+    assert_eq!(held.count, 1);
+    // A casing block does not match the recipe again.
+    assert!(!crate::block::create_application::apply_on_block(
+        &mut level, manual_pos, &mut held, false
+    ));
+    assert_eq!(held.count, 1);
+    // Creative players keep the held item; survival consumes the last one.
+    assert!(level.set_block(manual_pos, log_state, update::ALL));
+    let mut creative_held = ItemStack::new(alloy_item.0, 1);
+    assert!(crate::block::create_application::apply_on_block(
+        &mut level,
+        manual_pos,
+        &mut creative_held,
+        true
+    ));
+    assert_eq!(level.block(manual_pos), casing_state);
+    assert_eq!(creative_held.count, 1);
+    assert!(level.set_block(manual_pos, log_state, update::ALL));
+    let mut last_held = ItemStack::new(alloy_item.0, 1);
+    assert!(crate::block::create_application::apply_on_block(
+        &mut level,
+        manual_pos,
+        &mut last_held,
+        false
+    ));
+    assert_eq!(level.block(manual_pos), casing_state);
+    assert!(last_held.is_empty());
+
+    // Deployer USE mode on a world block two blocks below (facing down): the held alloy is
+    // consumed and the stripped log becomes a casing.
+    let deployer_pos = BlockPos::new(base_x + 3, y, base_z + 3);
+    let motor_pos = BlockPos::new(base_x + 2, y, base_z + 3);
+    let target_pos = BlockPos::new(base_x + 3, y - 2, base_z + 3);
+    assert!(level.set_block(target_pos, log_state, update::ALL));
+    assert!(level.set_block(deployer_pos, deployer_down, update::ALL));
+    assert!(level.set_block(motor_pos, motor_east, update::ALL));
+    let mut hand = ItemStack::new(alloy_item.0, 1);
+    deployer_swap(&mut level, deployer_pos, &mut hand).expect("deployer swap");
+    assert!(hand.is_empty());
+    for _ in 0..3 {
+        super::tests::tick(&mut level);
+    }
+    match level.block_entity(deployer_pos) {
+        Some(E::Dynamic(entity)) => assert_eq!(speed_of(&entity.data), 16.0),
+        other => panic!("deployer block entity: {other:?}"),
+    }
+    let mut applied = false;
+    for _ in 0..120 {
+        super::tests::tick(&mut level);
+        if level.block(target_pos) == casing_state {
+            applied = true;
+            break;
+        }
+    }
+    assert!(
+        applied,
+        "deployer did not apply item_application to the block"
+    );
+    let mut got = ItemStack::EMPTY;
+    deployer_swap(&mut level, deployer_pos, &mut got).expect("deployer swap");
+    assert!(got.is_empty(), "deployer held item must be consumed");
+
+    // Deployer on a depot item (`ManualApplicationRecipe.asDeploying`): the stripped log item
+    // on the depot becomes a casing item and the deployer's alloy is consumed.
+    let depot_pos = BlockPos::new(base_x + 5, y - 2, base_z + 3);
+    let deployer2_pos = BlockPos::new(base_x + 5, y, base_z + 3);
+    let motor2_pos = BlockPos::new(base_x + 4, y, base_z + 3);
+    assert!(level.set_block(depot_pos, depot.default_state(), update::ALL));
+    assert!(level.set_block(deployer2_pos, deployer_down, update::ALL));
+    assert!(level.set_block(motor2_pos, motor_east, update::ALL));
+    for _ in 0..3 {
+        super::tests::tick(&mut level);
+    }
+    let mut log_hand = ItemStack::new(log_item.0, 1);
+    let taken = depot_use(&mut level, depot_pos, &mut log_hand).expect("depot use");
+    assert!(taken.is_empty() && log_hand.is_empty());
+    let mut alloy_hand = ItemStack::new(alloy_item.0, 1);
+    deployer_swap(&mut level, deployer2_pos, &mut alloy_hand).expect("deployer swap");
+    assert!(alloy_hand.is_empty());
+    let mut depot_applied = false;
+    for _ in 0..120 {
+        super::tests::tick(&mut level);
+        let held_item = match level.block_entity(depot_pos) {
+            Some(E::Dynamic(entity)) => read_held_item(&entity.data),
+            _ => None,
+        };
+        if held_item.is_some_and(|stack| stack.item == casing_item.0 && stack.count == 1) {
+            depot_applied = true;
+            break;
+        }
+    }
+    assert!(
+        depot_applied,
+        "deployer did not apply item_application to the depot item"
+    );
+    let mut got2 = ItemStack::EMPTY;
+    deployer_swap(&mut level, deployer2_pos, &mut got2).expect("deployer swap");
+    assert!(
+        got2.is_empty(),
+        "second deployer held item must be consumed"
+    );
+}

@@ -29,6 +29,7 @@ pub(crate) mod contact;
 pub(crate) mod container;
 pub(crate) mod crafter;
 pub(crate) mod creaking_heart;
+pub(crate) mod create_application;
 pub(crate) mod create_crusher;
 pub(crate) mod create_deployer;
 pub(crate) mod create_fan;

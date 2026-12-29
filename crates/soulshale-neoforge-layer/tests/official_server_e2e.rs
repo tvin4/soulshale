@@ -1,4 +1,4 @@
-//! Whole-server end-to-end test of the NeoForge layer's official mode: the real `soulshale`
+﻿//! Whole-server end-to-end test of the NeoForge layer's official mode: the real `soulshale`
 //! binary starts with `plugins/neoforge/`, `SOULSHALE_NEOFORGE_MODE=official` and a NeoForge test
 //! mod in `mods/`; the plugin downloads the pinned official NeoForge 21.1.268 installer, installs
 //! the patched Minecraft 1.21.1 server into its cache and boots it with genuine ModLauncher/FML.
@@ -452,12 +452,12 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         // `neoforge:conditions` are met (Create's compatibility recipes for absent mods are
         // skipped, as are serializers the server does not implement yet).
         assert!(
-            srv.all_contains("Mod recipes: loaded 1339 of 1339 supported recipe(s)"),
+            srv.all_contains("Mod recipes: loaded 1347 of 1347 supported recipe(s)"),
             "mod jar recipes missing:\n{}",
             srv.recent(0)
         );
         assert!(
-            srv.all_contains("0 failed, 30 skipped with unsupported serializer(s)"),
+            srv.all_contains("0 failed, 22 skipped with unsupported serializer(s)"),
             "unsupported mod recipe serializers not reported:\n{}",
             srv.recent(0)
         );
@@ -1679,6 +1679,71 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         assert!(
             north.contains("Speed:-16.0f") && north.contains("Source:[I;2,95,7]"),
             "gearbox north output shaft: {north}"
+        );
+        // Create's `create:item_application` recipes through a deployer's USE mode world
+        // interaction: a deployer at (3, 94, 7) facing down, driven by a creative motor at
+        // (2, 94, 7) facing east, holds create:andesite_alloy and targets the stripped oak log
+        // two blocks below at (3, 92, 7). Create's
+        // `create:item_application/andesite_casing_from_log` (tag c:stripped_logs +
+        // create:andesite_alloy) turns the log into a create:andesite_casing block and consumes
+        // the deployer's held alloy.
+        for (x, y, z, block) in [
+            (3, 92, 7, "minecraft:stripped_oak_log[axis=y]"),
+            (3, 94, 7, "create:deployer[facing=down]"),
+            (2, 94, 7, "create:creative_motor[facing=east]"),
+        ] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z})"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let alloy_in_deployer = "{HeldItem:{id:\"create:andesite_alloy\",count:1},Inventory:[{Slot:0b,id:\"create:andesite_alloy\",count:1}]}";
+        srv.command(
+            &format!("neoforge native be merge at 3 94 7 {alloy_in_deployer}"),
+            "NeoForge native: merged {HeldItem:{id:\"create:andesite_alloy\",count:1},Inventory:[{Slot:0b,id:\"create:andesite_alloy\",count:1}]} into block entity at (3, 94, 7)",
+            Duration::from_secs(20),
+        );
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut converted = None;
+        while Instant::now() < deadline {
+            let from_get = srv.count();
+            srv.command(
+                "neoforge native get at 3 92 7",
+                "NeoForge native: scheduled get at (3, 92, 7)",
+                Duration::from_secs(20),
+            );
+            if let Some(line) = srv.wait_for_line(
+                from_get,
+                "NeoForge native: (3, 92, 7) is ",
+                Duration::from_secs(15),
+            ) && line.contains("create:andesite_casing")
+            {
+                converted = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        assert!(
+            converted.is_some(),
+            "deployer did not apply item_application to the stripped log:\n{}",
+            srv.recent(0)
+        );
+        let item_app_deployer = read_be(&mut srv, 3, 94, 7);
+        assert!(
+            item_app_deployer.contains("id:\"create:deployer\"")
+                && !item_app_deployer.contains("andesite_alloy"),
+            "deployer block entity after item application: {item_app_deployer}"
         );
         // Restore the probe block entity expected by the restart persistence checks below
         // (cogwheel with Speed 16 and the integer Source:42, driving the shaft at (6, 100, 7)).

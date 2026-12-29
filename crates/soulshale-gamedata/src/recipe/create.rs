@@ -1,7 +1,8 @@
 //! Create's processing recipes (`create:milling`, `create:crushing`, `create:pressing`,
 //! `create:compacting`, `create:mixing`, `create:deploying`, `create:haunting`,
-//! `create:splashing`, `create:cutting`), read from the recipe files of mod jars. Their JSON
-//! is Create's `ProcessingRecipe`: an `ingredients` list, a `processing_time` in ticks
+//! `create:splashing`, `create:cutting`, `create:item_application`), read from the recipe files
+//! of mod jars. Their JSON is Create's `ProcessingRecipe`: an `ingredients` list, a
+//! `processing_time` in ticks
 //! (default 100), an optional `heat_requirement` (`heated`/`superheated`, none by default), an
 //! optional `keep_held_item` (deploying: the held tool is not consumed) and a `results` list
 //! with a count and a chance per output.
@@ -30,6 +31,7 @@ pub enum ProcessingKind {
     Haunting,
     Splashing,
     Cutting,
+    ItemApplication,
 }
 
 impl ProcessingKind {
@@ -46,6 +48,7 @@ impl ProcessingKind {
             "create:haunting" => Some(Self::Haunting),
             "create:splashing" => Some(Self::Splashing),
             "create:cutting" => Some(Self::Cutting),
+            "create:item_application" => Some(Self::ItemApplication),
             _ => None,
         }
     }
@@ -62,6 +65,7 @@ impl ProcessingKind {
             Self::Haunting => "create:haunting",
             Self::Splashing => "create:splashing",
             Self::Cutting => "create:cutting",
+            Self::ItemApplication => "create:item_application",
         }
     }
 }
@@ -187,6 +191,51 @@ impl Recipes {
         }
         self.create_processing.iter().find(|recipe| {
             recipe.kind == ProcessingKind::Deploying
+                && !recipe.has_fluid
+                && recipe.ingredients.len() == 2
+                && recipe.ingredients[0].test(target)
+                && recipe.ingredients[1].test(held)
+        })
+    }
+
+    /// The first `create:item_application` recipe whose first ingredient matches the item of
+    /// the placed block `state` (`ItemApplicationRecipe.testBlock`) and whose second ingredient
+    /// matches `held`, in id order (`ManualApplicationRecipe.manualApplicationRecipesApplyInWorld`).
+    pub fn find_item_application(
+        &self,
+        state: soulshale_data::block::BlockState,
+        held: &ItemStack,
+    ) -> Option<&ProcessingRecipe> {
+        if held.is_empty() || state.is_air() {
+            return None;
+        }
+        let block = state.block();
+        let info = block.info();
+        let item = if info.item != u16::MAX {
+            info.item
+        } else {
+            let item = soulshale_data::item::ItemId::by_name(block.name())?;
+            if item.block() != Some(block) {
+                return None;
+            }
+            item.0
+        };
+        self.find_item_application_item(&ItemStack::new(item, 1), held)
+    }
+
+    /// The first `create:item_application` recipe matching the item stack `target` (an item on
+    /// a depot or belt) and the held item `held` (Create converts item application recipes to
+    /// deployer recipes: `ManualApplicationRecipe.asDeploying`).
+    pub fn find_item_application_item(
+        &self,
+        target: &ItemStack,
+        held: &ItemStack,
+    ) -> Option<&ProcessingRecipe> {
+        if target.is_empty() || held.is_empty() {
+            return None;
+        }
+        self.create_processing.iter().find(|recipe| {
+            recipe.kind == ProcessingKind::ItemApplication
                 && !recipe.has_fluid
                 && recipe.ingredients.len() == 2
                 && recipe.ingredients[0].test(target)
@@ -686,5 +735,81 @@ mod tests {
                 .find_deploying(&stack("minecraft:dirt"), &oak_planks)
                 .is_none()
         );
+    }
+
+    #[test]
+    fn parses_item_application_recipes_and_matches_block_items() {
+        let recipe = parse(
+            "create:item_application",
+            serde_json::json!({
+                "type": "create:item_application",
+                "ingredients": [
+                    {"tag": "minecraft:planks"},
+                    {"item": "minecraft:copper_ingot"}
+                ],
+                "results": [{"id": "minecraft:cut_copper"}]
+            }),
+        );
+        assert_eq!(recipe.kind, ProcessingKind::ItemApplication);
+        assert_eq!(recipe.ingredients.len(), 2);
+        assert_eq!(recipe.results.len(), 1);
+        let recipes = Recipes {
+            create_processing: vec![recipe.clone()],
+            ..Recipes::default()
+        };
+        let planks_block = soulshale_data::block::BlockId::by_name("minecraft:oak_planks")
+            .expect("oak planks block")
+            .default_state();
+        let copper = ItemStack::new(
+            soulshale_data::registry::ITEM
+                .id("minecraft:copper_ingot")
+                .expect("copper ingot"),
+            1,
+        );
+        let found = recipes
+            .find_item_application(planks_block, &copper)
+            .expect("item application recipe");
+        assert_eq!(found.id, recipe.id);
+        let stone = soulshale_data::block::BlockId::by_name("minecraft:stone")
+            .expect("stone")
+            .default_state();
+        assert!(recipes.find_item_application(stone, &copper).is_none());
+        let stick = ItemStack::new(
+            soulshale_data::registry::ITEM
+                .id("minecraft:stick")
+                .expect("stick"),
+            1,
+        );
+        assert!(
+            recipes
+                .find_item_application(planks_block, &stick)
+                .is_none()
+        );
+        // Item stack form (deployer on a depot or belt: `ManualApplicationRecipe.asDeploying`).
+        let planks = ItemStack::new(
+            soulshale_data::registry::ITEM
+                .id("minecraft:birch_planks")
+                .expect("birch planks"),
+            1,
+        );
+        assert!(
+            recipes
+                .find_item_application_item(&planks, &copper)
+                .is_some()
+        );
+        assert!(
+            recipes
+                .find_item_application_item(&stone_item(), &copper)
+                .is_none()
+        );
+    }
+
+    fn stone_item() -> ItemStack {
+        ItemStack::new(
+            soulshale_data::registry::ITEM
+                .id("minecraft:stone")
+                .expect("stone"),
+            1,
+        )
     }
 }
