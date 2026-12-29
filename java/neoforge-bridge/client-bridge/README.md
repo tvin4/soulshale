@@ -43,6 +43,9 @@ or JVM property of the same name in lower case with dots):
 - `SOULSHALE_CLIENT_CREATIVE`: `slot,itemId[,count]` sends `ServerboundSetCreativeModeSlot`
   45 ticks after joining.
 - `SOULSHALE_CLIENT_DEBUG`: non-empty toggles the F3 debug screen 40 ticks after joining.
+- `SOULSHALE_CLIENT_DUMP_SLOT`: inventory slot index whose stack (and any container
+  component's non-empty items) is printed as `[soulshale_client] dump ...` 90 ticks after
+  joining.
 - `SOULSHALE_CLIENT_SCREENSHOT`: saves a screenshot (relative to the game directory) 100 ticks
   after joining.
 
@@ -60,7 +63,13 @@ client connected to the native Soulshale server on port 25576 and:
   decoded by the official client as `create:encased_fluid_pipe`);
 - `/give @s create:andesite_alloy` showed the Create item; sending a creative-mode
   `set_creative_mode_slot` with the client's official item id for `create:fluid_pipe` placed
-  `create:fluid_pipe` in the world and it rendered correctly on the client.
+  `create:fluid_pipe` in the world and it rendered correctly on the client;
+- `/give @s minecraft:shulker_box[minecraft:container=[{slot:0b,item:{id:"create:andesite_alloy",count:1b}}]]`
+  was decoded by the real client with the nested Create item intact (`client.log`:
+  `[soulshale_client] dump slot 0: minecraft:shulker_box x1`,
+  `[soulshale_client] dump container item: create:andesite_alloy x1`): item ids inside
+  component values (containers, bundles, charged projectiles, pot decorations, food) are
+  remapped on the wire at every nesting level.
 
 Earlier run on port 25575 (before the state remap): connected and stayed in the world:
 

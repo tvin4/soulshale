@@ -30,6 +30,7 @@ public final class SoulshaleClientMod {
   private static boolean clicked;
   private static boolean late;
   private static boolean creative;
+  private static boolean dumped;
   private static int ticks;
   private static boolean screenshotDone;
 
@@ -73,6 +74,35 @@ public final class SoulshaleClientMod {
       }
     }
     ticks++;
+    if (!dumped && ticks == 90) {
+      String slotSetting = setting("SOULSHALE_CLIENT_DUMP_SLOT", "soulshale.client.dump_slot");
+      if (!slotSetting.isBlank()) {
+        dumped = true;
+        try {
+          int slot = Integer.parseInt(slotSetting.trim());
+          var stack = player.getInventory().getItem(slot);
+          System.out.println(
+              "[soulshale_client] dump slot "
+                  + slot
+                  + ": "
+                  + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())
+                  + " x"
+                  + stack.getCount());
+          var container = stack.get(net.minecraft.core.component.DataComponents.CONTAINER);
+          if (container != null) {
+            for (var nested : container.nonEmptyItems()) {
+              System.out.println(
+                  "[soulshale_client] dump container item: "
+                      + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(nested.getItem())
+                      + " x"
+                      + nested.getCount());
+            }
+          }
+        } catch (RuntimeException e) {
+          System.out.println("[soulshale_client] dump failed: " + e);
+        }
+      }
+    }
     if (!late && ticks == 80) {
       String commands = setting("SOULSHALE_CLIENT_BOOTSTRAP_LATE", "soulshale.client.bootstrap.late");
       if (!commands.isBlank()) {

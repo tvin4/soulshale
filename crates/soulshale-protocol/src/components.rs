@@ -16,7 +16,7 @@
     reason = "component ids index a registry of fewer than 2^16 entries"
 )]
 
-use crate::codec::{DecodeLimited, Error, Reader, Result};
+use crate::codec::{DecodeLimited, Error, Reader, Result, write_varint};
 use crate::text::Component;
 use crate::types::MAX_STRING;
 use soulshale_data::names;
@@ -230,6 +230,66 @@ pub fn value_len(type_id: u16, data: &[u8]) -> Result<usize> {
     };
     v.value(type_id)?;
     Ok(data.len().saturating_sub(v.r.remaining()))
+}
+
+/// Rewrites the item registry ids inside a component value between the internal registry and
+/// the client's registry (`to_wire`: internal → client ids, `false`: client → internal ids).
+///
+/// Item ids appear in nested item stacks (`container`, `bundle_contents`,
+/// `charged_projectiles`, food's `using_converts_to`) and in `pot_decorations`; nested stacks
+/// carry their own component patches, so the rewrite recurses through them. Components without
+/// item ids are returned unchanged.
+pub fn remap_items(type_id: u16, data: &[u8], to_wire: bool) -> Result<Box<[u8]>> {
+    let name = DATA_COMPONENT_TYPE
+        .name(type_id)
+        .and_then(|n| n.strip_prefix("minecraft:"));
+    if !matches!(
+        name,
+        Some("container" | "bundle_contents" | "charged_projectiles" | "pot_decorations" | "food")
+    ) {
+        return Ok(data.into());
+    }
+    let mut refs = Vec::new();
+    registry_refs(type_id, data, &mut refs)?;
+    let mut edits: Vec<(usize, usize, Vec<u8>)> = Vec::new();
+    for r in &refs {
+        if let Ref::Id {
+            registry,
+            start,
+            end,
+            id,
+            plus_one: false,
+        } = *r
+            && registry == names::registry::ITEM
+            && let Ok(item) = u16::try_from(id)
+        {
+            let mapped = if to_wire {
+                soulshale_data::dynamic::wire_item(item)
+            } else {
+                soulshale_data::dynamic::internal_item(item)
+            };
+            if mapped != item {
+                let mut bytes = Vec::with_capacity(3);
+                write_varint(&mut bytes, i32::from(mapped));
+                edits.push((start, end, bytes));
+            }
+        }
+    }
+    if edits.is_empty() {
+        return Ok(data.into());
+    }
+    let mut out = Vec::with_capacity(data.len() + edits.len());
+    let mut pos = 0usize;
+    for (start, end, bytes) in edits {
+        if start < pos || end > data.len() {
+            return Err(Error::Invalid("component item reference"));
+        }
+        out.extend_from_slice(&data[pos..start]);
+        out.extend_from_slice(&bytes);
+        pos = end;
+    }
+    out.extend_from_slice(&data[pos..]);
+    Ok(out.into_boxed_slice())
 }
 
 /// A registry reference in a component value, found by [`registry_refs`] (for rewriting ids
@@ -491,11 +551,12 @@ impl<'a> Validator<'a, '_> {
 
     // ---- registries -------------------------------------------------------------------------
 
-    /// Entry count of a registry: the static tables first, then the given registries.
+    /// Entry count of a registry: the given registries first (they know the dynamic entries
+    /// added to static registries), then the static tables.
     fn registry_size(&self, registry: &str) -> Result<usize> {
-        Registry::by_name(registry)
-            .map(Registry::len)
-            .or_else(|| self.registries.size(registry))
+        self.registries
+            .size(registry)
+            .or_else(|| Registry::by_name(registry).map(Registry::len))
             .ok_or(Error::Invalid("unknown registry"))
     }
 

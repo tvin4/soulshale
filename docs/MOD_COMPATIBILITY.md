@@ -532,8 +532,12 @@ classes and Fabric API modules incrementally.
       the wire, chunks (`PalettedContainer` `Strategy::encode_wire`/`decode_wire`), block updates
       (`block_update`, `section_blocks_update`), entity metadata block states and block
       particles carry official state ids; `ItemStack` (trusted, untrusted/creative and plain
-      codecs) carries official item ids; block entity update packets carry official block entity
-      type ids. With Create 6.0.10 on NeoForge 21.1.268 the server logs `28891 client state
+      codecs) carries official item ids, including item ids inside component values
+      (`container`, `bundle_contents`, `charged_projectiles`, `pot_decorations` and food's
+      `using_converts_to`) at every nesting level, remapped through the component value's
+      registry references in both directions; `InstalledRegistries` counts dynamic
+      block/item/block-entity entries so component validation accepts dynamic ids in nested
+      stacks; block entity update packets carry official block entity type ids. With Create 6.0.10 on NeoForge 21.1.268 the server logs `28891 client state
       id(s), 699 item id(s), 114 block entity type id(s) mapped`; `official_server_e2e` asserts
       that line and checks the manifest's official tables (643 blocks, 699 items, 114 block
       entity types, `create:cogwheel` 6 states, `create:andesite_alloy` item id 1538,
@@ -548,7 +552,11 @@ classes and Fabric API modules incrementally.
       `#[field(remap = "block_state")]`); `/give @s create:andesite_alloy` shows the Create
       item; a client-sent creative `set_creative_mode_slot` with the official id of
       `create:fluid_pipe` is decoded to the internal item, placed and rendered as
-      `create:fluid_pipe`. Dynamic placeholder states are non-occluding with zero light
+      `create:fluid_pipe`; `/give @s minecraft:shulker_box[minecraft:container=[{slot:0b,item:{id:"create:andesite_alloy",count:1b}}]]`
+      is decoded by the real client with the nested Create item intact (`client.log`:
+      `[soulshale_client] dump slot 0: minecraft:shulker_box x1` and
+      `[soulshale_client] dump container item: create:andesite_alloy x1`). Dynamic placeholder
+      states are non-occluding with zero light
       dampening, so their models receive light instead of being blacked out by an opaque
       full-cube placeholder.
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
@@ -583,9 +591,9 @@ classes and Fabric API modules incrementally.
       client with the matching mods (e.g. Create 6.0.10) and the client bridge decodes the
       official remapped ids into modded blocks/items, and dynamic states whose properties are
       not in the vanilla `PROPERTIES` table cannot be matched to their official state (they are
-      only a subset of the official registry). Item templates embedded inside item component
-      values (container contents, bundles, recipe displays) still store internal item ids, and
-      the exported official menu ids are not wired to any internal dynamic menu yet. Light,
+      only a subset of the official registry). The exported official menu ids are not wired to
+      any internal dynamic menu yet, and 1.21.1 recipe payloads (the raw recipe list in
+      `update_recipes`) are not rewritten for dynamic items yet. Light,
       collision and shape on the native server still use the generic placeholder (non-occluding,
       zero light dampening, full collision cube); clients with matching mods render the official
       models and shapes themselves.

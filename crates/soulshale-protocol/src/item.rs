@@ -83,13 +83,21 @@ impl ComponentPatch {
     }
 
     /// Encodes the patch: added and removed counts, then each added type with its stream
-    /// value (undelimited in 1.21.1), then the removed type ids.
-    fn encode_with(&self, out: &mut Vec<u8>, _delimited: bool) {
+    /// value (undelimited in 1.21.1), then the removed type ids. With `wire`, the item ids of
+    /// nested stacks inside component values are mapped to the client's registry ids.
+    fn encode_with(&self, out: &mut Vec<u8>, _delimited: bool, wire: bool) {
         write_len(out, self.added.len());
         write_len(out, self.removed.len());
         for (t, v) in &self.added {
             write_varint(out, i32::from(*t));
-            out.extend_from_slice(v);
+            if wire {
+                match crate::components::remap_items(*t, v, true) {
+                    Ok(remapped) => out.extend_from_slice(&remapped),
+                    Err(_) => out.extend_from_slice(v),
+                }
+            } else {
+                out.extend_from_slice(v);
+            }
         }
         for t in &self.removed {
             write_varint(out, i32::from(*t));
@@ -302,10 +310,11 @@ impl ItemStack {
             }
             let value = r.take(len)?;
             crate::components::validate(t, value, registries)?;
+            let value = crate::components::remap_items(t, value, false)?;
             if patch.get(t).is_some() {
                 return Err(Error::Invalid("duplicate component"));
             }
-            patch.set(t, value.into());
+            patch.set(t, value);
         }
         for _ in 0..removed {
             let t = component_type(r)?;
@@ -343,7 +352,7 @@ impl ItemStack {
         };
         write_varint(out, i32::from(item));
         match self.patch.as_deref() {
-            Some(p) => p.encode_with(out, delimited),
+            Some(p) => p.encode_with(out, delimited, wire),
             None => out.extend_from_slice(&[0, 0]),
         }
     }
@@ -369,7 +378,9 @@ impl ItemStack {
         for _ in 0..added {
             let t = component_type(r)?;
             let len = crate::components::value_len(t, r.rest())?;
-            patch.added.push((t, r.take(len)?.into()));
+            let value = r.take(len)?;
+            let value = crate::components::remap_items(t, value, false)?;
+            patch.added.push((t, value));
         }
         for _ in 0..removed {
             let t = component_type(r)?;
@@ -547,8 +558,23 @@ pub struct InstalledRegistries;
 
 impl Registries for InstalledRegistries {
     fn size(&self, registry: &str) -> Option<usize> {
+        // Dynamic registries grow the static block, item and block entity type registries;
+        // component values (nested item stacks, block predicates) refer to those ids.
+        let dynamic = match registry {
+            "minecraft:block" => {
+                soulshale_data::block::BLOCK_COUNT + soulshale_data::dynamic::dynamic_block_count()
+            }
+            "minecraft:item" => {
+                soulshale_data::item::ITEMS.len() + soulshale_data::dynamic::dynamic_item_count()
+            }
+            "minecraft:block_entity_type" => {
+                soulshale_data::registry::BLOCK_ENTITY_TYPE.len()
+                    + soulshale_data::dynamic::dynamic_block_entity_count()
+            }
+            _ => 0,
+        };
         soulshale_data::registry::Registry::by_name(registry)
-            .map(soulshale_data::registry::Registry::len)
+            .map(|r| r.len().max(dynamic))
             .or_else(|| INSTALLED.get()?.info.sizes.get(registry).copied())
     }
 
