@@ -1,11 +1,13 @@
-//! Data pack content shipped inside mod jars: recipe JSON files and item tags.
+//! Data pack content shipped inside mod jars: recipe, loot table and tag JSON files.
 //!
 //! Mod jars (`mods/*.jar`, plus any jars listed in `<server>/mod-packs.json`, e.g. NeoForge's
 //! universal jar with the common `c:` tags) carry data pack entries under
-//! `data/<namespace>/recipe/**.json` and `data/<namespace>/tags/item/**.json`. The server loads
-//! the recipes whose serializer it understands (the 1.21.1 Vanilla recipe types and Create's
-//! processing recipes) and merges the item tags with the active data packs' item tags, so
-//! modded crafting recipes that use modded items and tags work in the native Rust world.
+//! `data/<namespace>/recipe/**.json`, `data/<namespace>/loot_table/**.json` and
+//! `data/<namespace>/tags/item/**.json`. The server loads the recipes whose serializer it
+//! understands (the 1.21.1 Vanilla recipe types and Create's processing recipes), adds the
+//! modded block loot tables (so breaking a mod block drops its mod items) and merges the item
+//! tags with the active data packs' item tags, so modded crafting recipes that use modded
+//! items and tags work in the native Rust world.
 //!
 //! The jar metadata (`META-INF/neoforge.mods.toml`, `fabric.mod.json`, including nested
 //! JarJar jars) gives the loaded mod ids, which `neoforge:conditions` are evaluated against
@@ -22,11 +24,14 @@ const MAX_ENTRY_BYTES: u64 = 4 * 1024 * 1024;
 /// Most bytes one nested JarJar jar may have.
 const MAX_NESTED_JAR_BYTES: u64 = 64 * 1024 * 1024;
 
-/// Recipe and item tag files read from mod jars.
+/// Recipe, loot table and item tag files read from mod jars.
 #[derive(Debug, Default, Clone)]
 pub struct ModData {
     /// Recipe id (`<namespace>:<path>`) and recipe file JSON, in jar order.
     pub recipes: Vec<(String, Value)>,
+    /// Loot table id (`<namespace>:<path>`, e.g. `create:blocks/cogwheel`) and loot table JSON,
+    /// in jar order.
+    pub loot_tables: Vec<(String, Value)>,
     /// Item tag id (`<namespace>:<path>`) and tag file JSON.
     pub item_tags: HashMap<String, Value>,
     /// File names of the scanned jars (for logs).
@@ -42,7 +47,7 @@ pub struct ModData {
 impl ModData {
     /// Whether no mod jar contributed any data.
     pub fn is_empty(&self) -> bool {
-        self.recipes.is_empty() && self.item_tags.is_empty()
+        self.recipes.is_empty() && self.loot_tables.is_empty() && self.item_tags.is_empty()
     }
 
     /// Whether the data pack conditions (`neoforge:conditions`) of a recipe or other data file
@@ -279,7 +284,13 @@ fn scan_archive<R: Read + std::io::Seek>(
         if namespace.is_empty() {
             continue;
         }
-        let (key, is_recipe) = if parts[1] == "recipe" {
+        #[derive(Clone, Copy)]
+        enum DataFile {
+            Recipe,
+            LootTable,
+            ItemTag,
+        }
+        let (key, kind) = if parts[1] == "recipe" {
             // The Vanilla pack already provides the `minecraft:` recipes; a mod jar's copies
             // of them (NeoForge's universal jar carries the Vanilla recipe files) would only
             // duplicate the pack's recipes.
@@ -293,7 +304,20 @@ fn scan_archive<R: Read + std::io::Seek>(
             else {
                 continue;
             };
-            (format!("{namespace}:{path}"), true)
+            (format!("{namespace}:{path}"), DataFile::Recipe)
+        } else if parts[1] == "loot_table" {
+            // The Vanilla pack provides the `minecraft:` loot tables as well.
+            if namespace == "minecraft" {
+                continue;
+            }
+            let Some(path) = parts[2..]
+                .join("/")
+                .strip_suffix(".json")
+                .map(str::to_owned)
+            else {
+                continue;
+            };
+            (format!("{namespace}:{path}"), DataFile::LootTable)
         } else if parts[1] == "tags" && parts.len() >= 4 && parts[2] == "item" {
             let Some(path) = parts[3..]
                 .join("/")
@@ -302,7 +326,7 @@ fn scan_archive<R: Read + std::io::Seek>(
             else {
                 continue;
             };
-            (format!("{namespace}:{path}"), false)
+            (format!("{namespace}:{path}"), DataFile::ItemTag)
         } else {
             continue;
         };
@@ -320,16 +344,20 @@ fn scan_archive<R: Read + std::io::Seek>(
                 continue;
             }
         };
-        if is_recipe {
-            let kind = json
-                .get("type")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_owned();
-            *data.recipe_types.entry(kind).or_insert(0) += 1;
-            data.recipes.push((key, json));
-        } else {
-            data.item_tags.insert(key, json);
+        match kind {
+            DataFile::Recipe => {
+                let kind = json
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_owned();
+                *data.recipe_types.entry(kind).or_insert(0) += 1;
+                data.recipes.push((key, json));
+            }
+            DataFile::LootTable => data.loot_tables.push((key, json)),
+            DataFile::ItemTag => {
+                data.item_tags.insert(key, json);
+            }
         }
     }
 }
@@ -470,6 +498,18 @@ mod tests {
                 "data/modtest/tags/item/group/tag.json",
                 r#"{"values":["minecraft:stone"]}"#,
             );
+            write(
+                "data/modtest/loot_table/blocks/example_block.json",
+                r#"{"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"modtest:example_item"}]}]}"#,
+            );
+            write(
+                "data/modtest/loot_table/chests/nested/loot.json",
+                r#"{"type":"minecraft:chest","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:stone"}]}]}"#,
+            );
+            write(
+                "data/minecraft/loot_table/blocks/stone.json",
+                r#"{"type":"minecraft:block","pools":[]}"#,
+            );
             zip.finish().expect("zip finish");
         }
         let mut data = ModData::default();
@@ -479,6 +519,11 @@ mod tests {
         assert_eq!(ids, vec!["modtest:top", "modtest:nested/inner"]);
         assert_eq!(data.recipe_types["minecraft:crafting_shapeless"], 1);
         assert_eq!(data.recipe_types["create:milling"], 1);
+        let loot: Vec<&str> = data.loot_tables.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(
+            loot,
+            vec!["modtest:blocks/example_block", "modtest:chests/nested/loot"]
+        );
         assert!(data.item_tags.contains_key("modtest:group/tag"));
         assert!(data.loaded_mods.contains("modtest"));
         assert!(!data.loaded_mods.contains("neoforge"));

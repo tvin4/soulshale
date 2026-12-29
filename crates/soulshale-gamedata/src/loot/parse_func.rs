@@ -83,18 +83,22 @@ impl Parser<'_> {
             }
             crate::compat::loot_function_type::FURNACE_SMELT => FuncKind::FurnaceSmelt,
             crate::compat::loot_function_type::COPY_COMPONENTS => {
+                // Unknown component ids (e.g. components of mods whose data components are
+                // not registered natively) cannot be copied; skip them instead of rejecting
+                // the whole loot table.
                 let types = |k: &str| -> Res<Option<Box<[u16]>>> {
                     o.get(k)
-                        .map(|v| {
-                            list(v)?
-                                .iter()
-                                .map(|n| {
-                                    let name = qualify(string(n)?);
-                                    soulshale_data::registry::DATA_COMPONENT_TYPE
-                                        .id(&name)
-                                        .ok_or_else(|| format!("unknown component {name}"))
+                        .map(|v| -> Res<Box<[u16]>> {
+                            let mut names = Vec::new();
+                            for n in list(v)? {
+                                names.push(qualify(string(n)?).into_owned());
+                            }
+                            Ok(names
+                                .into_iter()
+                                .filter_map(|name| {
+                                    soulshale_data::registry::DATA_COMPONENT_TYPE.id(&name)
                                 })
-                                .collect()
+                                .collect::<Box<[u16]>>())
                         })
                         .transpose()
                 };
@@ -476,7 +480,9 @@ impl Parser<'_> {
                     ComponentEdit::Tooltips(toggles),
                 )?
             }
-            crate::compat::loot_function_type::SET_CUSTOM_MODEL_DATA => self.custom_model_data_kind(o)?,
+            crate::compat::loot_function_type::SET_CUSTOM_MODEL_DATA => {
+                self.custom_model_data_kind(o)?
+            }
             other => {
                 self.unsupported(format!("modifier {other} (does nothing)"));
                 FuncKind::Noop
@@ -585,10 +591,12 @@ impl Parser<'_> {
             crate::compat::context_float_provider_type::UNIFORM => {
                 IntProvider::Uniform(two(self, "min", "max")?)
             }
-            crate::compat::context_int_provider_type::BINOMIAL => IntProvider::Binomial(Box::new((
-                self.int_provider(field(o, "n")?)?,
-                self.float_provider(field(o, "p")?)?,
-            ))),
+            crate::compat::context_int_provider_type::BINOMIAL => {
+                IntProvider::Binomial(Box::new((
+                    self.int_provider(field(o, "n")?)?,
+                    self.float_provider(field(o, "p")?)?,
+                )))
+            }
             ty @ (crate::compat::context_float_provider_type::ADD
             | crate::compat::context_float_provider_type::MUL
             | crate::compat::context_float_provider_type::AVG
@@ -778,13 +786,15 @@ impl Parser<'_> {
             crate::compat::context_float_provider_type::FROM_INT => {
                 FloatProvider::FromInt(Box::new(self.int_provider(field(o, "input")?)?))
             }
-            crate::compat::context_float_provider_type::STORAGE => FloatProvider::Storage(Box::new((
-                stored_number(o)?,
-                match o.get("fallback") {
-                    Some(f) => self.float_provider(f)?,
-                    None => FloatProvider::Const(0.0),
-                },
-            ))),
+            crate::compat::context_float_provider_type::STORAGE => {
+                FloatProvider::Storage(Box::new((
+                    stored_number(o)?,
+                    match o.get("fallback") {
+                        Some(f) => self.float_provider(f)?,
+                        None => FloatProvider::Const(0.0),
+                    },
+                )))
+            }
             crate::compat::context_float_provider_type::CONDITIONAL => {
                 FloatProvider::Conditional(Box::new((
                     self.cond(field(o, "condition")?)?,

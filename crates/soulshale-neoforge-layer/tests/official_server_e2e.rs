@@ -473,6 +473,18 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
             "recipe summary missing Create recipes:\n{}",
             srv.recent(0)
         );
+        // Mod jars' block loot tables load natively as well (Create ships one loot table per
+        // block), so breaking a dynamic mod block drops its mod item.
+        assert!(
+            srv.all_contains("Mod loot tables: loaded 640 of 640 table(s)"),
+            "mod jar loot tables missing:\n{}",
+            srv.recent(0)
+        );
+        assert!(
+            srv.all_contains("0 failed, 0 skipped by conditions, 0 already loaded"),
+            "mod loot table summary unexpected:\n{}",
+            srv.recent(0)
+        );
         let mod_packs: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(server.join("mod-packs.json")).unwrap())
                 .unwrap();

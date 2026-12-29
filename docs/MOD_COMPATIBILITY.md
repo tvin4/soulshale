@@ -592,6 +592,25 @@ classes and Fabric API modules incrementally.
       `.../clutch` -> `create:clutch x1`, `.../fluid_pipe` -> `create:fluid_pipe x4`,
       `.../shaft` -> `create:shaft x8`; `official_server_e2e` asserts the mod recipe log lines,
       the recipe summary and `mod-packs.json`.
+    - **mod jar block loot tables (native).** `mod_data` also reads every non-`minecraft:`
+      `data/<ns>/loot_table/**.json` from the mod jars (Create 6.0.10 ships 640 block tables);
+      `LootTables::add_tables` parses them with the same loot parser as the Vanilla packs,
+      including `survives_explosion`, `block_state_property`, `match_tool`, `explosion_decay`,
+      `set_count`, `copy_name`, `apply_bonus` and `copy_components` (unknown component ids such
+      as Create's `create:toolbox_uuid` are skipped so the block item itself still drops), and
+      the block index now covers registered dynamic mod block ids (`create:blocks/<path>`).
+      `neoforge:conditions` on mod tables are evaluated; unsupported mod tables are logged and
+      counted as failed instead of being added to the fatal `broken` list, so one mod's
+      unsupported loot feature cannot stop the server from loading. Verified by the `mod_data`
+      jar-path test (top-level and nested loot table paths, `minecraft:` copies skipped), the
+      `mod_loot_tables_drop_dynamic_block_items` test (dynamic block/item drops from its table,
+      a broken table counted without entering `broken`, a duplicate id ignored), by
+      `official_server_e2e` with Create 6.0.10 (`Mod loot tables: loaded 640 of 640 table(s)
+      from 3 jar(s) ...; 0 failed, 0 skipped by conditions, 0 already loaded`), and with the
+      real NeoForge 21.1.268 + Create 6.0.10 client: `/setblock 11 81 5
+      create:cogwheel[axis=x,waterlogged=false]` followed by `/setblock 11 81 5 minecraft:air
+      destroy` spawned an item entity whose `/data get entity` reads `Item: {count: 1,
+      id: "create:cogwheel"}`; screenshot `loot_drop.png`).
     - **Create millstone processing (native).** `create:millstone` is simulated in the native
       kinetic network (`soulshale-game/src/block/create_machine.rs`): its block entity type
       `create:millstone` runs the kinetic ticker plus the millstone ticker, has a shaft only

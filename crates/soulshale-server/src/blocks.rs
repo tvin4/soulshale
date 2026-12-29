@@ -88,6 +88,24 @@ fn game_data_of<'scope, 'env>(
         .map(|data| data.resolve_item_tags(&|tag| item_tags.get(tag).cloned()))
         .unwrap_or_default();
     let recipe_tags = item_tags.clone();
+    // Mod jars' loot tables (conditions evaluated against the same item tags as recipes).
+    let mod_loot_total = mod_data.map_or(0, |data| data.loot_tables.len());
+    let mut mod_loot_skipped = 0usize;
+    let mut mod_loot_tables: Vec<(String, serde_json::Value)> = Vec::new();
+    if let Some(data) = mod_data {
+        for (id, json) in &data.loot_tables {
+            if !data.conditions_met(json, &|tag| {
+                mod_tags
+                    .get(tag)
+                    .cloned()
+                    .or_else(|| recipe_tags.get(tag).cloned())
+            }) {
+                mod_loot_skipped += 1;
+                continue;
+            }
+            mod_loot_tables.push((id.clone(), json.clone()));
+        }
+    }
     let mut extra = plugin_recipes;
     let mut mod_supported_ids: Vec<String> = Vec::new();
     let mut mod_skipped: BTreeMap<String, usize> = BTreeMap::new();
@@ -212,6 +230,16 @@ fn game_data_of<'scope, 'env>(
         });
     let environment = environment(packs);
     let mut loot = loot.join().unwrap_or_else(|e| std::panic::resume_unwind(e));
+    let mod_loot_candidates = mod_loot_tables.len();
+    let (mod_loot_added, mod_loot_failed) = loot.add_tables(mod_loot_tables);
+    if let Some(data) = mod_data {
+        log::info!(
+            "Mod loot tables: loaded {mod_loot_added} of {mod_loot_total} table(s) from {} jar(s) [{}]; {mod_loot_failed} failed, {mod_loot_skipped} skipped by conditions, {} already loaded",
+            data.jars.len(),
+            data.jars.join(", "),
+            mod_loot_candidates.saturating_sub(mod_loot_added + mod_loot_failed)
+        );
+    }
     log::info!("Loaded {} loot tables", loot.len());
     loot.set_block_tags(std::sync::Arc::clone(&tags.blocks));
     let trades = trades(packs, &loot);

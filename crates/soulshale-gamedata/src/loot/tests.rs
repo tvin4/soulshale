@@ -725,10 +725,7 @@ fn one_twenty_one_format_conditions_and_functions() {
     let mut hand = summary(&hand);
     hand.sort_unstable();
     assert_eq!(hand, [("minecraft:apple", 2), ("minecraft:stick", 1)]);
-    let shears = ItemStack::new(
-        ItemId::by_name("minecraft:shears").expect("shears").0,
-        1,
-    );
+    let shears = ItemStack::new(ItemId::by_name("minecraft:shears").expect("shears").0, 1);
     let cut = drops(&tables, leaves, &shears, &[], None, 1);
     assert_eq!(summary(&cut), [("minecraft:oak_leaves", 1)]);
     // `block_state_property` matches the broken block's state.
@@ -1100,4 +1097,59 @@ fn score_checks_test_like_the_predicate() {
         }
     }
     assert_eq!(tested, 5 * 625);
+}
+
+#[test]
+fn mod_loot_tables_drop_dynamic_block_items() {
+    let block = soulshale_data::dynamic::register_block_def("modloot:test_block", &[], &[], None)
+        .unwrap_or_else(|e| panic!("modloot:test_block: {e}"));
+    let item = soulshale_data::dynamic::register_item("modloot:test_item")
+        .unwrap_or_else(|e| panic!("modloot:test_item: {e}"));
+    let mut tables = LootTables::empty();
+    let (added, failed) = tables.add_tables(vec![
+        (
+            "modloot:blocks/test_block".to_owned(),
+            serde_json::json!({
+                "type": "minecraft:block",
+                "pools": [{
+                    "rolls": 1.0,
+                    "conditions": [{"condition": "minecraft:survives_explosion"}],
+                    "entries": [{"type": "minecraft:item", "name": "modloot:test_item"}]
+                }]
+            }),
+        ),
+        (
+            "modloot:blocks/broken".to_owned(),
+            serde_json::json!({
+                "type": "minecraft:block",
+                "pools": [{
+                    "rolls": 1.0,
+                    "entries": [{"type": "minecraft:item", "name": "modloot:missing_item"}]
+                }]
+            }),
+        ),
+    ]);
+    assert_eq!((added, failed), (1, 1));
+    assert!(tables.broken().is_empty());
+    assert!(
+        tables.unsupported().is_empty(),
+        "{:?}",
+        tables.unsupported()
+    );
+    assert!(tables.contains("modloot:blocks/test_block"));
+    let dropped = drops(
+        &tables,
+        block.default_state(),
+        &ItemStack::EMPTY,
+        &[],
+        None,
+        1,
+    );
+    assert_eq!(summary(&dropped), vec![(item.name(), 1)]);
+    // A table whose id is already loaded is not added again.
+    let (added, failed) = tables.add_tables(vec![(
+        "modloot:blocks/test_block".to_owned(),
+        serde_json::json!({"type": "minecraft:block", "pools": []}),
+    )]);
+    assert_eq!((added, failed), (0, 0));
 }

@@ -8,7 +8,7 @@ use super::{
 use crate::registry_errors::ElementError;
 use serde_json::Value;
 use soulshale_base::hash::FxHashMap;
-use soulshale_data::block::{BLOCKS, BlockState};
+use soulshale_data::block::BlockState;
 use soulshale_data::item::ITEMS;
 use soulshale_data::names;
 use soulshale_protocol::item::ItemStack;
@@ -116,9 +116,11 @@ impl LootTables {
                     slot_sources.insert(id, json);
                 }
                 Err(e) => {
-                    tables
-                        .broken
-                        .push(ElementError::new(crate::compat::registry::SLOT_SOURCE, &id, e));
+                    tables.broken.push(ElementError::new(
+                        crate::compat::registry::SLOT_SOURCE,
+                        &id,
+                        e,
+                    ));
                 }
             }
         }
@@ -137,9 +139,66 @@ impl LootTables {
     #[inline]
     pub fn empty() -> LootTables {
         LootTables {
-            by_block: vec![u32::MAX; BLOCKS.len()].into_boxed_slice(),
+            by_block: blocks_by_name(&HashMap::new()),
             ..LootTables::default()
         }
+    }
+
+    /// Adds loot tables parsed from mod jars (`id` → JSON, e.g. `create:blocks/cogwheel`)
+    /// on top of the loaded data pack tables. Tables whose id is already present are skipped;
+    /// tables that fail to parse are logged and counted as failed (they are not added to
+    /// [`LootTables::broken`] so a mod's unsupported loot feature does not stop the server from
+    /// loading), unsupported features are recorded in [`LootTables::unsupported`]. Returns
+    /// `(added, failed)`.
+    pub fn add_tables(
+        &mut self,
+        extra: impl IntoIterator<Item = (String, Value)>,
+    ) -> (usize, usize) {
+        let mut added = 0usize;
+        let mut failed = 0usize;
+        {
+            let mut parser = Parser {
+                predicates: &self.predicate_ids,
+                modifiers: &self.modifier_ids,
+                ints: &self.int_ids,
+                floats: &self.float_ids,
+                tags: &self.tags,
+                unsupported: Vec::new(),
+            };
+            for (id, json) in extra {
+                if self.by_name.contains_key(id.as_str()) {
+                    continue;
+                }
+                let parsed = parser.table(&json);
+                for feature in parser.unsupported.drain(..) {
+                    let note = format!("{feature} (in {id} and other mod loot tables)");
+                    if !self.unsupported.iter().any(|u| u.starts_with(&feature)) {
+                        log::warn!("loot tables: unsupported {note}");
+                        self.unsupported.push(note);
+                    }
+                }
+                match parsed {
+                    Ok(table) => {
+                        let Ok(index) = u32::try_from(self.tables.len()) else {
+                            failed += 1;
+                            continue;
+                        };
+                        self.by_name.insert(Box::from(id.as_str()), index);
+                        self.tables.push(table);
+                        added += 1;
+                    }
+                    Err(e) => {
+                        log::warn!("loot tables: mod table {id} skipped: {e}");
+                        failed += 1;
+                    }
+                }
+            }
+        }
+        // Mod blocks (dynamic ids) can have tables too, and new tables may add sequences or
+        // named references, so rebuild the block index and the scores-only flags.
+        self.by_block = blocks_by_name(&self.by_name);
+        self.scores_only = self.find_scores_only();
+        (added, failed)
     }
 
     /// Number of loaded tables.
@@ -778,7 +837,11 @@ impl LootTables {
                 .and_then(|v| parser.func(v));
             note(&mut parser, id);
             parsed_modifiers.push(func.unwrap_or_else(|e| {
-                broken.push(ElementError::new(crate::compat::registry::ITEM_MODIFIER, id, e));
+                broken.push(ElementError::new(
+                    crate::compat::registry::ITEM_MODIFIER,
+                    id,
+                    e,
+                ));
                 Func {
                     condition: None,
                     kind: FuncKind::Noop,
@@ -800,7 +863,11 @@ impl LootTables {
                         parsed_tables.push(table);
                     }
                 }
-                Err(e) => broken.push(ElementError::new(crate::compat::registry::LOOT_TABLE, id, e)),
+                Err(e) => broken.push(ElementError::new(
+                    crate::compat::registry::LOOT_TABLE,
+                    id,
+                    e,
+                )),
             }
         }
 
@@ -1017,16 +1084,21 @@ fn warn_missing(parsed_tables: &[Table], by_name: &HashMap<Box<str>, u32>) {
     }
 }
 
-/// The loot table of each block (`u32::MAX`: none) by its name.
+/// The loot table of each block (`u32::MAX`: none) by its name, covering the Vanilla blocks
+/// and the registered dynamic mod blocks.
 fn blocks_by_name(by_name: &HashMap<Box<str>, u32>) -> Box<[u32]> {
-    BLOCKS
-        .iter()
-        .map(|info| {
+    let total = soulshale_data::block::BLOCK_COUNT + soulshale_data::dynamic::dynamic_block_count();
+    (0..total)
+        .map(|id| {
+            let Ok(id) = u16::try_from(id) else {
+                return u32::MAX;
+            };
+            let info = soulshale_data::block::BlockId(id).info();
             let (ns, path) = info
                 .name
                 .split_once(':')
                 .unwrap_or(("minecraft", info.name));
-            // `Blocks.wallVariant`: wall torches, signs, heads, banners and coral fans
+            // `Blocks.wallVariant`: torches, signs, heads, banners and coral fans
             // use the table of their standing block (`overrideLootTable`).
             by_name
                 .get(format!("{ns}:blocks/{path}").as_str())
