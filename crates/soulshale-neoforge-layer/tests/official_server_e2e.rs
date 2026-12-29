@@ -1020,6 +1020,103 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 && press_basin.contains("Mode:2"),
             "press kinetic/behaviour state over the basin: {press_basin}"
         );
+        // Create's crushing wheels (`create:crushing_wheel`): two wheels of axis x separated by
+        // the probe block (5, 100, 7) along z, driven in opposite directions (a motor facing
+        // east at (4, 100, 6) gives the wheel at (5, 100, 6) +16, a motor facing west at
+        // (6, 100, 8) gives the wheel at (5, 100, 8) -16), place a
+        // `create:crushing_wheel_controller[facing=down]` in the gap. Gravel merged into its
+        // 32-slot `Inventory` is crushed by Create's `create:crushing/gravel` recipe (250 ticks,
+        // sand plus chance flint/clay) and inserted into the depot below at (5, 99, 7).
+        // Clear the probe block (the basin of the press test) so the controller can occupy the gap.
+        for (x, y, z, block) in [(5, 99, 7, "create:depot"), (5, 100, 7, "minecraft:air")] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        for (x, y, z, block) in [
+            (5, 100, 6, "create:crushing_wheel[axis=x]"),
+            (5, 100, 8, "create:crushing_wheel[axis=x]"),
+            (4, 100, 6, "create:creative_motor[facing=east]"),
+            (6, 100, 8, "create:creative_motor[facing=west]"),
+        ] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let from_controller = srv.count();
+        srv.command(
+            "neoforge native get",
+            "NeoForge native: scheduled get at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        assert!(
+            srv.wait_for(
+                from_controller,
+                "NeoForge native: (5, 100, 7) is create:crushing_wheel_controller[facing=down]",
+                Duration::from_secs(15)
+            ),
+            "crushing wheel controller not placed in the gap:\n{}",
+            srv.recent(from_controller)
+        );
+        let crushing_inventory = "{Inventory:{Size:32,Items:[{Slot:0,id:\"minecraft:gravel\",count:1}],ProcessingTime:0.0f,RecipeTime:0.0f,AppliedRecipe:0b}}";
+        srv.command(
+            &format!("neoforge native be merge {crushing_inventory}"),
+            "NeoForge native: merged {Inventory:{Size:32,Items:[{Slot:0,id:\"minecraft:gravel\",count:1}],ProcessingTime:0.0f,RecipeTime:0.0f,AppliedRecipe:0b}} into block entity at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut crushed = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 5, 99, 7);
+            if line.contains("id:\"create:depot\"") && line.contains("id:\"minecraft:sand\"") {
+                crushed = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        let crushed = crushed.unwrap_or_else(|| {
+            panic!(
+                "crushing wheels did not crush gravel into sand on the depot below:\n{}",
+                srv.recent(0)
+            )
+        });
+        assert!(
+            crushed.contains("HeldItem:") && !crushed.contains("gravel"),
+            "depot after crushing: {crushed}"
+        );
+        let controller_now = read_be(&mut srv, 5, 100, 7);
+        assert!(
+            controller_now.contains("id:\"create:crushing_wheel_controller\"")
+                && controller_now.contains("Inventory:")
+                && controller_now.contains("Items:[]")
+                && !controller_now.contains("gravel")
+                && controller_now.contains("Speed:"),
+            "controller block entity after crushing: {controller_now}"
+        );
         // Restore the probe block entity expected by the restart persistence checks below
         // (cogwheel with Speed 16 and the integer Source:42, driving the shaft at (6, 100, 7)).
         let from_restore = srv.count();

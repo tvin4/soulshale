@@ -1057,3 +1057,264 @@ fn press_processes_pressing_on_depot_and_compacting_in_basin() {
         other => panic!("basin block entity: {other:?}"),
     }
 }
+
+/// Create's crushing wheels (`create:crushing_wheel`): two wheels of the same axis separated by
+/// one block, driven in opposite directions, place a `create:crushing_wheel_controller` in the
+/// gap (facing down for this axle/rotation, `Speed` = |wheel speed| / 50 = 0.32). An item entity
+/// resting in the gap is taken into the controller's 32-slot `Inventory` and crushed by a
+/// `create:crushing` recipe (cobblestone -> gravel) or, without one, by the `create:milling`
+/// fallback (clay -> 4 clay balls); the results land on the depot below. Removing a wheel
+/// removes the controller.
+#[test]
+fn crushing_wheels_crush_items_between_them_into_a_depot() {
+    use crate::block::create_crusher::{
+        CONTROLLER, INVENTORY_KEY, SPEED_KEY, WHEEL, is_controller, is_controller_kind,
+    };
+    use crate::block::create_press::{DEPOT, depot_use};
+    use crate::block::kinetic::speed_of;
+    use soulshale_base::{ChunkPos, Vec3};
+    use soulshale_item::item::ItemStack;
+    use soulshale_item::item_nbt::stack_from_nbt;
+    use soulshale_nbt::Tag;
+
+    let _guard = kinetic_guard();
+    let motor_props = vec![(
+        "facing".to_owned(),
+        ["north", "east", "south", "west", "up", "down"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    )];
+    let motor = soulshale_data::dynamic::register_block_def(
+        "create:creative_motor",
+        &motor_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some("create:motor"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let wheel = soulshale_data::dynamic::register_block_def(
+        "create:crushing_wheel",
+        &[(
+            "axis".to_owned(),
+            ["x", "y", "z"].into_iter().map(str::to_owned).collect(),
+        )],
+        &[("axis".to_owned(), "y".to_owned())],
+        Some(WHEEL),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let controller = soulshale_data::dynamic::register_block_def(
+        "create:crushing_wheel_controller",
+        &[(
+            "facing".to_owned(),
+            ["north", "east", "south", "west", "up", "down"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+        )],
+        &[("facing".to_owned(), "north".to_owned())],
+        Some(CONTROLLER),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let depot = soulshale_data::dynamic::register_block_def("create:depot", &[], &[], Some(DEPOT))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let recipes = soulshale_gamedata::recipe::Recipes::load_with(
+        &[],
+        &|_| None,
+        &[
+            (
+                "gametest:crushing_cobble".to_owned(),
+                serde_json::json!({
+                    "type": "create:crushing",
+                    "ingredients": [{"item": "minecraft:cobblestone"}],
+                    "processing_time": 40,
+                    "results": [{"id": "minecraft:gravel"}]
+                }),
+            ),
+            (
+                "gametest:milling_clay".to_owned(),
+                serde_json::json!({
+                    "type": "create:milling",
+                    "ingredients": [{"item": "minecraft:clay"}],
+                    "processing_time": 50,
+                    "results": [{"id": "minecraft:clay_ball", "count": 4}]
+                }),
+            ),
+        ],
+    );
+    assert_eq!(recipes.create_processing.len(), 2);
+    let game = std::sync::Arc::new(soulshale_gamedata::GameData {
+        recipes: std::sync::Arc::new(recipes),
+        ..soulshale_gamedata::GameData::default()
+    });
+    let mut level = flat_level();
+    level.set_game_data(Some(game));
+    let chunk = ChunkPos::new(15, 15);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let x = 15 * 16 + 1;
+    let z = 15 * 16 + 3;
+    let y = -59;
+    let wheel_state = wheel
+        .default_state()
+        .with_by_name("axis", "z")
+        .unwrap_or_else(|| panic!("axis=z"));
+    let north = motor
+        .default_state()
+        .with_by_name("facing", "north")
+        .unwrap_or_else(|| panic!("facing=north"));
+    let south = motor
+        .default_state()
+        .with_by_name("facing", "south")
+        .unwrap_or_else(|| panic!("facing=south"));
+    let wheel_a = BlockPos::new(x - 1, y, z);
+    let wheel_b = BlockPos::new(x + 1, y, z);
+    let gap = BlockPos::new(x, y, z);
+    let motor_a = BlockPos::new(x - 1, y, z + 1);
+    let motor_b = BlockPos::new(x + 1, y, z - 1);
+    let depot_pos = BlockPos::new(x, y - 1, z);
+    assert!(level.set_block(depot_pos, depot.default_state(), update::ALL));
+    assert!(level.set_block(wheel_a, wheel_state, update::ALL));
+    assert!(level.set_block(wheel_b, wheel_state, update::ALL));
+    assert!(level.set_block(motor_a, north, update::ALL));
+    assert!(level.set_block(motor_b, south, update::ALL));
+    assert!(level.block(gap).is_air());
+    for _ in 0..4 {
+        super::tests::tick(&mut level);
+    }
+    match (level.block_entity(wheel_a), level.block_entity(wheel_b)) {
+        (Some(E::Dynamic(a)), Some(E::Dynamic(b))) => {
+            assert_eq!(speed_of(&a.data), -16.0);
+            assert_eq!(speed_of(&b.data), 16.0);
+        }
+        other => panic!("wheel block entities: {other:?}"),
+    }
+    let gap_state = level.block(gap);
+    assert!(
+        is_controller(gap_state.block()),
+        "controller not placed in the gap: {gap_state:?}"
+    );
+    assert_eq!(gap_state.value_by_name("facing"), Some("down"));
+    match level.block_entity(gap) {
+        Some(E::Dynamic(entity)) => {
+            assert!(is_controller_kind(entity.kind));
+            let speed = match entity.data.get(SPEED_KEY) {
+                Some(Tag::Float(v)) => *v,
+                other => panic!("controller Speed: {other:?}"),
+            };
+            assert!((speed - 0.32).abs() < 1e-4, "controller speed {speed}");
+            let inventory = match entity.data.get(INVENTORY_KEY) {
+                Some(Tag::Compound(c)) => c.clone(),
+                other => panic!("controller Inventory: {other:?}"),
+            };
+            assert_eq!(inventory.get("Size").and_then(Tag::as_i64), Some(32));
+        }
+        other => panic!("controller block entity: {other:?}"),
+    }
+
+    let cobble_id = soulshale_data::registry::ITEM
+        .id("minecraft:cobblestone")
+        .expect("cobblestone");
+    let gravel_id = soulshale_data::registry::ITEM
+        .id("minecraft:gravel")
+        .expect("gravel");
+    let clay_id = soulshale_data::registry::ITEM
+        .id("minecraft:clay")
+        .expect("clay");
+    let clay_ball_id = soulshale_data::registry::ITEM
+        .id("minecraft:clay_ball")
+        .expect("clay ball");
+    let held_item = |level: &crate::state::level::Level| -> Option<ItemStack> {
+        let Some(E::Dynamic(entity)) = level.block_entity(depot_pos) else {
+            return None;
+        };
+        let Some(Tag::Compound(held)) = entity.data.get("HeldItem") else {
+            return None;
+        };
+        let Some(Tag::Compound(item)) = held.get("Item") else {
+            return None;
+        };
+        Some(stack_from_nbt(item))
+    };
+    // An item entity dropped into the gap is taken in and crushed into gravel on the depot.
+    let at = Vec3::new(f64::from(x) + 0.5, f64::from(y) + 1.0, f64::from(z) + 0.5);
+    let spawned = crate::block::drops::spawn_item_moving(
+        &mut level,
+        at,
+        ItemStack::new(cobble_id, 1),
+        None,
+        0,
+        None,
+    );
+    assert!(spawned.is_some(), "cobblestone item entity spawned");
+    let mut crushed = false;
+    for _ in 0..80 {
+        super::tests::tick(&mut level);
+        if held_item(&level).is_some_and(|stack| stack.item == gravel_id && stack.count == 1) {
+            crushed = true;
+            break;
+        }
+    }
+    assert!(
+        crushed,
+        "crushing wheels did not crush cobblestone into gravel"
+    );
+    match level.block_entity(gap) {
+        Some(E::Dynamic(entity)) => match entity.data.get(INVENTORY_KEY) {
+            Some(Tag::Compound(handler)) => {
+                let items = match handler.get("Items") {
+                    Some(Tag::List(list)) => list.0.len(),
+                    other => panic!("Inventory Items: {other:?}"),
+                };
+                assert_eq!(items, 0, "controller inventory not cleared after ejection");
+            }
+            other => panic!("controller Inventory: {other:?}"),
+        },
+        other => panic!("controller block entity: {other:?}"),
+    }
+    let mut empty = ItemStack::EMPTY;
+    let taken = depot_use(&mut level, depot_pos, &mut empty).expect("depot pickup");
+    assert_eq!(taken.len(), 1);
+    assert_eq!(taken[0].item, gravel_id);
+
+    // Without a crushing recipe the milling recipe is used (clay -> 4 clay balls).
+    let at = Vec3::new(f64::from(x) + 0.5, f64::from(y) + 1.0, f64::from(z) + 0.5);
+    let spawned = crate::block::drops::spawn_item_moving(
+        &mut level,
+        at,
+        ItemStack::new(clay_id, 1),
+        None,
+        0,
+        None,
+    );
+    assert!(spawned.is_some(), "clay item entity spawned");
+    let mut milled = false;
+    for _ in 0..80 {
+        super::tests::tick(&mut level);
+        if held_item(&level).is_some_and(|stack| stack.item == clay_ball_id && stack.count == 4) {
+            milled = true;
+            break;
+        }
+    }
+    assert!(
+        milled,
+        "crushing wheels did not fall back to milling clay into 4 clay balls"
+    );
+    let mut empty = ItemStack::EMPTY;
+    let taken = depot_use(&mut level, depot_pos, &mut empty).expect("depot pickup");
+    assert_eq!(taken.len(), 1);
+    assert_eq!(taken[0].item, clay_ball_id);
+    assert_eq!(taken[0].count, 4);
+
+    // Breaking one wheel removes the controller from the gap.
+    assert!(level.set_block(wheel_b, ids::AIR.default_state(), update::ALL));
+    for _ in 0..3 {
+        super::tests::tick(&mut level);
+    }
+    assert!(
+        level.block(gap).is_air(),
+        "controller not removed after breaking a wheel: {:?}",
+        level.block(gap)
+    );
+}

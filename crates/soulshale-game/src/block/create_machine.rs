@@ -101,7 +101,7 @@ fn timer_of(data: &Compound) -> i32 {
 }
 
 /// `ItemStack.getMaxStackSize` of a stack.
-fn max_stack_of(stack: &ItemStack) -> i32 {
+pub(crate) fn max_stack_of(stack: &ItemStack) -> i32 {
     let limit = i32::from(
         soulshale_data::item::ItemId(stack.item)
             .info()
@@ -157,7 +157,7 @@ pub(crate) fn insert_stacked(slots: &mut [ItemStack], stack: ItemStack) {
 
 /// `ItemStack.getCraftingRemainingItem` of the 1.21.1 items the server knows: the item's
 /// `use_remainder` (food `using_converts_to`, e.g. bowl for mushroom stew).
-fn crafting_remainder(stack: &ItemStack) -> Option<ItemStack> {
+pub(crate) fn crafting_remainder(stack: &ItemStack) -> Option<ItemStack> {
     let info = soulshale_data::item::ItemId(stack.item).info();
     if info.use_remainder.is_empty() {
         return None;

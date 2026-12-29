@@ -642,6 +642,36 @@ classes and Fabric API modules incrementally.
       depot and `OutputItems: {Size: 9, Items: [{count: 1, Slot: 0, id: "minecraft:ice"}]}` on
       the basin, with `Speed: 16.0f`, `Finished: 1b`, `Mode: 1`/`2` on the presses and no
       block entity errors (screenshots `press_night.png`, `press_close.png`).
+    - **Create crushing wheels (native).** `soulshale-game/src/block/create_crusher.rs` simulates
+      `create:crushing_wheel` (kinetic, `axis` rotation axis and shafts both ways along it,
+      stress impact 8) and the invisible `create:crushing_wheel_controller` gap block. Two wheels
+      of the same axis with one block between them along a perpendicular direction place the
+      controller in the gap (`CrushingWheelBlock.updateControllers`): `facing` is computed from
+      `axis × direction × sign(speed) × axisDirection` (down for an axis-x pair along z spinning
+      toward each other), and the controller block entity's `Speed` is `|wheel speed| / 50`
+      while both wheels spin in opposite directions, 0 otherwise. A stopped/missing partner
+      wheel removes the controller and drops its contents. The controller stores Create's
+      `CrushingWheelControllerBlockEntity` NBT (`Speed`, `Inventory`: a 32-slot
+      `ProcessingInventory` with `Items`, `Size`, `ProcessingTime`, `RecipeTime`,
+      `AppliedRecipe`): an item entity resting in the gap is taken into slot 0 when it matches
+      a `create:crushing` recipe (falling back to `create:milling`, like `findRecipe`), the timer
+      drops by `clamp(crushingspeed * 4 / factor, 0.25, 20)` per tick (`factor` is `log2(count)`
+      for a fresh stack and 1 after applying), the recipe is rolled into slots 1.. when the
+      timer drops below 20 (crafting remainder included), and when it reaches 0 the results are
+      inserted into a depot below (or below and one block along a horizontal `facing`) or
+      ejected as item entities below the controller. Verified by the unit test
+      `crushing_wheels_crush_items_between_them_into_a_depot` (motor-driven axis-z wheels:
+      controller placed with `facing=down` and `Speed` 0.32, cobblestone item entity crushed
+      into gravel on a depot below, `create:milling` fallback clay -> 4 clay balls, breaking a
+      wheel removes the controller), by `official_server_e2e` with Create 6.0.10 (`get` reports
+      `create:crushing_wheel_controller[facing=down]`, merged gravel in `Inventory` is crushed
+      by `create:crushing/gravel` into `HeldItem` sand on the depot at (5, 99, 7), controller
+      ends with `Speed:0.32f`, `Items:[]`), and with the real NeoForge 21.1.268 + Create 6.0.10
+      client (`/data get block` reads `HeldItem: {Item: {count: 1, id: "minecraft:sand"}, Pos:
+      0.5f, ...}` on the depot and `Speed: 0.32f`, `Inventory: {AppliedRecipe: 0b,
+      ProcessingTime: 0.0f, RecipeTime: 0.0f, Size: 32, Items: []}` on the controller, which
+      renders both wheels, motors and the controller without block entity errors; screenshots
+      `crush_client.png`, `crush_data.png`).
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -664,10 +694,15 @@ classes and Fabric API modules incrementally.
       blocks are still generic full-collision placeholder cubes (non-occluding and without light
       dampening so light passes through and models are lit) without native Create shapes,
       gearboxes, clutches, gearshifts, speed controllers, chain drives, other Create block entity
-      types (only the millstone and the mechanical press with depot and basin are implemented;
-      crushing wheels, mixer, deployer, saw and spout are not), hopper/funnel/chute/mechanical
-      arm interactions with them, native menus, Create's remaining
-      processing recipes (`create:crushing`, `create:haunting`,
+      types (only the millstone, the mechanical press with depot and basin and the crushing
+      wheels with their controller are implemented; mixer, deployer, saw and spout are not),
+      hopper/funnel/chute/mechanical
+      arm interactions with them, mobile-entity crushing by the crushing wheels (only item
+      entities resting in the gap are crushed, and the controller's `valid` state property is
+      not in the Vanilla `PROPERTIES` table so the internal state keeps only `facing` while the
+      controller's `Speed` carries validity and the client remap uses the official default
+      `valid=true`), native menus, Create's remaining
+      processing recipes (`create:haunting`,
       `create:splashing`, `create:cutting` are parsed into `Recipes::create_processing` but
       have no block entity behaviour yet; `create:deploying`, `create:mechanical_crafting`,
       `create:mixing`, `create:filling`, `create:emptying`,
@@ -690,9 +725,9 @@ classes and Fabric API modules incrementally.
       ids, and Vanilla recipe serializers plus Create's standard processing recipe files
       (`create:milling`, `create:crushing`, `create:pressing`, `create:compacting`,
       `create:haunting`, `create:splashing`, `create:cutting`) are parsed natively, but only the
-      millstone and the mechanical press (with depot and basin) have
-      native block entity processing; the other Create processing recipes are skipped and not
-      craftable on the native server yet. Light,
+      millstone, the mechanical press (with depot and basin) and the crushing wheels (with their
+      controller) have native block entity processing; the other Create processing recipes are
+      skipped and not craftable on the native server yet. Light,
       collision and shape on the native server still use the generic placeholder (non-occluding,
       zero light dampening, full collision cube); clients with matching mods render the official
       models and shapes themselves.

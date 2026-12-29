@@ -537,6 +537,37 @@ pub fn tick_press(level: &mut Level, pos: BlockPos, state: BlockState) {
     }
 }
 
+/// Inserts `stack` into a depot from a press or crushing wheel (`DirectBeltInputBehaviour`):
+/// an empty depot takes it as `HeldItem`, a depot that already holds an item takes it into its
+/// `OutputBuffer` (merging into matching stacks) and returns the remainder that did not fit.
+pub(crate) fn depot_insert(level: &mut Level, pos: BlockPos, stack: ItemStack) -> ItemStack {
+    if stack.is_empty() || !is_depot(level.block(pos).block()) {
+        return stack;
+    }
+    let Some(BlockEntity::Dynamic(depot)) = level.block_entity(pos) else {
+        return stack;
+    };
+    if read_held_item(&depot.data).is_none() {
+        if let Some(BlockEntity::Dynamic(depot)) = level.block_entity_mut(pos) {
+            write_held_item(&mut depot.data, Some(&stack), 0.5, 0);
+        }
+        level.send_block_entity_updated(pos);
+        return ItemStack::EMPTY;
+    }
+    let mut buffer = read_inventory(&depot.data, OUTPUT_BUFFER_KEY, DEPOT_OUTPUT_SLOTS);
+    let moved = insert_stacked_upto(&mut buffer, stack.clone());
+    if moved <= 0 {
+        return stack;
+    }
+    if let Some(BlockEntity::Dynamic(depot)) = level.block_entity_mut(pos) {
+        write_inventory(&mut depot.data, OUTPUT_BUFFER_KEY, &buffer);
+    }
+    level.send_block_entity_updated(pos);
+    let mut remainder = stack;
+    remainder.shrink(moved);
+    remainder
+}
+
 /// `SharedDepotBlockMethods.onUse`: using the top face of a depot picks up its held item and
 /// output buffer into `taken`, then moves `hand` (when not empty) onto the depot and clears
 /// `hand`. `None` when `pos` is not a depot with a block entity.

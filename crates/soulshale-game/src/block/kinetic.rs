@@ -76,26 +76,38 @@ enum KineticBlock {
     LargeWaterWheel,
     Millstone,
     Press,
+    CrushingWheel,
 }
 
 /// The block entity type name of Create's millstone (kept here for the shared name table).
 pub const MILLSTONE: &str = crate::block::create_machine::MILLSTONE;
 /// The block entity type name of Create's mechanical press.
 pub const PRESS: &str = crate::block::create_press::PRESS;
+/// The block entity type name of Create's crushing wheel.
+pub const CRUSHING_WHEEL: &str = crate::block::create_crusher::WHEEL;
 
 /// Whether block entity type `kind` runs this module's ticker.
 pub fn is_kinetic_kind(kind: u16) -> bool {
     matches!(
         soulshale_data::dynamic::block_entity_name(kind),
-        Some(SIMPLE_KINETIC | MOTOR | WATER_WHEEL | LARGE_WATER_WHEEL | MILLSTONE | PRESS)
+        Some(
+            SIMPLE_KINETIC
+                | MOTOR
+                | WATER_WHEEL
+                | LARGE_WATER_WHEEL
+                | MILLSTONE
+                | PRESS
+                | CRUSHING_WHEEL
+        )
     )
 }
 
 /// Initializes a freshly created kinetic block entity with Create's default fields.
 pub fn seed(entity: &mut DynamicBlockEntity) {
     crate::block::create_press::seed(entity);
+    crate::block::create_crusher::seed(entity);
     match soulshale_data::dynamic::block_entity_name(entity.kind) {
-        Some(SIMPLE_KINETIC | MILLSTONE | PRESS) => {
+        Some(SIMPLE_KINETIC | MILLSTONE | PRESS | CRUSHING_WHEEL) => {
             if entity.data.get(SPEED_KEY).is_none() {
                 entity.data.insert(SPEED_KEY, Tag::Float(0.0));
             }
@@ -176,6 +188,7 @@ fn kinetic_block(state: BlockState) -> Option<KineticBlock> {
         "create:large_water_wheel" => Some(KineticBlock::LargeWaterWheel),
         "create:millstone" => Some(KineticBlock::Millstone),
         "create:mechanical_press" => Some(KineticBlock::Press),
+        "create:crushing_wheel" => Some(KineticBlock::CrushingWheel),
         _ => None,
     }
 }
@@ -189,6 +202,7 @@ fn expected_block_entity(block: KineticBlock) -> &'static str {
         KineticBlock::LargeWaterWheel => LARGE_WATER_WHEEL,
         KineticBlock::Millstone => MILLSTONE,
         KineticBlock::Press => PRESS,
+        KineticBlock::CrushingWheel => CRUSHING_WHEEL,
         _ => SIMPLE_KINETIC,
     }
 }
@@ -727,6 +741,9 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
     }
     if block == KineticBlock::Press {
         crate::block::create_press::tick_press(level, pos, state);
+    }
+    if block == KineticBlock::CrushingWheel {
+        crate::block::create_crusher::update_controllers(level, pos, state);
     }
     if notify {
         level.send_block_entity_updated(pos);
