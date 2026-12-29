@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use soulshale_datapack::mod_data::ModData;
 use soulshale_datapack::repository::Pack;
 use soulshale_datapack::{LoadedPacks, OpenedPack};
 use soulshale_gamedata::GameData;
@@ -52,6 +53,7 @@ fn load(
             let game = crate::blocks::game_data_with(
                 Some(&reloaded),
                 data_packs.plugin_recipes.snapshot(),
+                Some(data_packs.mod_data()),
             );
             (
                 Some((
@@ -242,6 +244,8 @@ fn check_registries(errors: &[ElementError]) -> Result<(), String> {
 pub(crate) fn checked_game_data(
     packs: Option<&LoadedPacks>,
     opened: &[OpenedPack],
+    plugin_recipes: &[(String, serde_json::Value)],
+    mod_data: Option<&ModData>,
 ) -> Result<GameData, crate::server::StartError> {
     let (game, advancement_errors) = std::thread::scope(|scope| {
         let advancements = scope.spawn(|| {
@@ -249,7 +253,7 @@ pub(crate) fn checked_game_data(
                 .errors()
                 .to_vec()
         });
-        let game = crate::blocks::game_data(packs);
+        let game = crate::blocks::game_data_with(packs, plugin_recipes.to_vec(), mod_data);
         let errors = advancements
             .join()
             .unwrap_or_else(|e| std::panic::resume_unwind(e));

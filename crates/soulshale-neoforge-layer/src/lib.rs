@@ -141,6 +141,7 @@ impl Plugin for NeoForgeLayer {
         }
         if resolution.mods.is_empty() {
             let _ = fs::remove_file(&manifest_path);
+            let _ = fs::remove_file(settings.server_root.join("mod-packs.json"));
             info!(
                 "NeoForge: no NeoForge mods in {}; the {} backend is not started",
                 settings.mods_dir.display(),
@@ -167,6 +168,9 @@ impl Plugin for NeoForgeLayer {
             }
         };
         let official_dir = (settings.mode == Mode::Official).then(|| settings.official_dir.clone());
+        if let Err(e) = write_mod_packs_manifest(&settings) {
+            warn!("NeoForge: mod jar data manifest: {e}");
+        }
         if let Some(snapshot) = &registry {
             info!(
                 "NeoForge official: bridge registry snapshot {}",
@@ -572,6 +576,57 @@ fn sync_official_mods(official_mods: &Path, jars: &[PathBuf]) -> Result<(), Stri
 /// Writes the non-Vanilla names of the bridge registry snapshot to `<server>/dynamic-registry.json`;
 /// the server builder registers them into Soulshale's dynamic block/item registry after plugin
 /// load, before chunk facts/worlds exist.
+/// Recursively collects NeoForge universal jars (they carry the common `c:` data pack tags)
+/// under `dir` down to `depth` directory levels.
+fn collect_universal_jars(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+    if depth == 0 {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_universal_jars(&path, depth - 1, out);
+        } else if path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.ends_with("-universal.jar"))
+            && !out.contains(&path)
+        {
+            out.push(path);
+        }
+    }
+}
+
+/// Writes `<server>/mod-packs.json`: extra jars whose data pack content the native server reads
+/// together with the mod jars of `mods/` (NeoForge's universal jar defines the common `c:`
+/// item tags that modded recipes use). The native server merges them in its mod data loader.
+fn write_mod_packs_manifest(settings: &Settings) -> Result<(), String> {
+    let mut jars: Vec<PathBuf> = Vec::new();
+    collect_universal_jars(
+        &settings
+            .official_dir
+            .join("libraries")
+            .join("net")
+            .join("neoforged")
+            .join("neoforge"),
+        3,
+        &mut jars,
+    );
+    collect_universal_jars(&settings.runtime_dir, 3, &mut jars);
+    jars.sort();
+    let list: Vec<String> = jars
+        .iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect();
+    let manifest = serde_json::json!({ "jars": list });
+    let path = settings.server_root.join("mod-packs.json");
+    let text = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;
+    fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
 fn write_dynamic_registry_manifest(
     settings: &Settings,
     registry: &RegistrySnapshot,

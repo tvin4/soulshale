@@ -46,6 +46,8 @@ or JVM property of the same name in lower case with dots):
 - `SOULSHALE_CLIENT_DUMP_SLOT`: inventory slot index whose stack (and any container
   component's non-empty items) is printed as `[soulshale_client] dump ...` 90 ticks after
   joining.
+- `SOULSHALE_CLIENT_RECIPES`: comma-separated recipe ids; 90 ticks after joining, prints the
+  client's recipe count and the result item of each recipe as `[soulshale_client] recipe ...`.
 - `SOULSHALE_CLIENT_SCREENSHOT`: saves a screenshot (relative to the game directory) 100 ticks
   after joining.
 
@@ -69,7 +71,15 @@ client connected to the native Soulshale server on port 25576 and:
   `[soulshale_client] dump slot 0: minecraft:shulker_box x1`,
   `[soulshale_client] dump container item: create:andesite_alloy x1`): item ids inside
   component values (containers, bundles, charged projectiles, pot decorations, food) are
-  remapped on the wire at every nesting level.
+  remapped on the wire at every nesting level;
+- the native server loaded Create's Vanilla-format recipes from the mod jar (1006 recipes;
+  `update_recipes` carries client item ids) and the real client's recipe manager contained
+  2296 recipes (1290 Vanilla + 1006 Create) with `client.log`:
+  `[soulshale_client] recipe create:crafting/kinetics/cogwheel: result create:cogwheel x1`,
+  `.../gearshift: result create:gearshift x1` (uses the `c:dusts/redstone` tag from NeoForge's
+  universal jar), `.../clutch: result create:clutch x1`, `.../fluid_pipe: result
+  create:fluid_pipe x4`, `.../shaft: result create:shaft x8`, and an unknown id printing
+  `missing`.
 
 Earlier run on port 25575 (before the state remap): connected and stayed in the world:
 

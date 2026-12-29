@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, PoisonError};
 
 use soulshale_datapack::repository::{self, DataPackConfig, Pack, PackRepository};
-use soulshale_datapack::{LoadedPacks, OpenedPack};
+use soulshale_datapack::{LoadedPacks, OpenedPack, mod_data::ModData};
 use soulshale_storage::level_dat::LevelData;
 
 use crate::systems::RegistryTags as TagMap;
@@ -39,6 +39,8 @@ pub struct DataPacks {
     synchronous: bool,
     /// The recipes plugins added (`soulshale.recipes`), loaded with the packs' recipes.
     pub plugin_recipes: crate::plugin_recipes::PluginRecipes,
+    /// Recipe and item tag files read from the mod jars (`mods/` and `mod-packs.json`).
+    mod_data: Arc<ModData>,
 }
 
 /// The packs selected at start.
@@ -59,6 +61,7 @@ pub struct Selected {
 /// the Vanilla pack only.
 pub fn select(
     vanilla: Option<PathBuf>,
+    server_dir: &Path,
     level_dir: &Path,
     cache: &Path,
     initial: (&str, &str),
@@ -113,6 +116,7 @@ pub fn select(
             applied: AtomicU64::new(0),
             synchronous: false,
             plugin_recipes: crate::plugin_recipes::PluginRecipes::default(),
+            mod_data: Arc::new(soulshale_datapack::mod_data::load(server_dir)),
         },
         config,
         opened,
@@ -152,6 +156,11 @@ impl DataPacks {
     /// Held while a reload or a rebuild of the plugin recipes loads, so they apply in order.
     pub fn serial(&self) -> CheckedMutexGuard<'_, ()> {
         lock(&self.reloading)
+    }
+
+    /// The recipes and item tags read from the mod jars at start.
+    pub fn mod_data(&self) -> &ModData {
+        &self.mod_data
     }
 
     /// Whether reloads load on the calling thread (tests).

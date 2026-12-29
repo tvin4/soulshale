@@ -26,10 +26,19 @@ pub(crate) fn changed(global: &Global, frame: &std::sync::Arc<crate::frame::Fram
             // Reloads and rebuilds load one at a time, so they are applied in order.
             let _serial = global.systems.packs.serial();
             let roots = global.systems.packs.roots();
+            let mod_data = global.systems.packs.mod_data();
+            let extra = crate::blocks::with_mod_recipes(extra, mod_data);
             let game = global.world.game();
+            let mod_tags = mod_data
+                .resolve_item_tags(&|tag| game.tag_entries(crate::compat::registry::ITEM, tag));
             let recipes = Recipes::load_with(
                 &roots,
-                &|tag| game.tag_entries(crate::compat::registry::ITEM, tag),
+                &|tag| {
+                    mod_tags
+                        .get(tag)
+                        .cloned()
+                        .or_else(|| game.tag_entries(crate::compat::registry::ITEM, tag))
+                },
                 &extra,
             );
             let recipes = Arc::new(recipes);

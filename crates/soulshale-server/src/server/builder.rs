@@ -1149,7 +1149,13 @@ fn new_global(
         soulshale_command_exec::syntax::CommandId::Plugin,
     );
     phases.lap("commands");
-    let game = Arc::new(crate::packs::checked_game_data(packs, parts.opened_packs)?);
+    let plugin_recipes = parts.data_packs.plugin_recipes.snapshot();
+    let game = Arc::new(crate::packs::checked_game_data(
+        packs,
+        parts.opened_packs,
+        &plugin_recipes,
+        Some(parts.data_packs.mod_data()),
+    )?);
     let game_slot = crate::global::GameSlot::new(Arc::clone(&game));
     phases.lap("game data");
     let recipes_packet = soulshale_protocol::SharedPacket::of(&game.recipes.update_packet());

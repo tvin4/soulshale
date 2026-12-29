@@ -559,6 +559,31 @@ classes and Fabric API modules incrementally.
       states are non-occluding with zero light
       dampening, so their models receive light instead of being blacked out by an opaque
       full-cube placeholder.
+    - **mod jar recipes and item tags (native).** `soulshale-datapack`'s `mod_data` loader reads
+      `data/<ns>/recipe/**.json` and `data/<ns>/tags/item/**.json` from `mods/*.jar` plus the
+      extra jars listed in `<server>/mod-packs.json` (the NeoForge layer plugin writes
+      NeoForge's `neoforge-21.1.268-universal.jar`, which defines the common `c:` tags that
+      modded recipes use; `minecraft:` recipes inside it are skipped because the Vanilla pack
+      provides them). The server merges the mod item tags into the data packs' item tags
+      (nested `#tag` entries, `replace`, unknown optional entries skipped) and loads the mod
+      recipes whose serializer is one of the 1.21.1 Vanilla recipe types through the normal
+      `Recipes` manager; the recipe book and `update_recipes` include them, and the `ItemStack`
+      wire remap sends official client item ids for ingredients and results. With Create
+      6.0.10 + NeoForge 21.1.268 the native server logs `Mod recipes: loaded 1006 of 1048
+      supported recipe(s) from 2 jar(s) [create-1.21.1-6.0.10.jar,
+      neoforge-21.1.268-universal.jar]; 42 failed, 836 skipped with unsupported serializer(s)`
+      (the 42 are Create's compatibility smelting/blasting recipes for mods that are not
+      installed; the 836 skipped are Create's own processing serializers such as
+      `create:crushing`, `create:milling`, `create:deploying`, `create:mechanical_crafting`),
+      and the recipe summary grows from Vanilla's `901 crafting, 112 cooking, 250 stonecutter
+      and 27 smithing recipes` to `1550 crafting, 136 cooking, 577 stonecutter and 33 smithing
+      recipes`. Verified with the real NeoForge 21.1.268 + Create 6.0.10 client: the client's
+      recipe manager receives 2296 recipes (1290 Vanilla + 1006 Create) and returns the Create
+      results (`create:crafting/kinetics/cogwheel` -> `create:cogwheel x1`, `.../gearshift` ->
+      `create:gearshift x1` using `c:dusts/redstone`, `.../clutch` -> `create:clutch x1`,
+      `.../fluid_pipe` -> `create:fluid_pipe x4`, `.../shaft` -> `create:shaft x8`);
+      `official_server_e2e` asserts the mod recipe log lines, the recipe summary and
+      `mod-packs.json`.
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -580,8 +605,8 @@ classes and Fabric API modules incrementally.
       `convertToAngular` rotation angle and stale-network clearing), but on the server dynamic
       blocks are still generic full-collision placeholder cubes (non-occluding and without light
       dampening so light passes through and models are lit) without native Create shapes, gearboxes, clutches, gearshifts,
-      speed controllers, chain drives, other Create block entity types, menus, recipes or mod
-      behaviour, and dynamic items have no mod components. The large water wheel's two-block
+      speed controllers, chain drives, other Create block entity types, native menus, Create's
+      custom processing recipes or mod behaviour, and dynamic items have no mod components. The large water wheel's two-block
       `extension` structure is not specially handled (both halves get their own dynamic block
       entity) and water wheel flow is verified without flowing water in the automated tests
       (the flow-score helpers are unit-tested, real flowing-water wheels are not). Properties outside
@@ -592,8 +617,11 @@ classes and Fabric API modules incrementally.
       official remapped ids into modded blocks/items, and dynamic states whose properties are
       not in the vanilla `PROPERTIES` table cannot be matched to their official state (they are
       only a subset of the official registry). The exported official menu ids are not wired to
-      any internal dynamic menu yet, and 1.21.1 recipe payloads (the raw recipe list in
-      `update_recipes`) are not rewritten for dynamic items yet. Light,
+      any internal dynamic menu yet; the 1.21.1 `update_recipes` payload remaps dynamic item
+      ids, but only the Vanilla recipe serializers are implemented natively: Create's custom
+      processing recipes (`create:crushing`, `create:milling`, `create:deploying`,
+      `create:mechanical_crafting`, ...) are skipped and not craftable on the native server
+      yet. Light,
       collision and shape on the native server still use the generic placeholder (non-occluding,
       zero light dampening, full collision cube); clients with matching mods render the official
       models and shapes themselves.

@@ -2,7 +2,7 @@
 //! and crack progress of the tick, and the item entity tick.
 
 use soulshale_data::names;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use soulshale_base::hash::FxHashSet;
 use soulshale_base::random::RandomSource;
@@ -11,6 +11,7 @@ use soulshale_data::block::BlockState;
 use soulshale_data::entity::ids as entity_ids;
 use soulshale_data::registry::qualify;
 use soulshale_datapack::LoadedPacks;
+use soulshale_datapack::mod_data::ModData;
 use soulshale_game::entities::Entities;
 use soulshale_game::item::{ItemStack, ToolTable};
 use soulshale_game::item_entity;
@@ -23,25 +24,51 @@ use soulshale_world::entity::{EntityFlags, EntityId, EntityStore};
 /// Builds the gameplay data from the loaded data packs and installs the registry sizes and
 /// tags the protocol needs to validate client item stacks.
 pub fn game_data(packs: Option<&LoadedPacks>) -> GameData {
-    game_data_with(packs, Vec::new())
+    game_data_with(packs, Vec::new(), None)
 }
 
-/// [`game_data`] with the recipes plugins added (id and recipe file JSON).
+/// [`game_data`] with the recipes plugins added (id and recipe file JSON) and the recipes and
+/// item tags read from mod jars ([`ModData`]).
 pub(crate) fn game_data_with(
     packs: Option<&LoadedPacks>,
     plugin_recipes: Vec<(String, serde_json::Value)>,
+    mod_data: Option<&ModData>,
 ) -> GameData {
     let Some(packs) = packs else {
         return GameData::default();
     };
     // Loot tables and recipes are parsed on threads of their own meanwhile (#325).
-    std::thread::scope(|scope| game_data_of(packs, plugin_recipes, scope))
+    std::thread::scope(|scope| game_data_of(packs, plugin_recipes, mod_data, scope))
+}
+
+/// Adds the supported recipe files of mod jars to a recipe list (`null` removals and recipe ids
+/// already present are left alone); unsupported serializers are skipped.
+pub(crate) fn with_mod_recipes(
+    mut extra: Vec<(String, serde_json::Value)>,
+    mod_data: &ModData,
+) -> Vec<(String, serde_json::Value)> {
+    let existing: HashSet<String> = extra
+        .iter()
+        .filter(|(_, json)| !json.is_null())
+        .map(|(id, _)| id.clone())
+        .collect();
+    for (id, json) in &mod_data.recipes {
+        let kind = json
+            .get("type")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("");
+        if soulshale_gamedata::recipe::recipe_type_supported(kind) && !existing.contains(id) {
+            extra.push((id.clone(), json.clone()));
+        }
+    }
+    extra
 }
 
 /// [`game_data`] of loaded packs; parses on threads of `scope`.
 fn game_data_of<'scope, 'env>(
     packs: &'env LoadedPacks,
     plugin_recipes: Vec<(String, serde_json::Value)>,
+    mod_data: Option<&'scope ModData>,
     scope: &'scope std::thread::Scope<'scope, 'env>,
 ) -> GameData {
     let loot = scope.spawn(|| LootTables::load(packs.roots()));
@@ -49,12 +76,47 @@ fn game_data_of<'scope, 'env>(
     let registry_tags = registry_tags(packs);
     let tags = soulshale_game::tags::GameTags::build(&registry_tags);
     let item_tags: HashMap<String, Vec<u16>> = tag_map(packs, crate::compat::registry::ITEM);
+    // Mod jars extend the item tags of the packs (e.g. Create's `create:` tags and NeoForge's
+    // `c:` tags) and add their recipes (the Vanilla 1.21.1 serializer types).
+    let mod_tags: HashMap<String, Vec<u16>> = mod_data
+        .map(|data| data.resolve_item_tags(&|tag| item_tags.get(tag).cloned()))
+        .unwrap_or_default();
     let recipe_tags = item_tags.clone();
+    let mut extra = plugin_recipes;
+    let mut mod_supported_ids: Vec<String> = Vec::new();
+    let mut mod_skipped: BTreeMap<String, usize> = BTreeMap::new();
+    if let Some(data) = mod_data {
+        let existing: HashSet<String> = extra
+            .iter()
+            .filter(|(_, json)| !json.is_null())
+            .map(|(id, _)| id.clone())
+            .collect();
+        for (id, json) in &data.recipes {
+            let kind = json
+                .get("type")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            if !soulshale_gamedata::recipe::recipe_type_supported(kind) {
+                *mod_skipped.entry(kind.to_owned()).or_insert(0) += 1;
+                continue;
+            }
+            if existing.contains(id) {
+                continue;
+            }
+            mod_supported_ids.push(id.clone());
+            extra.push((id.clone(), json.clone()));
+        }
+    }
     let recipes = scope.spawn(move || {
         soulshale_game::recipe::Recipes::load_with(
             packs.roots(),
-            &|tag| recipe_tags.get(tag).cloned(),
-            &plugin_recipes,
+            &|tag| {
+                mod_tags
+                    .get(tag)
+                    .cloned()
+                    .or_else(|| recipe_tags.get(tag).cloned())
+            },
+            &extra,
         )
     });
     tools.set_block_tags(std::sync::Arc::clone(&tags.blocks));
@@ -74,6 +136,32 @@ fn game_data_of<'scope, 'env>(
         recipes.stonecutting.len(),
         recipes.smithing.len()
     );
+    if let Some(data) = mod_data {
+        let loaded = mod_supported_ids
+            .iter()
+            .filter(|id| recipes.contains(id))
+            .count();
+        let failed = mod_supported_ids.len().saturating_sub(loaded);
+        let skipped: usize = mod_skipped.values().sum();
+        let skipped_detail = if mod_skipped.is_empty() {
+            String::new()
+        } else {
+            let list: Vec<String> = mod_skipped
+                .iter()
+                .map(|(kind, count)| {
+                    let kind = if kind.is_empty() { "<none>" } else { kind };
+                    format!("{kind} {count}")
+                })
+                .collect();
+            format!(" ({})", list.join(", "))
+        };
+        log::info!(
+            "Mod recipes: loaded {loaded} of {} supported recipe(s) from {} jar(s) [{}]; {failed} failed, {skipped} skipped with unsupported serializer(s){skipped_detail}",
+            mod_supported_ids.len(),
+            data.jars.len(),
+            data.jars.join(", ")
+        );
+    }
     let entries: Vec<(String, serde_json::Value)> = json_entries(packs, names::menu::ENCHANTMENT);
     let mut enchanting = soulshale_game::enchant::Enchanting::load(
         &entries,

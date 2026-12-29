@@ -31,6 +31,7 @@ public final class SoulshaleClientMod {
   private static boolean late;
   private static boolean creative;
   private static boolean dumped;
+  private static boolean recipesDumped;
   private static int ticks;
   private static boolean screenshotDone;
 
@@ -74,6 +75,44 @@ public final class SoulshaleClientMod {
       }
     }
     ticks++;
+    if (!recipesDumped && ticks == 90) {
+      String ids = setting("SOULSHALE_CLIENT_RECIPES", "soulshale.client.recipes");
+      if (!ids.isBlank()) {
+        recipesDumped = true;
+        try {
+          var manager = player.connection.getRecipeManager();
+          System.out.println(
+              "[soulshale_client] recipes: " + manager.getRecipeIds().count());
+          for (String text : ids.split(",")) {
+            String id = text.trim();
+            if (id.isEmpty()) {
+              continue;
+            }
+            var key = net.minecraft.resources.ResourceLocation.tryParse(id);
+            var holder =
+                key == null
+                    ? java.util.Optional
+                        .<net.minecraft.world.item.crafting.RecipeHolder<?>>empty()
+                    : manager.byKey(key);
+            if (holder.isEmpty()) {
+              System.out.println("[soulshale_client] recipe " + id + ": missing");
+            } else {
+              var stack =
+                  holder.get().value().getResultItem(player.level().registryAccess());
+              System.out.println(
+                  "[soulshale_client] recipe "
+                      + id
+                      + ": result "
+                      + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())
+                      + " x"
+                      + stack.getCount());
+            }
+          }
+        } catch (RuntimeException e) {
+          System.out.println("[soulshale_client] recipes failed: " + e);
+        }
+      }
+    }
     if (!dumped && ticks == 90) {
       String slotSetting = setting("SOULSHALE_CLIENT_DUMP_SLOT", "soulshale.client.dump_slot");
       if (!slotSetting.isBlank()) {

@@ -448,6 +448,35 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         assert_eq!(official_items["create:andesite_alloy"].as_u64(), Some(1538));
         assert_eq!(official_bes["create:simple_kinetic"].as_u64(), Some(46));
         assert!(manifest["official_menu_ids"].is_object());
+        // The mod jars' Vanilla-format recipes load natively (Create's 1006 recipes whose
+        // serializers the server implements; Create's own processing serializers are skipped).
+        assert!(
+            srv.all_contains("Mod recipes: loaded 1006 of 1048 supported recipe(s)"),
+            "mod jar recipes missing:\n{}",
+            srv.recent(0)
+        );
+        assert!(
+            srv.all_contains("42 failed, 836 skipped with unsupported serializer(s)"),
+            "unsupported mod recipe serializers not reported:\n{}",
+            srv.recent(0)
+        );
+        assert!(
+            srv.all_contains(
+                "Loaded 1550 crafting, 136 cooking, 577 stonecutter and 33 smithing recipes"
+            ),
+            "recipe summary missing Create recipes:\n{}",
+            srv.recent(0)
+        );
+        let mod_packs: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(server.join("mod-packs.json")).unwrap())
+                .unwrap();
+        let extra_jars = mod_packs["jars"].as_array().unwrap();
+        assert!(
+            extra_jars.iter().any(|jar| jar
+                .as_str()
+                .is_some_and(|path| path.contains("neoforge") && path.ends_with("-universal.jar"))),
+            "mod-packs.json missing the NeoForge universal jar: {extra_jars:?}"
+        );
         srv.command(
             "neoforge native item create:andesite_alloy",
             "NeoForge native item: create:andesite_alloy x1 created",

@@ -16,6 +16,7 @@ pub mod download;
 pub mod files;
 pub mod filter;
 mod loader;
+pub mod mod_data;
 pub mod repository;
 pub mod resource;
 pub mod vanilla;

@@ -482,6 +482,42 @@ pub struct Fuel {
     pub speed: f32,
 }
 
+/// Whether the recipe manager implements the 1.21.1 recipe serializer `kind` (the recipe
+/// file's `type`): the Vanilla recipe types only. Modded serializers (Create's `create:milling`
+/// and the like) are skipped when recipes of mod jars are loaded.
+pub fn recipe_type_supported(kind: &str) -> bool {
+    matches!(
+        kind.trim_start_matches("minecraft:"),
+        "smelting"
+            | "blasting"
+            | "smoking"
+            | "campfire_cooking"
+            | "stonecutting"
+            | "smithing_transform"
+            | "smithing_trim"
+            | "brewing"
+            | "crafting_shaped"
+            | "crafting_shapeless"
+            | "crafting_transmute"
+            | "crafting_imbue"
+            | "crafting_decorated_pot"
+            | "crafting_dye"
+            | "crafting_special_repairitem"
+            | "crafting_special_bookcloning"
+            | "crafting_special_armordye"
+            | "crafting_special_shulkerboxcoloring"
+            | "crafting_special_suspiciousstew"
+            | "crafting_special_tippedarrow"
+            | "crafting_special_bannerduplicate"
+            | "crafting_special_shielddecoration"
+            | "crafting_special_mapcloning"
+            | "crafting_special_mapextending"
+            | "crafting_special_firework_star"
+            | "crafting_special_firework_star_fade"
+            | "crafting_special_firework_rocket"
+    )
+}
+
 /// All recipes of the loaded data packs.
 #[derive(Debug, Default)]
 pub struct Recipes {
