@@ -332,8 +332,9 @@ pub fn on_item_fall(level: &mut Level, item: EntityId, landing: BlockPos) -> boo
         }
     }
     let Some(pos) = target else {
-        // Create's depot and basin take falling items too (`create_press::on_item_fall`).
-        return crate::block::create_press::on_item_fall(level, item, landing);
+        // Create's depot, basin and saw take falling items too.
+        return crate::block::create_press::on_item_fall(level, item, landing)
+            || crate::block::create_saw::on_item_fall(level, item, landing);
     };
     let moved = insert_input(level, pos, &entity_stack);
     if moved.is_empty() {

@@ -34,6 +34,7 @@ pub(crate) mod create_deployer;
 pub(crate) mod create_machine;
 pub(crate) mod create_mixer;
 pub(crate) mod create_press;
+pub(crate) mod create_saw;
 pub(crate) mod decor;
 pub(crate) mod dispenser;
 mod dripleaf;

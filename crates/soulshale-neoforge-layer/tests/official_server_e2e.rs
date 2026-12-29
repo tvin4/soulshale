@@ -1288,6 +1288,98 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 && !deployer.contains("oak_planks"),
             "deployer block entity: {deployer}"
         );
+        // Create's mechanical saw (`create:mechanical_saw`): an upward-facing saw at the probe
+        // (5, 100, 7) is driven by a creative motor at (4, 100, 7) facing east with
+        // ScrollValue 64 (facing up -> rotation axis x, +64 speed, timer step |64| / 24 =
+        // 2.667/tick). Merged with create:andesite_alloy in its 32-slot ProcessingInventory at
+        // ProcessingTime -1 (start), the saw's matching recipe list holds Create's
+        // `create:cutting/andesite_alloy` (6 create:shaft) plus four Create stonecutting
+        // recipes; as with Create's `RecipeIndex` cycling (incremented before the pick) the
+        // first cut uses `create:andesite_bars_from_andesite_alloy_stonecutting`
+        // (4 create:andesite_bars), inserted into the depot at (5, 100, 6) in the item
+        // movement direction (north for positive speed).
+        for (x, y, z, block) in [
+            (5, 100, 7, "create:mechanical_saw[facing=up]"),
+            (4, 100, 7, "create:creative_motor[facing=east]"),
+        ] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        srv.command(
+            "neoforge native be merge at 4 100 7 {ScrollValue:64}",
+            "NeoForge native: merged {ScrollValue:64} into block entity at (4, 100, 7)",
+            Duration::from_secs(20),
+        );
+        for (x, y, z, block) in [(5, 100, 6, "create:depot")] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let saw_input = "{Inventory:{Size:32,Items:[{Slot:0,id:\"create:andesite_alloy\",count:1}],ProcessingTime:-1.0f,RecipeTime:0.0f,AppliedRecipe:0b},RecipeIndex:0}";
+        srv.command(
+            &format!("neoforge native be merge {saw_input}"),
+            "NeoForge native: merged {Inventory:{Size:32,Items:[{Slot:0,id:\"create:andesite_alloy\",count:1}],ProcessingTime:-1.0f,RecipeTime:0.0f,AppliedRecipe:0b},RecipeIndex:0} into block entity at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut sawed = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 5, 100, 6);
+            if line.contains("id:\"create:depot\"")
+                && line.contains("id:\"create:andesite_bars\"")
+                && line.contains("count:4")
+            {
+                sawed = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        let sawed = sawed.unwrap_or_else(|| {
+            panic!(
+                "saw did not cut andesite alloy into 4 andesite bars on the depot:\n{}",
+                srv.recent(0)
+            )
+        });
+        assert!(
+            !sawed.contains("andesite_alloy"),
+            "depot after sawing: {sawed}"
+        );
+        let saw = read_be(&mut srv, 5, 100, 7);
+        assert!(
+            saw.contains("id:\"create:saw\"")
+                && saw.contains("Speed:64.0f")
+                && saw.contains("Source:[I;4,100,7]")
+                && saw.contains("RecipeIndex:")
+                && saw.contains("Inventory:")
+                && saw.contains("Items:[]")
+                && !saw.contains("andesite_alloy"),
+            "saw block entity: {saw}"
+        );
         // Restore the probe block entity expected by the restart persistence checks below
         // (cogwheel with Speed 16 and the integer Source:42, driving the shaft at (6, 100, 7)).
         let from_restore = srv.count();

@@ -725,6 +725,36 @@ classes and Fabric API modules incrementally.
       on the depot and `Mode: 1`, `State: 0`, `Timer: -12`, `Speed: 16.0f`, `Source: [I; 7, 92,
       8]`, `HeldItem: {}`, `Inventory: []`, `Reach: 0.75f` on the deployer, rendered without
       block entity errors; screenshots `deployer_client.png`, `deployer_data.png`).
+    - **Create mechanical saw (native).** `soulshale-game/src/block/create_saw.rs` simulates
+      `create:mechanical_saw` (block entity `create:saw`): a directional kinetic block
+      (`facing`; horizontal facing turns around the facing axis with a shaft only on its back,
+      vertical facing around axis X with shafts on both sides, stress impact 4) storing Create's
+      `SawBlockEntity` NBT (`Inventory`: a 32-slot `ProcessingInventory` with `Items`, `Size`,
+      `ProcessingTime`, `RecipeTime`, `AppliedRecipe`; `RecipeIndex`; transient `PlayEvent`). An
+      upward-facing saw takes one item from a falling stack (`bulkCutting=false` slot limit 1)
+      and starts a recipe from the matching `create:cutting` and Vanilla `stonecutting` recipes
+      (`RecipeIndex` incremented before picking, `ProcessingTime = duration * max(1, count / 5)`,
+      duration 50 for stonecutting). `ProcessingTime` drops by `clamp(|speed| / 24, 1, 128)`
+      per tick; below 5 ticks the recipe is applied (cutting rolls per item, stonecutting
+      produces its result, `ItemHelper.addToList` merging, crafting remainder) into slots 1..,
+      the timer becomes 20 for the ejection phase, and at 0 the results are inserted into a
+      depot in the item movement direction (`getItemMovementVec` with `axis_along_first=true`:
+      north for positive speed, south for negative) or dropped as item entities. An empty-hand
+      use of an upward saw takes all items out (`take_all`). Verified by the unit test
+      `mechanical_saw_cuts_items_and_inserts_results_into_depot` (motor-driven upward saw:
+      stack of two oak logs gives one item to the saw and leaves one on the entity; custom
+      `create:cutting` oak log -> 2 planks (40 ticks) and Vanilla `stonecutting` stone -> 2
+      stone slabs (50 ticks) both land in the depot at z-1; `take_all` returns the inserted
+      log), by `official_server_e2e` with Create 6.0.10 (saw at (5, 100, 7) facing up driven
+      by a creative motor with `{ScrollValue:64}`, merged `create:andesite_alloy` at
+      `ProcessingTime:-1.0f` yields 4 `create:andesite_bars` on the depot at (5, 100, 6) via
+      `create:andesite_bars_from_andesite_alloy_stonecutting`; saw ends with
+      `Inventory:{Items:[],Size:32,ProcessingTime:-1.0f,...}`, `RecipeIndex:1`,
+      `Speed:64.0f`, `Source:[I;4,100,7]`), and with the real NeoForge 21.1.268 + Create 6.0.10
+      client (`/data get block` reads `Item: {count: 4, id: "create:andesite_bars"}` on the
+      depot and `Speed: 64.0f`, `Source: [I; 7, 90, 12]`, `RecipeIndex: 1`, `Inventory:
+      {AppliedRecipe: 0b, ProcessingTime: -1.0f, RecipeTime: 0.0f, Size: 32, Items: []}` on the
+      saw, rendered without block entity errors; screenshots `saw_client.png`, `saw_data.png`).
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -748,18 +778,22 @@ classes and Fabric API modules incrementally.
       dampening so light passes through and models are lit) without native Create shapes,
       gearboxes, clutches, gearshifts, speed controllers, chain drives, other Create block entity
       types (only the millstone, the mechanical press with depot and basin, the crushing wheels
-      with their controller, the mechanical mixer and the deployer are implemented; saw and
-      spout are not), hopper/funnel/chute/mechanical
+      with their controller, the mechanical mixer, the deployer and the mechanical saw are
+      implemented; the spout is not), hopper/funnel/chute/mechanical
       arm interactions with them, mobile-entity crushing by the crushing wheels (only item
       entities resting in the gap are crushed, and the controller's `valid` state property is
       not in the Vanilla `PROPERTIES` table so the internal state keeps only `facing` while the
       controller's `Speed` carries validity and the client remap uses the official default
       `valid=true`), native menus, Create's remaining
       processing recipes (`create:haunting`,
-      `create:splashing`, `create:cutting` are parsed into `Recipes::create_processing` but
+      `create:splashing` are parsed into `Recipes::create_processing` but
       have no block entity behaviour yet; `create:mechanical_crafting`,
       `create:filling`, `create:emptying`,
       `create:item_application`, `create:sequenced_assembly` and the like are not parsed),
+      mechanical saw behaviour beyond upward-facing item cutting (no block/tree breaking in
+      front of a horizontal saw, no saw damage to entities inside, no filter slot, no
+      funnel/belt export—depot insertion and item entity drops replace it—no `woodcutting`
+      compat recipes and no package cutting),
       deployer interactions beyond downward depot deploying (`PUNCH`/`USE` on world blocks
       and item entities, redstone locking, the filter slot, overflow collection, tool
       durability damage, and `axis_along_first=false` since that property is not in the
@@ -789,7 +823,8 @@ classes and Fabric API modules incrementally.
       `create:cutting`) are parsed
       natively, but only the
       millstone, the mechanical press (with depot and basin), the crushing wheels (with their
-      controller), the mechanical mixer and the deployer have native block entity processing;
+      controller), the mechanical mixer, the deployer and the mechanical saw have native block
+      entity processing;
       the other
       Create processing recipes are skipped and not craftable on the native server yet. Light,
       collision and shape on the native server still use the generic placeholder (non-occluding,

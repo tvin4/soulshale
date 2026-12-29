@@ -530,6 +530,37 @@ impl Digging {
                 return Some(true);
             }
         }
+        // Create's mechanical saw: an empty-hand use of an upward-facing saw takes every item
+        // of its processing inventory (`SawBlock.useItemOn`); a held stack passes.
+        if crate::block::create_saw::is_saw(state.block())
+            && state.value_by_name("facing") == Some("up")
+        {
+            let held_empty = match hand {
+                Hand::MainHand => ctx.inventory.selected_item().is_empty(),
+                Hand::OffHand => ctx.inventory.offhand.is_empty(),
+            };
+            if held_empty {
+                let items = ctx
+                    .level
+                    .level_mut()
+                    .map(|level| crate::block::create_saw::take_all(level, pos, state))
+                    .unwrap_or_default();
+                let infinite = ctx.actor.creative();
+                for mut stack in items {
+                    if !ctx.inventory.add(None, &mut stack, infinite) {
+                        ctx.drops.push(Drop {
+                            stack,
+                            thrown: false,
+                        });
+                    }
+                }
+                ctx.trigger_at(TriggerKind::DEFAULT_BLOCK_USE, pos, |state| {
+                    Event::DefaultBlockUse(pos, state)
+                });
+                any_block_use(ctx, hand, pos, self.use_before);
+                return Some(true);
+            }
+        }
         // Create's basin: an empty-hand use takes every item of its input and output
         // inventories (`BasinBlock.useItemOn`); a held item passes (fluid handling is not
         // implemented yet, so the click falls through to the default block interaction).

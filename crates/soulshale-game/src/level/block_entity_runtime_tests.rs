@@ -1848,3 +1848,260 @@ fn deployer_deploys_held_items_onto_depot_items() {
         other => panic!("deployer block entity: {other:?}"),
     }
 }
+
+/// Create's mechanical saw (`create:mechanical_saw`, block entity `create:saw`): an
+/// upward-facing saw driven through its horizontal shaft (facing up -> rotation axis x) takes
+/// one item at a time from a falling stack into its 32-slot `ProcessingInventory`, starts the
+/// `create:cutting` recipe or Vanilla `stonecutting` recipe (`ProcessingTime = duration *
+/// max(1, count / 5)`), counts down by `clamp(|speed| / 24, 1, 128)` per tick, applies the
+/// recipe below 5 ticks (results in slots 1.., 20-tick ejection phase) and inserts the results
+/// into a depot in the item movement direction (north for positive speed, z - 1). An
+/// empty-hand `take_all` empties the saw.
+#[test]
+fn mechanical_saw_cuts_items_and_inserts_results_into_depot() {
+    use crate::block::create_crusher::read_processing_inventory;
+    use crate::block::create_press::{DEPOT, depot_use};
+    use crate::block::create_saw::{SAW_BE, on_item_fall, take_all};
+    use crate::block::kinetic::speed_of;
+    use soulshale_base::{ChunkPos, Vec3};
+    use soulshale_item::item::ItemStack;
+    use soulshale_nbt::Tag;
+
+    let _guard = kinetic_guard();
+    let facing_props = vec![(
+        "facing".to_owned(),
+        ["north", "east", "south", "west", "up", "down"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    )];
+    let motor = soulshale_data::dynamic::register_block_def(
+        "create:creative_motor",
+        &facing_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some("create:motor"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let saw = soulshale_data::dynamic::register_block_def(
+        "create:mechanical_saw",
+        &facing_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some(SAW_BE),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let depot = soulshale_data::dynamic::register_block_def("create:depot", &[], &[], Some(DEPOT))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let recipes = soulshale_gamedata::recipe::Recipes::load_with(
+        &[],
+        &|_| None,
+        &[
+            (
+                "gametest:cutting_log".to_owned(),
+                serde_json::json!({
+                    "type": "create:cutting",
+                    "ingredients": [{"item": "minecraft:oak_log"}],
+                    "processing_time": 40,
+                    "results": [{"id": "minecraft:oak_planks", "count": 2}]
+                }),
+            ),
+            (
+                "gametest:stonecutting_stone".to_owned(),
+                serde_json::json!({
+                    "type": "stonecutting",
+                    "ingredient": {"item": "minecraft:stone"},
+                    "result": {"id": "minecraft:stone_slab", "count": 2}
+                }),
+            ),
+        ],
+    );
+    assert_eq!(recipes.create_processing.len(), 1);
+    assert_eq!(recipes.stonecutting.len(), 1);
+    let game = std::sync::Arc::new(soulshale_gamedata::GameData {
+        recipes: std::sync::Arc::new(recipes),
+        ..soulshale_gamedata::GameData::default()
+    });
+    let mut level = flat_level();
+    level.set_game_data(Some(game));
+    let chunk = ChunkPos::new(7, 4);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let x = 7 * 16 + 1;
+    let z = 4 * 16 + 3;
+    let saw_pos = BlockPos::new(x, -58, z);
+    let motor_pos = BlockPos::new(x - 1, -58, z);
+    let depot_pos = BlockPos::new(x, -58, z - 1);
+    let saw_up = saw
+        .default_state()
+        .with_by_name("facing", "up")
+        .unwrap_or_else(|| panic!("facing=up"));
+    let motor_east = motor
+        .default_state()
+        .with_by_name("facing", "east")
+        .unwrap_or_else(|| panic!("facing=east"));
+    assert!(level.set_block(saw_pos, saw_up, update::ALL));
+    assert!(level.set_block(motor_pos, motor_east, update::ALL));
+    assert!(level.set_block(depot_pos, depot.default_state(), update::ALL));
+    for _ in 0..3 {
+        super::tests::tick(&mut level);
+    }
+    match level.block_entity(saw_pos) {
+        Some(E::Dynamic(entity)) => {
+            assert_eq!(speed_of(&entity.data), 16.0);
+            let inventory = read_processing_inventory(&entity.data);
+            assert_eq!(inventory.items.len(), 32);
+            assert_eq!(inventory.remaining, -1.0);
+        }
+        other => panic!("saw block entity: {other:?}"),
+    }
+    let item = |name: &str, count: i32| {
+        ItemStack::new(
+            soulshale_data::registry::ITEM.id(name).expect("item"),
+            count,
+        )
+    };
+    let spawn_log = |level: &mut crate::state::level::Level, name: &str, count: i32| {
+        let at = Vec3::new(f64::from(x) + 0.5, -57.0, f64::from(z) + 0.5);
+        crate::block::drops::spawn_item_moving(level, at, item(name, count), None, 0, None)
+            .expect("item entity spawned")
+    };
+    let saw_inventory = |level: &crate::state::level::Level| match level.block_entity(saw_pos) {
+        Some(E::Dynamic(entity)) => read_processing_inventory(&entity.data),
+        other => panic!("saw block entity: {other:?}"),
+    };
+    let depot_has = |level: &crate::state::level::Level, name: &str, count: i32| -> bool {
+        let wanted = soulshale_data::registry::ITEM.id(name).expect("item");
+        let Some(E::Dynamic(entity)) = level.block_entity(depot_pos) else {
+            return false;
+        };
+        let mut found = false;
+        if let Some(Tag::Compound(held)) = entity.data.get("HeldItem")
+            && let Some(Tag::Compound(stack)) = held.get("Item")
+        {
+            let stack = soulshale_item::item_nbt::stack_from_nbt(stack);
+            if stack.item == wanted && stack.count == count {
+                found = true;
+            }
+        }
+        if let Some(Tag::Compound(buffer)) = entity.data.get("OutputBuffer")
+            && let Some(Tag::List(list)) = buffer.get("Items")
+        {
+            for entry in &list.0 {
+                if let Tag::Compound(compound) = entry {
+                    let stack = soulshale_item::item_nbt::stack_from_nbt(compound);
+                    if stack.item == wanted && stack.count == count {
+                        found = true;
+                    }
+                }
+            }
+        }
+        found
+    };
+
+    // A stack of two oak logs: the saw takes one item (bulkCutting=false slot limit) and leaves
+    // the rest on the item entity; `create:cutting/log` cuts 2 planks in 40 ticks (speed 16
+    // gives a step of 1 per tick).
+    let log_entity = spawn_log(&mut level, "minecraft:oak_log", 2);
+    assert!(on_item_fall(&mut level, log_entity, saw_pos));
+    match level.entities.item(log_entity) {
+        Some(data) => assert_eq!(data.stack.count, 1, "one log left on the entity"),
+        None => panic!("leftover log entity was despawned"),
+    }
+    level
+        .entities
+        .despawn_for(log_entity, crate::gameplay_actions::remove_cause::DISCARD);
+    let inventory = saw_inventory(&level);
+    assert_eq!(
+        inventory.items[0].item,
+        soulshale_data::registry::ITEM
+            .id("minecraft:oak_log")
+            .expect("oak log")
+    );
+    assert_eq!(inventory.items[0].count, 1);
+    let mut saw_applied = false;
+    let mut cut = false;
+    for _ in 0..120 {
+        super::tests::tick(&mut level);
+        let inventory = saw_inventory(&level);
+        if inventory.applied {
+            saw_applied = true;
+            assert_eq!(inventory.items[0].is_empty(), true);
+            assert!(
+                inventory.items.iter().any(|stack| stack.item
+                    == soulshale_data::registry::ITEM
+                        .id("minecraft:oak_planks")
+                        .expect("planks")
+                    && stack.count == 2),
+                "cut results missing: {:?}",
+                inventory.items
+            );
+            assert!(
+                inventory.remaining >= 0.0 && inventory.remaining <= 20.0,
+                "ejection timer out of range: {}",
+                inventory.remaining
+            );
+        }
+        if depot_has(&level, "minecraft:oak_planks", 2) {
+            cut = true;
+            break;
+        }
+    }
+    assert!(saw_applied, "saw never applied the cutting recipe");
+    assert!(
+        cut,
+        "saw did not insert 2 oak planks into the depot in movement direction"
+    );
+    let inventory = saw_inventory(&level);
+    assert!(inventory.items.iter().all(|stack| stack.is_empty()));
+    assert_eq!(inventory.remaining, -1.0);
+    let mut empty = ItemStack::EMPTY;
+    let taken = depot_use(&mut level, depot_pos, &mut empty).expect("depot pickup");
+    assert_eq!(taken.len(), 1);
+    assert_eq!(taken[0].count, 2);
+
+    // A Vanilla stonecutting recipe on the saw (stone -> 2 stone slabs, default 50 ticks).
+    let stone_entity = spawn_log(&mut level, "minecraft:stone", 1);
+    assert!(on_item_fall(&mut level, stone_entity, saw_pos));
+    assert!(
+        level.entities.item(stone_entity).is_none(),
+        "stone consumed"
+    );
+    let mut stonecut = false;
+    for _ in 0..120 {
+        super::tests::tick(&mut level);
+        if depot_has(&level, "minecraft:stone_slab", 2) {
+            stonecut = true;
+            break;
+        }
+    }
+    assert!(stonecut, "saw did not cut stone into 2 stone slabs");
+    let mut empty = ItemStack::EMPTY;
+    let taken = depot_use(&mut level, depot_pos, &mut empty).expect("depot pickup");
+    assert_eq!(taken.len(), 1);
+    assert_eq!(taken[0].count, 2);
+
+    // Empty-hand `take_all` on the upward saw returns the inserted item and empties it.
+    let extra = spawn_log(&mut level, "minecraft:oak_log", 1);
+    assert!(on_item_fall(&mut level, extra, saw_pos));
+    assert!(saw_inventory(&level).items[0].item != 0);
+    let state = level.block(saw_pos);
+    let taken = take_all(&mut level, saw_pos, state);
+    assert_eq!(taken.len(), 1);
+    assert_eq!(
+        taken[0].item,
+        soulshale_data::registry::ITEM
+            .id("minecraft:oak_log")
+            .expect("oak log")
+    );
+    let inventory = saw_inventory(&level);
+    assert!(inventory.items.iter().all(|stack| stack.is_empty()));
+    assert_eq!(inventory.remaining, -1.0);
+    match level.block_entity(saw_pos) {
+        Some(E::Dynamic(entity)) => {
+            assert!(entity.data.get("RecipeIndex").is_some());
+            assert_eq!(entity.data.get("Inventory").is_some(), true);
+        }
+        other => panic!("saw block entity: {other:?}"),
+    }
+}

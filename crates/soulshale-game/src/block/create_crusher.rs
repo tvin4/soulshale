@@ -140,15 +140,16 @@ fn bool_of(data: &Compound, key: &str) -> bool {
     }
 }
 
-/// The controller's `ProcessingInventory` (`ItemStackHandler` plus processing NBT).
-struct ProcessingInventory {
-    items: Vec<ItemStack>,
-    remaining: f32,
-    recipe_time: f32,
-    applied: bool,
+/// The controller's `ProcessingInventory` (`ItemStackHandler` plus processing NBT); shared with
+/// the mechanical saw's identically shaped `ProcessingInventory` NBT.
+pub(crate) struct ProcessingInventory {
+    pub(crate) items: Vec<ItemStack>,
+    pub(crate) remaining: f32,
+    pub(crate) recipe_time: f32,
+    pub(crate) applied: bool,
 }
 
-fn read_processing_inventory(data: &Compound) -> ProcessingInventory {
+pub(crate) fn read_processing_inventory(data: &Compound) -> ProcessingInventory {
     let items = read_inventory(data, INVENTORY_KEY, SLOTS);
     let mut remaining = 0.0;
     let mut recipe_time = 0.0;
@@ -166,7 +167,7 @@ fn read_processing_inventory(data: &Compound) -> ProcessingInventory {
     }
 }
 
-fn write_processing_inventory(data: &mut Compound, inventory: &ProcessingInventory) {
+pub(crate) fn write_processing_inventory(data: &mut Compound, inventory: &ProcessingInventory) {
     let mut entries = Vec::new();
     for (slot, stack) in inventory.items.iter().enumerate() {
         if stack.is_empty() {
