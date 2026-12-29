@@ -2105,3 +2105,278 @@ fn mechanical_saw_cuts_items_and_inserts_results_into_depot() {
         other => panic!("saw block entity: {other:?}"),
     }
 }
+
+/// Create's encased fan (`create:encased_fan`): a motor-driven fan facing east blows an air
+/// current through a soul campfire catalyst (haunting) and a water block (splashing) onto a
+/// depot two blocks in front and onto item entities in the column. Depot items carry Create's
+/// `FanProcessingType`/`FanProcessingTime` in `HeldItem` and process when the 1 + 150 * 1 tick
+/// timer runs out; item entities carry `CreateData.Processing.{Type,Time}` in their custom
+/// data.
+#[test]
+fn encased_fan_haunts_and_splashes_depot_and_item_entity() {
+    use crate::block::create_fan::{FAN_BE, FAN_TIME_KEY, FAN_TYPE_KEY, is_fan};
+    use crate::block::create_machine::read_inventory;
+    use crate::block::create_press::{
+        DEPOT, DEPOT_OUTPUT_SLOTS, OUTPUT_BUFFER_KEY, depot_use, read_held_item,
+    };
+    use crate::block::kinetic::speed_of;
+    use soulshale_base::{ChunkPos, Vec3};
+    use soulshale_data::block::BlockId;
+    use soulshale_item::item::ItemStack;
+    use soulshale_nbt::Tag;
+
+    let _guard = kinetic_guard();
+    let facing_props = vec![(
+        "facing".to_owned(),
+        ["north", "east", "south", "west", "up", "down"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    )];
+    let motor = soulshale_data::dynamic::register_block_def(
+        "create:creative_motor",
+        &facing_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some("create:motor"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let fan = soulshale_data::dynamic::register_block_def(
+        "create:encased_fan",
+        &facing_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some(FAN_BE),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let depot = soulshale_data::dynamic::register_block_def("create:depot", &[], &[], Some(DEPOT))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let recipes = soulshale_gamedata::recipe::Recipes::load_with(
+        &[],
+        &|_| None,
+        &[
+            (
+                "gametest:haunting_berries".to_owned(),
+                serde_json::json!({
+                    "type": "create:haunting",
+                    "ingredients": [{"item": "minecraft:sweet_berries"}],
+                    "results": [{"id": "minecraft:glow_berries"}]
+                }),
+            ),
+            (
+                "gametest:splashing_ice".to_owned(),
+                serde_json::json!({
+                    "type": "create:splashing",
+                    "ingredients": [{"item": "minecraft:ice"}],
+                    "results": [{"id": "minecraft:packed_ice"}]
+                }),
+            ),
+        ],
+    );
+    assert_eq!(recipes.create_processing.len(), 2);
+    let game = std::sync::Arc::new(soulshale_gamedata::GameData {
+        recipes: std::sync::Arc::new(recipes),
+        ..soulshale_gamedata::GameData::default()
+    });
+    let mut level = flat_level();
+    level.set_game_data(Some(game));
+    let chunk = ChunkPos::new(6, 5);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let x = 6 * 16 + 1;
+    let z = 5 * 16 + 3;
+    let y = -58;
+    let fan_pos = BlockPos::new(x, y, z);
+    let motor_pos = BlockPos::new(x - 1, y, z);
+    let catalyst_pos = BlockPos::new(x + 1, y, z);
+    let depot_pos = BlockPos::new(x + 2, y, z);
+    let fan_east = fan
+        .default_state()
+        .with_by_name("facing", "east")
+        .unwrap_or_else(|| panic!("facing=east"));
+    let motor_east = motor
+        .default_state()
+        .with_by_name("facing", "east")
+        .unwrap_or_else(|| panic!("facing=east"));
+    let block_state = |name: &str| BlockId::by_name(name).expect("block").default_state();
+    assert!(level.set_block(fan_pos, fan_east, update::ALL));
+    assert!(is_fan(level.block(fan_pos).block()));
+    assert!(level.set_block(motor_pos, motor_east, update::ALL));
+    assert!(level.set_block(
+        catalyst_pos,
+        block_state("minecraft:soul_campfire"),
+        update::ALL
+    ));
+    assert!(level.set_block(depot_pos, depot.default_state(), update::ALL));
+    for _ in 0..3 {
+        super::tests::tick(&mut level);
+    }
+    match level.block_entity(fan_pos) {
+        Some(E::Dynamic(entity)) => assert_eq!(speed_of(&entity.data), 16.0),
+        other => panic!("fan block entity: {other:?}"),
+    }
+    let item = |name: &str, count: i32| {
+        ItemStack::new(
+            soulshale_data::registry::ITEM.id(name).expect("item"),
+            count,
+        )
+    };
+    let depot_stack = |level: &crate::state::level::Level| -> Option<ItemStack> {
+        match level.block_entity(depot_pos) {
+            Some(E::Dynamic(entity)) => read_held_item(&entity.data),
+            _ => None,
+        }
+    };
+    let depot_fan = |level: &crate::state::level::Level| -> (Option<String>, i32) {
+        match level.block_entity(depot_pos) {
+            Some(E::Dynamic(entity)) => match entity.data.get("HeldItem") {
+                Some(Tag::Compound(held)) => (
+                    held.get(FAN_TYPE_KEY)
+                        .and_then(Tag::as_str)
+                        .map(str::to_owned),
+                    match held.get(FAN_TIME_KEY) {
+                        Some(Tag::Int(v)) => *v,
+                        _ => 0,
+                    },
+                ),
+                _ => (None, 0),
+            },
+            _ => (None, 0),
+        }
+    };
+    let put = |level: &mut crate::state::level::Level, stack: ItemStack| {
+        let mut hand = stack;
+        let taken = depot_use(level, depot_pos, &mut hand).expect("depot use");
+        assert!(taken.is_empty());
+        assert!(hand.is_empty());
+    };
+
+    // Haunting: soul campfire catalyst turns sweet berries on the depot into glow berries.
+    put(&mut level, item("minecraft:sweet_berries", 1));
+    super::tests::tick(&mut level);
+    super::tests::tick(&mut level);
+    let (fan_type, time) = depot_fan(&level);
+    assert_eq!(fan_type.as_deref(), Some("create:haunting"));
+    assert!(
+        (140..=151).contains(&time),
+        "initial haunting timer: {time}"
+    );
+    let mut haunted = false;
+    for _ in 0..200 {
+        super::tests::tick(&mut level);
+        if depot_stack(&level).is_some_and(|stack| {
+            stack.item
+                == soulshale_data::registry::ITEM
+                    .id("minecraft:glow_berries")
+                    .expect("glow berries")
+        }) {
+            haunted = true;
+            break;
+        }
+    }
+    assert!(haunted, "fan did not haunt sweet berries into glow berries");
+    // Create keeps the processed type on the depot's held item once it has been in the flow; the
+    // next tick tries the result again, finds no further recipe and leaves the timer at -1.
+    super::tests::tick(&mut level);
+    let (fan_type, time) = depot_fan(&level);
+    assert_eq!(fan_type.as_deref(), Some("create:haunting"));
+    assert_eq!(time, -1);
+    let mut empty = ItemStack::EMPTY;
+    let taken = depot_use(&mut level, depot_pos, &mut empty).expect("depot pickup");
+    assert_eq!(taken.len(), 1);
+    assert_eq!(
+        taken[0].item,
+        soulshale_data::registry::ITEM
+            .id("minecraft:glow_berries")
+            .expect("glow berries")
+    );
+
+    // Splashing: replacing the catalyst with water turns ice into packed ice.
+    assert!(level.set_block(catalyst_pos, block_state("minecraft:water"), update::ALL));
+    put(&mut level, item("minecraft:ice", 1));
+    let mut splashed = false;
+    for _ in 0..200 {
+        super::tests::tick(&mut level);
+        if depot_stack(&level).is_some_and(|stack| {
+            stack.item
+                == soulshale_data::registry::ITEM
+                    .id("minecraft:packed_ice")
+                    .expect("packed ice")
+        }) {
+            splashed = true;
+            break;
+        }
+    }
+    assert!(splashed, "fan did not splash ice into packed ice");
+    let mut empty = ItemStack::EMPTY;
+    let taken = depot_use(&mut level, depot_pos, &mut empty).expect("depot pickup");
+    assert_eq!(taken.len(), 1);
+    match level.block_entity(depot_pos) {
+        Some(E::Dynamic(entity)) => {
+            let buffer = read_inventory(&entity.data, OUTPUT_BUFFER_KEY, DEPOT_OUTPUT_SLOTS);
+            assert!(buffer.iter().all(|stack| stack.is_empty()));
+        }
+        other => panic!("depot block entity: {other:?}"),
+    }
+
+    // Item entity in the air current: ice resting in the column becomes packed ice, with
+    // Create's `CreateData.Processing` timer in its custom data while waiting.
+    assert!(level.set_block(depot_pos, ids::AIR.default_state(), update::ALL));
+    assert!(level.set_block(
+        BlockPos::new(x + 2, y - 1, z),
+        block_state("minecraft:stone"),
+        update::ALL
+    ));
+    let at = Vec3::new(f64::from(x) + 2.5, f64::from(y), f64::from(z) + 0.5);
+    let entity = crate::block::drops::spawn_item_moving(
+        &mut level,
+        at,
+        item("minecraft:ice", 1),
+        None,
+        0,
+        None,
+    )
+    .expect("item entity spawned");
+    for _ in 0..3 {
+        super::tests::tick(&mut level);
+    }
+    let extra_data = level
+        .entities
+        .extra(entity)
+        .and_then(|extra| extra.data.clone())
+        .expect("fan data on item entity");
+    let create_data = match extra_data.get("CreateData") {
+        Some(Tag::Compound(c)) => c,
+        other => panic!("CreateData: {other:?}"),
+    };
+    let processing = match create_data.get("Processing") {
+        Some(Tag::Compound(c)) => c,
+        other => panic!("Processing: {other:?}"),
+    };
+    assert_eq!(
+        processing.get("Type").and_then(Tag::as_str),
+        Some("create:splashing")
+    );
+    let time = match processing.get("Time") {
+        Some(Tag::Int(v)) => *v,
+        other => panic!("Processing.Time: {other:?}"),
+    };
+    assert!((140..=151).contains(&time), "item entity fan timer: {time}");
+    let mut entity_splashed = false;
+    for _ in 0..200 {
+        super::tests::tick(&mut level);
+        if level.entities.item(entity).is_some_and(|data| {
+            data.stack.item
+                == soulshale_data::registry::ITEM
+                    .id("minecraft:packed_ice")
+                    .expect("packed ice")
+        }) {
+            entity_splashed = true;
+            break;
+        }
+    }
+    assert!(
+        entity_splashed,
+        "fan did not process the item entity in the air current"
+    );
+}

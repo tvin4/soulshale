@@ -80,6 +80,7 @@ enum KineticBlock {
     Mixer,
     Deployer,
     Saw,
+    Fan,
 }
 
 /// The block entity type name of Create's millstone (kept here for the shared name table).
@@ -94,6 +95,8 @@ pub const MIXER: &str = crate::block::create_mixer::MIXER;
 pub const DEPLOYER: &str = crate::block::create_deployer::DEPLOYER;
 /// The block entity type name of Create's mechanical saw.
 pub const SAW: &str = crate::block::create_saw::SAW_BE;
+/// The block entity type name of Create's encased fan.
+pub const FAN: &str = crate::block::create_fan::FAN_BE;
 
 /// Whether block entity type `kind` runs this module's ticker.
 pub fn is_kinetic_kind(kind: u16) -> bool {
@@ -110,6 +113,7 @@ pub fn is_kinetic_kind(kind: u16) -> bool {
                 | MIXER
                 | DEPLOYER
                 | SAW
+                | FAN
         )
     )
 }
@@ -121,8 +125,11 @@ pub fn seed(entity: &mut DynamicBlockEntity) {
     crate::block::create_mixer::seed(entity);
     crate::block::create_deployer::seed(entity);
     crate::block::create_saw::seed(entity);
+    crate::block::create_fan::seed(entity);
     match soulshale_data::dynamic::block_entity_name(entity.kind) {
-        Some(SIMPLE_KINETIC | MILLSTONE | PRESS | CRUSHING_WHEEL | MIXER | DEPLOYER | SAW) => {
+        Some(
+            SIMPLE_KINETIC | MILLSTONE | PRESS | CRUSHING_WHEEL | MIXER | DEPLOYER | SAW | FAN,
+        ) => {
             if entity.data.get(SPEED_KEY).is_none() {
                 entity.data.insert(SPEED_KEY, Tag::Float(0.0));
             }
@@ -207,6 +214,7 @@ fn kinetic_block(state: BlockState) -> Option<KineticBlock> {
         "create:mechanical_mixer" => Some(KineticBlock::Mixer),
         "create:deployer" => Some(KineticBlock::Deployer),
         "create:mechanical_saw" => Some(KineticBlock::Saw),
+        "create:encased_fan" => Some(KineticBlock::Fan),
         _ => None,
     }
 }
@@ -224,6 +232,7 @@ fn expected_block_entity(block: KineticBlock) -> &'static str {
         KineticBlock::Mixer => MIXER,
         KineticBlock::Deployer => DEPLOYER,
         KineticBlock::Saw => SAW,
+        KineticBlock::Fan => FAN,
         _ => SIMPLE_KINETIC,
     }
 }
@@ -297,6 +306,8 @@ fn rotation_axis(block: KineticBlock, state: BlockState) -> Option<usize> {
             let axis = axis_index(facing);
             Some(if axis != 1 { axis } else { 0 })
         }
+        // `EncasedFanBlock.getRotationAxis`: the facing axis.
+        KineticBlock::Fan => Some(axis_index(facing_of(state)?)),
         _ => axis_of_string(state.value_by_name("axis")?),
     }
 }
@@ -318,6 +329,10 @@ fn has_shaft_towards(block: KineticBlock, state: BlockState, dir: Offset) -> boo
             Some(facing) if axis_index(facing) != 1 => dir == (-facing.0, -facing.1, -facing.2),
             _ => rotation_axis(block, state) == Some(axis_index(dir)),
         },
+        // `EncasedFanBlock.hasShaftTowards`: only the back face (opposite `facing`).
+        KineticBlock::Fan => {
+            facing_of(state).is_some_and(|facing| dir == (-facing.0, -facing.1, -facing.2))
+        }
         _ => rotation_axis(block, state) == Some(axis_index(dir)),
     }
 }
@@ -801,6 +816,9 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
     }
     if block == KineticBlock::Saw {
         crate::block::create_saw::tick_saw(level, pos, state);
+    }
+    if block == KineticBlock::Fan {
+        crate::block::create_fan::tick_fan(level, pos, state);
     }
     if notify {
         level.send_block_entity_updated(pos);

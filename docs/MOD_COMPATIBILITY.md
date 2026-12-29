@@ -755,6 +755,40 @@ classes and Fabric API modules incrementally.
       depot and `Speed: 64.0f`, `Source: [I; 7, 90, 12]`, `RecipeIndex: 1`, `Inventory:
       {AppliedRecipe: 0b, ProcessingTime: -1.0f, RecipeTime: 0.0f, Size: 32, Items: []}` on the
       saw, rendered without block entity errors; screenshots `saw_client.png`, `saw_data.png`).
+    - **Create encased fan (native).** `soulshale-game/src/block/create_fan.rs` simulates
+      `create:encased_fan` (block entity `create:encased_fan`): a directional kinetic block
+      (`facing`, rotation axis = facing axis with a shaft only on the back face, stress
+      impact 2) with no saved fields beyond Create's kinetic `Speed`/`Source`. While rotating
+      it scans an air current along `facing` up to `lerp(clamp(|speed| / 256, 0, 1), 3, 20)`
+      blocks through air, fluids, fire/campfires, blaze burners, depots and basins, stopping
+      at other blocks; catalyst blocks along the current choose the processing type:
+      `minecraft:soul_fire`, `minecraft:soul_campfire` or `create:lit_blaze_burner` give
+      `create:haunting`, water (`minecraft:water` or a water fluid state) gives
+      `create:splashing`. A depot's `HeldItem` carries Create's `FanProcessingType` and
+      `FanProcessingTime` (`TransportedItemStack` fields); a new type starts the timer at
+      `1 + 150 * ((count - 1) / 16 + 1)` (`fanProcessingTime` default 150) or -1 when no
+      matching `create:splashing`/`create:haunting` recipe exists, ticks down once per tick
+      and then applies the recipe to the whole stack (`RecipeApplier.applyRecipeOn`: one roll
+      per item, results merged with `ItemHelper.addToList`, plus the input's crafting
+      remainder); the first result becomes the held item and the rest go into the depot's
+      `OutputBuffer`. Item entities in the current column carry Create's persistent
+      `CreateData.Processing.{Type,Time}` in their custom `data` compound and, when the timer
+      runs out, become the first result with extra results spawned at the same position.
+      Verified by the unit test `encased_fan_haunts_and_splashes_depot_and_item_entity`
+      (motor-driven fan facing east: soul campfire catalyst haunts sweet berries into glow
+      berries on a depot; water catalyst splashes ice into packed ice on the depot and on an
+      item entity; timer `FanProcessingTime: -1` and `FanProcessingType: "create:haunting"`
+      stay on the processed depot item as in Create), by `official_server_e2e` with Create
+      6.0.10 (fan at (3, 100, 7) facing east driven by a creative motor at (2, 100, 7),
+      soul campfire at (4, 100, 7), depot at (5, 100, 7) merged with `minecraft:sweet_berries`
+      becomes `minecraft:glow_berries` with `FanProcessingType: "create:haunting"`,
+      `FanProcessingTime: -1`; fan block entity ends with `id: "create:encased_fan"`,
+      `Speed: 16.0f`, `Source: [I; 2, 100, 7]`, `stress: 32.0f`), and with the real NeoForge
+      21.1.268 + Create 6.0.10 client (`/data get block` reads
+      `Item: {count: 1, id: "minecraft:glow_berries"}` with `FanProcessingType: "create:haunting"`,
+      `FanProcessingTime: -1` on the depot and `Speed: 16.0f`, `Source: [I; 7, 81, 4]`,
+      `stress: 32.0f` on the fan, rendered without block entity errors; screenshots
+      `fan_visual.png`, `fan_client.png`).
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -778,16 +812,16 @@ classes and Fabric API modules incrementally.
       dampening so light passes through and models are lit) without native Create shapes,
       gearboxes, clutches, gearshifts, speed controllers, chain drives, other Create block entity
       types (only the millstone, the mechanical press with depot and basin, the crushing wheels
-      with their controller, the mechanical mixer, the deployer and the mechanical saw are
-      implemented; the spout is not), hopper/funnel/chute/mechanical
+      with their controller, the mechanical mixer, the deployer, the mechanical saw and the
+      encased fan are implemented; the spout is not), hopper/funnel/chute/mechanical
       arm interactions with them, mobile-entity crushing by the crushing wheels (only item
       entities resting in the gap are crushed, and the controller's `valid` state property is
       not in the Vanilla `PROPERTIES` table so the internal state keeps only `facing` while the
       controller's `Speed` carries validity and the client remap uses the official default
       `valid=true`), native menus, Create's remaining
-      processing recipes (`create:haunting`,
-      `create:splashing` are parsed into `Recipes::create_processing` but
-      have no block entity behaviour yet; `create:mechanical_crafting`,
+      processing recipes (the encased fan runs only `create:haunting` and `create:splashing`
+      with the core catalyst blocks and water, without the blasting/smoking types, custom
+      `fan_processing_catalysts/*` tag entries, flow motion, sounds or particles; `create:mechanical_crafting`,
       `create:filling`, `create:emptying`,
       `create:item_application`, `create:sequenced_assembly` and the like are not parsed),
       mechanical saw behaviour beyond upward-facing item cutting (no block/tree breaking in
@@ -823,8 +857,8 @@ classes and Fabric API modules incrementally.
       `create:cutting`) are parsed
       natively, but only the
       millstone, the mechanical press (with depot and basin), the crushing wheels (with their
-      controller), the mechanical mixer, the deployer and the mechanical saw have native block
-      entity processing;
+      controller), the mechanical mixer, the deployer, the mechanical saw and the encased fan
+      have native block entity processing;
       the other
       Create processing recipes are skipped and not craftable on the native server yet. Light,
       collision and shape on the native server still use the generic placeholder (non-occluding,

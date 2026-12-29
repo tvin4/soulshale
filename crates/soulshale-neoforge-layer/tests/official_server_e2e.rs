@@ -1380,6 +1380,70 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 && !saw.contains("andesite_alloy"),
             "saw block entity: {saw}"
         );
+        // Create's encased fan (`create:encased_fan`): a motor at (2, 100, 7) facing east
+        // drives the fan at (3, 100, 7) facing east (+16 speed, shaft on its back face); the
+        // air current passes through the soul campfire at (4, 100, 7) (haunting catalyst) and
+        // reaches the depot at the probe (5, 100, 7) with sweet berries: Create's
+        // `create:haunting/glow_berries` turns them into glow berries after the 151-tick fan
+        // timer (1 + 150 * ((1 - 1) / 16 + 1)).
+        for (x, y, z, block) in [
+            (2, 100, 7, "create:creative_motor[facing=east]"),
+            (3, 100, 7, "create:encased_fan[facing=east]"),
+            (4, 100, 7, "minecraft:soul_campfire"),
+            (5, 100, 7, "create:depot"),
+        ] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let berries_on_depot = "{HeldItem:{Item:{id:\"minecraft:sweet_berries\",count:1},Pos:0.25f,PrevPos:0.25f,Offset:0f,PrevOffset:0f,InSegment:0,Angle:0,InDirection:1}}";
+        srv.command(
+            &format!("neoforge native be merge {berries_on_depot}"),
+            "NeoForge native: merged {HeldItem:{Item:{id:\"minecraft:sweet_berries\",count:1},Pos:0.25f,PrevPos:0.25f,Offset:0f,PrevOffset:0f,InSegment:0,Angle:0,InDirection:1}} into block entity at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut haunted = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 5, 100, 7);
+            if line.contains("id:\"create:depot\"")
+                && line.contains("id:\"minecraft:glow_berries\"")
+                && !line.contains("sweet_berries")
+            {
+                haunted = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        let haunted = haunted.unwrap_or_else(|| {
+            panic!(
+                "fan did not haunt sweet berries into glow berries on the depot:\n{}",
+                srv.recent(0)
+            )
+        });
+        assert!(
+            haunted.contains("HeldItem:") && !haunted.contains("sweet_berries"),
+            "depot after fan haunting: {haunted}"
+        );
+        let fan = read_be(&mut srv, 3, 100, 7);
+        assert!(
+            fan.contains("id:\"create:encased_fan\"")
+                && fan.contains("Speed:16.0f")
+                && fan.contains("Source:[I;2,100,7]"),
+            "encased fan block entity: {fan}"
+        );
         // Restore the probe block entity expected by the restart persistence checks below
         // (cogwheel with Speed 16 and the integer Source:42, driving the shaft at (6, 100, 7)).
         let from_restore = srv.count();
