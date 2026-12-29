@@ -448,21 +448,27 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         assert_eq!(official_items["create:andesite_alloy"].as_u64(), Some(1538));
         assert_eq!(official_bes["create:simple_kinetic"].as_u64(), Some(46));
         assert!(manifest["official_menu_ids"].is_object());
-        // The mod jars' Vanilla-format recipes load natively (Create's 1006 recipes whose
-        // serializers the server implements; Create's own processing serializers are skipped).
+        // The mod jars' Vanilla-format and Create processing recipes load natively when their
+        // `neoforge:conditions` are met (Create's compatibility recipes for absent mods are
+        // skipped, as are serializers the server does not implement yet).
         assert!(
-            srv.all_contains("Mod recipes: loaded 1006 of 1048 supported recipe(s)"),
+            srv.all_contains("Mod recipes: loaded 1154 of 1154 supported recipe(s)"),
             "mod jar recipes missing:\n{}",
             srv.recent(0)
         );
         assert!(
-            srv.all_contains("42 failed, 836 skipped with unsupported serializer(s)"),
+            srv.all_contains("0 failed, 215 skipped with unsupported serializer(s)"),
             "unsupported mod recipe serializers not reported:\n{}",
             srv.recent(0)
         );
         assert!(
+            srv.all_contains("515 skipped by conditions"),
+            "neoforge:conditions skipping not reported:\n{}",
+            srv.recent(0)
+        );
+        assert!(
             srv.all_contains(
-                "Loaded 1550 crafting, 136 cooking, 577 stonecutter and 33 smithing recipes"
+                "Loaded 1549 crafting, 136 cooking, 577 stonecutter and 33 smithing recipes"
             ),
             "recipe summary missing Create recipes:\n{}",
             srv.recent(0)
@@ -826,6 +832,80 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
         assert!(
             meshed_small.contains("Speed:16.0f") && meshed_large.contains("Speed:-8.0f"),
             "meshing ratios wrong: {meshed_small} / {meshed_large}"
+        );
+        // Create's millstone processing: a creative motor below drives `create:millstone` and
+        // its input inventory with clay is milled by the `create:milling` recipe loaded from
+        // Create's jar (`create:milling/clay`: clay -> 4 clay balls in 50 ticks).
+        for (x, y, z, block) in [
+            (5, 100, 7, "create:millstone"),
+            (5, 99, 7, "create:creative_motor[facing=up]"),
+        ] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z}) changed=true"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let input_snbt = "{InputInventory:{Size:1,Items:[{Slot:0,id:\"minecraft:clay\",count:1}]}}";
+        srv.command(
+            &format!("neoforge native be merge {input_snbt}"),
+            &format!("NeoForge native: merged {input_snbt} into block entity at (5, 100, 7)"),
+            Duration::from_secs(20),
+        );
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut milled = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 5, 100, 7);
+            if line.contains("id:\"create:millstone\"")
+                && line.contains("id:\"minecraft:clay_ball\"")
+                && line.contains("count:4")
+            {
+                milled = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        let milled = milled.unwrap_or_else(|| {
+            panic!(
+                "millstone did not mill clay into 4 clay balls:\n{}",
+                srv.recent(0)
+            )
+        });
+        assert!(
+            milled.contains("Speed:16.0f") && milled.contains("Source:[I;5,99,7]"),
+            "millstone kinetic state: {milled}"
+        );
+        // Restore the probe block entity expected by the restart persistence checks below
+        // (cogwheel with Speed 16 and the integer Source:42, driving the shaft at (6, 100, 7)).
+        let from_restore = srv.count();
+        srv.command(
+            "neoforge native place at 5 100 7 create:cogwheel[axis=x,waterlogged=false]",
+            "NeoForge native: scheduled place `create:cogwheel[axis=x,waterlogged=false]` at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        assert!(
+            srv.wait_for(
+                from_restore,
+                "NeoForge native: placed create:cogwheel[axis=x,waterlogged=false] at (5, 100, 7) changed=true",
+                Duration::from_secs(30)
+            ),
+            "{}",
+            srv.recent(from_restore)
+        );
+        srv.command(
+            "neoforge native be merge {Speed:16.0f,Source:42}",
+            "NeoForge native: merged {Speed:16.0f,Source:42} into block entity at (5, 100, 7)",
+            Duration::from_secs(20),
         );
     }
 

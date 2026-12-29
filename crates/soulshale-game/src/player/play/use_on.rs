@@ -10,6 +10,7 @@ use super::{
 use crate::advancements::trigger::{Event, TriggerKind};
 use crate::block::bed::PlayerBlockUse;
 use crate::block::place::{self, PlaceContext};
+use crate::compat::property::LIT;
 use crate::inventory::Drop;
 use crate::item::{self, ItemStack};
 use crate::level::update;
@@ -20,7 +21,6 @@ use dig_events::spawn_protection_message;
 use soulshale_base::{BlockPos, Direction, Vec3};
 use soulshale_config::GameMode;
 use soulshale_data::block::BlockState;
-use crate::compat::property::LIT;
 use soulshale_data::names;
 use soulshale_protocol::packets::play::serverbound::Hand;
 use std::ops::ControlFlow;
@@ -254,9 +254,7 @@ impl Digging {
             return false;
         };
         // `PlaceOnWaterBlockItem.useOn` passes: lily pads and frogspawn go on water by `use`.
-        if used == crate::compat::item_ids::LILY_PAD
-            || used == crate::compat::item_ids::FROGSPAWN
-        {
+        if used == crate::compat::item_ids::LILY_PAD || used == crate::compat::item_ids::FROGSPAWN {
             return false;
         }
         if ctx.actor.game_mode == GameMode::Adventure && !item_use::can_place_on(ctx, &stack, pos) {
@@ -425,6 +423,35 @@ impl Digging {
         sink: &dyn PacketSink,
     ) -> Option<bool> {
         let item_use::Click { hand, pos, face } = click;
+        // Create's millstone: an empty-hand use moves the output inventory to the player
+        // (`MillstoneBlock.useItemOn`); any other stack falls through to the default use.
+        if crate::block::create_machine::is_millstone(state.block()) {
+            let held_empty = match hand {
+                Hand::MainHand => ctx.inventory.selected_item().is_empty(),
+                Hand::OffHand => ctx.inventory.offhand.is_empty(),
+            };
+            if held_empty {
+                let items = ctx
+                    .level
+                    .level_mut()
+                    .map(|level| crate::block::create_machine::take_output(level, pos))
+                    .unwrap_or_default();
+                let infinite = ctx.actor.creative();
+                for mut stack in items {
+                    if !ctx.inventory.add(None, &mut stack, infinite) {
+                        ctx.drops.push(Drop {
+                            stack,
+                            thrown: false,
+                        });
+                    }
+                }
+                ctx.trigger_at(TriggerKind::DEFAULT_BLOCK_USE, pos, |state| {
+                    Event::DefaultBlockUse(pos, state)
+                });
+                any_block_use(ctx, hand, pos, self.use_before);
+                return Some(true);
+            }
+        }
         let (has_use, has_item_use) = ctx.level.level_mut().map_or((false, false), |l| {
             let b = l.behaviours().get(state.block());
             (b.use_without_item.is_some(), b.use_item_on.is_some())
@@ -603,7 +630,10 @@ impl Digging {
                     f64::from(pos.z) + 0.5,
                 ),
                 u16::try_from(
-                    crate::output::sound_event(crate::compat::sound_event::ITEM_LODESTONE_COMPASS_LOCK).0,
+                    crate::output::sound_event(
+                        crate::compat::sound_event::ITEM_LODESTONE_COMPASS_LOCK,
+                    )
+                    .0,
                 )
                 .unwrap_or(0),
                 crate::player::world::SoundSource::Players,

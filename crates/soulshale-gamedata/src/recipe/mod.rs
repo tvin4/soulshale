@@ -19,11 +19,13 @@
 
 pub mod book;
 mod brewing_1_21;
+mod create;
 mod fuel;
 mod network;
 mod remainder;
 mod runtime;
 
+pub use create::{ProcessingKind, ProcessingRecipe, ProcessingResult};
 pub use remainder::{crafting_remainder, default_remainders};
 use soulshale_data::names;
 
@@ -515,6 +517,12 @@ pub fn recipe_type_supported(kind: &str) -> bool {
             | "crafting_special_firework_star"
             | "crafting_special_firework_star_fade"
             | "crafting_special_firework_rocket"
+            | "create:milling"
+            | "create:crushing"
+            | "create:pressing"
+            | "create:haunting"
+            | "create:splashing"
+            | "create:cutting"
     )
 }
 
@@ -531,6 +539,9 @@ pub struct Recipes {
     pub smithing: Vec<(String, Smithing)>,
     /// Brewing recipes in id order.
     pub brewing: Vec<Brewing>,
+    /// Create's processing recipes (`create:milling`, `create:crushing`, ...) of mod jars, in
+    /// id order; they are not part of the Vanilla recipe list sent in `update_recipes`.
+    pub create_processing: Vec<ProcessingRecipe>,
     /// Data pack recipes that could not be loaded, with the reason (registry loading errors:
     /// the caller fails the load). Plugin recipes that fail are only logged.
     pub broken: Vec<crate::registry_errors::ElementError>,
@@ -971,6 +982,10 @@ impl Recipes {
                     output: result(json.get("output").ok_or("no output")?)?,
                     preserve_potion: false,
                 });
+            }
+            kind if ProcessingKind::from_type(kind).is_some() => {
+                self.create_processing
+                    .push(create::parse_processing(id, kind, json, tag)?);
             }
             _ => return self.add_crafting(id, kind, json, tag),
         }

@@ -574,19 +574,24 @@ pub fn burn_effects(level: &mut crate::state::Level, id: EntityId, burn: &Burn) 
     if let Some((at, on, distance)) = burn.landed
         && crate::gameplay_actions::entity_land(level, &level.entities, id, on, distance).is_some()
     {
-        let on_state = level.block(on);
-        // `Block.fallOn`: only farmland draws for an item (`nextFloat() < fallDistance - 0.5`
-        // comes before its `LivingEntity` check).
-        if on_state.block() == crate::compat::block_ids::FARMLAND {
-            let _ = soulshale_base::random::RandomSource::next_float(level.random());
-        } else if on_state.block() == crate::compat::block_ids::HONEY_BLOCK {
-            crate::block::contact::honey_fall_on(level, id, crate::output::SOUND_AMBIENT);
+        // `Block.updateEntityAfterFallOn` of modded blocks: Create's millstone takes items
+        // dropped onto it into its input slot when a milling recipe accepts them.
+        let _ = crate::block::create_machine::on_item_fall(level, id, on);
+        if level.entities.store.contains(id) {
+            let on_state = level.block(on);
+            // `Block.fallOn`: only farmland draws for an item (`nextFloat() < fallDistance - 0.5`
+            // comes before its `LivingEntity` check).
+            if on_state.block() == crate::compat::block_ids::FARMLAND {
+                let _ = soulshale_base::random::RandomSource::next_float(level.random());
+            } else if on_state.block() == crate::compat::block_ids::HONEY_BLOCK {
+                crate::block::contact::honey_fall_on(level, id, crate::output::SOUND_AMBIENT);
+            }
+            level.game_event(
+                crate::game_events::events().hit_ground,
+                at,
+                crate::level::game_event::GameEventContext::with_state(Some(id), on_state),
+            );
         }
-        level.game_event(
-            crate::game_events::events().hit_ground,
-            at,
-            crate::level::game_event::GameEventContext::with_state(Some(id), on_state),
-        );
     }
     if let Some(splash) = burn.splash_after {
         splash_effects(level, id, splash);
@@ -879,7 +884,10 @@ pub(crate) fn block_speed_factor(
     let state = block.state(BlockPos::containing(pos.x, pos.y, pos.z));
     let here = state.block().info().speed_factor;
     let name = state.block().name();
-    if here != 1.0 || name == crate::compat::block::WATER || name == crate::compat::block::BUBBLE_COLUMN {
+    if here != 1.0
+        || name == crate::compat::block::WATER
+        || name == crate::compat::block::BUBBLE_COLUMN
+    {
         return here;
     }
     let below = on_pos(block, pos, supporting, below_offset);

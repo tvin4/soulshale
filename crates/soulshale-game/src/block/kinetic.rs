@@ -24,8 +24,8 @@
 
 use std::collections::VecDeque;
 
-use soulshale_base::hash::FxHashSet;
 use soulshale_base::BlockPos;
+use soulshale_base::hash::FxHashSet;
 use soulshale_data::block::BlockState;
 use soulshale_nbt::{Compound, Tag};
 
@@ -74,20 +74,24 @@ enum KineticBlock {
     Motor,
     WaterWheel,
     LargeWaterWheel,
+    Millstone,
 }
+
+/// The block entity type name of Create's millstone (kept here for the shared name table).
+pub const MILLSTONE: &str = crate::block::create_machine::MILLSTONE;
 
 /// Whether block entity type `kind` runs this module's ticker.
 pub fn is_kinetic_kind(kind: u16) -> bool {
     matches!(
         soulshale_data::dynamic::block_entity_name(kind),
-        Some(SIMPLE_KINETIC | MOTOR | WATER_WHEEL | LARGE_WATER_WHEEL)
+        Some(SIMPLE_KINETIC | MOTOR | WATER_WHEEL | LARGE_WATER_WHEEL | MILLSTONE)
     )
 }
 
 /// Initializes a freshly created kinetic block entity with Create's default fields.
 pub fn seed(entity: &mut DynamicBlockEntity) {
     match soulshale_data::dynamic::block_entity_name(entity.kind) {
-        Some(SIMPLE_KINETIC) => {
+        Some(SIMPLE_KINETIC | MILLSTONE) => {
             if entity.data.get(SPEED_KEY).is_none() {
                 entity.data.insert(SPEED_KEY, Tag::Float(0.0));
             }
@@ -166,6 +170,7 @@ fn kinetic_block(state: BlockState) -> Option<KineticBlock> {
         "create:creative_motor" => Some(KineticBlock::Motor),
         "create:water_wheel" => Some(KineticBlock::WaterWheel),
         "create:large_water_wheel" => Some(KineticBlock::LargeWaterWheel),
+        "create:millstone" => Some(KineticBlock::Millstone),
         _ => None,
     }
 }
@@ -177,6 +182,7 @@ fn expected_block_entity(block: KineticBlock) -> &'static str {
         KineticBlock::Motor => MOTOR,
         KineticBlock::WaterWheel => WATER_WHEEL,
         KineticBlock::LargeWaterWheel => LARGE_WATER_WHEEL,
+        KineticBlock::Millstone => MILLSTONE,
         _ => SIMPLE_KINETIC,
     }
 }
@@ -231,15 +237,18 @@ fn rotation_axis(block: KineticBlock, state: BlockState) -> Option<usize> {
             let facing = facing_of(state)?;
             Some(axis_index(facing))
         }
+        KineticBlock::Millstone => Some(1),
         _ => axis_of_string(state.value_by_name("axis")?),
     }
 }
 
 /// `IRotate.hasShaftTowards` for the simulated blocks (shafts and cogs connect along their
-/// axis both ways, the creative motor only towards its `facing`).
+/// axis both ways, the creative motor only towards its `facing`, the millstone only towards
+/// its bottom).
 fn has_shaft_towards(block: KineticBlock, state: BlockState, dir: Offset) -> bool {
     match block {
         KineticBlock::Motor => facing_of(state) == Some(dir),
+        KineticBlock::Millstone => dir == (0, -1, 0),
         _ => rotation_axis(block, state) == Some(axis_index(dir)),
     }
 }
@@ -490,7 +499,8 @@ fn flow_score(level: &Level, pos: BlockPos, state: BlockState, block: KineticBlo
         }
         let inv = 1.0 / len_sq.sqrt();
         let flow = (flow.0 * inv, flow.1 * inv, flow.2 * inv);
-        let len = (f64::from(offset.0 * offset.0 + offset.1 * offset.1 + offset.2 * offset.2)).sqrt();
+        let len =
+            (f64::from(offset.0 * offset.0 + offset.1 * offset.1 + offset.2 * offset.2)).sqrt();
         let offset_unit = (
             f64::from(offset.0) / len,
             f64::from(offset.1) / len,
@@ -592,6 +602,7 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
         block,
         KineticBlock::Motor | KineticBlock::WaterWheel | KineticBlock::LargeWaterWheel
     );
+    let mut notify = false;
 
     if is_source {
         // Motors and water wheels are their own source: the motor's speed comes from
@@ -613,11 +624,15 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
             _ => 0.0,
         };
         if let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(pos) {
+            let speed_changed = (speed_of(&entity.data) - generated).abs() > f32::EPSILON;
+            let had_source = entity.data.get(SOURCE_KEY).is_some();
             entity.data.insert(SPEED_KEY, Tag::Float(generated));
             entity.data.remove(SOURCE_KEY);
-            entity
-                .data
-                .insert(NET_TICK_KEY, Tag::Long(i64::try_from(own_ticks).unwrap_or(i64::MAX)));
+            entity.data.insert(
+                NET_TICK_KEY,
+                Tag::Long(i64::try_from(own_ticks).unwrap_or(i64::MAX)),
+            );
+            notify = speed_changed || had_source;
         }
         let reached = traverse(level, pos, state, block, generated);
         apply(level, reached, pos, state, generated, own_ticks);
@@ -627,14 +642,17 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
         // blocks stop on their own once their source's Speed is 0 or their net marker is stale.
         let speed = speed_of(&own.data);
         if source == Some(pos) {
-            if let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(pos) {
-                entity.data.remove(SOURCE_KEY);
+            if let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(pos)
+                && entity.data.remove(SOURCE_KEY).is_some()
+            {
+                notify = true;
             }
         }
         if let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(pos) {
-            entity
-                .data
-                .insert(NET_TICK_KEY, Tag::Long(i64::try_from(own_ticks).unwrap_or(i64::MAX)));
+            entity.data.insert(
+                NET_TICK_KEY,
+                Tag::Long(i64::try_from(own_ticks).unwrap_or(i64::MAX)),
+            );
         }
         if speed.abs() > f32::EPSILON {
             let reached = traverse(level, pos, state, block, speed);
@@ -644,42 +662,61 @@ pub fn tick(level: &mut Level, pos: BlockPos, state: BlockState) {
         // A driven block stays driven only while its source is an active kinetic source that
         // propagated to it recently (a broken connection stops updating the tick marker).
         let net_tick = int_of(&own.data, NET_TICK_KEY, -1);
-        let root_speed = kinetic_at(level, root)
-            .and_then(|(root_state, root_block)| {
-                let Some(BlockEntity::Dynamic(root_entity)) = level.block_entity(root) else {
-                    return None;
-                };
-                let speed = if root_block == KineticBlock::Motor {
-                    motor_generated_speed(root_state, &root_entity.data)
-                } else {
-                    speed_of(&root_entity.data)
-                };
-                let fresh = net_tick >= 0
-                    && i64::try_from(root_entity.ticks).ok().is_some_and(|ticks| {
-                        ticks >= net_tick && ticks - net_tick <= NET_STALE_TICKS as i64
-                    });
-                (speed.abs() > f32::EPSILON && fresh).then_some(speed)
-            });
+        let root_speed = kinetic_at(level, root).and_then(|(root_state, root_block)| {
+            let Some(BlockEntity::Dynamic(root_entity)) = level.block_entity(root) else {
+                return None;
+            };
+            let speed = if root_block == KineticBlock::Motor {
+                motor_generated_speed(root_state, &root_entity.data)
+            } else {
+                speed_of(&root_entity.data)
+            };
+            let fresh = net_tick >= 0
+                && i64::try_from(root_entity.ticks).ok().is_some_and(|ticks| {
+                    ticks >= net_tick && ticks - net_tick <= NET_STALE_TICKS as i64
+                });
+            (speed.abs() > f32::EPSILON && fresh).then_some(speed)
+        });
         if root_speed.is_none() {
             if let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(pos) {
-                entity.data.insert(SPEED_KEY, Tag::Float(0.0));
-                entity.data.remove(SOURCE_KEY);
-                entity.data.remove(NET_TICK_KEY);
-                entity.data.remove(STRESS_KEY);
-                entity.data.remove(CAPACITY_KEY);
-                entity.data.remove(OVERSTRESSED_KEY);
+                let mut changed = false;
+                if speed_of(&entity.data) != 0.0 {
+                    entity.data.insert(SPEED_KEY, Tag::Float(0.0));
+                    changed = true;
+                }
+                for key in [
+                    SOURCE_KEY,
+                    NET_TICK_KEY,
+                    STRESS_KEY,
+                    CAPACITY_KEY,
+                    OVERSTRESSED_KEY,
+                ] {
+                    if entity.data.remove(key).is_some() {
+                        changed = true;
+                    }
+                }
+                if changed {
+                    notify = true;
+                }
             }
         }
     }
 
     if let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(pos) {
         let speed = speed_of(&entity.data);
-        let overstressed = matches!(entity.data.get(OVERSTRESSED_KEY), Some(Tag::Byte(v)) if *v != 0);
+        let overstressed =
+            matches!(entity.data.get(OVERSTRESSED_KEY), Some(Tag::Byte(v)) if *v != 0);
         let effective = if overstressed { 0.0 } else { speed };
         let angle = float_of(&entity.data, ANGLE_KEY).unwrap_or(0.0);
         let next = (angle + effective * ANGULAR_PER_SPEED).rem_euclid(360.0);
         entity.data.insert(ANGLE_KEY, Tag::Float(next));
         entity.ticks = entity.ticks.wrapping_add(1);
+    }
+    if block == KineticBlock::Millstone {
+        crate::block::create_machine::tick(level, pos, state);
+    }
+    if notify {
+        level.send_block_entity_updated(pos);
     }
 }
 
@@ -710,20 +747,43 @@ fn apply(
             states.push(None);
         }
     }
-    let overstressed =
-        active_speed && total_capacity > 0.0 && total_stress > total_capacity + 1e-4;
+    let overstressed = active_speed && total_capacity > 0.0 && total_stress > total_capacity + 1e-4;
     let stress_tag = Tag::Float(total_stress);
     let capacity_tag = Tag::Float(total_capacity);
     let over_tag = Tag::Byte(i8::from(overstressed));
+    let mut changed: Vec<BlockPos> = Vec::new();
     if let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(root) {
+        let mut mutated = false;
         if active_speed {
-            entity.data.insert(STRESS_KEY, stress_tag.clone());
-            entity.data.insert(CAPACITY_KEY, capacity_tag.clone());
-            entity.data.insert(OVERSTRESSED_KEY, over_tag.clone());
+            if !float_eq(&entity.data, STRESS_KEY, total_stress) {
+                entity.data.insert(STRESS_KEY, stress_tag.clone());
+                mutated = true;
+            }
+            if !float_eq(&entity.data, CAPACITY_KEY, total_capacity) {
+                entity.data.insert(CAPACITY_KEY, capacity_tag.clone());
+                mutated = true;
+            }
+            if !matches!(
+                entity.data.get(OVERSTRESSED_KEY),
+                Some(Tag::Byte(v)) if *v == i8::from(overstressed)
+            ) {
+                entity.data.insert(OVERSTRESSED_KEY, over_tag.clone());
+                mutated = true;
+            }
         } else {
-            entity.data.remove(STRESS_KEY);
-            entity.data.remove(CAPACITY_KEY);
-            entity.data.insert(OVERSTRESSED_KEY, Tag::Byte(0));
+            if entity.data.remove(STRESS_KEY).is_some() {
+                mutated = true;
+            }
+            if entity.data.remove(CAPACITY_KEY).is_some() {
+                mutated = true;
+            }
+            if !matches!(entity.data.get(OVERSTRESSED_KEY), Some(Tag::Byte(0))) {
+                entity.data.insert(OVERSTRESSED_KEY, Tag::Byte(0));
+                mutated = true;
+            }
+        }
+        if mutated {
+            changed.push(root);
         }
     }
     let source_tag = Tag::IntArray(vec![root.x, root.y, root.z]);
@@ -732,27 +792,60 @@ fn apply(
         let Some(BlockEntity::Dynamic(entity)) = level.block_entity_mut(update.pos) else {
             continue;
         };
+        let mut mutated = false;
         if update.active {
             let current = speed_of(&entity.data);
             if (current - update.speed).abs() > f32::EPSILON {
                 entity.data.insert(SPEED_KEY, Tag::Float(update.speed));
+                mutated = true;
             }
             if source_of(&entity.data) != Some(root) {
                 entity.data.insert(SOURCE_KEY, source_tag.clone());
+                mutated = true;
             }
             entity.data.insert(NET_TICK_KEY, net_tick.clone());
-            entity.data.insert(STRESS_KEY, stress_tag.clone());
-            entity.data.insert(CAPACITY_KEY, capacity_tag.clone());
-            entity.data.insert(OVERSTRESSED_KEY, over_tag.clone());
+            if !float_eq(&entity.data, STRESS_KEY, total_stress) {
+                entity.data.insert(STRESS_KEY, stress_tag.clone());
+                mutated = true;
+            }
+            if !float_eq(&entity.data, CAPACITY_KEY, total_capacity) {
+                entity.data.insert(CAPACITY_KEY, capacity_tag.clone());
+                mutated = true;
+            }
+            if !matches!(
+                entity.data.get(OVERSTRESSED_KEY),
+                Some(Tag::Byte(v)) if *v == i8::from(overstressed)
+            ) {
+                entity.data.insert(OVERSTRESSED_KEY, over_tag.clone());
+                mutated = true;
+            }
         } else if root_speed == 0.0 {
-            entity.data.insert(SPEED_KEY, Tag::Float(0.0));
-            entity.data.remove(SOURCE_KEY);
-            entity.data.remove(NET_TICK_KEY);
-            entity.data.remove(STRESS_KEY);
-            entity.data.remove(CAPACITY_KEY);
-            entity.data.insert(OVERSTRESSED_KEY, Tag::Byte(0));
+            if speed_of(&entity.data) != 0.0 {
+                entity.data.insert(SPEED_KEY, Tag::Float(0.0));
+                mutated = true;
+            }
+            for key in [SOURCE_KEY, NET_TICK_KEY, STRESS_KEY, CAPACITY_KEY] {
+                if entity.data.remove(key).is_some() {
+                    mutated = true;
+                }
+            }
+            if !matches!(entity.data.get(OVERSTRESSED_KEY), Some(Tag::Byte(0))) {
+                entity.data.insert(OVERSTRESSED_KEY, Tag::Byte(0));
+                mutated = true;
+            }
+        }
+        if mutated {
+            changed.push(update.pos);
         }
     }
+    for pos in changed {
+        level.send_block_entity_updated(pos);
+    }
+}
+
+/// Whether `data[key]` is the float `value` (`Tag::Float` within an epsilon).
+fn float_eq(data: &Compound, key: &str, value: f32) -> bool {
+    matches!(data.get(key), Some(Tag::Float(v)) if (*v - value).abs() <= f32::EPSILON)
 }
 
 #[cfg(test)]

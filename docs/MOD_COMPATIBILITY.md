@@ -559,31 +559,54 @@ classes and Fabric API modules incrementally.
       states are non-occluding with zero light
       dampening, so their models receive light instead of being blacked out by an opaque
       full-cube placeholder.
-    - **mod jar recipes and item tags (native).** `soulshale-datapack`'s `mod_data` loader reads
-      `data/<ns>/recipe/**.json` and `data/<ns>/tags/item/**.json` from `mods/*.jar` plus the
-      extra jars listed in `<server>/mod-packs.json` (the NeoForge layer plugin writes
-      NeoForge's `neoforge-21.1.268-universal.jar`, which defines the common `c:` tags that
-      modded recipes use; `minecraft:` recipes inside it are skipped because the Vanilla pack
-      provides them). The server merges the mod item tags into the data packs' item tags
-      (nested `#tag` entries, `replace`, unknown optional entries skipped) and loads the mod
-      recipes whose serializer is one of the 1.21.1 Vanilla recipe types through the normal
-      `Recipes` manager; the recipe book and `update_recipes` include them, and the `ItemStack`
-      wire remap sends official client item ids for ingredients and results. With Create
-      6.0.10 + NeoForge 21.1.268 the native server logs `Mod recipes: loaded 1006 of 1048
-      supported recipe(s) from 2 jar(s) [create-1.21.1-6.0.10.jar,
-      neoforge-21.1.268-universal.jar]; 42 failed, 836 skipped with unsupported serializer(s)`
-      (the 42 are Create's compatibility smelting/blasting recipes for mods that are not
-      installed; the 836 skipped are Create's own processing serializers such as
-      `create:crushing`, `create:milling`, `create:deploying`, `create:mechanical_crafting`),
-      and the recipe summary grows from Vanilla's `901 crafting, 112 cooking, 250 stonecutter
-      and 27 smithing recipes` to `1550 crafting, 136 cooking, 577 stonecutter and 33 smithing
-      recipes`. Verified with the real NeoForge 21.1.268 + Create 6.0.10 client: the client's
-      recipe manager receives 2296 recipes (1290 Vanilla + 1006 Create) and returns the Create
-      results (`create:crafting/kinetics/cogwheel` -> `create:cogwheel x1`, `.../gearshift` ->
-      `create:gearshift x1` using `c:dusts/redstone`, `.../clutch` -> `create:clutch x1`,
-      `.../fluid_pipe` -> `create:fluid_pipe x4`, `.../shaft` -> `create:shaft x8`);
-      `official_server_e2e` asserts the mod recipe log lines, the recipe summary and
-      `mod-packs.json`.
+    - **mod jar recipes, item tags and conditions (native).** `soulshale-datapack`'s
+      `mod_data` loader reads `data/<ns>/recipe/**.json` and `data/<ns>/tags/item/**.json` from
+      `mods/*.jar` plus the extra jars listed in `<server>/mod-packs.json` (the NeoForge layer
+      plugin writes NeoForge's `neoforge-21.1.268-universal.jar`, which defines the common `c:`
+      tags; `minecraft:` recipes inside it are skipped because the Vanilla pack provides them),
+      and collects the declared mod ids from `META-INF/neoforge.mods.toml` / `fabric.mod.json`
+      (including nested JarJar jars). The server merges the mod item tags into the data packs'
+      item tags (nested `#tag` entries, `replace`, unknown optional entries skipped), evaluates
+      `neoforge:conditions` (`neoforge:mod_loaded`, `not`, `tag_empty`, `item_exists`, `true`,
+      `false`; recipes for absent mods are skipped), and loads the mod recipes whose serializer
+      is implemented: the 1.21.1 Vanilla recipe types and Create's standard processing types
+      (`create:milling`, `create:crushing`, `create:pressing`, `create:haunting`,
+      `create:splashing`, `create:cutting`) into `Recipes::create_processing`; the recipe book
+      and `update_recipes` include the Vanilla-format ones, with official client item ids
+      remapped on the wire for ingredients and results. With Create 6.0.10 + NeoForge 21.1.268
+      the native server logs `Mod recipes: loaded 1154 of 1154 supported recipe(s) from 2 jar(s)
+      [create-1.21.1-6.0.10.jar, neoforge-21.1.268-universal.jar]; 0 failed, 215 skipped with
+      unsupported serializer(s) (...), 515 skipped by conditions` and `Loaded 1549 crafting, 136
+      cooking, 577 stonecutter and 33 smithing recipes`; the 215 skipped are Create's
+      processing serializers not implemented yet (`create:deploying`,
+      `create:mechanical_crafting`, `create:mixing`, `create:compacting`, `create:filling`,
+      `create:emptying`, `create:item_application`, ...). Verified with the real NeoForge
+      21.1.268 + Create 6.0.10 client: the recipe manager receives 2295 recipes (1290 Vanilla +
+      1005 Create) and returns `create:crafting/kinetics/cogwheel` -> `create:cogwheel x1`,
+      `.../gearshift` -> `create:gearshift x1` (using `c:dusts/redstone` from NeoForge's jar),
+      `.../clutch` -> `create:clutch x1`, `.../fluid_pipe` -> `create:fluid_pipe x4`,
+      `.../shaft` -> `create:shaft x8`; `official_server_e2e` asserts the mod recipe log lines,
+      the recipe summary and `mod-packs.json`.
+    - **Create millstone processing (native).** `create:millstone` is simulated in the native
+      kinetic network (`soulshale-game/src/block/create_machine.rs`): its block entity type
+      `create:millstone` runs the kinetic ticker plus the millstone ticker, has a shaft only
+      towards its bottom (a motor/shaft below drives it, one above or beside does not), and
+      stores Create's NBT (`Speed`, `Source`, `Timer`, `InputInventory` size 1,
+      `OutputInventory` size 9 as NeoForge `ItemStackHandler` compounds) so the unmodified
+      Create client renders it and `data get block` shows the same fields. Driven at speed 16
+      it processes a `create:milling` recipe from the game data (processing speed
+      `clamp(|speed| / 16, 1, 512)` per tick, default processing time 100 ticks, chance-based
+      results, crafting remainders, `ItemHandlerHelper.insertItemStacked` merging), stops
+      while any output slot holds 64 items, returns the output inventory to a player using it
+      with an empty hand, and accepts items dropped onto it when a milling recipe matches the
+      input. Verified by the unit test
+      `millstone_processes_milling_recipes_when_driven_from_below` (motor below, stone ->
+      cobblestone in 10 ticks, output taken, motor above does not drive), by
+      `official_server_e2e` (Create's `create:milling/clay`: clay -> 4 clay balls with
+      `Speed:16.0f`, `Source:[I;5,99,7]`), and with the real NeoForge 21.1.268 + Create 6.0.10
+      client: a motor below a `create:millstone` produced `{count: 4, Slot: 0, id:
+      "minecraft:clay_ball"}` in `OutputInventory` while the client rendered the millstone
+      without block entity errors.
     - **verified with real clients:** the `official_server_e2e` test connects a protocol client
       to Soulshale's port and asserts the configuration-phase `Transfer` packet targets
       `127.0.0.1:<official_port>`, then restarts the server with `SOULSHALE_FORWARD_TO` and
@@ -604,9 +627,16 @@ classes and Fabric API modules incrementally.
       offsets and speed formula, stress/capacity/overstress from Create's exported values,
       `convertToAngular` rotation angle and stale-network clearing), but on the server dynamic
       blocks are still generic full-collision placeholder cubes (non-occluding and without light
-      dampening so light passes through and models are lit) without native Create shapes, gearboxes, clutches, gearshifts,
-      speed controllers, chain drives, other Create block entity types, native menus, Create's
-      custom processing recipes or mod behaviour, and dynamic items have no mod components. The large water wheel's two-block
+      dampening so light passes through and models are lit) without native Create shapes,
+      gearboxes, clutches, gearshifts, speed controllers, chain drives, other Create block entity
+      types (only the millstone processing block entity is implemented; crushing wheels,
+      press/basin/mixer, deployer, saw and spout are not), native menus, Create's remaining
+      processing recipes (`create:crushing`, `create:pressing`, `create:haunting`,
+      `create:splashing`, `create:cutting` are parsed into `Recipes::create_processing` but
+      have no block entity behaviour yet; `create:deploying`, `create:mechanical_crafting`,
+      `create:mixing`, `create:compacting`, `create:filling`, `create:emptying`,
+      `create:item_application`, `create:sequenced_assembly` and the like are not parsed) or
+      mod behaviour, and dynamic items have no mod components. The large water wheel's two-block
       `extension` structure is not specially handled (both halves get their own dynamic block
       entity) and water wheel flow is verified without flowing water in the automated tests
       (the flow-score helpers are unit-tested, real flowing-water wheels are not). Properties outside
@@ -618,10 +648,11 @@ classes and Fabric API modules incrementally.
       not in the vanilla `PROPERTIES` table cannot be matched to their official state (they are
       only a subset of the official registry). The exported official menu ids are not wired to
       any internal dynamic menu yet; the 1.21.1 `update_recipes` payload remaps dynamic item
-      ids, but only the Vanilla recipe serializers are implemented natively: Create's custom
-      processing recipes (`create:crushing`, `create:milling`, `create:deploying`,
-      `create:mechanical_crafting`, ...) are skipped and not craftable on the native server
-      yet. Light,
+      ids, and Vanilla recipe serializers plus Create's standard processing recipe files
+      (`create:milling`, `create:crushing`, `create:pressing`, `create:haunting`,
+      `create:splashing`, `create:cutting`) are parsed natively, but only the millstone has
+      native block entity processing; the other Create processing recipes are skipped and not
+      craftable on the native server yet. Light,
       collision and shape on the native server still use the generic placeholder (non-occluding,
       zero light dampening, full collision cube); clients with matching mods render the official
       models and shapes themselves.

@@ -3,18 +3,24 @@
 //! Mod jars (`mods/*.jar`, plus any jars listed in `<server>/mod-packs.json`, e.g. NeoForge's
 //! universal jar with the common `c:` tags) carry data pack entries under
 //! `data/<namespace>/recipe/**.json` and `data/<namespace>/tags/item/**.json`. The server loads
-//! the recipes whose serializer it understands (the 1.21.1 Vanilla recipe types) and merges the
-//! item tags with the active data packs' item tags, so modded crafting recipes that use modded
-//! items and tags work in the native Rust world.
+//! the recipes whose serializer it understands (the 1.21.1 Vanilla recipe types and Create's
+//! processing recipes) and merges the item tags with the active data packs' item tags, so
+//! modded crafting recipes that use modded items and tags work in the native Rust world.
+//!
+//! The jar metadata (`META-INF/neoforge.mods.toml`, `fabric.mod.json`, including nested
+//! JarJar jars) gives the loaded mod ids, which `neoforge:conditions` are evaluated against
+//! (`neoforge:mod_loaded`, `neoforge:not`, `neoforge:tag_empty`, ...).
 
-use std::collections::{BTreeMap, HashMap};
-use std::io::Read;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
 /// Most bytes one data file of a mod jar may have.
 const MAX_ENTRY_BYTES: u64 = 4 * 1024 * 1024;
+/// Most bytes one nested JarJar jar may have.
+const MAX_NESTED_JAR_BYTES: u64 = 64 * 1024 * 1024;
 
 /// Recipe and item tag files read from mod jars.
 #[derive(Debug, Default, Clone)]
@@ -29,12 +35,61 @@ pub struct ModData {
     pub recipe_types: BTreeMap<String, usize>,
     /// Files of mod jars that could not be read or parsed.
     pub errors: usize,
+    /// Mod ids declared by the scanned jars (mods and nested JarJar jars).
+    pub loaded_mods: BTreeSet<String>,
 }
 
 impl ModData {
     /// Whether no mod jar contributed any data.
     pub fn is_empty(&self) -> bool {
         self.recipes.is_empty() && self.item_tags.is_empty()
+    }
+
+    /// Whether the data pack conditions (`neoforge:conditions`) of a recipe or other data file
+    /// are met. `tag` resolves an item tag id (without `#`) to its item ids, for
+    /// `neoforge:tag_empty`. Unknown conditions count as not met.
+    pub fn conditions_met(&self, json: &Value, tag: &dyn Fn(&str) -> Option<Vec<u16>>) -> bool {
+        let Some(list) = json.get("neoforge:conditions").and_then(Value::as_array) else {
+            return true;
+        };
+        list.iter().all(|condition| self.condition(condition, tag))
+    }
+
+    fn condition(&self, condition: &Value, tag: &dyn Fn(&str) -> Option<Vec<u16>>) -> bool {
+        let Some(kind) = condition.get("type").and_then(Value::as_str) else {
+            return false;
+        };
+        match kind {
+            "neoforge:true" => true,
+            "neoforge:false" => false,
+            "neoforge:mod_loaded" => {
+                condition
+                    .get("modid")
+                    .and_then(Value::as_str)
+                    .is_some_and(|modid| {
+                        modid == "minecraft"
+                            || modid == "neoforge"
+                            || self.loaded_mods.contains(modid)
+                    })
+            }
+            "neoforge:not" => condition
+                .get("value")
+                .is_some_and(|value| !self.condition(value, tag)),
+            "neoforge:tag_empty" => {
+                condition
+                    .get("tag")
+                    .and_then(Value::as_str)
+                    .is_some_and(|name| {
+                        let name = soulshale_data::registry::qualify(name);
+                        !tag(name.as_ref()).is_some_and(|items| !items.is_empty())
+                    })
+            }
+            "neoforge:item_exists" => condition
+                .get("item")
+                .and_then(Value::as_str)
+                .is_some_and(|name| soulshale_data::registry::ITEM.id(name).is_some()),
+            _ => false,
+        }
     }
 
     /// The mod jars' item tags resolved on top of the base item tags (`tag` -> item ids).
@@ -167,14 +222,52 @@ pub fn load(server_dir: &Path) -> ModData {
 fn scan_jar(path: &Path, data: &mut ModData) -> Result<(), String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    let label = path.display().to_string();
+    scan_archive(&mut zip, &label, data, 1);
+    Ok(())
+}
+
+/// Scans one jar archive: data pack files, mod metadata and (up to `depth` levels) nested
+/// JarJar jars.
+fn scan_archive<R: Read + std::io::Seek>(
+    zip: &mut zip::ZipArchive<R>,
+    label: &str,
+    data: &mut ModData,
+    depth: u32,
+) {
     for index in 0..zip.len() {
-        let mut entry = zip.by_index(index).map_err(|e| e.to_string())?;
-        if entry.size() > MAX_ENTRY_BYTES {
+        let Ok(mut entry) = zip.by_index(index) else {
+            continue;
+        };
+        let size = entry.size();
+        if size > MAX_ENTRY_BYTES && !(depth > 1 && size <= MAX_NESTED_JAR_BYTES) {
             continue;
         }
         let Ok(name) = entry.name().map(std::borrow::Cow::into_owned) else {
             continue;
         };
+        // Mod metadata (mod ids for `neoforge:mod_loaded`).
+        if name == "META-INF/neoforge.mods.toml" || name == "fabric.mod.json" {
+            let mut text = String::new();
+            if entry.read_to_string(&mut text).is_ok() {
+                collect_mod_metadata(&name, &text, &mut data.loaded_mods);
+            }
+            continue;
+        }
+        // Nested JarJar jars: metadata (and data files) of flywheel, ponder, ...
+        if depth > 1
+            && size <= MAX_NESTED_JAR_BYTES
+            && name.starts_with("META-INF/jarjar/")
+            && name.ends_with(".jar")
+        {
+            let mut bytes = Vec::new();
+            if entry.read_to_end(&mut bytes).is_ok()
+                && let Ok(mut nested) = zip::ZipArchive::new(Cursor::new(bytes))
+            {
+                scan_archive(&mut nested, &format!("{label}!{name}"), data, depth - 1);
+            }
+            continue;
+        }
         let Some(rest) = name.strip_prefix("data/") else {
             continue;
         };
@@ -215,14 +308,14 @@ fn scan_jar(path: &Path, data: &mut ModData) -> Result<(), String> {
         };
         let mut text = String::new();
         if let Err(e) = entry.read_to_string(&mut text) {
-            log::warn!("mod jar {}: {name}: {e}", path.display());
+            log::warn!("mod jar {label}: {name}: {e}");
             data.errors = data.errors.saturating_add(1);
             continue;
         }
         let json: Value = match serde_json::from_str(&text) {
             Ok(json) => json,
             Err(e) => {
-                log::warn!("mod jar {}: {name}: {e}", path.display());
+                log::warn!("mod jar {label}: {name}: {e}");
                 data.errors = data.errors.saturating_add(1);
                 continue;
             }
@@ -239,7 +332,33 @@ fn scan_jar(path: &Path, data: &mut ModData) -> Result<(), String> {
             data.item_tags.insert(key, json);
         }
     }
-    Ok(())
+}
+
+/// Collects the declared mod ids of `META-INF/neoforge.mods.toml` (the `modId` entries of each
+/// `[[mods]]` section, not the dependency entries) or `fabric.mod.json` (`"id"`).
+fn collect_mod_metadata(name: &str, text: &str, mods: &mut BTreeSet<String>) {
+    if name == "META-INF/neoforge.mods.toml" {
+        let mut in_mods = false;
+        for line in text.lines() {
+            let line = line.trim();
+            if line.starts_with("[[") {
+                in_mods = line == "[[mods]]";
+            } else if in_mods && line.starts_with("modId") {
+                if let Some((_, value)) = line.split_once('=')
+                    && let Some(id) = value.trim().strip_prefix('"')
+                    && let Some(id) = id.strip_suffix('"')
+                    && !id.is_empty()
+                {
+                    mods.insert(id.to_owned());
+                }
+            }
+        }
+    } else if name == "fabric.mod.json"
+        && let Ok(json) = serde_json::from_str::<Value>(text)
+        && let Some(id) = json.get("id").and_then(Value::as_str)
+    {
+        mods.insert(id.to_owned());
+    }
 }
 
 #[cfg(test)]
@@ -283,6 +402,45 @@ mod tests {
     }
 
     #[test]
+    fn evaluates_neoforge_conditions() {
+        let mut data = ModData::default();
+        data.loaded_mods.insert("create".to_owned());
+        let no_tags = |_tag: &str| None;
+        let condition = |json: Value| -> bool {
+            data.conditions_met(
+                &serde_json::json!({"neoforge:conditions": [json]}),
+                &no_tags,
+            )
+        };
+        assert!(condition(
+            serde_json::json!({"type": "neoforge:mod_loaded", "modid": "create"})
+        ));
+        assert!(condition(
+            serde_json::json!({"type": "neoforge:mod_loaded", "modid": "minecraft"})
+        ));
+        assert!(!condition(
+            serde_json::json!({"type": "neoforge:mod_loaded", "modid": "ae2"})
+        ));
+        assert!(condition(serde_json::json!({
+            "type": "neoforge:not",
+            "value": {"type": "neoforge:mod_loaded", "modid": "ae2"}
+        })));
+        let empty_tag = serde_json::json!({"type": "neoforge:tag_empty", "tag": "c:gems"});
+        assert!(no_tags("c:gems").is_none());
+        assert!(condition(empty_tag));
+        let with_tag = |tag: &str| -> Option<Vec<u16>> { (tag == "c:gems").then(|| vec![1, 2]) };
+        assert!(!data.conditions_met(
+            &serde_json::json!({"neoforge:conditions": [
+                {"type": "neoforge:tag_empty", "tag": "c:gems"}
+            ]}),
+            &with_tag
+        ));
+        assert!(!condition(
+            serde_json::json!({"type": "neoforge:mod_loaded"})
+        ));
+    }
+
+    #[test]
     fn reads_top_level_and_nested_recipe_and_tag_paths() {
         let dir = std::env::temp_dir();
         let path = dir.join(format!("soulshale-mod-data-{}.jar", std::process::id()));
@@ -296,6 +454,10 @@ mod tests {
                 zip.start_file(name, options).expect("zip entry");
                 zip.write_all(body.as_bytes()).expect("zip body");
             };
+            write(
+                "META-INF/neoforge.mods.toml",
+                "[[mods]]\nmodId=\"modtest\"\n[[dependencies.modtest]]\nmodId=\"neoforge\"\n",
+            );
             write(
                 "data/modtest/recipe/top.json",
                 r#"{"type":"minecraft:crafting_shapeless","ingredients":[],"result":{"id":"minecraft:stone"}}"#,
@@ -318,5 +480,7 @@ mod tests {
         assert_eq!(data.recipe_types["minecraft:crafting_shapeless"], 1);
         assert_eq!(data.recipe_types["create:milling"], 1);
         assert!(data.item_tags.contains_key("modtest:group/tag"));
+        assert!(data.loaded_mods.contains("modtest"));
+        assert!(!data.loaded_mods.contains("neoforge"));
     }
 }

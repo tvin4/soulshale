@@ -139,7 +139,11 @@ fn dynamic_block_entity_ticks_and_keeps_nbt() {
         Some(E::Dynamic(entity)) => entity.ticks,
         other => panic!("dynamic block entity: {other:?}"),
     };
-    assert_eq!(after, before + 3, "the generic ticker advances the tick counter");
+    assert_eq!(
+        after,
+        before + 3,
+        "the generic ticker advances the tick counter"
+    );
 
     let nbt = level.block_entity_nbt(pos).expect("saved block entity");
     let id = match nbt.get("id") {
@@ -267,7 +271,9 @@ fn simple_kinetic_entity_drives_axial_neighbours_and_rotates() {
         }
         other => panic!("driver dynamic block entity after merge: {other:?}"),
     }
-    let saved_after = level.block_entity_nbt(driver).expect("saved driver after merge");
+    let saved_after = level
+        .block_entity_nbt(driver)
+        .expect("saved driver after merge");
     assert_eq!(saved_after.get("Source"), Some(&Tag::Int(42)));
     assert_eq!(saved_after.get(SPEED_KEY), Some(&Tag::Float(8.0)));
     if let Some(E::Dynamic(entity)) = level.block_entity_mut(driver) {
@@ -292,8 +298,14 @@ fn simple_kinetic_entity_drives_axial_neighbours_and_rotates() {
     }
     let driver_angle = angle(&level, driver).unwrap_or_else(|| panic!("driver angle"));
     let driven_angle = angle(&level, driven).unwrap_or_else(|| panic!("driven angle"));
-    assert!((driver_angle - 7.2).abs() < 0.01, "driver angle {driver_angle}");
-    assert!((driven_angle - 7.2).abs() < 0.01, "driven angle {driven_angle}");
+    assert!(
+        (driver_angle - 7.2).abs() < 0.01,
+        "driver angle {driver_angle}"
+    );
+    assert!(
+        (driven_angle - 7.2).abs() < 0.01,
+        "driven angle {driven_angle}"
+    );
     // A perpendicular block with another axis is not driven.
     match level.block_entity(side) {
         Some(E::Dynamic(entity)) => {
@@ -314,7 +326,9 @@ fn simple_kinetic_entity_drives_axial_neighbours_and_rotates() {
         Some(E::Dynamic(entity)) => assert_eq!(speed_of(&entity.data), 8.0),
         other => panic!("driven dynamic block entity: {other:?}"),
     }
-    let saved = level.block_entity_nbt(driven).expect("saved driven block entity");
+    let saved = level
+        .block_entity_nbt(driven)
+        .expect("saved driven block entity");
     assert_eq!(saved.get(SPEED_KEY), Some(&Tag::Float(8.0)));
     assert_eq!(saved.get(SOURCE_KEY), Some(&source_tag));
     assert!(saved.get(ANGLE_KEY).is_some());
@@ -438,10 +452,22 @@ fn kinetic_network_meshes_cogwheels_and_runs_motors() {
     let shaft_angle = angle_at(&level, shaft_pos);
     let side_angle = angle_at(&level, side_cog_pos);
     let large_angle = angle_at(&level, large_pos);
-    assert!((motor_angle - 4.0 * 4.8).abs() < 0.05, "motor angle {motor_angle}");
-    assert!((shaft_angle - 4.0 * 4.8).abs() < 0.05, "shaft angle {shaft_angle}");
-    assert!((side_angle - (-4.0 * 4.8_f32)).rem_euclid(360.0) < 0.05, "side angle {side_angle}");
-    assert!((large_angle - 4.0 * 2.4).abs() < 0.05, "large angle {large_angle}");
+    assert!(
+        (motor_angle - 4.0 * 4.8).abs() < 0.05,
+        "motor angle {motor_angle}"
+    );
+    assert!(
+        (shaft_angle - 4.0 * 4.8).abs() < 0.05,
+        "shaft angle {shaft_angle}"
+    );
+    assert!(
+        (side_angle - (-4.0 * 4.8_f32)).rem_euclid(360.0) < 0.05,
+        "side angle {side_angle}"
+    );
+    assert!(
+        (large_angle - 4.0 * 2.4).abs() < 0.05,
+        "large angle {large_angle}"
+    );
 
     // ScrollValue 32: every block's speed doubles (with the same signs).
     if let Some(E::Dynamic(entity)) = level.block_entity_mut(motor_pos) {
@@ -605,8 +631,14 @@ fn overstressed_kinetic_network_stops_rotation() {
     assert_eq!(field(&level, motor_pos, SPEED_KEY), Some(Tag::Float(16.0)));
     assert_eq!(field(&level, cog_pos, SPEED_KEY), Some(Tag::Float(16.0)));
     assert_eq!(field(&level, cog_pos, OVERSTRESSED_KEY), Some(Tag::Byte(1)));
-    assert_eq!(field(&level, motor_pos, STRESS_KEY), Some(Tag::Float(16000.0)));
-    assert_eq!(field(&level, motor_pos, CAPACITY_KEY), Some(Tag::Float(16.0)));
+    assert_eq!(
+        field(&level, motor_pos, STRESS_KEY),
+        Some(Tag::Float(16000.0))
+    );
+    assert_eq!(
+        field(&level, motor_pos, CAPACITY_KEY),
+        Some(Tag::Float(16.0))
+    );
     // Overstressed networks do not rotate: the angle stays 0 while theoretical Speed is 16.
     assert_eq!(field(&level, motor_pos, ANGLE_KEY), Some(Tag::Float(0.0)));
     assert_eq!(field(&level, cog_pos, ANGLE_KEY), Some(Tag::Float(0.0)));
@@ -617,7 +649,10 @@ fn overstressed_kinetic_network_stops_rotation() {
         super::tests::tick(&mut level);
     }
     assert_eq!(field(&level, cog_pos, OVERSTRESSED_KEY), Some(Tag::Byte(0)));
-    assert_eq!(field(&level, motor_pos, OVERSTRESSED_KEY), Some(Tag::Byte(0)));
+    assert_eq!(
+        field(&level, motor_pos, OVERSTRESSED_KEY),
+        Some(Tag::Byte(0))
+    );
     match level.block_entity(motor_pos) {
         Some(E::Dynamic(entity)) => {
             assert_eq!(speed_of(&entity.data), 16.0);
@@ -629,4 +664,146 @@ fn overstressed_kinetic_network_stops_rotation() {
         other => panic!("motor block entity: {other:?}"),
     }
     soulshale_data::dynamic::register_block_stress("create:creative_motor", 0.0, 0.0);
+}
+
+/// Create's millstone (`create:millstone`) is a kinetic block driven from below and processes
+/// `create:milling` recipes of the server's game data: the input stack is consumed, the timer
+/// runs at Create's processing speed, the results go into the 9-slot output inventory, and an
+/// empty-hand use takes the output out. A motor above the millstone does not drive it.
+#[test]
+fn millstone_processes_milling_recipes_when_driven_from_below() {
+    use crate::block::create_machine::{
+        INPUT_KEY, MILLSTONE, OUTPUT_KEY, TIMER_KEY, is_millstone, read_inventory, take_output,
+        write_inventory,
+    };
+    use crate::block::kinetic::speed_of;
+    use soulshale_base::ChunkPos;
+    use soulshale_item::item::ItemStack;
+    use soulshale_nbt::Tag;
+
+    let _guard = kinetic_guard();
+    let facing_properties = vec![(
+        "facing".to_owned(),
+        ["north", "east", "south", "west", "up", "down"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    )];
+    let motor = soulshale_data::dynamic::register_block_def(
+        "create:creative_motor",
+        &facing_properties,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some("create:motor"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let millstone =
+        soulshale_data::dynamic::register_block_def("create:millstone", &[], &[], Some(MILLSTONE))
+            .unwrap_or_else(|e| panic!("{e}"));
+    soulshale_data::dynamic::register_block_stress("create:creative_motor", 0.0, 10.0);
+    soulshale_data::dynamic::register_block_stress("create:millstone", 4.0, 0.0);
+    let recipes = soulshale_gamedata::recipe::Recipes::load_with(
+        &[],
+        &|_| None,
+        &[(
+            "gametest:milling_stone".to_owned(),
+            serde_json::json!({
+                "type": "create:milling",
+                "ingredients": [{"item": "minecraft:stone"}],
+                "processing_time": 10,
+                "results": [{"id": "minecraft:cobblestone"}]
+            }),
+        )],
+    );
+    assert_eq!(recipes.create_processing.len(), 1);
+    let game = std::sync::Arc::new(soulshale_gamedata::GameData {
+        recipes: std::sync::Arc::new(recipes),
+        ..soulshale_gamedata::GameData::default()
+    });
+    let mut level = flat_level();
+    level.set_game_data(Some(game));
+    let chunk = ChunkPos::new(13, 13);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let x = 13 * 16 + 1;
+    let z = 13 * 16 + 3;
+    let motor_pos = BlockPos::new(x, -60, z);
+    let mill_pos = BlockPos::new(x, -59, z);
+    let motor_up = motor
+        .default_state()
+        .with_by_name("facing", "up")
+        .unwrap_or_else(|| panic!("facing=up"));
+    assert!(level.set_block(motor_pos, motor_up, update::ALL));
+    assert!(level.set_block(mill_pos, millstone.default_state(), update::ALL));
+    assert!(is_millstone(level.block(mill_pos).block()));
+    for _ in 0..3 {
+        super::tests::tick(&mut level);
+    }
+    let stone_id = soulshale_data::registry::ITEM
+        .id("minecraft:stone")
+        .expect("stone");
+    let cobble_id = soulshale_data::registry::ITEM
+        .id("minecraft:cobblestone")
+        .expect("cobblestone");
+    if let Some(E::Dynamic(entity)) = level.block_entity_mut(mill_pos) {
+        assert_eq!(entity.kind, millstone.info().block_entity);
+        assert_eq!(speed_of(&entity.data).abs(), 16.0);
+        write_inventory(&mut entity.data, INPUT_KEY, &[ItemStack::new(stone_id, 1)]);
+    } else {
+        panic!("millstone block entity");
+    }
+    // The first tick sets Timer to the recipe's processing time (10); ten more ticks at speed
+    // 16 (processing speed 1 per tick) finish the recipe.
+    super::tests::tick(&mut level);
+    match level.block_entity(mill_pos) {
+        Some(E::Dynamic(entity)) => assert_eq!(entity.data.get(TIMER_KEY), Some(&Tag::Int(10))),
+        other => panic!("millstone block entity: {other:?}"),
+    }
+    for _ in 0..10 {
+        super::tests::tick(&mut level);
+    }
+    match level.block_entity(mill_pos) {
+        Some(E::Dynamic(entity)) => {
+            assert!(read_inventory(&entity.data, INPUT_KEY, 1)[0].is_empty());
+            let output = read_inventory(&entity.data, OUTPUT_KEY, 9);
+            assert!(
+                output
+                    .iter()
+                    .any(|stack| stack.item == cobble_id && stack.count == 1),
+                "output: {output:?}"
+            );
+            assert!(matches!(entity.data.get(TIMER_KEY), Some(Tag::Int(v)) if *v <= 0));
+        }
+        other => panic!("millstone block entity: {other:?}"),
+    }
+    let taken = take_output(&mut level, mill_pos);
+    assert_eq!(taken.len(), 1);
+    assert_eq!(taken[0].item, cobble_id);
+    match level.block_entity(mill_pos) {
+        Some(E::Dynamic(entity)) => assert!(
+            read_inventory(&entity.data, OUTPUT_KEY, 9)
+                .iter()
+                .all(|stack| stack.is_empty())
+        ),
+        other => panic!("millstone block entity: {other:?}"),
+    }
+    // The millstone only has a shaft towards its bottom: a motor above facing down cannot
+    // drive it.
+    assert!(level.set_block(motor_pos, ids::AIR.default_state(), update::ALL));
+    let motor_pos_above = BlockPos::new(x, -58, z);
+    let motor_down = motor
+        .default_state()
+        .with_by_name("facing", "down")
+        .unwrap_or_else(|| panic!("facing=down"));
+    assert!(level.set_block(motor_pos_above, motor_down, update::ALL));
+    for _ in 0..5 {
+        super::tests::tick(&mut level);
+    }
+    match level.block_entity(mill_pos) {
+        Some(E::Dynamic(entity)) => assert_eq!(speed_of(&entity.data), 0.0),
+        other => panic!("millstone block entity: {other:?}"),
+    }
+    soulshale_data::dynamic::register_block_stress("create:creative_motor", 0.0, 0.0);
+    soulshale_data::dynamic::register_block_stress("create:millstone", 0.0, 0.0);
 }

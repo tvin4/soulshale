@@ -42,10 +42,13 @@ pub(crate) fn game_data_with(
 }
 
 /// Adds the supported recipe files of mod jars to a recipe list (`null` removals and recipe ids
-/// already present are left alone); unsupported serializers are skipped.
+/// already present are left alone); unsupported serializers and recipes whose
+/// `neoforge:conditions` are not met (`tag` resolves item tags for `neoforge:tag_empty`) are
+/// skipped.
 pub(crate) fn with_mod_recipes(
     mut extra: Vec<(String, serde_json::Value)>,
     mod_data: &ModData,
+    tag: &dyn Fn(&str) -> Option<Vec<u16>>,
 ) -> Vec<(String, serde_json::Value)> {
     let existing: HashSet<String> = extra
         .iter()
@@ -53,6 +56,9 @@ pub(crate) fn with_mod_recipes(
         .map(|(id, _)| id.clone())
         .collect();
     for (id, json) in &mod_data.recipes {
+        if !mod_data.conditions_met(json, tag) {
+            continue;
+        }
         let kind = json
             .get("type")
             .and_then(serde_json::Value::as_str)
@@ -85,6 +91,7 @@ fn game_data_of<'scope, 'env>(
     let mut extra = plugin_recipes;
     let mut mod_supported_ids: Vec<String> = Vec::new();
     let mut mod_skipped: BTreeMap<String, usize> = BTreeMap::new();
+    let mut mod_conditions_skipped = 0usize;
     if let Some(data) = mod_data {
         let existing: HashSet<String> = extra
             .iter()
@@ -92,6 +99,15 @@ fn game_data_of<'scope, 'env>(
             .map(|(id, _)| id.clone())
             .collect();
         for (id, json) in &data.recipes {
+            if !data.conditions_met(json, &|tag| {
+                mod_tags
+                    .get(tag)
+                    .cloned()
+                    .or_else(|| recipe_tags.get(tag).cloned())
+            }) {
+                mod_conditions_skipped += 1;
+                continue;
+            }
             let kind = json
                 .get("type")
                 .and_then(serde_json::Value::as_str)
@@ -156,7 +172,7 @@ fn game_data_of<'scope, 'env>(
             format!(" ({})", list.join(", "))
         };
         log::info!(
-            "Mod recipes: loaded {loaded} of {} supported recipe(s) from {} jar(s) [{}]; {failed} failed, {skipped} skipped with unsupported serializer(s){skipped_detail}",
+            "Mod recipes: loaded {loaded} of {} supported recipe(s) from {} jar(s) [{}]; {failed} failed, {skipped} skipped with unsupported serializer(s){skipped_detail}, {mod_conditions_skipped} skipped by conditions",
             mod_supported_ids.len(),
             data.jars.len(),
             data.jars.join(", ")
