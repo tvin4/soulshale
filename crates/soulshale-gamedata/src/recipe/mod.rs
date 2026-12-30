@@ -25,7 +25,7 @@ mod network;
 mod remainder;
 mod runtime;
 
-pub use create::{HeatRequirement, ProcessingKind, ProcessingRecipe, ProcessingResult};
+pub use create::{HeatLevel, HeatRequirement, ProcessingKind, ProcessingRecipe, ProcessingResult};
 pub use remainder::{crafting_remainder, default_remainders};
 use soulshale_data::names;
 

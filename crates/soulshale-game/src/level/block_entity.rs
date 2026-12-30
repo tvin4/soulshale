@@ -496,6 +496,8 @@ fn ticker_of(entity: &BlockEntity) -> Option<TickerFn> {
         BlockEntity::Dynamic(entity) => {
             Some(if crate::block::kinetic::is_kinetic_kind(entity.kind) {
                 crate::block::kinetic::tick
+            } else if crate::block::create_blaze::is_blaze_kind(entity.kind) {
+                crate::block::create_blaze::tick_blaze
             } else if crate::block::create_crusher::is_controller_kind(entity.kind) {
                 crate::block::create_crusher::tick_controller
             } else {

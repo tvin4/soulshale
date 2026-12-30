@@ -144,6 +144,7 @@ pub fn seed(entity: &mut DynamicBlockEntity) {
     crate::block::create_deployer::seed(entity);
     crate::block::create_saw::seed(entity);
     crate::block::create_fan::seed(entity);
+    crate::block::create_blaze::seed(entity);
     match soulshale_data::dynamic::block_entity_name(entity.kind) {
         Some(
             SIMPLE_KINETIC | MILLSTONE | PRESS | CRUSHING_WHEEL | MIXER | DEPLOYER | SAW | FAN

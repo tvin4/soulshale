@@ -2993,3 +2993,277 @@ fn mechanical_mixer_crafts_shapeless_recipes() {
     );
     assert_eq!(inputs(&level)[0], item("minecraft:oak_planks", 4));
 }
+
+/// Create's blaze burner (`create:blaze_burner`, block entity `create:blaze_heater`): the NBT
+/// fuel fields, heat levels for the basin above, heated mixing only with enough heat, fuel
+/// burn-down (SPECIAL leaves NORMAL with 5000 ticks) and blaze cake fuel insertion rules.
+#[test]
+fn blaze_burner_heats_basin_and_burns_fuel() {
+    use crate::block::create_blaze::{
+        BURN_TIME_KEY, FUEL_LEVEL_KEY, heat_level, is_blaze_burner, try_insert_fuel,
+    };
+    use crate::block::create_machine::{read_inventory, write_inventory};
+    use crate::block::create_mixer::MIXER;
+    use crate::block::create_press::{INPUT_ITEMS_KEY, OUTPUT_ITEMS_KEY, is_basin};
+    use crate::block::kinetic::speed_of;
+    use soulshale_base::ChunkPos;
+    use soulshale_gamedata::recipe::HeatLevel;
+    use soulshale_item::item::ItemStack;
+    use soulshale_nbt::Tag;
+
+    let _guard = kinetic_guard();
+    let facing_props = vec![(
+        "facing".to_owned(),
+        ["north", "east", "south", "west", "up", "down"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    )];
+    let axis_props = vec![(
+        "axis".to_owned(),
+        ["x", "y", "z"].into_iter().map(str::to_owned).collect(),
+    )];
+    let motor = soulshale_data::dynamic::register_block_def(
+        "create:creative_motor",
+        &facing_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some("create:motor"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let cogwheel = soulshale_data::dynamic::register_block_def(
+        "create:cogwheel",
+        &axis_props,
+        &[("axis".to_owned(), "x".to_owned())],
+        Some("create:simple_kinetic"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let mixer = soulshale_data::dynamic::register_block_def(
+        "create:mechanical_mixer",
+        &[],
+        &[],
+        Some(MIXER),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let basin =
+        soulshale_data::dynamic::register_block_def("create:basin", &[], &[], Some("create:basin"))
+            .unwrap_or_else(|e| panic!("{e}"));
+    let burner = soulshale_data::dynamic::register_block_def(
+        "create:blaze_burner",
+        &facing_props,
+        &[("facing".to_owned(), "north".to_owned())],
+        Some("create:blaze_heater"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert!(is_blaze_burner(burner));
+    let blaze_cake =
+        soulshale_data::dynamic::register_item("create:blaze_cake").expect("blaze cake item");
+    let recipes = soulshale_gamedata::recipe::Recipes::load_with(
+        &[],
+        &|_| None,
+        &[(
+            "gametest:heated_brass".to_owned(),
+            serde_json::json!({
+                "type": "create:mixing",
+                "heat_requirement": "heated",
+                "ingredients": [
+                    {"item": "minecraft:copper_ingot"},
+                    {"item": "minecraft:gold_ingot"}
+                ],
+                "results": [{"id": "minecraft:gold_ingot", "count": 2}]
+            }),
+        )],
+    );
+    assert_eq!(recipes.create_processing.len(), 1);
+    let game = std::sync::Arc::new(soulshale_gamedata::GameData {
+        recipes: std::sync::Arc::new(recipes),
+        ..soulshale_gamedata::GameData::default()
+    });
+    let mut level = flat_level();
+    level.set_game_data(Some(game));
+    let chunk = ChunkPos::new(20, 20);
+    assert!(level.set_chunk_forced(chunk, true));
+    for _ in 0..20 {
+        super::tests::tick(&mut level);
+    }
+    let x = 20 * 16 + 1;
+    let z = 20 * 16 + 3;
+    let burner_pos = BlockPos::new(x, -61, z);
+    let basin_pos = BlockPos::new(x, -60, z);
+    let mixer_pos = BlockPos::new(x, -58, z);
+    let cog_pos = BlockPos::new(x + 1, -58, z);
+    let motor_pos = BlockPos::new(x + 1, -57, z);
+    let cog_state = cogwheel
+        .default_state()
+        .with_by_name("axis", "y")
+        .unwrap_or_else(|| panic!("axis=y"));
+    let motor_down = motor
+        .default_state()
+        .with_by_name("facing", "down")
+        .unwrap_or_else(|| panic!("facing=down"));
+    assert!(level.set_block(burner_pos, burner.default_state(), update::ALL));
+    assert!(level.set_block(basin_pos, basin.default_state(), update::ALL));
+    assert!(is_basin(level.block(basin_pos).block()));
+    assert!(level.set_block(mixer_pos, mixer.default_state(), update::ALL));
+    assert!(level.set_block(cog_pos, cog_state, update::ALL));
+    assert!(level.set_block(motor_pos, motor_down, update::ALL));
+    match level.block_entity_mut(motor_pos) {
+        Some(E::Dynamic(entity)) => {
+            entity.data.insert("ScrollValue", Tag::Int(32));
+        }
+        other => panic!("motor block entity: {other:?}"),
+    }
+    for _ in 0..4 {
+        super::tests::tick(&mut level);
+    }
+    match level.block_entity(mixer_pos) {
+        Some(E::Dynamic(entity)) => assert_eq!(speed_of(&entity.data), 32.0),
+        other => panic!("mixer block entity: {other:?}"),
+    }
+    let burner_data = |level: &crate::state::level::Level, key: &str| -> i32 {
+        match level.block_entity(burner_pos) {
+            Some(E::Dynamic(entity)) => match entity.data.get(key) {
+                Some(Tag::Int(value)) => *value,
+                Some(Tag::Byte(value)) => i32::from(*value),
+                other => panic!("burner {key}: {other:?}"),
+            },
+            other => panic!("burner block entity: {other:?}"),
+        }
+    };
+    let set_burner = |level: &mut crate::state::level::Level, fuel: i32, remaining: i32| {
+        if let Some(E::Dynamic(entity)) = level.block_entity_mut(burner_pos) {
+            entity.data.insert(FUEL_LEVEL_KEY, Tag::Int(fuel));
+            entity.data.insert(BURN_TIME_KEY, Tag::Int(remaining));
+            entity.data.remove("isCreative");
+        }
+    };
+    // Seeded fields and heat levels.
+    assert_eq!(burner_data(&level, FUEL_LEVEL_KEY), 0);
+    assert_eq!(burner_data(&level, BURN_TIME_KEY), 0);
+    assert_eq!(heat_level(&level, burner_pos), HeatLevel::Smouldering);
+    set_burner(&mut level, 1, 100);
+    assert_eq!(heat_level(&level, burner_pos), HeatLevel::Fading);
+    set_burner(&mut level, 1, 125);
+    assert_eq!(heat_level(&level, burner_pos), HeatLevel::Kindled);
+    set_burner(&mut level, 2, 3200);
+    assert_eq!(heat_level(&level, burner_pos), HeatLevel::Seething);
+    if let Some(E::Dynamic(entity)) = level.block_entity_mut(burner_pos) {
+        entity.data.insert("isCreative", Tag::Byte(1));
+    }
+    assert_eq!(heat_level(&level, burner_pos), HeatLevel::Seething);
+    set_burner(&mut level, 0, 0);
+    assert_eq!(heat_level(&level, burner_pos), HeatLevel::Smouldering);
+
+    let item = |name: &str, count: i32| {
+        ItemStack::new(
+            soulshale_data::registry::ITEM.id(name).expect("item"),
+            count,
+        )
+    };
+    let write_basin = |level: &mut crate::state::level::Level, stacks: &[ItemStack]| match level
+        .block_entity_mut(basin_pos)
+    {
+        Some(E::Dynamic(entity)) => {
+            write_inventory(&mut entity.data, INPUT_ITEMS_KEY, stacks);
+        }
+        other => panic!("basin block entity: {other:?}"),
+    };
+    let inputs = |level: &crate::state::level::Level| -> Vec<ItemStack> {
+        match level.block_entity(basin_pos) {
+            Some(E::Dynamic(entity)) => read_inventory(&entity.data, INPUT_ITEMS_KEY, 9),
+            other => panic!("basin block entity: {other:?}"),
+        }
+    };
+    let outputs = |level: &crate::state::level::Level| -> Vec<ItemStack> {
+        match level.block_entity(basin_pos) {
+            Some(E::Dynamic(entity)) => read_inventory(&entity.data, OUTPUT_ITEMS_KEY, 9),
+            other => panic!("basin block entity: {other:?}"),
+        }
+    };
+    let brass = item("minecraft:gold_ingot", 2);
+    write_basin(
+        &mut level,
+        &[
+            item("minecraft:copper_ingot", 1),
+            item("minecraft:gold_ingot", 1),
+        ],
+    );
+    // Cold burner (SMOULDERING): the heated recipe does not match and nothing is consumed.
+    for _ in 0..80 {
+        super::tests::tick(&mut level);
+    }
+    assert!(
+        outputs(&level).iter().all(ItemStack::is_empty),
+        "heated recipe must not run without heat"
+    );
+    assert_eq!(inputs(&level)[0], item("minecraft:copper_ingot", 1));
+    // A kindled burner (NORMAL fuel) heats the basin: the heated mixing recipe runs.
+    set_burner(&mut level, 1, 1000);
+    let mut mixed = false;
+    for _ in 0..200 {
+        super::tests::tick(&mut level);
+        if outputs(&level).iter().any(|stack| *stack == brass) {
+            mixed = true;
+            break;
+        }
+    }
+    assert!(
+        mixed,
+        "heated mixing did not run with a kindled blaze burner"
+    );
+    assert_eq!(outputs(&level)[0], brass);
+    assert!(inputs(&level).iter().all(ItemStack::is_empty));
+    assert!(
+        burner_data(&level, BURN_TIME_KEY) < 1000,
+        "burner fuel must tick down"
+    );
+
+    // SPECIAL fuel burns out into NORMAL with 5000 ticks; NORMAL burns out into NONE.
+    set_burner(&mut level, 2, 3);
+    for _ in 0..5 {
+        super::tests::tick(&mut level);
+    }
+    assert_eq!(burner_data(&level, FUEL_LEVEL_KEY), 1);
+    let remaining = burner_data(&level, BURN_TIME_KEY);
+    assert!(
+        (4990..=5000).contains(&remaining),
+        "special leftover burn: {remaining}"
+    );
+    set_burner(&mut level, 1, 2);
+    for _ in 0..4 {
+        super::tests::tick(&mut level);
+    }
+    assert_eq!(burner_data(&level, FUEL_LEVEL_KEY), 0);
+    assert_eq!(burner_data(&level, BURN_TIME_KEY), 0);
+
+    // Feeding fuel: blaze cake is SPECIAL (3200 ticks), cannot overflow above 500 remaining,
+    // is refused on a legal downgrade, and is not consumed in creative mode.
+    set_burner(&mut level, 0, 0);
+    let mut held = ItemStack::new(blaze_cake.0, 2);
+    assert!(try_insert_fuel(&mut level, burner_pos, &mut held, false));
+    assert_eq!(held.count, 1);
+    assert_eq!(burner_data(&level, FUEL_LEVEL_KEY), 2);
+    assert_eq!(burner_data(&level, BURN_TIME_KEY), 3200);
+    assert!(
+        !try_insert_fuel(&mut level, burner_pos, &mut held, false),
+        "SPECIAL fuel cannot overflow above 500 remaining"
+    );
+    assert_eq!(held.count, 1);
+    set_burner(&mut level, 2, 400);
+    assert!(try_insert_fuel(&mut level, burner_pos, &mut held, false));
+    assert!(held.is_empty());
+    assert_eq!(burner_data(&level, BURN_TIME_KEY), 3600);
+    let mut creative_held = ItemStack::new(blaze_cake.0, 1);
+    set_burner(&mut level, 0, 0);
+    assert!(try_insert_fuel(
+        &mut level,
+        burner_pos,
+        &mut creative_held,
+        true
+    ));
+    assert_eq!(creative_held.count, 1);
+    assert_eq!(burner_data(&level, FUEL_LEVEL_KEY), 2);
+    let mut stone = item("minecraft:stone", 1);
+    set_burner(&mut level, 0, 0);
+    assert!(!try_insert_fuel(&mut level, burner_pos, &mut stone, false));
+    assert_eq!(stone.count, 1);
+}

@@ -1813,6 +1813,69 @@ fn soulshale_runs_the_official_neoforge_server_with_mods() {
                 && shapeless_mixer.contains("Source:[I;6,103,7]"),
             "mixer block entity after shapeless crafting: {shapeless_mixer}"
         );
+        // Create's blaze burner (`create:blaze_burner`, block entity `create:blaze_heater`) as
+        // the basin's heat source: a kindled burner below the basin (`fuelLevel:1`,
+        // `burnTimeRemaining:5000`) satisfies the `heated` requirement of
+        // `create:mixing/brass_ingot` (c:ingots/copper + c:ingots/zinc -> 2 create:brass_ingot).
+        for (x, y, z, block) in [(5, 99, 7, "create:blaze_burner[facing=north]")] {
+            let from = srv.count();
+            srv.command(
+                &format!("neoforge native place at {x} {y} {z} {block}"),
+                &format!("NeoForge native: scheduled place `{block}` at ({x}, {y}, {z})"),
+                Duration::from_secs(20),
+            );
+            assert!(
+                srv.wait_for(
+                    from,
+                    &format!("NeoForge native: placed {block} at ({x}, {y}, {z})"),
+                    Duration::from_secs(30)
+                ),
+                "{}",
+                srv.recent(from)
+            );
+        }
+        let burner_fuel = "{fuelLevel:1,burnTimeRemaining:5000}";
+        srv.command(
+            &format!("neoforge native be merge at 5 99 7 {burner_fuel}"),
+            "NeoForge native: merged {fuelLevel:1,burnTimeRemaining:5000} into block entity at (5, 99, 7)",
+            Duration::from_secs(20),
+        );
+        let brass_inputs = "{InputItems:{Size:9,Items:[{Slot:0,id:\"minecraft:copper_ingot\",count:1},{Slot:1,id:\"create:zinc_ingot\",count:1}]}}";
+        srv.command(
+            &format!("neoforge native be merge {brass_inputs}"),
+            "NeoForge native: merged {InputItems:{Size:9,Items:[{Slot:0,id:\"minecraft:copper_ingot\",count:1},{Slot:1,id:\"create:zinc_ingot\",count:1}]}} into block entity at (5, 100, 7)",
+            Duration::from_secs(20),
+        );
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut brass = None;
+        while Instant::now() < deadline {
+            let line = read_be(&mut srv, 5, 100, 7);
+            if line.contains("id:\"create:basin\"")
+                && line.contains("id:\"create:brass_ingot\"")
+                && line.contains("count:2")
+            {
+                brass = Some(line);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        let brass = brass.unwrap_or_else(|| {
+            panic!(
+                "heated mixing with a blaze burner did not produce brass ingots:\n{}",
+                srv.recent(0)
+            )
+        });
+        assert!(
+            !brass.contains("copper_ingot") && !brass.contains("zinc_ingot"),
+            "basin inputs not consumed by heated mixing: {brass}"
+        );
+        let heater = read_be(&mut srv, 5, 99, 7);
+        assert!(
+            heater.contains("id:\"create:blaze_heater\"")
+                && heater.contains("fuelLevel:1")
+                && !heater.contains("burnTimeRemaining:5000"),
+            "blaze burner block entity after heated mixing: {heater}"
+        );
         // Restore the probe block entity expected by the restart persistence checks below
         // (cogwheel with Speed 16 and the integer Source:42, driving the shaft at (6, 100, 7)).
         let from_restore = srv.count();

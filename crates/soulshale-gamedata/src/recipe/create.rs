@@ -71,14 +71,37 @@ impl ProcessingKind {
 }
 
 /// `HeatCondition` of a Create processing recipe: `heat_requirement` in the JSON, `None` when
-/// omitted. The native server has no blaze burner heat source yet, so recipes that require
-/// heat do not match basins.
+/// omitted. Basin recipes are matched with the [`HeatLevel`] of a blaze burner below the basin
+/// (`Recipes::find_processing_inputs_with_heat`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum HeatRequirement {
     #[default]
     None,
     Heated,
     Superheated,
+}
+
+/// `BlazeBurnerBlock.HeatLevel`: the heat a blaze burner provides, ordered as Create's enum.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub enum HeatLevel {
+    #[default]
+    None,
+    Smouldering,
+    Fading,
+    Kindled,
+    Seething,
+}
+
+impl HeatLevel {
+    /// `HeatCondition.testBlazeBurner`: `heated` needs at least `fading` (anything but `none`
+    /// and `smouldering`), `superheated` needs `seething`, and no requirement always passes.
+    pub fn satisfies(self, requirement: HeatRequirement) -> bool {
+        match requirement {
+            HeatRequirement::None => true,
+            HeatRequirement::Heated => self >= Self::Fading,
+            HeatRequirement::Superheated => self == Self::Seething,
+        }
+    }
 }
 
 impl HeatRequirement {
@@ -244,16 +267,28 @@ impl Recipes {
     }
 
     /// The first multi-ingredient Create processing recipe of `kind` matching the items of
-    /// `stacks` (a basin inventory), with the slots it consumes, in id order. Recipes with
-    /// fluid ingredients, fluid-only recipes and recipes requiring heat are skipped (the
-    /// native basin has no fluid or heat handling yet).
+    /// `stacks` (a basin inventory), with the slots it consumes, in id order, ignoring recipes
+    /// that require heat (no heat source; [`Self::find_processing_inputs_with_heat`]).
     pub fn find_processing_inputs(
         &self,
         kind: ProcessingKind,
         stacks: &[ItemStack],
     ) -> Option<(ProcessingRecipe, Vec<usize>)> {
+        self.find_processing_inputs_with_heat(kind, stacks, HeatLevel::None)
+    }
+
+    /// The first multi-ingredient Create processing recipe of `kind` matching the items of
+    /// `stacks` (a basin inventory) with the blaze burner `heat` below the basin, with the
+    /// slots it consumes, in id order. Recipes with fluid ingredients or fluid-only recipes are
+    /// skipped; recipes requiring heat match when `heat.satisfies(recipe.heat)`.
+    pub fn find_processing_inputs_with_heat(
+        &self,
+        kind: ProcessingKind,
+        stacks: &[ItemStack],
+        heat: HeatLevel,
+    ) -> Option<(ProcessingRecipe, Vec<usize>)> {
         self.create_processing.iter().find_map(|recipe| {
-            (recipe.kind == kind && recipe.heat == HeatRequirement::None)
+            (recipe.kind == kind && heat.satisfies(recipe.heat))
                 .then(|| {
                     recipe
                         .match_inputs(stacks)
@@ -811,5 +846,85 @@ mod tests {
                 .expect("stone"),
             1,
         )
+    }
+
+    #[test]
+    fn heat_requirement_matches_only_with_enough_blaze_burner_heat() {
+        let heated = parse(
+            "create:mixing",
+            serde_json::json!({
+                "type": "create:mixing",
+                "heat_requirement": "heated",
+                "ingredients": [
+                    {"item": "minecraft:copper_ingot"},
+                    {"item": "minecraft:gold_ingot"}
+                ],
+                "results": [{"id": "minecraft:gold_ingot", "count": 2}]
+            }),
+        );
+        let superheated = parse(
+            "create:mixing",
+            serde_json::json!({
+                "type": "create:mixing",
+                "heat_requirement": "superheated",
+                "ingredients": [{"item": "minecraft:cobblestone"}],
+                "results": [{"id": "minecraft:stone"}]
+            }),
+        );
+        let recipes = Recipes {
+            create_processing: vec![heated.clone(), superheated.clone()],
+            ..Recipes::default()
+        };
+        let item = |name: &str| {
+            ItemStack::new(
+                soulshale_data::registry::ITEM
+                    .id(name)
+                    .unwrap_or_else(|| panic!("{name}")),
+                1,
+            )
+        };
+        let heated_inputs = [item("minecraft:copper_ingot"), item("minecraft:gold_ingot")];
+        assert!(
+            recipes
+                .find_processing_inputs(ProcessingKind::Mixing, &heated_inputs)
+                .is_none(),
+            "no heat source: heated recipes are skipped"
+        );
+        assert!(
+            recipes
+                .find_processing_inputs_with_heat(
+                    ProcessingKind::Mixing,
+                    &heated_inputs,
+                    HeatLevel::Smouldering
+                )
+                .is_none()
+        );
+        for heat in [HeatLevel::Fading, HeatLevel::Kindled, HeatLevel::Seething] {
+            let (found, used) = recipes
+                .find_processing_inputs_with_heat(ProcessingKind::Mixing, &heated_inputs, heat)
+                .unwrap_or_else(|| panic!("heated recipe with {heat:?}"));
+            assert_eq!(found.id, heated.id);
+            assert_eq!(used, vec![0, 1]);
+        }
+        let cobble = [item("minecraft:cobblestone")];
+        assert!(
+            recipes
+                .find_processing_inputs_with_heat(
+                    ProcessingKind::Mixing,
+                    &cobble,
+                    HeatLevel::Kindled
+                )
+                .is_none(),
+            "superheated needs seething"
+        );
+        let (found, _) = recipes
+            .find_processing_inputs_with_heat(ProcessingKind::Mixing, &cobble, HeatLevel::Seething)
+            .expect("superheated with seething");
+        assert_eq!(found.id, superheated.id);
+        assert!(HeatLevel::None.satisfies(HeatRequirement::None));
+        assert!(!HeatLevel::None.satisfies(HeatRequirement::Heated));
+        assert!(HeatLevel::Fading.satisfies(HeatRequirement::Heated));
+        assert!(!HeatLevel::Fading.satisfies(HeatRequirement::Superheated));
+        assert!(HeatLevel::Seething.satisfies(HeatRequirement::Superheated));
     }
 }

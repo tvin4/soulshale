@@ -459,6 +459,44 @@ impl Digging {
         sink: &dyn PacketSink,
     ) -> Option<bool> {
         let item_use::Click { hand, pos, face } = click;
+        // Create's blaze burner: a held fuel item feeds the blaze
+        // (`BlazeBurnerBlock.useItemOn` -> `tryInsert` / `tryUpdateFuel`): blaze cake is
+        // SPECIAL fuel (3200 ticks), furnace fuels are NORMAL with their burn time; creative
+        // players do not consume the item.
+        if crate::block::create_blaze::is_blaze_burner(state.block()) {
+            let before = match hand {
+                Hand::MainHand => ctx.inventory.selected_item().clone(),
+                Hand::OffHand => ctx.inventory.offhand.clone(),
+            };
+            if !before.is_empty() {
+                let mut hand_stack = before.clone();
+                let creative = ctx.actor.creative();
+                let inserted = ctx.level.level_mut().is_some_and(|level| {
+                    crate::block::create_blaze::try_insert_fuel(
+                        level,
+                        pos,
+                        &mut hand_stack,
+                        creative,
+                    )
+                });
+                if inserted {
+                    let slot = match hand {
+                        Hand::MainHand => ctx.inventory.selected_item_mut(),
+                        Hand::OffHand => Some(&mut ctx.inventory.offhand),
+                    };
+                    if let Some(slot) = slot {
+                        *slot = hand_stack;
+                    }
+                    self.item_used = true;
+                    self.swing_server = true;
+                    ctx.trigger_at(TriggerKind::ITEM_USED_ON_BLOCK, pos, |state| {
+                        Event::ItemUsedOnBlock(pos, state, before)
+                    });
+                    any_block_use(ctx, hand, pos, self.use_before);
+                    return Some(true);
+                }
+            }
+        }
         // Create's millstone: an empty-hand use moves the output inventory to the player
         // (`MillstoneBlock.useItemOn`); any other stack falls through to the default use.
         if crate::block::create_machine::is_millstone(state.block()) {

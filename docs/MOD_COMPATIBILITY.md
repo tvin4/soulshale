@@ -575,8 +575,9 @@ classes and Fabric API modules incrementally.
       `create:cutting`, `create:item_application`) into `Recipes::create_processing`
       (multi-ingredient recipes keep their
       ingredient lists; compacting/mixing flag fluid ingredients via `has_fluid` and record
-      `heat_requirement` as `HeatRequirement`, deploying records `keep_held_item`, so fluid or
-      heated recipes load but never match until fluids and heat sources are simulated); the
+      `heat_requirement` as `HeatRequirement`, deploying records `keep_held_item`, so fluid
+      recipes load but never match; heated recipes match when the basin's blaze burner
+      (`HeatLevel`) satisfies the requirement); the
       recipe book
       and `update_recipes` include the Vanilla-format ones, with official client item ids
       remapped on the wire for ingredients and results. With Create 6.0.10 + NeoForge 21.1.268
@@ -735,6 +736,41 @@ classes and Fabric API modules incrementally.
       Size: 9}` with `InputItems` empty while the mixer at (11, 83, 2) reads `Speed: 32.0f`,
       `Source: [I; 10, 84, 2]`, `Running: 0b`, `Ticks: 0`; screenshot
       `mixer_shapeless_client.png`).
+    - **Create blaze burner and basin heat (native).** `soulshale-game/src/block/create_blaze.rs`
+      simulates `create:blaze_burner` (block entity `create:blaze_heater`): it stores Create's
+      `fuelLevel` (0 NONE, 1 NORMAL, 2 SPECIAL), `burnTimeRemaining`, `isCreative` and passes
+      `Goggles`/`TrainHat` through. `tick_blaze` burns one tick of fuel per tick and downgrades
+      spent `SPECIAL` fuel to `NORMAL` with 5000 ticks left (otherwise `NONE` with 0). The heat
+      a burner provides to a basin directly above it follows `BlazeBurnerBlockEntity.getHeatLevel`:
+      `SPECIAL` is `SEETHING`, `NORMAL` is `FADING` below 125 ticks and `KINDLED` otherwise,
+      `NONE` is `SMOULDERING`, `isCreative` counts as `SEETHING`. `HeatLevel.satisfies`
+      implements `HeatCondition.testBlazeBurner`: `heated` needs at least `fading`,
+      `superheated` needs `seething`; `Recipes::find_processing_inputs_with_heat` applies it
+      to basin mixing and compacting (`create_press::basin_heat`). Right-clicking the burner
+      with a fuel item (`try_insert_fuel`, `BlazeBurnerBlock.useItemOn` / `tryUpdateFuel` for
+      a real player) accepts `create:blaze_cake` as `SPECIAL` fuel (3200 ticks) and furnace
+      fuels from the recipe fuel table as `NORMAL` with their burn time: no downgrade,
+      refilling at 500 ticks or less, `NORMAL` top-up up to 10000 ticks for a real player,
+      one item consumed unless the player is creative. Verified by the unit test
+      `heat_requirement_matches_only_with_enough_blaze_burner_heat` and
+      `blaze_burner_heats_basin_and_burns_fuel` (cold burner skips the heated recipe; a
+      kindled burner mixes heated copper + gold -> 2 gold ingots; fuel tick-down and
+      `SPECIAL -> NORMAL 5000`; blaze cake insertion, overflow and creative rules), by
+      `official_server_e2e` with Create 6.0.10 (blaze burner at (5, 99, 7) below the basin at
+      (5, 100, 7) with `{fuelLevel:1,burnTimeRemaining:5000}` turns `c:ingots/copper` +
+      `c:ingots/zinc` into 2 `create:brass_ingot` through `create:mixing/brass_ingot`), and
+      with the real NeoForge 21.1.268 + Create 6.0.10 client (creative player right-clicks
+      the burner at (11, 80, 2) with coal: the burner reads `fuelLevel: 1`,
+      `burnTimeRemaining: 241` after burning down; the basin at (11, 81, 2) reads
+      `OutputItems: {Items: [{count: 1, Slot: 0, id: "minecraft:book"}, {count: 2, Slot: 1,
+      id: "create:brass_ingot"}], Size: 9}`, `InputItems` empty; screenshot
+      `blaze_client.png`). Not simulated: sounds, particles, goggles/train hat, creative
+      blaze cake heat cycling (a creative burner counts as `SEETHING`), flint-and-steel
+      lighting to `create:lit_blaze_burner`, deployer/fake-player feeding without overflow,
+      Create's `regular_blaze_burner_fuels` data map/tags (furnace fuel table only), and the
+      orange blast/heat range overlays; the client renders the burner in its default
+      `blaze=none` state because Create's `blaze` property is outside the Vanilla
+      `PROPERTIES` table (the heat stays server-side).
     - **Create deployer (native).** `soulshale-game/src/block/create_deployer.rs` simulates
       `create:deployer`: a directional kinetic block (`facing`, rotation axis from the default
       `axis_along_first=true` mapping of `DirectionalAxisKineticBlock` — facing X -> axis Y,
@@ -926,10 +962,11 @@ classes and Fabric API modules incrementally.
       vanilla `PROPERTIES` table and the default `true` mapping is used),
       Create's fluid ingredients and outputs of processing recipes (compacting and mixing
       recipes with fluid ingredients load with `has_fluid` but never match, fluid tanks of the
-      basin are not stored or simulated), mixing recipes that require heat (loaded with
-      `HeatRequirement` and skipped: the basin has no blaze burner/heat source, so only the
-      two item-only `create:mixing/andesite_alloy*` recipes mix natively; brass mixing needs
-      heat), square press compression recipes for crafting recipes the press would compress (4
+      basin are not stored or simulated), Create's remaining blaze burner details (creative
+      blaze cake cycling, flint-and-steel lighting, the `regular_blaze_burner_fuels` data map,
+      deployer feeding without overflow and the client's `blaze` block state, which stays the
+      official default `blaze=none` so heat is server-side), square press compression recipes
+      for crafting recipes the press would compress (4
       or 9 identical ingredients: the mixer ignores them like Create, the press does not craft
       them natively), and
       mod behaviour, and dynamic items have no mod components. The large water wheel's two-block

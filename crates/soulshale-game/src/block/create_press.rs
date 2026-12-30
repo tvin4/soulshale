@@ -28,7 +28,7 @@
 
 use soulshale_base::BlockPos;
 use soulshale_data::block::{BlockId, BlockState};
-use soulshale_gamedata::recipe::{Crafting, ProcessingKind, ProcessingRecipe};
+use soulshale_gamedata::recipe::{Crafting, HeatLevel, ProcessingKind, ProcessingRecipe};
 use soulshale_item::item::ItemStack;
 use soulshale_item::item_nbt::{stack_from_nbt, stack_to_nbt};
 use soulshale_nbt::{Compound, List, Tag};
@@ -243,20 +243,30 @@ fn pressing_recipe(level: &Level, stack: &ItemStack) -> Option<ProcessingRecipe>
         .cloned()
 }
 
+/// The heat a blaze burner directly below the basin at `pos` provides
+/// (`BasinBlockEntity.getHeatLevel`: the block below the basin, `create:blaze_burner`).
+fn basin_heat(level: &Level, pos: BlockPos) -> HeatLevel {
+    let below = BlockPos::new(pos.x, pos.y.saturating_sub(1), pos.z);
+    crate::block::create_blaze::heat_level(level, below)
+}
+
 /// The first Create processing recipe of `kind` matching a basin's input stacks, with the slots
-/// it consumes (`create:compacting` for the press, `create:mixing` for the mixer).
+/// it consumes (`create:compacting` for the press, `create:mixing` for the mixer), and whether
+/// the blaze burner `heat` satisfies the recipe's heat requirement.
 fn basin_recipe(
     level: &Level,
     stacks: &[ItemStack],
     kind: ProcessingKind,
+    heat: HeatLevel,
 ) -> Option<(ProcessingRecipe, Vec<usize>)> {
-    level
-        .game_data()
-        .and_then(|data| data.recipes.find_processing_inputs(kind, stacks))
+    level.game_data().and_then(|data| {
+        data.recipes
+            .find_processing_inputs_with_heat(kind, stacks, heat)
+    })
 }
 
 /// The first `create:compacting`/`create:mixing` recipe matching the basin at `pos` (without
-/// applying it).
+/// applying it): its contents and the blaze burner heat below it.
 pub(crate) fn basin_recipe_entry(
     level: &Level,
     pos: BlockPos,
@@ -269,7 +279,8 @@ pub(crate) fn basin_recipe_entry(
         return None;
     };
     let input = read_inventory(&basin.data, INPUT_ITEMS_KEY, BASIN_SLOTS);
-    basin_recipe(level, &input, kind).map(|(recipe, _)| recipe)
+    let heat = basin_heat(level, pos);
+    basin_recipe(level, &input, kind, heat).map(|(recipe, _)| recipe)
 }
 
 /// The current mixer recipe of the basin at `pos`: a `create:mixing` recipe (its
@@ -284,7 +295,8 @@ pub(crate) fn basin_mixing_entry(level: &Level, pos: BlockPos) -> Option<(String
         return None;
     };
     let input = read_inventory(&basin.data, INPUT_ITEMS_KEY, BASIN_SLOTS);
-    if let Some((recipe, _)) = basin_recipe(level, &input, ProcessingKind::Mixing) {
+    let heat = basin_heat(level, pos);
+    if let Some((recipe, _)) = basin_recipe(level, &input, ProcessingKind::Mixing, heat) {
         return Some((recipe.id, recipe.processing_time));
     }
     let (recipe, _) = level.game_data()?.recipes.find_basin_shapeless(&input)?;
@@ -367,7 +379,8 @@ pub(crate) fn apply_on_basin(
     };
     let input = read_inventory(&basin.data, INPUT_ITEMS_KEY, BASIN_SLOTS);
     let output = read_inventory(&basin.data, OUTPUT_ITEMS_KEY, BASIN_SLOTS);
-    let (recipe, used) = basin_recipe(level, &input, kind)?;
+    let heat = basin_heat(level, pos);
+    let (recipe, used) = basin_recipe(level, &input, kind, heat)?;
     let rolled = recipe.roll_results(level.random());
     let mut next_output = output;
     for stack in &rolled {
